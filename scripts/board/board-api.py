@@ -267,21 +267,34 @@ Endpoints (after prefix strip):
       is re-armed to queued + comms 're-spawned from report page' — a
       second click on a report page's spawn button is safe. Response
       carries id (+ status when the card is armed).
-  POST /card-set {id, set:{lane?, executor?, tags?, spec_verified?,
-                  auto_done_when?, autonomy?, ref?},
+  POST /card-set {id, set:{lane?, executor?, model?, tags?, paid_approved?,
+                           spec_verified?, priority?, auto_done_when?,
+                           autonomy?, ref?},
                   from, reason}
       the routing-field door (card board-api-card-lane-executor-edit):
-      corrects action.lane / action.executor / tags on an EXISTING card
-      without a hand YAML edit. Whitelisted fields only — workflow
-      fields (column, requests, comms) stay producer/human-owned and
-      are refused. lane must be in valid_lanes() (LANE_MODELS ∪
-      LANE_EXECUTORS minus catalog-retired lanes — note 'devin' is NOT
-      a lane; executor=devin pins devin), executor in dr.EXECUTORS, and
-      an empty value clears the field. tags takes a list (replace,
-      <=20, each <=40 chars) or {add:[], remove:[]}. An explicit lane
-      set drops lane_source so it counts as author-set and wins over
-      the queue-time classifier. Refused while the card is running or
-      claimed; every edit appends an audit comms line.
+      corrects action.lane / action.executor / action.model / tags /
+      paid_approved on an EXISTING card without a hand YAML edit.
+      Whitelisted fields only — workflow fields (column, requests,
+      comms) stay producer/human-owned and are refused. lane must be in
+      valid_lanes() (LANE_MODELS ∪ LANE_EXECUTORS minus catalog-retired
+      lanes — note 'devin' is NOT a lane; executor=devin pins devin),
+      executor in dr.EXECUTORS, model a model id resolvable for the
+      effective executor, and an empty value clears the field. tags
+      takes a list (replace, <=20, each <=40 chars) or {add:[], remove[]}.
+      paid_approved is a bool stamp. spec_verified, priority,
+      auto_done_when, autonomy and ref are card-level fields (not
+      routing): admitted on ANY card — including manual backlog cards
+      with no dispatch action — and may be set while a dispatch runs;
+      spec_verified must be YYYY-MM-DD, a real date, not in the future
+      ('' clears); priority must be in PRIORITIES high|medium|low
+      ('' clears); auto_done_when is a string/list of <=10 exprs
+      (<=160 chars each); autonomy is t1|t2|t3; ref is CAT-NNNN or
+      'next'/'auto' and must be unique across live + archived cards.
+      An explicit lane set drops
+      lane_source so it counts as author-set and wins over the
+      queue-time classifier. Routing fields refuse while the card is
+      running or claimed; every edit appends an audit comms line
+      recording `by <from>: <reason>`.
 
 Writes are serialized with an flock so concurrent clicks don't race.
 ALL card writes must go through this API — any direct card-YAML edit
@@ -380,6 +393,10 @@ CARD_DIR = REPO / "docs/ssot/kanban/cards"
 # DevNest lane catalog — retired/removed lanes drop out of valid_lanes();
 # the selftest redirects this to a tmp file for the mtime-cache test.
 LANES_FILE = REPO / "docs/ssot/infrastructure/ssot.devnest-lanes.yml"
+# Event-class registry — the coverage source for create-time dedupe
+# comms (card ops-priority-door-and-dedupe); the selftest redirects
+# this to a tmp file for the fake-row test.
+EVENT_TAXONOMY_FILE = REPO / "docs/ssot/event-taxonomy.yml"
 # /attach store (board-attachments-photo-image-evidence): kept inside the
 # repo so uploads commit + propagate exactly like card YAML; the board
 # app can't see this tree directly (/srv/public is all the web container
@@ -3846,6 +3863,254 @@ def do_request(card: dict, body: dict) -> str:
     return f"request {rid} raised"
 
 
+# --- coverage-aware create-time dedupe (card
+# ops-priority-door-and-dedupe FIX 2) ----------------------------------
+# Advisory only: a new card whose id/title/spec shares rare tokens with
+# a live card, or hits an already-covered event-taxonomy class, gets a
+# 'possible duplicate/overlap' comm. Surface, never gate — false
+# positives exist and a blocked create is worse than a noisy comm
+# (the OPS-2704 collision: auto-filed event-study cards 17-19 overlapped
+# in-flight scope because nobody checked the taxonomy/coverage first).
+
+_DEDUPE_TOKEN_RE = re.compile(r"[a-z0-9]+")
+# Methodological/ops boilerplate that would make every same-domain card
+# "overlap". Compared against raw AND stemmed tokens.
+_DEDUPE_STOP = frozenset("""
+a an the and or of to in on at for with without within by from as is are
+was were be been being it its this that these those there here what which
+who whom whose when where why how all any both each few more most other
+some such no nor not only own same so than too very can will just should
+now new per via vs th us uk eu global multi class classes event events
+study studies card cards kanban board api ops devin ada chaba tony report
+reports data test tests done make makes made get gets got take takes see
+seem seems seen know known think want needs needed use used using find
+found give given work works worked working run runs running check checks
+checked checking add added adding fix fixes fixed fixing update updates
+updated updating create created creating delete deletes deleted file files
+filing filed open opens opened opening close closes closed closing start
+starts started starting stop stops stopped stopping keep keeps kept keeping
+put puts set sets setting let lets time times day days year years may
+might must shall could would also into over under again once about above
+below up down out off then thai thailand set index market markets pipeline
+phase part step first second third fourth next last current existing
+proposed propose proposal summary overview details detail note notes status
+column title brief spec action type lane executor model tags tag priority
+ref claim comms requests response answer options option sector sectors
+announcement announcements program programs project projects car battery
+cumulative abnormal return returns explore whether episode episodes
+thing things review doing backlog lab
+""".split())
+
+# live-card corpus cache: path -> (sig, column, status, cid, tokens).
+# sig = (mtime_ns, size) so repeat creates only re-scan changed cards.
+_DEDUPE_CACHE = {"files": {}}
+_DEDUPE_DF_MAX = 15      # token in >15 cards is too common to signal
+_DEDUPE_SINGLE_DF = 4    # a lone shared token must be rare (df<=4) —
+                         # catches single-keyword scope overlaps like
+                         # 'boi' -> lab-corporate-political-events
+_DEDUPE_MAX_REFS = 8
+
+
+def _dedupe_stem(t: str) -> str:
+    """Crude de-pluralizer — both sides of a match pass through it, so
+    'elections'/'election', 'protests'/'protest', 'launches'/'launch'
+    land on the same stem."""
+    if len(t) > 4 and t.endswith("ies"):
+        return t[:-3] + "y"
+    if len(t) > 4 and t.endswith(
+            ("ches", "shes", "sses", "xes", "zes")):
+        return t[:-2]
+    if len(t) > 3 and t.endswith("s") and not t.endswith("ss"):
+        return t[:-1]
+    return t
+
+
+def _dedupe_tokens(text: str) -> frozenset:
+    out = set()
+    for t in _DEDUPE_TOKEN_RE.findall(text.lower()):
+        if len(t) < 3 or t in _DEDUPE_STOP:
+            continue
+        s = _dedupe_stem(t)
+        if len(s) >= 3 and s not in _DEDUPE_STOP:
+            out.add(s)
+    return frozenset(out)
+
+
+def _dedupe_scalar(text: str, key: str) -> str:
+    """Top-level `key:` scalar incl. indented continuation lines (yaml
+    folded style). save()-written cards keep top-level keys at column 0,
+    so a line scan beats yaml.load of ~1000 cards per create."""
+    m = re.search(rf"(?m)^{re.escape(key)}:[ \t]*(.*)$", text)
+    if not m:
+        return ""
+    parts = [m.group(1)]
+    for ln in text[m.end():].split("\n")[1:]:
+        if ln.strip() and ln[0] not in " \t":
+            break
+        parts.append(ln.strip())
+    return " ".join(p for p in parts if p)
+
+
+def _dedupe_tags(text: str) -> str:
+    """tags: block — PyYAML writes indentless `- item` sequences at
+    column 0, which _dedupe_scalar's continuation rule can't see."""
+    m = re.search(r"(?m)^tags:[ \t]*\n((?:-[ \t]*[^\n]*(?:\n|$))+)", text)
+    if m:
+        return " ".join(re.findall(r"(?m)^-[ \t]*([^\n]+)", m.group(1)))
+    return _dedupe_scalar(text, "tags")
+
+
+def _dedupe_action_status(text: str) -> str:
+    """action.status inside the indented action: block; '' for scalar
+    or absent actions (marker cards)."""
+    m = re.search(r"(?m)^action:[ \t]*\n"
+                  r"((?:[ \t]+\S[^\n]*\n|[ \t]*\n)+)", text)
+    if not m:
+        return ""
+    sm = re.search(r"(?m)^[ \t]+status:[ \t]*['\"]?([A-Za-z_]+)",
+                   m.group(1))
+    return sm.group(1) if sm else ""
+
+
+def _dedupe_corpus() -> dict:
+    """path -> (column, status, cid, tokens) for every card file,
+    signature-cached. df is rebuilt per call — ~40k increments, cheap."""
+    files = {}
+    for p in CARD_DIR.glob("*.yml"):
+        try:
+            st = p.stat()
+        except OSError:
+            continue
+        sig = (st.st_mtime_ns, st.st_size)
+        ent = _DEDUPE_CACHE["files"].get(str(p))
+        if ent and ent[0] == sig:
+            files[str(p)] = ent
+            continue
+        try:
+            text = p.read_text(encoding="utf-8", errors="replace")
+        except OSError:
+            continue
+        hay = " ".join(x for x in (
+            _dedupe_scalar(text, "id"),
+            _dedupe_scalar(text, "title"),
+            _dedupe_scalar(text, "brief"),
+            _dedupe_tags(text)) if x)
+        ent = (sig, _dedupe_scalar(text, "column"),
+               _dedupe_action_status(text), p.stem,
+               _dedupe_tokens(hay))
+        files[str(p)] = ent
+    _DEDUPE_CACHE["files"] = files
+    return files
+
+
+_TAX_CACHE = {"mtime": 0.0, "rows": []}
+
+
+def _dedupe_taxonomy_rows() -> list:
+    """Event-class rows that already have coverage — status past
+    'untested' or an owning card in `cards:`. Untested+unowned classes
+    are the intended next step, not duplicates. Cached on the file's
+    mtime (same pattern as valid_lanes)."""
+    try:
+        mtime = EVENT_TAXONOMY_FILE.stat().st_mtime
+    except OSError:
+        return []
+    if _TAX_CACHE["mtime"] == mtime:
+        return _TAX_CACHE["rows"]
+    rows = []
+    try:
+        doc = yaml.safe_load(EVENT_TAXONOMY_FILE.read_text()) or {}
+    except Exception:
+        doc = {}
+    for row in doc.get("classes") or []:
+        if not isinstance(row, dict):
+            continue
+        slug = str(row.get("class") or "").strip()
+        if not slug:
+            continue
+        status = str(row.get("status") or "")
+        owned = [str(c) for c in (row.get("cards") or [])]
+        if status == "untested" and not owned:
+            continue
+        stok = _dedupe_tokens(slug.replace("_", " "))
+        kw = stok | _dedupe_tokens(str(row.get("label") or ""))
+        rows.append((slug, status, str(row.get("verdict") or "n/a"),
+                     owned, stok, kw))
+    _TAX_CACHE["mtime"] = mtime
+    _TAX_CACHE["rows"] = rows
+    return rows
+
+
+def _coverage_overlap_notes(card: dict) -> list:
+    """Advisory duplicate/overlap refs for a just-built /card create.
+    Two signals: (1) event-taxonomy classes that are cataloged/studied/
+    verdict or already have owning cards, (2) live cards (column !=
+    done) sharing >=2 rare tokens or an id-prefix overlap. Returns
+    comms-ready strings; [] on any internal error (fail-open — the
+    check must never break a create)."""
+    try:
+        cid = str(card.get("id") or "")
+        hay = " ".join(str(card.get(k) or "")
+                       for k in ("id", "title", "brief")) \
+            + " " + str(card.get("spec") or "")[:6000] \
+            + " " + " ".join(str(t) for t in (card.get("tags") or []))
+        nt = _dedupe_tokens(hay)
+        if not nt:
+            return []
+
+        notes = []
+        # signal 1 — taxonomy classes with existing coverage
+        slug_df = {}
+        for _s, _st, _v, _o, stok, _kw in _dedupe_taxonomy_rows():
+            for t in stok:
+                slug_df[t] = slug_df.get(t, 0) + 1
+        for slug, status, verdict, owned, stok, kw in \
+                _dedupe_taxonomy_rows():
+            shared = nt & kw
+            sshared = nt & stok
+            if len(shared) >= 2 or any(
+                    slug_df.get(t, 99) <= 3 for t in sshared):
+                cov = f"{status}/{verdict}"
+                if owned:
+                    cov += " owned by " + ", ".join(owned[:3]) \
+                        + (f" +{len(owned) - 3}" if len(owned) > 3
+                           else "")
+                notes.append(f"event class '{slug}' ({cov})")
+
+        # signal 2 — live cards sharing rare tokens / id prefixes
+        files = _dedupe_corpus()
+        df = {}
+        for _p, rec in files.items():
+            for t in rec[4]:
+                df[t] = df.get(t, 0) + 1
+        hits = []
+        for _p, rec in files.items():
+            _sig, col, status, ocid, toks = rec
+            if col == "done" or ocid == cid:
+                continue
+            shared = {t for t in (nt & toks)
+                      if df.get(t, 0) <= _DEDUPE_DF_MAX}
+            rare = sum(1 for t in shared
+                       if df.get(t, 0) <= _DEDUPE_SINGLE_DF)
+            if len(shared) >= 2 or (
+                    len(shared) == 1 and rare):
+                hits.append((-rare, -len(shared), ocid, col or "?",
+                             status or "idle", shared))
+            elif len(cid) >= 12 and len(ocid) >= 12 and (
+                    cid in ocid or ocid in cid):
+                hits.append((0, 0, ocid, col or "?",
+                             status or "idle", set()))
+        hits.sort(key=lambda h: (h[0], h[1], h[2]))
+        for _r, _l, ocid, col, status, shared in hits[:_DEDUPE_MAX_REFS]:
+            tag = f"{col}/{status}"
+            if shared:
+                tag += " shares " + ", ".join(sorted(shared)[:6])
+            notes.append(f"live card '{ocid}' ({tag})")
+        return notes[:8]
+    except Exception:
+        return []
+
+
 def do_create(body: dict, frm: str) -> dict:
     """Create a new card — the capture end of the request lifecycle
     (card request-lifecycle) and, with the spawn fields, the card half of
@@ -4349,9 +4614,20 @@ def do_create(body: dict, frm: str) -> dict:
     if bbw:
         card["comms"].append({"at": now(), "from": "chaba",
                               "text": bbw})
+    # coverage-aware dedupe (card ops-priority-door-and-dedupe FIX 2):
+    # advisory 'possible duplicate/overlap' comms when the new card
+    # matches an already-covered event-taxonomy class or shares rare
+    # tokens with a live card — surface, never gate.
+    onotes = _coverage_overlap_notes(card)
+    for n in onotes:
+        card["comms"].append({"at": now(), "from": "chaba",
+                              "text": f"possible duplicate/overlap: {n}"})
     save(p, card)
     warn_all = " ".join(x for x in
                         (warn, uncl, bbw, *swarns) if x)
+    if onotes:
+        warn_all = (warn_all + " " if warn_all else "") \
+            + f"possible overlap x{len(onotes)}"
     msg = f"card {cid} created in {col} as {card['ref']}"
     res = {"message": msg, "id": cid, "ref": card["ref"]}
     a = _act(card)
@@ -4472,20 +4748,23 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
     runs under the request flock so it can't race a claim.
     Field-ownership rule: workflow fields (column, requests, comms)
     are NOT admitted here — producers must not use this door on
-    them. spec_verified, auto_done_when, autonomy and ref are the
-    exception: card-level metadata (not routing), so they are admitted
-    on ANY card — including manual backlog cards with no dispatch
-    action, which are exactly the ones the spec-freshness lint nags —
-    and they may be stamped while a dispatch runs. `ref` takes a
-    CAT-NNNN literal or 'next' (alloc_ref sequence); it is refused
-    when another card file — live or under cards/archive/ — already
-    carries it, which is what keeps GET /card/<ref> unambiguous
-    (card kanban-ref-duplicate-burndown)."""
+    them. spec_verified, priority, auto_done_when, autonomy and ref are
+    the exceptions: card-level metadata (not routing), so they are
+    admitted on ANY card — including manual backlog cards with no
+    dispatch action, which are exactly the ones the spec-freshness lint
+    nags and the ones humans bump by hand today — and they may be set
+    while a dispatch runs. `ref` takes a CAT-NNNN literal or 'next'
+    (alloc_ref sequence); it is refused when another card file — live
+    or under cards/archive/ — already carries it, which is what keeps
+    GET /card/<ref> unambiguous (card kanban-ref-duplicate-burndown).
+    priority is a human workflow field: the door admits it for any
+    actor but every edit is audited in comms (`by <from>: <reason>`),
+    matching how /action records its actor."""
     s = body.get("set")
     if not isinstance(s, dict) or not s:
         raise ValueError("set must be a non-empty object "
                          "{lane?, executor?, model?, tags?, "
-                         "paid_approved?, spec_verified?, "
+                         "paid_approved?, spec_verified?, priority?, "
                          "auto_done_when?, autonomy?, ref?}")
     # card-level metadata fields — admitted on ANY card (no dispatch
     # action required), same class as spec_verified. auto_done_when +
@@ -4493,21 +4772,25 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
     # (kanban-review-heap-auto-triage): alert producers stamp them on
     # existing cards without a routing edit. ref is the display-handle
     # renumber door for duplicate-ref burndown — uniqueness is enforced
-    # below against every card file, live and archived.
-    meta_keys = {"spec_verified", "auto_done_when", "autonomy", "ref"}
+    # below against every card file, live and archived. priority is the
+    # human bump door (board-api-priority-edit-door /
+    # ops-priority-door-and-dedupe) — audited `by <from>` like every
+    # other edit here.
+    meta_keys = {"spec_verified", "priority", "auto_done_when",
+                 "autonomy", "ref"}
     bad = set(s) - meta_keys - {"lane", "executor", "model", "tags",
                                 "paid_approved"}
     if bad:
         raise ValueError(
             f"set only admits lane|executor|model|tags|paid_approved|"
-            f"spec_verified|auto_done_when|autonomy|ref "
+            f"spec_verified|priority|auto_done_when|autonomy|ref "
             f"(got {sorted(bad)}) — "
             "workflow fields move via /action")
     # Routing fields live on dispatch actions only. A card with no
     # action block (or a non-dispatch one) must be armed via /card first
     # — _ensure_act would otherwise fabricate an action block here and
     # make a never-dispatched card dispatchable on the next queue.
-    # spec_verified-only edits skip this gate entirely.
+    # card-level (meta_keys) edits skip this gate entirely.
     routing = bool(set(s) - meta_keys)
     a = None
     if routing:
@@ -4526,6 +4809,12 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
                 + " — routing fields are frozen until the claim finishes")
     if "spec_verified" in s:
         _spec_verified_value(s["spec_verified"])  # validate early
+    npri = None
+    if "priority" in s:
+        npri = str(s["priority"] or "").strip().lower()
+        if npri and npri not in PRIORITIES:
+            raise ValueError(
+                f"priority must be one of {sorted(PRIORITIES)}")
     new_ref = None
     if "ref" in s:
         rv = str(s["ref"] or "").strip().upper()
@@ -4704,6 +4993,13 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
         else:
             card.pop("spec_verified", None)
             changed.append("spec_verified cleared")
+    if "priority" in s:
+        if npri:
+            card["priority"] = npri
+            changed.append(f"priority={npri}")
+        else:
+            card.pop("priority", None)
+            changed.append("priority cleared")
     if "auto_done_when" in s:
         if new_adw:
             card["auto_done_when"] = new_adw
@@ -11277,6 +11573,33 @@ def _selftest() -> None:
                         "lane": "free_lane"}, "reason": "x"}, "devin"),
         "no dispatch action")
     assert "spec_verified" not in mcard
+    # priority — card-level workflow field (card
+    # ops-priority-door-and-dedupe FIX 1 / board-api-priority-edit-door):
+    # admitted on ANY card like spec_verified, audited `by <from>`,
+    # validated against PRIORITIES, '' clears
+    do_card_set(mcard, {"set": {"priority": "HIGH"},
+                        "reason": "bump lab noise"}, "tony")
+    assert mcard["priority"] == "high"          # normalized lowercase
+    assert "action" not in mcard                # no fabricated action
+    assert "priority=high" in mcard["comms"][-1]["text"]
+    assert "by tony: bump lab noise" in mcard["comms"][-1]["text"]
+    # valid while a dispatch runs — not a routing field
+    do_card_set(rcard, {"set": {"priority": "low"},
+                        "reason": "deprioritize mid-run"}, "devin")
+    assert rcard["priority"] == "low"
+    # bad values fail closed; mixed routing+priority on a non-dispatch
+    # card still hits the action gate
+    rejects(lambda: do_card_set(
+        mcard, {"set": {"priority": "urgent"}, "reason": "x"}, "devin"),
+        "priority must be one of")
+    rejects(lambda: do_card_set(
+        mcard, {"set": {"priority": "high", "lane": "free_lane"},
+                "reason": "x"}, "devin"), "no dispatch action")
+    assert mcard["priority"] == "high"          # rejected edit untouched
+    # empty clears the field
+    do_card_set(mcard, {"set": {"priority": ""},
+                        "reason": "clear priority"}, "devin")
+    assert "priority" not in mcard
     # the classifier still respects an author-set lane on next queue
     scard2 = {"id": "set-2", "comms": [],
               "action": {"type": "dispatch", "status": "queued"}}
@@ -11431,6 +11754,45 @@ def _selftest() -> None:
     assert c4["column"] == "backlog"
     assert any("re-spawned from report page" in m["text"]
                for m in c4["comms"])
+
+    # coverage-aware dedupe (FIX 2): a fake taxonomy row + a live card
+    # sharing rare tokens -> 'possible duplicate/overlap' comms on the
+    # new card; a clean card gets none. Advisory only — never blocks.
+    taxf = tmp / "event-taxonomy.yml"
+    taxf.write_text(yaml.dump({"classes": [
+        {"class": "zorblax_class", "label": "Zorblax quux events (ZZ)",
+         "status": "verdict", "verdict": "NULL",
+         "cards": ["fake-owner-card"]}]}))
+    globals()["EVENT_TAXONOMY_FILE"] = taxf
+    _TAX_CACHE["mtime"] = 0.0
+    _TAX_CACHE["rows"] = []
+    (cdir / "live-dupe-target.yml").write_text(yaml.dump({
+        "id": "live-dupe-target",
+        "title": "Zorblax quux pipeline battery",
+        "column": "backlog",
+        "action": {"type": "dispatch", "status": "queued"},
+        "comms": []}))
+    _DEDUPE_CACHE["files"] = {}
+    res = do_create({"title": "Zorblax quux pipeline battery round 2",
+                     "id": "new-dupe-check",
+                     "spec": "zorblax quux coverage again"}, "devin")
+    assert "possible overlap" in res["message"]
+    cdup = mkfile("new-dupe-check")
+    dtexts = [e["text"] for e in cdup["comms"]]
+    assert any(t.startswith("possible duplicate/overlap:")
+               and "live-dupe-target" in t for t in dtexts), dtexts
+    assert any("zorblax_class" in t for t in dtexts), dtexts
+    # a card sharing nothing gets no overlap comms
+    do_create({"title": "Unrelated widget polish", "id": "clean-card-1"},
+              "devin")
+    cclean = mkfile("clean-card-1")
+    assert not any(t.startswith("possible duplicate/overlap:")
+                   for t in (e["text"] for e in cclean["comms"]))
+    globals()["EVENT_TAXONOMY_FILE"] = \
+        REPO / "docs/ssot/event-taxonomy.yml"
+    _TAX_CACHE["mtime"] = 0.0
+    _TAX_CACHE["rows"] = []
+    _DEDUPE_CACHE["files"] = {}
     globals()["CARD_DIR"] = REPO / "docs/ssot/kanban/cards"
 
     # save()/load() round-trip guard — a card body whose dump doesn't
