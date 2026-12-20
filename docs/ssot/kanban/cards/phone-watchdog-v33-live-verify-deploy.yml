@@ -1,7 +1,7 @@
 id: phone-watchdog-v33-live-verify-deploy
 title: Live-verify and deploy phone-watchdog v3.3 non-focus unfreeze
 column: doing
-updated: 2026-12-20 19:38
+updated: 2026-12-20 19:39
 priority: high
 tags:
 - phone-node
@@ -181,6 +181,13 @@ comms:
     1. Exported RunCommandService: `adb shell am startservice -a com.termux.RUN_COMMAND -n com.termux/.app.RunCommandService
     --es com.termux.RUN_COMMAND_PATH /data/data/com.termux/files/usr/bin/true --ei com.termux.RUN_COMMAND_BACKGROUND
     1` (exact extra key names may differ; first check whether the start is permission-d'
+- at: 2026-12-20 19:39
+  from: devin
+  text: 'Additional high-value probe: test whether adb shell can write the freezer cgroup directly. Locate the live
+    com.termux cgroup path (the uid/pid path you already used), then try `echo 0 > .../cgroup.freeze` and report
+    exact permission/error plus whether freeze flips 1→0 and ssh recovers. If shell can write it, that is the clean
+    no-UI thaw mechanism. Also test whether `termux-wake-lock` is currently held / acquiring it changes PowerGenius
+    behavior. These are read/tiny reversible probes only; no dep'
 claim:
   since: 2026-12-20 19:25
   session: 25691220-192619-tony-reported-chaba-phone-keep
