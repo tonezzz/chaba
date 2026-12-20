@@ -1,7 +1,7 @@
 id: conformance-openrouter-keys-hosts-all
 title: audit-openrouter-keys.yml targets hosts:all — violates ansible target_policy
-column: backlog
-updated: 2026-12-20 21:43
+column: doing
+updated: 2026-12-20 21:55
 brief: 'Conformance drift found by conformance-sweep-20261220: ansible/playbooks/audit-openrouter-keys.yml uses
   hosts: all, which includes the disabled group (retired idc01) and kk-mac (ssh disabled) — unreachable noise on
   every run and a breach of ssot.ansible-change-procedure target_policy (always --limit or an explicit inventory
@@ -19,11 +19,14 @@ spec: 'In ansible/playbooks/audit-openrouter-keys.yml change `hosts: all` to an 
   and a --check --limit run from tony-dell. Verdict file: docs/reports/conformance/verdicts/ansible-playbooks-audit-openrouter-keys-yml.json'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797777683
   lane: free_lane
   lane_source: kw
   executor: devin
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-20 21:41
   from: chaba
@@ -87,4 +90,9 @@ comms:
 - at: 2026-12-20 21:43
   from: chaba
   text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-20 21:55
+  from: tony-dell
+  text: claimed
 ref: AUD-2885
+claim:
+  since: 2026-12-20 21:55
