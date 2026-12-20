@@ -230,7 +230,7 @@ exempt_now(){ # rc 0 = com.termux is in powergenius mExemptPkgList (the
   # failure returns nonzero -> caller keeps guard (fail-safe).
   timeout 15 "$ADB" -s "$EP" shell 'dumpsys powergenius -a' \
     2>/dev/null | tr -d '\r' | grep -m1 'mExemptPkgList' \
-    | sed 's/^[^=]*=//' | tr -d '[]' | tr ',' '\n' \
+    | sed 's/^.*mExemptPkgList *[:=] *//' | tr -d '[]' | tr ',' '\n' \
     | sed 's/^ *//; s/ *$//' | grep -qx 'com.termux'
 }
 
