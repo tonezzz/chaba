@@ -398,7 +398,10 @@ while :; do
     S=$RES
     if [ "$S" != "$LAST_SSH" ]; then
       log "ssh ${LAST_SSH}->${S} (mode=${MODE})"
-      [ "$S" = ok ] && [ "$LAST_SSH" = fail ] && maybe_startall
+      if [ "$S" = ok ] && [ "$LAST_SSH" = fail ]; then
+        rm -f "$POKE_FG_FLAG"
+        maybe_startall
+      fi
       LAST_SSH=$S
     fi
     if [ "$S" = ok ]; then
