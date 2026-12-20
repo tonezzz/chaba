@@ -1,0 +1,69 @@
+id: phone-watchdog-v36-parser-hotfix-deploy
+title: Deploy watchdog powergenius parser hotfix
+column: backlog
+updated: 2026-12-20 22:47
+priority: high
+spec: 'Small follow-up to phone-watchdog-v36-exemption-verify-deploy. PR #392 head 2160ab284e0 contains the final
+  powergenius parser fix: device output uses `mExemptPkgList:` (colon), and the parser now accepts colon or equals
+  plus first/alone/middle list positions. The live idc03 copy was left at 4f6ecf95d01 because the prior dispatch
+  reached closeout before this correction.
+
+
+  Task: deploy exactly commit 2160ab284e0''s scripts/host/idc03/phone-watchdog.sh to idc03 ~/.local/bin/phone-watchdog.sh
+  with a fresh timestamped backup and restart phone-watchdog.service. Verify live sha256 prefix 64232309e055d08e,
+  bash -n, service active, and log line `v3.6 daemon start` with exempt_check=on. Because com.termux is currently
+  absent from mExemptPkgList, expected behavior is no probe-mode flip and no user-visible change. Also re-check
+  the exact mExemptPkgList element once and report present/absent. Rollback: restore the fresh backup and restart.
+
+
+  Host-only operational work: no repo commit/push. After verification post a comm line beginning exactly `no-op:
+  host-only idc03 parser-hotfix deployment completed;` plus evidence so zero-commit closeout does not retry.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: con01
+  status: queued
+  queued_at: 1797781627
+ref: OPS-2892
+comms:
+- at: 2026-12-20 22:47
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-20 22:47
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 22:47
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 22:47
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 22:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v36-exemption-verify-deploy'' (doing/running shares
+    exemption, v36)'
+- at: 2026-12-20 22:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares expected, rollback)'
+- at: 2026-12-20 22:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    contain, copy)'
+- at: 2026-12-20 22:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares closeout,
+    reached)'
+- at: 2026-12-20 22:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''jobs-render-freshness-gate'' (review/idle shares output, reached)'
+- at: 2026-12-20 22:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-loop-closure-batch'' (review/done shares exemption, small)'
+- at: 2026-12-20 22:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v34-termux-flash-regression'' (review/done shares
+    termux, verification)'
