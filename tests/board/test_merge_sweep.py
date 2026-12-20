@@ -1255,6 +1255,103 @@ class Case(unittest.TestCase):
                 ms.sweep_stranded_branches([card], {}, dry=False))
         self.assertFalse(self.remote_has("master", "feature.py"))
 
+    # ------------------------------------------- verified-strand lane
+    # ada-voice-stranded-dispatch-branch-5055f33 (the 2026-12-19
+    # ada-ocb-eval strand): a dispatch nested an ada-voice worktree
+    # inside a chaba dispatch — the chaba-side merge verified+closed
+    # the card while the ada-voice dispatch/* head sat unmerged, and
+    # the live lane only maps doing/review cards. done+verified cards
+    # now ride the same ref scan through the merge-only
+    # _merge_verified_strand lane.
+
+    def _done_verified_card(self, cid="verified-strand",
+                            column="done", **action_extra):
+        action = {"type": "dispatch", "status": "done",
+                  "task_id": TID, "repo": "chaba", "verified": True}
+        action.update(action_extra)
+        return self.write_card(cid=cid, column=column, action=action)
+
+    def test_verified_strand_branch_lands_without_touching_card(self):
+        # the headline case: done+verified card, unmerged origin
+        # dispatch/* head -> merge_strict lands it and the closed
+        # card's workflow fields stay exactly as they were.
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        r = git(self.runner_repo, "push", "-q", "origin",
+                f"dispatch/{TID}")
+        assert r.returncode == 0, r.stderr
+        card = self._done_verified_card()
+        with mock.patch.object(ms.dr, "repos", return_value={}):
+            self.assertTrue(
+                ms.sweep_stranded_branches([card], {}, dry=False))
+        self.assertTrue(self.remote_has("master", "feature.py"))
+        c = self.read_card("verified-strand")
+        self.assertEqual(c["column"], "done")
+        self.assertEqual(c["action"].get("status"), "done")
+        self.assertIs(c["action"].get("verified"), True)
+        self.assertFalse(c.get("requests"))
+        self.assertTrue(any("landed stranded verified-work" in
+                            m.get("text", "")
+                            for m in c.get("comms") or []), c["comms"])
+
+    def test_verified_strand_ignores_unverified_done_card(self):
+        # done but NOT verified — unverified work is never
+        # auto-merged, same rule the live lane applies to failed
+        # attempts.
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        r = git(self.runner_repo, "push", "-q", "origin",
+                f"dispatch/{TID}")
+        assert r.returncode == 0, r.stderr
+        card = self._done_verified_card(verified=False)
+        with mock.patch.object(ms.dr, "repos", return_value={}):
+            self.assertFalse(
+                ms.sweep_stranded_branches([card], {}, dry=False))
+        self.assertFalse(self.remote_has("master", "feature.py"))
+
+    def test_verified_strand_ignores_parked_card(self):
+        # parked is terminal but human-owned — a parked card's branch
+        # is not the sweep's to land.
+        commit(self.wt, "feature.py", "x=1\n", "work")
+        r = git(self.runner_repo, "push", "-q", "origin",
+                f"dispatch/{TID}")
+        assert r.returncode == 0, r.stderr
+        card = self._done_verified_card(column="parked")
+        with mock.patch.object(ms.dr, "repos", return_value={}):
+            self.assertFalse(
+                ms.sweep_stranded_branches([card], {}, dry=False))
+        self.assertFalse(self.remote_has("master", "feature.py"))
+
+    def test_verified_strand_conflict_notes_once_no_request(self):
+        # a conflicting verified strand can't take the live lane's
+        # merge-conflict request (the card is closed) — it posts one
+        # deduped comms note per conflict signature instead.
+        commit(self.wt, "file.txt", "branch-version\n", "branch work")
+        r = git(self.runner_repo, "push", "-q", "origin",
+                f"dispatch/{TID}")
+        assert r.returncode == 0, r.stderr
+        commit(self.served, "file.txt", "master-version\n",
+               "master moved")
+        r = git(self.served, "push", "-q", "origin", "master")
+        assert r.returncode == 0, r.stderr
+        card = self._done_verified_card()
+        with mock.patch.object(ms.dr, "repos", return_value={}):
+            self.assertTrue(
+                ms.sweep_stranded_branches([card], {}, dry=False))
+            # second pass: same conflict signature -> deduped, and
+            # still no merge, no request on the closed card
+            card = self.read_card("verified-strand")
+            self.assertFalse(
+                ms.sweep_stranded_branches([card], {}, dry=False))
+        c = self.read_card("verified-strand")
+        self.assertEqual(c["column"], "done")
+        self.assertFalse(c.get("requests"))
+        notes = [m.get("text", "") for m in c.get("comms") or []
+                 if "strand-conflict" in m.get("text", "")]
+        self.assertEqual(len(notes), 1, c["comms"])
+        r = subprocess.run(
+            ["git", "--git-dir", str(self.origin), "show",
+             "master:file.txt"], capture_output=True, text=True)
+        self.assertEqual(r.stdout, "master-version\n")
+
     def test_branch_repo_ambiguity_holds_for_human(self):
         # two known repos' origins carry the same branch ref — the
         # sweep must NOT guess which repo to land into.

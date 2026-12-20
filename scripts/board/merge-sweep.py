@@ -146,6 +146,9 @@ scans origin dispatch/* refs directly — unmerged heads that map to an
 in-scope card (task-id suffix or comms mention) go through the same
 _merge_head lane, so a pushed-but-unmerged branch can't strand when
 the session-identity chain (task_id -> probe -> repo) is broken.
+done+verified dispatch cards get the merge-only _merge_verified_strand
+lane (card ada-voice-stranded-dispatch-branch-5055f33 — a card can
+auto-close before the pass maps its branch).
 
 Env: CHABA_REPO (cards checkout), MERGE_SWEEP_TARGETS
 ("chaba=/p,ada-voice=/q"), MERGE_SWEEP_HOSTS ("tony-omen,mn01"),
@@ -2782,7 +2785,11 @@ def _merge_head(card: dict, probe: dict, repo_name: str, repo: Path,
 # refs themselves. This pass scans origin dispatch/* heads directly:
 # unmerged branches that map to an in-scope card go through the SAME
 # _merge_head lane (verified gate, merge_strict, conflict request), so
-# only discovery differs.
+# only discovery differs. done+verified dispatch cards map to the
+# merge-only _merge_verified_strand lane instead — the verified stamp
+# already proved delivery; the card just closed before the branch
+# could be mapped (the 2026-12-19 ada-ocb-eval nested-worktree
+# strand).
 _BRANCH_RE = re.compile(r"dispatch/[A-Za-z0-9][A-Za-z0-9._/-]*")
 
 
@@ -2829,14 +2836,18 @@ def _dispatch_branch_refs(repo: Path, base: str) -> list:
     return res
 
 
-def _branch_cards(cards: list) -> dict:
+def _branch_cards(cards: list, runner_less: bool = False) -> dict:
     """branch name -> card for in-scope dispatch cards: the task-id
     suffix first, then comms mentions ('pushed dispatch/<branch>',
     merge notes) — the reconcile pass's card<->branch join for when
-    action.task_id and claim.session are both gone."""
+    action.task_id and claim.session are both gone. runner_less=True
+    skips the runner-agent state.json leg (local-file read per card
+    otherwise) — used for the large done+verified set where an ssh
+    probe per task_id-less card would stall the pass."""
     out = {}
     for c in cards:
-        tid = task_id_for(c, str(_act(c).get("runner") or ""))
+        runner = "" if runner_less else str(_act(c).get("runner") or "")
+        tid = task_id_for(c, runner)
         if tid:
             out.setdefault(f"dispatch/{tid}", c)
         for m in c.get("comms") or []:
@@ -2845,19 +2856,121 @@ def _branch_cards(cards: list) -> dict:
     return out
 
 
+def _strand_note(card: dict, tag: str, text: str,
+                 dry: bool) -> bool:
+    """Comms-once-per-tag for the verified-strand lane. Terminal
+    cards refuse action.sweep stamps on purpose (stamp/flag_once stay
+    silent there), so dedup reads the card's own comms history — True
+    when the note was posted (or would be, in dry-run). The tag leads
+    the text so a comms length cap can't cut the dedup key."""
+    for m in card.get("comms") or []:
+        if f"[{tag}]" in str(m.get("text") or ""):
+            return False
+    card_note(card.get("id") or "?", f"[{tag}] {text}", dry)
+    return True
+
+
+def _merge_verified_strand(card: dict, branch: str, sha: str,
+                           repo: Path, name: str, base: str,
+                           dry: bool) -> bool:
+    """Land an unmerged origin dispatch/* head for a card that is
+    already done+verified (the 2026-12-19 ada-ocb-eval strand: the
+    dispatch nested an ada-voice worktree inside a chaba dispatch —
+    the chaba-side merge verified+auto-closed the card while the
+    ada-voice head sat unmerged, and the live lane only maps
+    doing/review cards). verified already proved delivery, so this
+    lane runs merge_strict directly — no re-gate, no workflow writes
+    on the closed card; conflicts/shadows/errors surface as deduped
+    comms for a human. The action.repo pin does NOT apply: a nested
+    checkout's head lives on a different origin than the card's
+    declared repo by construction. True when the board changed."""
+    cid = card.get("id") or "?"
+    base_ref = f"origin/{base}"
+    head = fetch_origin_branch(repo, branch)
+    if not head or head != sha:
+        return False  # moved since the ref scan — next pass
+    m = dr.merge_state(repo, head, base_ref)
+    if not m.get("checked"):
+        return _strand_note(
+            card, f"strand-state:{head[:12]}",
+            f"merge-sweep: {branch} ({name}) merge-state check "
+            f"failed ({m.get('error')}) — will retry next pass", dry)
+    if m["ancestor"]:
+        return False
+    if dry:
+        print(f"  [dry] {cid}: would land verified strand "
+              f"{head[:8]} ({m['unmerged']} commits) -> {base_ref} "
+              f"in {repo} [{name}]")
+        return True
+    res = merge_strict(repo, head, base_ref, base)
+    if res.get("merged"):
+        txt = (f"{branch} already in {base_ref}"
+               if res.get("already")
+               else f"merged {res['sha'][:8]} ({branch}) -> "
+                    f"origin/{base}")
+        card_note(cid,
+                  f"merge-sweep: landed stranded verified-work "
+                  f"branch — {txt} on {name}; the card closed "
+                  "before the reconcile pass could map the ref, "
+                  "this completes the merge", dry)
+        return True
+    if res.get("shadows"):
+        paths = ", ".join(str(p) for p in res["shadows"][:10])
+        return _strand_note(
+            card, f"strand-shadow:{conflict_sig(head, paths)}",
+            f"merge-sweep: {branch} adds gitignored-dir shadow "
+            f"path(s) vs {base_ref}: {paths} — merge blocked; "
+            "untrack/rename it or add the bare ignore name", dry)
+    if res.get("conflicts"):
+        files = ", ".join(str(f) for f in res["conflicts"][:10])
+        return _strand_note(
+            card, f"strand-conflict:{conflict_sig(head, files)}",
+            f"merge-sweep: {branch} conflicts with {base_ref}: "
+            f"{files} — merge aborted. The card is already "
+            "done+verified; resolve by hand or re-dispatch", dry)
+    # merge/push refusal — re-prove ancestry on a fresh fetch before
+    # crying stranded (the same race guard _merge_head applies)
+    sh(["git", "-C", str(repo), "fetch", "-q", "origin", base],
+       timeout=60)
+    m2 = dr.merge_state(repo, head, base_ref)
+    if m2.get("checked") and m2.get("ancestor"):
+        card_note(cid, f"merge-sweep: {branch} already in {base_ref} "
+                       "(ancestor re-check after merge failure)", dry)
+        return True
+    left = m2.get("unmerged") if m2.get("checked") else "?"
+    return _strand_note(
+        card, f"strand-err:{head[:12]}",
+        f"merge-sweep: landing verified strand {branch} on {name} "
+        f"failed: {res.get('error') or 'unknown'} — {left} commit(s) "
+        f"not in {base_ref}: work still stranded", dry)
+
+
 def sweep_stranded_branches(cards: list, active: dict, dry: bool,
                             by_id: dict | None = None) -> bool:
     """Reconcile pass over origin dispatch/* refs (see the section
     comment above _dispatch_branch_refs). `active` = live devin-task
-    units — an in-flight session's branch is never touched. True when
-    the board changed."""
+    units — an in-flight session's branch is never touched. done +
+    action.verified dispatch cards ride the same ref scan through the
+    merge-only _merge_verified_strand lane: the card can auto-close
+    before this pass maps its branch (the 2026-12-19 ada-ocb-eval
+    nested-worktree strand — verified+closed on the chaba-side merge
+    while the ada-voice head sat unmerged ~27h). 'parked' stays out —
+    a human parked it on purpose. True when the board changed."""
     in_scope = [c for c in cards
                 if c.get("column") in ("doing", "review")
                 and not terminal(c)
                 and _act(c).get("type") == "dispatch"]
-    if not in_scope:
+    verified_done = [c for c in cards
+                     if c.get("column") in ("done", "verified")
+                     and _act(c).get("type") == "dispatch"
+                     and _act(c).get("verified") is True]
+    if not in_scope and not verified_done:
         return False
-    branch_cards = _branch_cards(in_scope)
+    # live cards claim branch names first — a ref mentioned by both a
+    # live and a closed card belongs to the live lane
+    branch_cards = {**_branch_cards(verified_done, runner_less=True),
+                    **_branch_cards(in_scope)}
+    verified_ids = {c.get("id") for c in verified_done}
     changed = False
     orphans = 0
     for name, repo in _merge_candidates():
@@ -2866,6 +2979,10 @@ def sweep_stranded_branches(cards: list, active: dict, dry: bool,
             card = branch_cards.get(branch)
             if card is None:
                 orphans += 1
+                continue
+            if card.get("id") in verified_ids:
+                changed |= _merge_verified_strand(
+                    card, branch, sha, repo, name, base, dry)
                 continue
             a = _act(card)
             st = a.get("status")
