@@ -1,7 +1,7 @@
 id: job-auto-health-con01
 title: Job health sweep — declared-job failures on con01
 column: review
-updated: 2026-12-20 09:26
+updated: 2026-12-20 10:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -19,12 +19,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: con01.'
 ref: OPS-2002
 comms:
-- at: 2026-12-11 11:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on con01: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
-    consecutive-failures:3 — journal: 78 attempt(s), 48 success(es), consec-fail=3 — last error: ''con01: 0 shipped
-    (73 lines matched, 1 failed)'''
-  req: jhs-con01-log-shipper-new-e1
 - at: 2026-12-11 11:23
   from: chaba
   text: '[job-health-sweep] NEW failure on con01: log-shipper-severe (Log shipper — severe kinds fast lane) — consecutive-failures:3
@@ -1097,5 +1091,12 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on con01: ada-flood-news — was failing (consecutive-failures:10), now green.'
   req: jhs-con01-ada-flood-news-rec-e17
+- at: 2026-12-20 10:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on con01: ada-flood-news (Flood news CMS refresh) — consecutive-failures:5
+    — journal: 672 attempt(s), 310 success(es), consec-fail=5 — last error: ''{"ok": true, "job": "ada-flood-news",
+    "service_result": "exit-code", "rc": 2, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
+    "mddb_error"'''
+  req: jhs-con01-ada-flood-news-new-e17
 action:
   status: done
