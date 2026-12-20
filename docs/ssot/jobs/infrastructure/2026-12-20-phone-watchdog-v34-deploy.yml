@@ -1,0 +1,81 @@
+id: 2026-12-20-phone-watchdog-v34-deploy
+title: chaba-phone — phone-watchdog v3.4 deployed on idc03 (nonfocus receiver thaw), live-verified
+card: phone-watchdog-v34-deploy-verify
+dispatch: 20261220-202017-deploy-and-verify-watchdog-v3-
+parent_card: phone-node-chaba
+pr: https://github.com/tonezzz/chaba/pull/392
+status: deployed-and-verified
+
+device: |
+  chaba-phone = HONOR NAA-LX2, MagicOS 9 / Android 15 (SDK 35), Termux
+  0.118.3, tailnet 100.92.65.6, adb endpoint 100.92.65.6:5555 via
+  idc03:~/platform-tools/adb. Watchdog runs as user service
+  phone-watchdog.service (+ .timer 3-min backstop) on idc03,
+  script at ~/.local/bin/phone-watchdog.sh.
+
+source: |
+  PR #392 branch devin/1797766704-phone-watchdog-nonfocus-unfreeze,
+  head 8440077aa8dc8ef057612ac2ec1df21c8a6fb281 (re-fetched at close,
+  unchanged). File scripts/host/idc03/phone-watchdog.sh.
+  Source sha256 c88db624f392ff64d028b6348101c662d002a9d3e1853ef3e270f0fded77752d.
+  PR NOT merged — deploy-only per card spec.
+
+deploy: |
+  20:22 +07. Backup: ~/.local/bin/phone-watchdog.sh.bak-v32-20261220-202226
+  (old v3.2 sha256 1e2ecb8dccd259fcdd335251bc8320e6d26950a6ce2c8e49fd81505975323a26,
+  prefix matched expected 1e2ecb8d). Installed via cat > target after
+  remote sha256+bash -n on the incoming file; mode 775 preserved.
+  `systemctl --user restart phone-watchdog.service` only — timer and
+  all other units untouched.
+
+verification: |
+  Producer (20:22:36+):
+  - service active, timer active (3-min backstop intact)
+  - log: "v3.4 daemon start (tick=6s poke_sleep=5s ssh_every=60s
+    probe_every=20s test_every=1800s test_secs=120s fg_after=120s)"
+  - installed sha256 == source sha256 (c88db624…)
+  - flag state correct for unlocked+ssh-ok: .phone-watchdog-nonfocus-on
+    present, .phone-watchdog-poke-on absent (wake pokes only when
+    locked or ssh failing — by design)
+
+  Consumer (20:22:56–20:32:30, 28 samples ~20s, phone AWAKE + Tony
+  actively using ai.cognition.devin/.MainActivity):
+  - ssh -i id_ed25519_phone -p 8022 tony@100.92.65.6 true: ok on ALL
+    samples, including through the 120s immunity-test poke pause
+    (20:28:06–20:30:10, test inconclusive asleep=0 locked=0 — screen
+    stayed awake so freezer never engaged; expected, not a failure)
+  - cgroup.freeze uid_10218 (pid_32605+pid_5347): mostly [0,0]; brief
+    [1,0] partial-refreeze blips each cleared by next ~5s poke —
+    matches OPS-2868's observed flap pattern; both 0 at close
+  - mFocusedApp/mCurrentFocus: ai.cognition.devin/.MainActivity on all
+    guard-mode samples — NEVER com.termux/.app.TermuxActivity from a
+    poke. Post-test Tony navigated launcher→TermuxActivity→SafetyCenter
+    →Settings himself; focus followed the user, proving pokes do not
+    pin or steal focus.
+  - No POKE_FG escalation: ssh never failed >FG_AFTER(120s); the only
+    ssh fail was the restart race at 20:22:32→43 (7s, self-recovered,
+    start-all.sh ran).
+  - Deliberate KEYCODE_SLEEP/lock test SKIPPED — Tony was actively
+    using the phone (user activity ~10s before baseline, app
+    navigation through 20:32). Spec made it conditional on safety;
+    frozen-thaw path already live-verified by OPS-2868.
+
+  Phone-side no-op preserved: /data/data/com.termux/files/home/bin/
+  termux-url-opener = `#!/data/data/com.termux/files/usr/bin/sh` +
+  `exit 0`, mode 700, mtime 2026-12-20 20:05 — predates deploy, NOT
+  overwritten (ensure_url_opener only creates when absent).
+
+rollback: |
+  If regression: cp -a ~/.local/bin/phone-watchdog.sh.bak-v32-20261220-202226
+  ~/.local/bin/phone-watchdog.sh && systemctl --user restart
+  phone-watchdog.service. Not needed — v3.4 verified clean.
+
+notes: |
+  - v3.3 sticky-unfreeze remains disproven and was NOT reintroduced;
+    v3.4 uses the OPS-2868-verified TermuxFileReceiverActivity SEND
+    poke (fallback alias .app.api.file.FileShareReceiverActivity for
+    newer Termux) with 120s ssh-fail TermuxActivity escalation.
+  - Two "poke gap 10s" log lines at 20:24:46/56 — main-loop stall,
+    self-corrected; cadence otherwise ~5s.
+  - PR #392 still open/unmerged; repo copy of the script is the
+    source of truth for future deploys.
