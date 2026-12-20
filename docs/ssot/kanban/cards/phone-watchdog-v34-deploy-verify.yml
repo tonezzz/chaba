@@ -1,0 +1,110 @@
+id: phone-watchdog-v34-deploy-verify
+title: Deploy and verify phone-watchdog v3.4 on idc03
+column: backlog
+updated: 2026-12-20 20:17
+priority: high
+spec_verified: '2026-12-20'
+tags:
+- phone-node
+- watchdog
+- deploy
+- live-verification
+spec: 'Deploy and verify watchdog v3.4 from PR #392 on idc03. This is the implementation deployment of the mechanism
+  already live-verified by OPS-2868. Do not merge the PR and do not edit kanban YAML directly.
+
+
+  Runs on: tony-omen. Use existing ssh access to idc03. No Ansible playbook exists for phone-watchdog (checked),
+  so this is a narrow one-off host operation with backup/verify/rollback.
+
+
+  Source: github.com/tonezzz/chaba branch `devin/1797766704-phone-watchdog-nonfocus-unfreeze`, commit `8440077aa8d`
+  (or current PR head if it has only review/test fixes). File: `scripts/host/idc03/phone-watchdog.sh`.
+
+
+  Required steps:
+
+  1. Fetch the PR branch in a repo checkout and record sha256 of the source file.
+
+  2. On idc03, back up `~/.local/bin/phone-watchdog.sh` to a timestamped sibling before changing it. Record the
+  backup path and old sha256 (expected v3.2 sha256 starts 1e2ecb8d).
+
+  3. Install the v3.4 file to `~/.local/bin/phone-watchdog.sh`, preserve executable mode, run `bash -n` on the installed
+  copy, then restart only the user service: `systemctl --user restart phone-watchdog.service`. This restart is pre-approved
+  by the context of Tony''s original request; do not touch other services.
+
+  4. Producer verification: service active, timer still active/backstop, log contains `v3.4 daemon start`, installed
+  sha256 matches source.
+
+  5. Consumer verification for 5-10 minutes: through adb verify cgroup.freeze is normally 0 or recovers on the next
+  ~5s poke; ssh `-i ~/.ssh/id_ed25519_phone -p 8022 tony@100.92.65.6 true` remains ok through a background/sleep
+  cycle; most importantly, when the phone is awake/in use, `mFocusedApp`/`mCurrentFocus` must not become `com.termux/.app.TermuxActivity`
+  except after the explicit 120s escalation path. The receiver may appear briefly only while the screen is asleep.
+  Avoid deliberate disruption while Tony is actively using the phone; use natural state plus short KEYCODE_SLEEP/lock
+  tests only if safe.
+
+  6. Verify the phone-side no-op `/data/data/com.termux/files/home/bin/termux-url-opener` still exists and is executable.
+  Do not overwrite it.
+
+  7. If v3.4 fails startup or obviously regresses reachability, restore the backup and restart the same service;
+  record rollback. If it works, leave it deployed.
+
+  8. Post exact evidence and a jobs record. Also update the card `phone-node-chaba` comms with deployment state
+  if possible.
+
+
+  Context facts: v3.4 routine poke is `am start -f 0x00010000 -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT
+  "http://127.0.0.1/" -n com.termux/.filepicker.TermuxFileReceiverActivity` (fallback upstream alias is acceptable
+  in code). OPS-2868 verified thaw ~1s warm/~6s cold, no focus steal in real in-use testing, and refreeze ~5-10s
+  after pokes stop, so cadence must remain ~5s. v3.3 sticky unfreeze is disproven and must not be reintroduced.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-omen
+  status: queued
+  queued_at: 1797772674
+ref: OPS-2871
+comms:
+- at: 2026-12-20 20:17
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-20 20:17
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-20 20:17
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 20:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-find-a-non-foreground-keepal-8426bb'' (backlog/idle
+    shares node, phone, sticky, unfreeze)'
+- at: 2026-12-20 20:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (backlog/idle shares android, app, background,
+    phone)'
+- at: 2026-12-20 20:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares expected, rollback, warm)'
+- at: 2026-12-20 20:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''prod-rerank-async-wire-memory-search-den-143170'' (review/done
+    shares background, implementation)'
+- at: 2026-12-20 20:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares daemon, lock)'
+- at: 2026-12-20 20:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v33-live-verify-deploy'' (review/done shares focu,
+    node, phone, unfreeze, verification)'
+- at: 2026-12-20 20:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    become, contain, copy, sibling)'
+- at: 2026-12-20 20:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-integration-connect-app-aut-06c2e0'' (backlog/idle
+    shares app, branch, github, request)'
