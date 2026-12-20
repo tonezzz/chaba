@@ -1,0 +1,42 @@
+id: lesson-thai-section-dedup
+title: 'lesson corpus: 6 lessons carry duplicated === ไทย === sections (re-file compounding)'
+column: backlog
+updated: 2026-12-20 08:02
+brief: 'Found during lesson-polish-run 2026-12-20: corpus scan via op:list content=1 shows 6 lessons with >1 ===
+  ไทย === section — compounded appends from re-files that omitted no_th on Thai-bearing bodies.'
+priority: low
+program: chaba-ci
+tags:
+- lesson
+- education
+- data-quality
+spec: '6 lessons carry duplicated === ไทย === sections (verified via POST /lesson {op:list,content:1} on 2026-12-20):
+  lesson-1e0a833ba9a6 colab-gpu-worker (x2), lesson-549066365c71 Telegram and LINE messenger control planes (x3),
+  lesson-b51c6748dce5 trail-stop-entry-quality-filters (x2), lesson-cec1225f6869 DevNest voice readiness and Telegram
+  group policy (x2), lesson-e8406617e9e8 market-calendar-regime-signal-map (x3), lesson-f0907411b25a Fleet-Timer-Quadlet-Cataloging-2026-12-06
+  (x2).
+
+
+  Each needs a human/agent-reviewed dedup: keep EN body + the best single Thai translation, drop the appended duplicate
+  blobs. Dropping content is human-gated per lesson-polish rules — this card exists to get the decision + execution.
+  Suggested approach per lesson: diff the Thai sections, keep the one matching the current EN body (usually the
+  FIRST === ไทย === after the EN part), re-file via POST /lesson with format=wikitext + no_th=true. Verify no pointer/meta
+  loss (learned_at/next_review/status preserved by the door).'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797728576
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-20 08:03
+  from: chaba
+  text: classified as devin (fallback conf 0.46)
+- at: 2026-12-20 08:03
+  from: devin
+  text: filed by lesson-polish-run dispatch 20261220-074310
+- at: 2026-12-20 08:03
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+ref: OPS-2822
