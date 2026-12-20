@@ -1,7 +1,7 @@
 id: conformance-gmail-netdata-hygiene-apply-gate
 title: idc03-gmail-netdata-hygiene.yml apply gate lacks card_id assert; copies ungated
 column: doing
-updated: 2026-12-20 21:59
+updated: 2026-12-20 22:00
 brief: 'Conformance drift found by conformance-sweep-20261220: ansible/playbooks/idc03-gmail-netdata-hygiene.yml
   diverges from the ssot.ansible-change-procedure gated-apply contract. (1) The apply var is gmail_hygiene_apply,
   not the <playbook>_approved convention, and no card_id/card_ref assert exists even though usage passes -e card_id=<card>
@@ -29,6 +29,7 @@ action:
   runner: idc02
   repo: chaba
   attempts: 1
+  task_id: 20261220-220026-fix-ansible-playbooks-idc03-gm
 comms:
 - at: 2026-12-20 21:41
   from: chaba
@@ -94,6 +95,17 @@ comms:
 - at: 2026-12-20 21:59
   from: idc02
   text: claimed
+- at: 2026-12-20 22:00
+  from: chaba
+  text: started devin-task-20261220-220026-fix-ansible-playbooks-idc03-gm on idc02 (dispatch)
+- at: 2026-12-20 22:00
+  from: chaba
+  text: 'primer injected 8 lesson(s): Playbook-embedded unit copies and ssot.jobs.yml rendered units drift silently
+    — ; `ansible-playbook --check` catches mode drift (0660 vs declared 0644) that a man; `jobs-units-converge.yml`
+    must run from `ansible/` (ansible.cfg inventory is rel; conformance verdicts for playbooks should grep the DECLARING
+    SSOTs (ssot.jobs.ym; [ansible-fleet-service-drift] RE-AUDIT 2026-11-27 ~15:20 (idc02 controller, read; [job-chronic-ansible-audit-board-idc02]
+    Root cause + fix (a09'
 ref: AUD-2886
 claim:
   since: 2026-12-20 21:59
+  session: 20261220-220026-fix-ansible-playbooks-idc03-gm
