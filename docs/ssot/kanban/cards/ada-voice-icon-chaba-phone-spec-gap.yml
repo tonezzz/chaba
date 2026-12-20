@@ -1,0 +1,124 @@
+id: ada-voice-icon-chaba-phone-spec-gap
+title: 'ada-voice-icon-chaba-phone: spec-gap remainder (3 item(s))'
+column: backlog
+updated: 2026-12-20 21:34
+brief: 'Auto-carded by merge-sweep: dispatch 20261220-203337-tony-asked-on-2026-12-20-20-29 covered only part of
+  ada-voice-icon-chaba-phone''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of ada-voice-icon-chaba-phone — spec_coverage gap declared by dispatch 20261220-203337-tony-asked-on-2026-12-20-20-29
+  (outcome doc dispatch-outcome-20261220-203337-tony-asked-on-2026-12-20-20-29.md).
+
+  Parent card: docs/ssot/kanban/cards/ada-voice-icon-chaba-phone.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - 2. Deploy through the standard ada-voice deploy flow (deploy-ada.sh on idc03; staging verification first if
+  practical)
+
+  - 3. On chaba-phone, make installation as easy as possible: open URL over adb or document exact tap steps; mint
+  invite link if pairing required
+
+  - 4. Verify consumer-side on the phone: install affordance + installed icon opens PWA; record remaining manual
+  tap
+
+
+  --- parent spec (context) ---
+
+  Tony asked on 2026-12-20 20:29: "How can we add ada voice chat icon on this phone?"
+
+
+  Target: chaba-phone HONOR NAA-LX2. Desired outcome: a home-screen icon that opens Ada voice chat/PWA, ideally
+  correctly branded rather than a generic browser shortcut.
+
+
+  Existing facts verified from this session:
+
+  - Ada PWA URL reachable over tailnet: https://idc03.taila0626a.ts.net/apps/ha/ada-tony/ returns 200.
+
+  - manifest.json also returns 200 but currently has `icons: []`, so Android may only offer a generic shortcut /
+  weak install UX.
+
+  - pwa/index.html links manifest.json; Ada has an invite/dynamic-manifest flow at /i/<token>/manifest.json but
+  it also currently emits `icons: []` in ada-voice.
+
+  - phone-node-chaba already notes: "Ada voice PWA home-screen icon pending same wake (URL ready: https://idc03.taila0626a.ts.net/apps/ha/ada-tony/)"
+  and phoneapp has an Ada button that opens the PWA externally.
+
+
+  Work:
+
+  1. Add proper PWA icons to ada-voice (192/512, maskable where appropriate), serve them, and include them in both
+  normal and invite dynamic manifests. Reuse existing Ada face/branding if available; otherwise generate a simple
+  static branded icon from the existing SVG face.
+
+  2. Deploy through the standard ada-voice deploy flow (deploy-ada.sh on idc03; staging verification first if practical).
+
+  3. On chaba-phone, make installation as easy as possible: open the correct URL over adb or document exact tap
+  steps; if pairing is required, mint a one-time pairing/invite link through the approved flow. Android launchers
+  generally require the user to confirm Add to Home screen, so do not promise fully silent install.
+
+  4. Verify consumer-side on the phone: browser shows install/add-home-screen affordance and the installed icon
+  opens the Ada voice PWA. Record exact remaining manual tap if Android requires it.
+
+
+  Do not bypass pairing/auth. Do not expose API keys in card comms or chat.'
+action:
+  type: dispatch
+  repo: ada-voice
+  status: queued
+  queued_at: 1797777287
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-20 21:34
+  from: chaba
+  text: classified as devin (fallback conf 0.22)
+- at: 2026-12-20 21:34
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-node-chaba-spec-gap'' (review/done shares android, honor,
+    lx2, naa, node)'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (backlog/idle shares available,
+    http, mint, verification)'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-icon-chaba-phone'' (review/done shares icon, node, pwa)'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (backlog/idle shares android, app, honor)'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares app, asked, reuse)'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''jobs-render-freshness-gate'' (review/idle shares installed, manifest,
+    require)'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-phone-websocket-error'' (doing/running shares invite, node)'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-icon-merge-rescue'' (doing/running shares icon, node)'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: auto-carded from ada-voice-icon-chaba-phone's spec_coverage gap — dispatch 20261220-203337-tony-asked-on-2026-12-20-20-29
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261220-203337-tony-asked-on-2026-12-20-20-29.md)
+    carry the context
+ref: OPS-2883
