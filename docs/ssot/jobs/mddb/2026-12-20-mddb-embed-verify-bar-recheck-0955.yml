@@ -1,0 +1,142 @@
+---
+title: "mddb-embed verify-bar recheck #5 — FAIL on all 3 axes; wedge now ~8h continuous; writegate image built + staged on idc03 awaiting deploy approval"
+subtitle: >
+  2026-12-20 ~09:52+07: re-dispatch 20261220-094910 of the ORIGINAL
+  spec-gap card mddb-embed-throughput-idc03-spec-gap after Tony answered
+  the unblock request ("Both in parallel — dispatch MEM-2768 on tony-dell
+  AND pick a capacity option", 08:45). Re-measured the parent verify bar
+  via scripts/mddb/verify-add-bar.py: FAIL on all 3 axes, and the wedge
+  is now the longest continuous episode yet (last_ok 01:53, ~8h).
+  NEW THIS DISPATCH: MEM-2768 fork code (feat/write-admission-backpressure
+  @38e1a9d0) is now built into localhost/mddb:2.19.14-writegate
+  (007952d3b3ad) on tony-dell and pre-loaded on idc03 — inert until the
+  quadlet Image= pin flips. Deploy is a prod change -> board request
+  raised on the spec-gap card.
+icon: gauge
+date: 2026-12-20
+card: mddb-embed-throughput-idc03-spec-gap
+status: verify-failed-image-staged-awaiting-deploy-approval
+
+verify_bar:
+  item: "sustained /v1/add p95 < 5s over 24h with queue depth < 100, zero wedge-watchdog restarts"
+  measured_at: "2026-12-20 09:52 +07"
+  window: "trailing 24h (2026-12-19 ~09:52 -> 2026-12-20 09:52 +07)"
+  result: fail
+  method: >
+    python3 scripts/mddb/verify-add-bar.py --host idc03 --since
+    "24 hours ago" (exit 1). Sources: journalctl --user
+    -u mddb-cms-wedge-watchdog.service, journalctl --user -u
+    mddb-cms.service, watchdog state.json.
+  axes:
+    p95_add_under_5s:
+      result: fail
+      evidence: >
+        718 canary probes: 237 ok / 481 FAIL (67.0% timed out at the
+        10s canary bound — worse than 43.8% at 03:26). All-probe
+        p95 = 10.0s (censored floor) vs 5s bar; ok-only p50=2.1s
+        p95=8.1s max=9.7s — even successful probes violate. 22,881
+        "handler finished after the HTTP write timeout" warnings in
+        24h; latest observed handler elapsed ~29m48s vs 120s
+        writeTimeout (09:18 journal tail; handlers from the 08:31
+        restart still draining).
+    queue_depth_under_100:
+      result: fail
+      evidence: >
+        525 queue-depth samples: p50=4 p95=257 max=452; 99 samples
+        (18.9%) >= 100. Embed queue is NOT the wedge driver (depth
+        low most of the window) but still violates the strict bar
+        during storm peaks.
+    zero_watchdog_restarts:
+      result: fail
+      evidence: >
+        12 watchdog-issued restarts + 16 mddb-cms.service starts in
+        window. state.json at 09:49: restarts_today=6 — daily cap
+        (6/day) exhausted again, last_restart_at=01:49, cap_notified=
+        true. last_ok_at=01:53 -> ~8h continuous fail streak,
+        consecutive_failures=238 at 2min cadence. A service restart
+        DID occur at 08:31:14 (ActiveEnterTimestamp; container "Up
+        About an hour") — likely manual/ops — but the canary never
+        recovered: post-restart vector rebuild (~4m13s, 354,251 docs,
+        all "no checkpoint") + stats walk + 8h write-backlog catch-up
+        storm kept every probe failing. Restart alone does not fix
+        this wedge; the backlog grows with every hour wedged.
+
+live_state_at_check:
+  - "mddb-cms.service active since 08:31:14 but write-wedged: /health
+    curl rc=28 at 8s, /v1/add canary rc=28 at 10s on every 2min probe
+    (09:43/09:45/09:47/09:49 all FAIL)."
+  - "idc03 load ~10-11 on 4 cores, mem 10G/15G used; mddb.db now
+    ~57GB (was 39GB in original spec — regrowth continues despite
+    job-runs embed-skip)."
+  - "Fleet-wide consumer impact: every idc03 job wrapper logs
+    mddb_error=TimeoutError on job-runs.jsonl writes (ops-error-posts,
+    wp-comment-sync, merge-sweep, embed-pool-capacity, deploy-preflight,
+    mddb-memory-standard, ...) — telemetry plane dark ~8h."
+  - "Disk OK: / 91G free (69%); not the current constraint."
+
+unblock_path_status_post_tony_answer:
+  tony_answer_0845: "Both in parallel — dispatch MEM-2768 on tony-dell AND pick a capacity option"
+  mem2768_fork_work:
+    status: "code complete, image built + staged this dispatch"
+    branch: "feat/write-admission-backpressure @38e1a9d0 (base embed-storm-resilience @7014ae66)"
+    location: "LOCAL-ONLY on tony-dell ~/CascadeProjects/mddb-fork — never pushed to fork/github remote (remotes/fork has embed-storm-resilience + fix/embedding-queue-backpressure only). Work preserved in built image; push branch to fork remote recommended."
+    delivered_earlier: "write admission 503+Retry-After (MDDB_WRITE_MAX_INFLIGHT=16, MDDB_WRITE_ADMISSION_WAIT=5s) across all write txs + durable embed spill (MDDB_EMBED_SPILL_FILE JSONL) — unit tests green per dispatch 20261220-084716"
+    this_dispatch: >
+      Built localhost/mddb:2.19.14-writegate = 007952d3b3ad on
+      tony-dell via git worktree ~/CascadeProjects/mddb-fork-wt-writegate
+      @38e1a9d0 + CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build
+      (54MB binary) + podman build services/mddbd/Dockerfile.release
+      TARGETARCH=amd64. Verified: podman run --rm --version ->
+      "mddbd version 2.19.14"; binary strings contain
+      MDDB_WRITE_MAX_INFLIGHT / MDDB_WRITE_ADMISSION_WAIT /
+      MDDB_EMBED_SPILL_FILE / WRITE_ADMISSION_SATURATED.
+      Shipped podman save | ssh idc03 podman load — image present on
+      idc03, INERT (quadlet still pins 2.19.14-embedstorm).
+  capacity_relieft:
+    landed: "job-runs-growth-policy-retention-30d-21d (done 03:25): retention 30d->21d in ssot.mddb-retention.yml (first sweep pending) + skipEmbeddings on job-run ledger writes — reduces per-write cost + future growth, does NOT shrink existing 57GB bbolt"
+    still_open: "capacity decision on the 553k-doc job-runs mass / 4-core host — MEM-2768 trail doc flags it as bounding symptom not mass; no compaction or collection offload carded yet"
+  quantization_rollout:
+    status: "tool delivered (scripts/mddb/cms-quantization-rollout.py) + runbook verified; board request item-3-vector-checkpoint-coverage-is-rea-722a4d OPEN on mddb-fork-cms-write-path-backpressure-spec-gap awaiting Tony's rollout-path pick — separate restart, can follow writegate deploy"
+
+deploy_ready_instructions:
+  scope: "idc03 mddb-cms :11027 ONLY for the incident; ops/leader/followers per MEM-2768 rollout after cms verifies"
+  steps:
+    - "Image already on idc03: localhost/mddb:2.19.14-writegate (007952d3b3ad). Rollback image retained: localhost/mddb:2.19.14-embedstorm."
+    - "Live quadlet ~/.config/containers/systemd/mddb-cms.container + canonical stacks/idc03/mddb-cms/mddb-cms.container: Image=localhost/mddb:2.19.14-writegate"
+    - "Optional env (defaults already sane): MDDB_WRITE_MAX_INFLIGHT=16, MDDB_WRITE_ADMISSION_WAIT=5s; spill auto-lands at <db>.embed-queue inside existing data volume — no new mounts."
+    - "systemctl --user daemon-reload && systemctl --user restart mddb-cms.service"
+    - "Expect: /health writeAdmission{inflight,limit,refused} block; WRITE_ADMISSION_SATURATED/503 fast-fails instead of 30min handlers; journal 'embed spill: reloaded parked jobs' on boot; vector rebuild still ~4min (quantization not yet applied)."
+    - "Success = canary returns <5s once backlog drains; failure mode bounded — worst case repin embedstorm + restart (~5min)."
+
+blockers:
+  - "Deploy is a PROD MUTATION on the CMS/kanban-idx store — needs Tony's same-session approval; board request raised on mddb-embed-throughput-idc03-spec-gap (deploy-now recommended: the wedge IS the incident, there is no 'healthy window' to wait for)."
+  - "Quantization rollout path decision still open (separate request, mddb-fork-cms-write-path-backpressure-spec-gap)."
+  - "Even after deploy, verify needs a clean 24h window — earliest meaningful re-check ~24h post-deploy."
+
+process_note: >
+  This dispatch re-ran the FIRST spec-gap card (not a deeper
+  generation) because Tony's 08:45 answer re-queued it at 09:25. The
+  deeper chain already self-terminated at the 60-char id boundary
+  (see 2026-12-20-mddb-embed-verify-bar-recheck-0326.yml). If this
+  outcome declares verify not-done again, merge-sweep will try to card
+  'mddb-embed-throughput-idc03-spec-gap-spec-gap' — that id ALREADY
+  EXISTS (in review), so auto-card fails 'already exists' ->
+  spec_cov_carded -> chain stalls cleanly. No infinite loop.
+
+assessment: >
+  Verify cannot pass — measured FAIL on all 3 axes with the longest
+  continuous wedge yet (~8h). But unlike prior rechecks, the unblock
+  path materially advanced: the decided fix is no longer 'backlog,
+  not built' — it is 'built, tested, image staged on the target host,
+  one approval away from deploy'. Remaining true blocker is the prod
+  deploy decision + the still-open capacity question (57GB DB /
+  553k-doc job-runs on 4 cores — backpressure bounds the symptom).
+
+verification:
+  - "python3 scripts/mddb/verify-add-bar.py --host idc03 --since
+    '24 hours ago' -> VERDICT: FAIL (all 3 axes); exit 1."
+  - "ssh tony-dell 'podman images | grep writegate' ->
+    localhost/mddb:2.19.14-writegate 007952d3b3ad; ssh idc03 'podman
+    images | grep writegate' -> same ID loaded."
+  - "ssh idc03 'cat ~/.local/state/mddb-cms-wedge-watchdog/state.json'
+    -> fail, consec=238, last_ok=01:53, restarts_today=6/6."
