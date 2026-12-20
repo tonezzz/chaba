@@ -1,0 +1,125 @@
+id: 2026-12-20-phone-watchdog-v36-exempt-probe-mode
+title: chaba-phone — Honor App-launch exemption still absent; v3.6 exempt->probe runbook ready for when Tony enables it
+card: phone-watchdog-v34-termux-flash-regression-spec-gap (OPS-2879)
+parent_cards: phone-watchdog-v34-termux-flash-regression (OPS-2874)
+dispatch: 20261220-212607-remainder-of-phone-watchdog-v3
+date: 2026-12-20
+status: blocked-on-Tony (UI-only step); verification done, runbook written
+code: watchdog source lives ONLY on unmerged PR #392 branch devin/1797766704-phone-watchdog-nonfocus-unfreeze (v3.5 @ 8b54c474fe8, live idc03 ~/.local/bin/phone-watchdog.sh sha256 92de86e2…). This dispatch's branch is master-based where the file is still v3.2 — no code change landable here without effectively merging PR #392.
+
+device: |
+  chaba-phone = HONOR NAA-LX2, MagicOS 9 / Android 15, tailnet
+  100.92.65.6, adb 100.92.65.6:5555 via idc03 ~/platform-tools/adb
+  (idc03's adb key is authorized; tony-omen's key showed 'unauthorized'
+  at 21:26 — use idc03 for all phone adb).
+
+verification_2026-12-20_2128: |
+  Spec item 2 gate check, run live from idc03:
+    adb -s 100.92.65.6:5555 shell "dumpsys powergenius -a"
+  Result: mExemptPkgList = [com.netease.cloudmusic, com.tencent.mobileqq,
+  com.taobao.qianniu, com.alibaba.android.rimet, com.tencent.wework,
+  com.taobao.idlefish, com.duowan.kiwi, com.tencent.lolm,
+  com.netease.dwrg.honor, me.ele.napos, com.netease.pes.honor,
+  com.baidu.newbridge2019, com.geely.newenergy, com.microsoft.teams,
+  com.smile.gifmaker, com.navinfo.gwead, com.yujing.ridonj.sodsa,
+  com.jingyao.easybike, com.xiwei.logistics.consignor, e.cofco.com,
+  com.minitech.miniworld.honor, com.wlqq4consignor, com.yipiao,
+  com.sdu.didi.psnger, com.sankuai.meituan, tv.danmaku.bili,
+  com.xingin.xhs, com.sina.weibo, com.gof.china,
+  com.happyelements.es2.honor, com.hihonor.hnstartupguide,
+  com.tencent.supernba2024, com.gof.global, com.tencent.ngr,
+  com.android.se, com.hihonor.id, com.hihonor.controlcenter,
+  com.hihonor.collectcenter, com.hihonor.HnMultiScreenShot]
+  -> com.termux ABSENT. Exemption NOT enabled. (com.termux does appear
+  in mNeverOptimizeApps / mStandbyUnprotectedApps / uidAudioInfo —
+  those are different lists and do NOT exempt it from CachedFreezer.)
+  Parent card board request v3-5-in-use-gate-…-2dac33 still status=open;
+  Tony has not answered 'done it' on either card.
+  Watchdog state at check time: mode=guard locked=no ssh=ok ep=
+  100.92.65.6:5555, mWakefulness=Awake mDreamingLockscreen=false —
+  v3.5 in-use gate correctly suppressing pokes while phone in use.
+  No POKE_FG_FLAG escalation in log; only brief known ssh flaps
+  (~55s recoveries via SSHFAIL bypass).
+
+tonys_step: |
+  Settings > Battery > App launch > Termux > Manage manually —
+  Auto-launch + Secondary launch + Run in background ALL ON.
+  UI-only; no adb path exists (powergenius has no shell command surface:
+  `cmd powergenius` -> 'No shell command implementation', dumpsys is
+  dump-only). After toggling, com.termux should appear in
+  mExemptPkgList (re-dump to confirm WHICH list gains it — if it lands
+  in mExemptPerceptiblePkgs instead, adjust the v3.6 grep below).
+
+v36_change_recommended: |
+  Once exemption verified, do NOT hand-flip MODE — add a self-check so
+  probe mode engages automatically and survives restarts. On the PR
+  #392 branch file scripts/host/idc03/phone-watchdog.sh (v3.5 base):
+
+  1. Header comment: add v3.6 paragraph — exemption in powergenius
+     mExemptPkgList means CachedFreezer cannot freeze uid_10218, so
+     pokes are pure downside (TermuxActivity side-effect, the v3.4/v3.5
+     residual); probe mode is the designed end-state and the immunity
+     test only reaches it slowly (needs an observed Asleep+locked
+     window). Check the exemption DB directly instead.
+  2. Near other tunables add:
+       EXEMPT_EVERY=${PHONE_WATCHDOG_EXEMPT_EVERY:-300}
+       [[ "$EXEMPT_EVERY" =~ ^[0-9]+$ ]] || EXEMPT_EVERY=300
+       LAST_EXEMPT=0
+  3. Add function (verified element-exact — com.termux.api/.boot must
+     NOT match; \r stripped for adb shell output):
+       exempt_now(){
+         timeout 15 "$ADB" -s "$EP" shell 'dumpsys powergenius -a' \
+           2>/dev/null | tr -d '\r' | grep -m1 'mExemptPkgList' \
+           | tr -d '[]' | tr ',' '\n' \
+           | sed 's/^ *//; s/ *$//' | grep -qx 'com.termux'
+       }
+  4. In the main loop after the POKE_FLAG block (before heartbeat):
+       if [ "$MODE" != probe ] && [ -n "$EP" ] \
+          && [ $((NOW - LAST_EXEMPT)) -ge "$EXEMPT_EVERY" ]; then
+         LAST_EXEMPT=$NOW
+         if exempt_now; then
+           MODE=probe
+           log "exempt: com.termux in mExemptPkgList - probe mode, pokes stopped"
+         fi
+       fi
+  5. Startup log line: append exempt_check=on; bump banner to v3.6.
+
+  Why this shape: probe mode already self-corrects — any ssh fail drops
+  back to guard (existing `probe)` case), so a revoked exemption
+  re-engages pokes automatically on the next real outage. exempt_now
+  failing (adb down, dumpsys error, list absent) simply keeps guard —
+  fail-safe toward reachability, same philosophy as INUSE_GATE.
+  Cost: one dumpsys powergenius -a (~600 lines, <1s over adb) per 300s.
+
+  NO-CODE ALTERNATIVE (if v3.6 is deferred): the built-in immunity
+  test already reaches probe mode by itself — every TEST_EVERY=1800s it
+  pauses pokes 120s; once com.termux is exempt it cannot freeze, ssh
+  survives an observed Asleep+locked window -> 'IMMUNE' -> probe mode.
+  Slower and needs the phone to actually sleep during the window, but
+  zero code. v3.6 only makes it deterministic (~5min) and restart-proof.
+
+deploy_verify_steps: |
+  For the follow-up dispatch once Tony answers:
+  1. Re-run the mExemptPkgList dump above; confirm com.termux present
+     (and note which list — adjust grep if needed).
+  2. Apply v3.6 on the PR #392 branch (or wherever the watchdog source
+     lives post-merge), bash -n, commit.
+  3. Deploy: cp live script to ~/.local/bin/phone-watchdog.sh.bak-v35-
+     <ts> first; install; `systemctl --user restart phone-watchdog.
+     service`; confirm log 'v3.6 daemon start ... exempt_check=on'.
+  4. Live-verify pre-exemption state is unchanged: exempt_now rc=1 ->
+     stays guard; pokes still gated by in-use gate. Post-exemption:
+     within <=300s log shows 'exempt: ... probe mode'; confirm ZERO
+     TermuxFileReceiverActivity/TermuxActivity STARTs in logcat across
+     a sleep cycle and ssh stays ok with pokes off.
+  5. Rollback: restore .bak-v35-* + restart (v3.4/v3.2 backups also kept
+     on idc03).
+
+residuals: |
+  - Until Tony does the UI step, the v3.5 residual stands: after
+    asleep-pokes TermuxActivity can be left frontmost -> unlock may land
+    on Termux once per sleep cycle.
+  - tony-omen's adb key is currently 'unauthorized' for the phone —
+    all phone adb must go through idc03 (its key works). If probes are
+    needed from tony-omen, re-auth or copy idc03's adbkey.pub to the
+    phone's /data/misc/adb/adb_keys.
