@@ -1,7 +1,7 @@
 id: phone-node-chaba
 title: Honor phone as Chaba node (telemetry/kanban/immich-ingest)
 column: doing
-updated: 2026-12-20 10:39
+updated: 2026-12-20 10:53
 priority: medium
 spec: 'HONOR NAA-LX2 (Android 15, tailnet 100.92.65.6 / honor-x5d) onboarded 2026-12-15: Termux sshd:8022 + telemetry
   :8000 + phoneapp kanban :8000/kanban, scrcpy+adb wireless, Tailscale enrolled, KDE Connect. Reverse photo ingest
@@ -499,6 +499,12 @@ comms:
     Honor NAA-LX2 — CachedFreezer; [phone-node-chaba] primer injected 8 lesson(s): [phone-node-chaba] cleanup sweep;
     [phone-node-chaba] cleanup sweep 2026-12-15: (1) notifier verified - POST_NOTIFI; [phone-node-chaba] primer
     injected 8 lesson(s): [phone-node-c'
+- at: 2026-12-20 10:53
+  from: devin
+  text: 'dispatch 2026-12-20 ~10:55: phone dark since ~10:24 — tailnet offline 30m+, adb unreachable since 10:39:58
+    (watchdog ep=none, probe never saw device in 10min). Found watchdog flaw: immunity test pauses pokes even while
+    ssh=fail (10:51 test fired mid-outage, deepening freeze) + poke_daemon cannot reconnect transport during adb
+    flaps. Shipping watchdog v3.2: tests gated on ssh=ok, pokes self-connect on cached endpoint.'
 action:
   sweep:
     stalled_claim: 2026-12-16 21:03
@@ -545,3 +551,4 @@ requests:
   suggested: I will set App-launch manual for Termux on the phone
   answer: I will set App-launch manual for Termux on the phone
 review_kind: verify
+awaiting_action: true
