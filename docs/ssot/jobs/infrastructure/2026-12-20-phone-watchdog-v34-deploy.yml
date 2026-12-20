@@ -79,3 +79,34 @@ notes: |
     self-corrected; cadence otherwise ~5s.
   - PR #392 still open/unmerged; repo copy of the script is the
     source of truth for future deploys.
+
+attempt2_addendum_2026_12_20_2045_ict: |
+  Independent re-verification by dispatch 20261220-202326 (attempt-2,
+  after merge-sweep prematurely failed attempt-1 for "no commits" —
+  attempt-1 was still running and committed this record at 20:34).
+  Confirmed live state unchanged: installed sha256 c88db624…, service
+  + timer active, v3.4 daemon start logged, backup intact.
+
+  Second consumer window 20:25:31–20:35:31 (24 samples @25s) plus
+  logcat/usagestats forensics through ~20:41:
+  - ssh :8022 ok on every sample; one ~62s fail 20:40:45→20:41:47
+    during the scheduled 120s immunity-test poke pause — self-recovered,
+    well under FG_AFTER(120s); POKE_FG_FLAG never existed.
+  - usagestats proves the poke mechanism exactly: every ~5.3s
+    TermuxActivity/other-app PAUSED → TermuxFileReceiverActivity
+    RESUMED → PAUSED → prior app RESUMED (<1s transient, noHistory
+    task com.termux.filereceiver). The routine poke NEVER starts
+    TermuxActivity — only the receiver component.
+  - mCurrentFocus showed com.termux/.app.TermuxActivity at 20:31:02,
+    20:34:41, ~20:36, ~20:40 — each coincides with demonstrated user
+    input (wm_new_intent deliveries to the existing task, pointer
+    interactions, startExistingRecents/home, a Chrome WebAPK launch at
+    20:41). Tony was hands-on the entire window (Devin↔Termux↔
+    Settings→Permissions↔Launcher↔Chrome switching). No watchdog
+    path can produce these transitions while ssh=ok.
+  - OPEN QUESTION: Tony reported "Termux issue is back" ~20:35 (card
+    comms 20:37). Forensics found no v3.4-attributable TermuxActivity
+    foregrounding — but if Tony means something else (Termux session,
+    sshd, IME/keyboard churn from per-poke resume+onWindowFocus), it
+    needs his clarification; candidate follow-up filed if confirmed.
+  - phone-side termux-url-opener re-verified: mode 700 no-op intact.
