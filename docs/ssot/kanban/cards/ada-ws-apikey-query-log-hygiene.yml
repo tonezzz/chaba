@@ -1,0 +1,63 @@
+id: ada-ws-apikey-query-log-hygiene
+title: Stop api_key appearing in uvicorn access logs on /ws connects
+column: backlog
+updated: 2026-12-20 21:47
+priority: medium
+tags:
+- ada-voice
+- security
+- logging
+spec: 'Found during ada-phone-websocket-error verification (2026-12-20): every /ws connect carries ?api_key=<key>&device_id=<id>
+  in the query string, and uvicorn access logs print the full request line — the member key material lands in journalctl
+  on idc03. Observed live: `WebSocket /ws?device_id=...&api_key=ada-...` [accepted].
+
+
+  Goal: member api keys must not sit in journal logs. Options (pick one): (a) prefer the HttpOnly session cookie
+  already minted by POST /api/auth/session for ws auth — websocket_caller already falls back to SESSION_COOKIE,
+  so app.js could drop api_key from the ws URL once a session cookie exists; (b) move api_key to a websocket subprotocol
+  or first-message auth; (c) shortest-term: configure uvicorn/logging to redact query strings on /ws lines.
+
+
+  Verify: connect a /ws session, then `journalctl --user -u ada-ha-tony` shows no api_key value. Do not break device-bound
+  key auth (enforce_device still needs device_id — that one is lower sensitivity but consider hashing in logs too).'
+ref: SEC-2888
+comms:
+- at: 2026-12-20 21:47
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 21:47
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 21:47
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 21:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-phone-websocket-error'' (doing/running shares error, security,
+    websocket)'
+- at: 2026-12-20 21:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-integration-connect-app-aut-06c2e0'' (backlog/idle
+    shares app, connect, request)'
+- at: 2026-12-20 21:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares accepted, security)'
+- at: 2026-12-20 21:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-jump-hazard-magnitude-tiers'' (backlog/idle shares term)'
+- at: 2026-12-20 21:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03-spec-gap'' (review/done shares goal)'
+- at: 2026-12-20 21:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-model-data-retention'' (backlog/idle shares device, member,
+    user)'
+- at: 2026-12-20 21:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-system-volumes-data-critical-92-3-11403c'' (backlog/idle
+    shares device, member, sit)'
+- at: 2026-12-20 21:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares app, land)'
