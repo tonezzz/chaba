@@ -1334,6 +1334,79 @@ ideas:
     revisit_after: null
     updated: 2026-12-20
 
+  - id: perm-entropy-vol-regime
+    idea: Low permutation-entropy (structured) regimes on SET50 precede higher forward realized vol — PE as a regime covariate for the FLAT/regime overlay.
+    domain: set
+    source: card
+    stage: screening
+    hypothesis: >-
+      Pre-registered (lab-signal-processing-sweep, research/
+      signal_sweep.yml S4): rolling 60d permutation entropy (m=3,
+      tau=1) bottom tercile -> higher next-5d/21d |forward return|
+      vs top tercile, era-matched label-permutation placebo.
+      NULL is a valid verdict; saturation caveat pre-registered
+      (PE~0.98 ceiling).
+    data_needs: [SET50 daily close (have)]
+    cards:
+      - lab-signal-processing-sweep
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-19
+        ref: docs/reports/signal-sweep-2026-12-19.md
+        summary: >-
+          VERDICT (screening): SET50 low-PE tercile -> +0.28%/5d and
+          +0.46%/21d forward |return| spread vs high-PE, p=0.001/0.002,
+          era-stable — clears Bonferroni (~14 cells). Signed-return
+          cell also nominally survives (-0.43%/21d, p=0.025) but sign
+          is economically odd and likely vol-confounded — treat as
+          weak. XAUUSD/USDTHB cells era-inconsistent NULL. PE
+          saturates ~0.98 (m=3 ceiling confirmed); the low tail is
+          where all signal lives. Next step: test as covariate in the
+          FLAT-regime ledger / regime overlay — does conditioning on
+          PE-tercile improve an existing book's vol timing?
+        confirms: []
+        contradicts: []
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-19
+
+  - id: xau-ar-surprise-reversal
+    idea: AR(5)-residual surprise on XAUUSD predicts 5d reversal (top surprise quintile -> negative fwd excess).
+    domain: gold
+    source: card
+    stage: screening
+    hypothesis: >-
+      Pre-registered (lab-signal-processing-sweep S1): rolling
+      504d AR(5) residual surprise quintiles on daily log returns;
+      top-vs-bottom signed-surprise spread on next-5d forward excess
+      return, reversal direction, label-permutation placebo B=1000.
+    data_needs: [xau_usd.csv daily close (have)]
+    cards:
+      - lab-signal-processing-sweep
+    lessons: []
+    screens: []
+    findings:
+      - at: 2026-12-19
+        ref: docs/reports/signal-sweep-2026-12-19.md
+        summary: >-
+          VERDICT (screening, WEAK single cell): XAUUSD signed-
+          surprise top-vs-bottom -> -0.19%/5d fwd excess, p_less=0.017,
+          era-stable (-0.15/-0.22%) — the only prereg-direction
+          survivor in S1. Does NOT clear Bonferroni (0.017 > 0.0036).
+          Sibling series break the pattern: SET50 shows significant
+          CONTINUATION instead (+0.63%/21d, p=0.011 — surprise =
+          short-horizon momentum on equities), USDTHB NULL. |surprise|
+          -> |fwd| on SET50 is plain vol clustering (noted, not
+          claimed). Next step if pursued: non-overlapping event study
+          + check overlap with the existing 5d-reversal ledger entry
+          (set-5d-reversal is verdict-dead on SET — this is XAU-only).
+        confirms: []
+        contradicts: []
+        invalidates: []
+    revisit_after: null
+    updated: 2026-12-19
+
 # Running totals of tests per family — FDR disclosure source. The screens
 # harness appends runs/*.json per execution; declared counts below come from
 # the reports' own multiple-testing notes. approx:true = estimate, not exact.
@@ -1447,4 +1520,9 @@ experiment_counts:
     tests: 8
     approx: true
     basis: "2 signals x {T1 episode anchor+circular-shift x2 clusterings, T2 conditional+distance-alone, T3 thinned+circular-shift} + gated T4 (not run); B=2000"
+    updated: 2026-12-19
+  signal-sweep:
+    tests: 14
+    approx: true
+    basis: "6 pre-registered hypotheses: S1 3 series x 2 horizons x 3 cells, S2 3 series x 2 horizons drift + zigzag validation, S3 2 CUSUM thresholds + B2a ref, S4 3 series x 2 horizons x 2 targets, S6 3 series x 2 targets; S5 descriptive; B=1000 placebo each"
     updated: 2026-12-19
