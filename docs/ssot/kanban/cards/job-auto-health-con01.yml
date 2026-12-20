@@ -1,7 +1,7 @@
 id: job-auto-health-con01
 title: Job health sweep — declared-job failures on con01
 column: review
-updated: 2026-12-20 10:26
+updated: 2026-12-20 11:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -19,12 +19,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: con01.'
 ref: OPS-2002
 comms:
-- at: 2026-12-11 11:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on con01: log-shipper-severe (Log shipper — severe kinds fast lane) — consecutive-failures:3
-    — journal: 78 attempt(s), 48 success(es), consec-fail=3 — last error: ''con01: 0 shipped (50 lines matched,
-    1 failed)'''
-  req: jhs-con01-log-shipper-severe-new-e1
 - at: 2026-12-11 14:26
   from: chaba
   text: '[job-health-sweep] NEW failure on con01: retry-storm-watch (Retry-storm / hot-container watch (podman CPU
@@ -1098,5 +1092,17 @@ comms:
     "service_result": "exit-code", "rc": 2, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
     "mddb_error"'''
   req: jhs-con01-ada-flood-news-new-e17
+- at: 2026-12-20 11:24
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on con01 (4 job(s)):
+
+    - ada-flood-news: consecutive-failures:9 (consec=9, failing since 2026-12-20)
+
+    - audit-edge-upstreams: consecutive-failures:41 (consec=41, failing since 2026-12-18)
+
+    - chaba-system-report: consecutive-failures:14 (consec=14, failing since 2026-12-06)
+
+    - doc-mirror: consecutive-failures:6 (consec=6, failing since 2026-12-20)'
+  req: jhs-con01-summary-2026-12-20
 action:
   status: done
