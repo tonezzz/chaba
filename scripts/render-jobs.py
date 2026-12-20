@@ -16,6 +16,13 @@ Usage:
                                                # (jobs_units group,
                                                # jobs_units_apply=true)
   render-jobs.py --host idc02 --ids a,b --install   # same, scoped to jobs
+
+--install ends with a read-back identity assertion: every installed unit
+file must be byte-identical to the bytes just rendered (the install-time
+analogue of deploy-ada.sh's MainPID/HEAD assertion). A mismatch is a FAIL.
+--fail-on-noop additionally exits non-zero when every unit was already
+current — useful for a rollout that is supposed to land new code (a plain
+convergence run stays idempotent).
 """
 import argparse
 import json
@@ -401,6 +408,9 @@ def main():
     ap.add_argument("--host")
     ap.add_argument("--check", action="store_true")
     ap.add_argument("--install", action="store_true")
+    ap.add_argument("--fail-on-noop", action="store_true",
+                    help="with --install: exit non-zero when no unit file "
+                         "changed (a rollout that was meant to land code)")
     ap.add_argument("--ids",
                     help="comma-separated job ids — render/install only these "
                          "jobs' unit pairs (dispatcher meta-units excluded)")
@@ -477,13 +487,35 @@ def main():
             else REPO / man["config"]["generated_dir"] / host
         )
         dest.mkdir(parents=True, exist_ok=True)
+        wrote = []
         for name, body in units.items():
             p = dest / name
             if p.exists() and p.read_text() == body:
                 continue
             p.write_text(body)
+            wrote.append(name)
             print(f"wrote {p}")
         if args.install:
+            # Prove the code landed: read back every installed unit and
+            # compare its bytes to what the renderer produced. A silent
+            # no-op (wrong dest, read-only mount, stale file) must not be
+            # reported as a successful install.
+            identity_ok = True
+            for name, body in units.items():
+                p = dest / name
+                try:
+                    have = p.read_text()
+                except OSError as e:
+                    print(f"FAIL: installed {name} unreadable: {e}")
+                    identity_ok = False
+                    continue
+                if have != body:
+                    print(f"FAIL: installed {name} does not match render "
+                          f"({len(have)} bytes on host vs {len(body)} "
+                          "rendered) — install did not land")
+                    identity_ok = False
+            if not identity_ok:
+                rc = 1
             subprocess.run(["systemctl", "--user", "daemon-reload"], check=False)
             # keep the .timer suffix — a bare name resolves to .service and
             # `enable --now` would run/enable the service, never the timer.
@@ -493,7 +525,15 @@ def main():
                     ["systemctl", "--user", "enable", "--now", *timers]
                 )
                 rc = rc or r.returncode
-            print(json.dumps({"host": host, "units": sorted(units), "timers": timers}))
+            if args.fail_on_noop and not wrote:
+                print(f"no-op install on {host}: all {len(units)} units "
+                      "already current — exiting non-zero")
+                rc = 1
+            print(json.dumps({
+                "host": host, "units": sorted(units), "timers": timers,
+                "wrote": sorted(wrote),
+                "identity": "verified" if identity_ok else "MISMATCH",
+            }))
     return rc
 
 
