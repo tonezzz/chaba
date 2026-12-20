@@ -1,0 +1,90 @@
+id: phone-watchdog-v36-exemption-verify-deploy
+title: Verify Honor exemption and deploy watchdog v3.6
+column: backlog
+updated: 2026-12-20 22:24
+priority: high
+spec: 'Tony answered in chat at 2026-12-20 22:23 +07 that he completed the Honor UI exemption: Settings > Battery
+  > App launch > Termux > Manage manually, all three ON. Verify and deploy v3.6.
+
+
+  Context: PR #392 branch head f0a49c974e9 now contains scripts/host/idc03/phone-watchdog.sh v3.6. It checks powergenius
+  mExemptPkgList every 300s and flips MODE=probe once com.termux appears; probe mode self-corrects to guard on ssh
+  failure. Ready patch/runbook: docs/ssot/jobs/infrastructure/2026-12-20-phone-watchdog-v36-exempt-probe-mode.yml.
+  v3.5.1 live deployment evidence is on phone-watchdog-v35-recovery-bypass-livefix-con01.
+
+
+  Required, in order:
+
+  1. From idc03 adb (100.92.65.6:5555), dump `dumpsys powergenius -a` and determine whether com.termux is now an
+  exact element of mExemptPkgList. Report present/absent and the exact list evidence. Do not expose secrets.
+
+  2. Deploy exact PR branch head f0a49c974e9 script to idc03 ~/.local/bin/phone-watchdog.sh with a fresh timestamped
+  backup, then restart phone-watchdog.service.
+
+  3. Verify producer: bash -n, live sha256 matches the committed file, service active, log has `v3.6 daemon start`
+  with exempt_check=on.
+
+  4. Verify consumer: if exempt, within <=300s log shows `exempt: com.termux in mExemptPkgList - probe mode, pokes
+  stopped`; while awake/unlocked there are zero TermuxFileReceiverActivity/TermuxActivity START events and ssh/phoneapp
+  stay reachable. If absent, report that watchdog correctly stayed in guard and tell Tony exactly what was missing.
+
+  5. Rollback path: restore the fresh backup and restart the same user service.
+
+
+  This is host-only operational work: no repo commit/push is needed. After verification post a comm line beginning
+  exactly `no-op: host-only idc03 v3.6 deployment completed;` plus the evidence so the zero-commit closeout gate
+  does not retry it.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: con01
+  status: queued
+  queued_at: 1797780293
+ref: OPS-2890
+comms:
+- at: 2026-12-20 22:24
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-20 22:24
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 22:24
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 22:24
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''product_launch'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 22:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v35-recovery-bypass-livefix-con01'' (review/done
+    shares bypass, livefix, recovery, v35)'
+- at: 2026-12-20 22:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-loop-closure-batch'' (review/done shares context, exemption,
+    three)'
+- at: 2026-12-20 22:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    contain, secret)'
+- at: 2026-12-20 22:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares push,
+    runbook)'
+- at: 2026-12-20 22:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (backlog/idle shares app, honor)'
+- at: 2026-12-20 22:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v34-termux-flash-regression'' (review/done shares
+    termux, verification)'
+- at: 2026-12-20 22:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares order)'
+- at: 2026-12-20 22:24
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-20 by devin: Tony confirmed the UI step; f0a49c974e9 was applied, validated,
+    committed and pushed from the verified PR branch'
+spec_verified: '2026-12-20'
