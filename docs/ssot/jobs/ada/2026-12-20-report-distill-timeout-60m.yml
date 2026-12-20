@@ -1,0 +1,27 @@
+id: report-distill-timeout-60m
+date: 2026-12-20
+card: ops-report-distill-flaky-mdbl-timeouts-spec-gap-spec-gap
+domain: ada
+summary: >-
+  Bumped report-distill TimeoutStartSec 30m -> 60m (ssot.jobs.yml timeout: 60m,
+  re-rendered systemd/generated/idc03/report-distill.service).
+change:
+  file: docs/ssot/infrastructure/ssot.jobs.yml
+  job: report-distill
+  field: timeout
+  from: 30m
+  to: 60m
+reason: >-
+  The 2026-12-20 11:18 manual rerun on idc03 (first run after the approved
+  mddb-cms :11027 writegate deploy) was killed at exactly 30m while still
+  working — the post-restart write herd (~9h of queued job-runs/cms-automation
+  writes draining through the 16-slot writeAdmission, refused >5.5k and
+  climbing at 12:10) slowed every registry write. A timeout kill counts as a
+  non-green run and leaves all ~30 digest pages stale; 60m gives drain nights
+  headroom without masking a genuinely hung run (OnFailure alert unchanged).
+verification:
+  - python3 scripts/render-jobs.py --host idc03 --ids report-distill -> TimeoutStartSec=3600
+  - render-jobs-catalog.py -> no diff (catalog carries no timeout field)
+  - live unit on idc03 still TimeoutStartSec=1800 until next jobs-units-converge / manual install — declared-vs-installed drift is expected and resolves at converge
+followups:
+  - DONE-WHEN streak (3 green after move) first real chance 2026-12-21 04:03 +07; if the herd is still saturated then, the next suspect is writeAdmission drain rate, not the job
