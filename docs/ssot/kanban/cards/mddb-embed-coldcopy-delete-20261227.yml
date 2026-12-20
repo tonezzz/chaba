@@ -1,0 +1,47 @@
+id: mddb-embed-coldcopy-delete-20261227
+title: Delete idc02:~/backups/mddb-embed-11028-retired-20261220 after 2026-12-27 (7-day rollback window)
+column: backlog
+updated: 2026-12-20 08:58
+priority: low
+tags:
+- idc02
+- disk
+- retention
+spec: Follow-up to mddb-embed-11028-retire-execution. The retired mddb-embed :11028 DB cold copy lives at idc02:~/backups/mddb-embed-11028-retired-20261220/
+  (20.6G, mddb.db + ann + RESTORE.md). Per host-hygiene-rules R9 it is kept ~7 days for rollback — delete the whole
+  directory on/after 2026-12-27 IF no rollback was requested (check card comms on mddb-embed-11028-retire-execution
+  first). fleet-restic-backup ships $HOME nightly so an off-host restic replica should exist by then — verify a
+  snapshot contains the dir before deleting if paranoid. This reclaims the ~20.6G the retire was for (idc02 was
+  86% full). Also delete stale ~/mddb-backups/mddb-embed-*.db.gz per normal retention if still present.
+ref: MEM-2835
+comms:
+- at: 2026-12-20 08:58
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 08:58
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 08:58
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 08:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-11028-retire-execution'' (doing/running shares 11028,
+    execution, reclaim, retire)'
+- at: 2026-12-20 08:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares retired, rollback)'
+- at: 2026-12-20 08:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    contain, copy)'
+- at: 2026-12-20 08:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nightly-report-ledger-refresh-timer-host-46758e'' (backlog/idle
+    shares hygiene, nightly)'
+- at: 2026-12-20 08:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-stock-jobs-pit-review'' (review/idle shares retire, snapshot)'
