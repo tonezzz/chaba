@@ -1,7 +1,7 @@
 id: jobrun-regress-ada-ocb-eval-idc02
 title: Job-run regression — ada-ocb-eval on idc02
 column: done
-updated: 2026-12-14 13:37
+updated: 2026-12-20 09:23
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -355,6 +355,10 @@ comms:
 - at: 2026-12-14 13:37
   from: chaba
   text: closed by chaba
+- at: 2026-12-20 09:23
+  from: devin
+  text: 'card stamped: auto_done_when=[''job_green:ada-ocb-eval@idc02''], autonomy=t2 by devin: auto-triage backfill:
+    stamp job_green contract on done card so a producer reopen keeps the auto-close path'
 action:
   type: dispatch
   status: done
@@ -435,3 +439,6 @@ spec: "Job-run regression — ada-ocb-eval on idc02\nada-ocb-eval @ idc02:\n- sl
   weak_verifier:stage requires independent_devin, and quota_exceeded:S2 did 5/5) and is currently in retry backoff
   until 2026-12-12 21:26. Because the note explicitly states 'Generated b\n  answer: Acknowledge and snooze the
   card until the S3 stage policy and quota are cleared"
+auto_done_when:
+- job_green:ada-ocb-eval@idc02
+autonomy: t2
