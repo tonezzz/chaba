@@ -1,0 +1,63 @@
+id: 2026-12-20-ada-phone-pairing-invite
+title: chaba-phone paired to ada-ha-tony — user-tony-phone invite minted, approved, redeemed on device
+date: 2026-12-20
+card: ada-phone-mint-pairing-invite
+dispatch: 25691220-211857-tony-explicitly-replied-mint-a
+status: verified-done
+
+context: |
+  Tony replied "Mint" (card comms 21:16 +07) to the offer "reply mint and
+  I'll create the phone pairing link from idc03 for you." Goal: pair
+  chaba-phone (HONOR NAA-LX2, tailnet 100.92.65.6, adb via idc03) to Ada
+  voice (ada-ha-tony, uvicorn pwa_server 127.0.0.1:8002 on idc03) without
+  exposing any key/invite secret in chat or card comms.
+
+steps: |
+  All privileged work ran over ssh idc03 from tony-dell; secrets stayed in
+  env/files mode 600 and were never echoed.
+
+  1. Recon (repo + live): invite flow per docs/kb/ada-member-invite.md —
+     POST /api/auth/invites mints a PENDING key + persistent /i/<tok>
+     landing link; POST /api/auth/keys/{name}/approve clears the gate;
+     member redeem is POST /api/invite/<tok>/redeem (TOFU device bind).
+     tailscale serve on idc03 maps
+     https://idc03.taila0626a.ts.net/apps/ha/ada-tony -> 127.0.0.1:8002
+     (mount prefix stripped); bare / also proxies to :8002 but the mounted
+     path is the canonical member surface. Verified live: mount
+     /api/health 200, /i/<bad> 404.
+  2. GET /api/auth/keys (x-api-key admin from
+     ~/.config/secrets/tony-ha/backend.env): user-tony-phone absent —
+     fresh mint, not a re-pair.
+  3. POST /api/auth/invites {name:user-tony-phone, person:Tony,
+     ha_person:person.tony, path:/apps/ha/ada-tony} -> pending key +
+     invite token; response captured to ~/.local/state (0600), only
+     redacted fields printed.
+  4. POST /api/auth/keys/user-tony-phone/approve -> {"ok":true,
+     "status":"issued"} (owner-requested per Tony's explicit "Mint").
+  5. Landing check: GET https://idc03.taila0626a.ts.net/apps/ha/ada-tony/i/<tok>
+     -> HTTP 200 (token not echoed).
+  6. adb on idc03 (~/platform-tools/adb, endpoint 100.92.65.6:5555 from
+     ~/.local/state/phone-watchdog.adb-endpoint): `am start -a
+     android.intent.action.VIEW -d <invite URL>` — URL passed via shell
+     variable/file, never literal in output; am start output sed-redacted.
+
+verification: |
+  - Key state post-redeem: user-tony-phone status=issued, person=Tony,
+    ha_person=person.tony, device bound (TOFU id recorded), invited=true,
+    claimed=true, issued=2026-12-20.
+  - Consumer proof from ada-ha-tony journal (client 100.92.65.6):
+    GET /i/<tok> 200 -> POST /api/invite/<tok>/redeem 200 ("invite
+    redeemed: name=user-tony-phone") -> GET / 200 + full PWA asset chain
+    (/manifest.json, /static/style.css, /app.js, /jev-client.js,
+    transformers.js). Chrome topResumedActivity confirmed on device.
+  - Secret hygiene: invite URL/token/api key never printed to card comms
+    or this record; ~/.local/state/ada-phone-invite.* removed after use.
+
+result: |
+  chaba-phone is paired to Ada (ada-ha-tony): key user-tony-phone issued,
+  device-bound, api_key + session in the phone browser's localStorage,
+  Ada PWA loaded at the mounted root. No manual tap required for
+  in-browser use; Add-to-Home-Screen remains optional (PWA icons branch
+  still undeployed — explicitly out of scope).
+
+followups: []
