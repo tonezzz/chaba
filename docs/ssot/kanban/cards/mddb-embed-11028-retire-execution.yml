@@ -1,0 +1,71 @@
+id: mddb-embed-11028-retire-execution
+title: 'Retire mddb-embed :11028 on idc02 — reclaim ~20.6G (probe verdict: RETIRE)'
+column: backlog
+updated: 2026-12-20 08:33
+brief: 'MEM-2709 probes returned RETIRE: production :11023 already serves bge-m3 dense via embed-pool-shim; :11028''s
+  only consumers are shadow/eval scripts comparing bge vs bge. Stopping it reclaims ~20.6G on idc02 (86% full) and
+  frees the hourly embed-lane-banks ollama budget.'
+priority: high
+tags:
+- mddb
+- idc02
+- disk
+- retire
+spec: 'Execute the MEM-2709 recommendation (docs/reports/bge-cutover-probes-2026-12-19.md — read it first, the premise
+  changed: prod is ALREADY bge-m3, no Gemini lane exists). WORK: (1) On idc02: systemctl --user stop + disable mddb-embed.service
+  AND embed-lane-banks.timer; verify nothing else consumes :11028 (grep ada-voice/envs + scripts for 11028). (2)
+  Keep DB files ~7 days for rollback per host-hygiene-rules — move to a declared cold tier or tar to backup target,
+  do NOT delete in this card. (3) Disable ADA_BGE_SHADOW_* envs in ada-voice backends so the shadow stops failing
+  soft against a dead plane (report warns it would spam status=error). (4) SSOT cleanup: mark the plane retired
+  in ssot.mddb*/services docs + remove embed-lane-banks from ssot.jobs.yml (or mark retired per convention); run
+  ssot-validate. (5) Reconcile stacks/idc03/mddb/mddb.container commented MDDB_EMBEDDING_* envs vs persisted provider
+  config (provider=bge-m3 via :11436) so next redeploy doesn''t silently change behavior — report flags this as
+  housekeeping. (6) VERIFY consumer-side: ada memory_search still returns results (spot-check a query), embed-pool-shim
+  :11436 health shows upstreams alive, no new error logs on idc02/idc03. DONE WHEN: services stopped+disabled, envs
+  cleaned, SSOT updated, 7-day rollback path documented in card comms, verification evidence posted. ROLLBACK: re-enable
+  units + restore envs — DB files retained.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: queued
+  queued_at: 1797730434
+ref: MEM-2824
+comms:
+- at: 2026-12-20 08:33
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''jev-promotion-gate-dryrun'' (backlog/queued shares against, doesn,
+    retire, validate)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares bge, memory,
+    ollama, provider)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares enable, retired, rollback)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-models-sync-route-truth-idc02'' (backlog/idle shares mem, serve,
+    stack)'

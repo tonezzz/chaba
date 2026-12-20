@@ -1,0 +1,72 @@
+id: prod-rerank-adoption-decision
+title: Prod rerank adoption — the real open embed decision (dense bge ~.767 vs reranked .938 vs voice budget)
+column: backlog
+updated: 2026-12-20 08:33
+brief: 'MEM-2709 reframed the embed question: production already serves dense-only bge-m3 (~MRR .767 class) — below
+  the old Gemini bar (.893) and far below reranked bge (.938). GPU leg measured viable (~45ms/pair v2-m3 idle, ~13ms/pair
+  bge-reranker-base). The remaining decision is rerank model+depth+sync-vs-async, gated on a judged-fixture rebuild.'
+priority: medium
+tags:
+- mddb
+- embed
+- rerank
+- voice-budget
+- decision
+spec: 'From docs/reports/bge-cutover-probes-2026-12-19.md probe-1 caveats + recommendation: prod memory_search serves
+  dense-only bge-m3 today. Reranker that hit MRR .938 lives only in shadow/eval. This card is the DECISION + first
+  implementation step, not the whole program. WORK: (1) Rebuild the judged fixture — /tmp/embedeval pools are gone;
+  dense pools re-fetchable from live banks, qrels need re-judging (~4.8k candidates per report). Do this on idc03
+  or omen, keep artifacts under a declared path (NOT /tmp — lesson from the loss). (2) Bench candidates on the fixture:
+  bge-reranker-v2-m3 depth-10 (~45ms/pair idle GPU → ~450ms, borderline vs ~500ms voice budget), bge-reranker-base
+  depth-10 (~13ms/pair → fits), depth-5 variants, and async-refine pattern (return dense now, swap reranked next
+  turn). (3) DECISION doc: pick model+depth+sync/async with the quality/latency numbers; if none fit budget with
+  quality ≥ dense-only, say KEEP-DENSE-ONLY honestly. (4) If a winner exists: wire it as a follow-up implementation
+  card (do NOT implement prod rerank in this card — decision first). DONE WHEN: fixture rebuilt + persisted, bench
+  numbers in a report docs/reports/embed-rerank-bench-*.md, decision recorded, implementation card filed if warranted.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: queued
+  queued_at: 1797730435
+ref: MEM-2825
+comms:
+- at: 2026-12-20 08:33
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-11028-retire-execution'' (backlog/queued shares 2709,
+    bge, budget, dense, mem, production)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''edge-exhaust-gate-4-tooling-shared-purge-ca0dc8'' (backlog/failed
+    shares artifact, bar, implement, implementation, need)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares bge, depth, gpu,
+    memory)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares mem, number,
+    pair)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-lane-auto-start-queue-on-runtime-r-a0d597'' (backlog/idle
+    shares budget, gpu)'
+- at: 2026-12-20 08:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-lanes-panel-single-pane-for-queue-aa9eed'' (backlog/idle
+    shares depth)'
