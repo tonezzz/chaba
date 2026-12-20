@@ -300,3 +300,38 @@ Post-hoc review of the session; process rules captured in AGENTS.md
 
 **Process fixes applied:** AGENTS.md anomaly-research workflow section;
 this addendum; comms on OPS-2735.
+
+## Addendum 9 — hourly-frequency chirp scan (OPS-2831, 2026-12-20)
+
+First chirp test at intraday resolution, run on tony-dell against the
+`set_intraday` 1h archive (106 series, ~485 trading days from
+2024-12). Script: `experiments/chirp-market-pilot/intraday_chirp_scan.py`;
+output: `out/intraday_chirp_1h.json`.
+
+**Tests and verdicts:**
+
+1. **Within-day bar-lag autocorrelation (lags 1–4)** — all five indexes
+   null vs circular-shift null (p ≈ 1.0; lags 5–6 untestable on 7-bar
+   days). No deterministic bar-to-bar sequence in the hourly tape.
+   Pooled 101-stock lag-1 screen is unreliable (shift null biased on
+   7-bar windows: mean_null +0.16 vs obs −0.11 — flagged, not believed).
+2. **Same-hour day-lag coherence** — max |corr| ~0.06–0.08 at hour 14,
+   all p > 0.38. Hour h today does not predict hour h tomorrow.
+3. **Cross-asset hourly lead-lag** (SET vs GC=F, USDTHB, DXY, n≈3,200
+   shared hours) — contemporaneous couplings modest (USDTHB −0.167,
+   mechanical); lead/lag terms all |corr| ≤ 0.07, no null computed —
+   suggestive at best, not verified. Daily-frequency lead-lag was
+   already dead; hourly does not revive it.
+4. **Session-boundary effects** — first bar (10:00 ICT auction window)
+   +3.0 to +5.1 bps vs rest-of-day ≈ 0 on all indexes (n=484); MAI
+   lunch-reopen −8.8 bps stands out but MAI is the thin alternative
+   board. First-bar drift is consistent with the known overnight-drift
+   literature and likely the auction-print artifact already documented
+   in `docs/reports/2026-12-14-set-overnight-intraday-decomposition.md`;
+   t ≈ 1.5–2.5 nominal, not verified against a null.
+
+**Verdict:** the hourly tape does not carry a detectable chirp — no
+bar-lag structure, no day-lag same-hour coherence, no cross-asset
+lead. The matched-filter approach works; the signal isn't there at
+this resolution. Remaining chirp territory: 5m/15m microstructure
+(needs deeper history — OPS-2745) and non-price domains (OPS-2832).
