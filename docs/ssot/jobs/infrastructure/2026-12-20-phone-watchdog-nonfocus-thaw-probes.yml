@@ -1,0 +1,119 @@
+id: 2026-12-20-phone-watchdog-nonfocus-thaw-probes
+title: chaba-phone — non-UI thaw probes; FileShareReceiverActivity poke VERIFIED thaws without focus steal
+date: 2026-12-20
+card: phone-watchdog-nonfocus-thaw-probes
+dispatch: 20261220-195112-follow-up-to-ops-2866-pr-392-d
+parent_card: chaba-phone-find-a-non-foreground-keepalive-8426bb
+status: verified-positive — candidate (b) works; exact poke command below
+
+device: |
+  chaba-phone = HONOR NAA-LX2, MagicOS 9 / Android 15 (SDK 35), Termux
+  0.118.3, tailnet 100.92.65.6, adb endpoint 100.92.65.6:5555 via
+  idc03:~/platform-tools/adb. All probes ran live from idc03.
+
+probe_results: |
+  1. run-as: `adb shell run-as com.termux id` →
+     "run-as: package not debuggable: com.termux". DEAD — release build.
+
+  2. FileShareReceiverActivity poke — VERIFIED THAW, no focus steal.
+     Component name correction: v0.118.3 has NO
+     `.app.api.file.FileShareReceiverActivity` (that name is newer
+     master). The exported SEND/VIEW receiver is
+     `com.termux/.filepicker.TermuxFileReceiverActivity`
+     (excludeFromRecents + noHistory, taskAffinity=.filereceiver).
+     Manifest v0.118.3 confirms it is the only exported activity
+     besides TermuxActivity/HomeActivity(alias).
+
+     Prep (done, persists on phone): created
+     `/data/data/com.termux/files/home/bin/termux-url-opener` —
+     `#!/data/data/com.termux/files/usr/bin/sh` + `exit 0`, mode 700,
+     owner u0_a218. ~/bin did not exist before; nothing was overwritten
+     (no prior termux-url-opener anywhere on $PREFIX or ~).
+     The receiver's URL path calls this script via TermuxService
+     EXTRA_ARGUMENTS; the no-op makes it finish immediately.
+
+     Poke command (verified):
+       adb shell 'am start -f 0x00010000 \
+         -a android.intent.action.SEND -t text/plain \
+         --es android.intent.extra.TEXT "http://127.0.0.1/" \
+         -n com.termux/.filepicker.TermuxFileReceiverActivity'
+     (0x00010000 = FLAG_ACTIVITY_NO_ANIMATION; NEW_TASK not required —
+     taskAffinity gives it its own task.)
+
+     Evidence A — cold freeze (display slept via KEYCODE_SLEEP,
+     freeze engaged ~3s later even with keyguard UNLOCKED):
+       19:59:31 poke → +1..+5s frz=[1 1] focus=TermuxFileReceiverActivity
+       +6s frz=[0 0], focus back to TermuxActivity, ssh recovered.
+       ~5s thaw latency = frozen-process resume time.
+
+     Evidence B — hold test, 30 pokes @ ~5s while display slept:
+       frz=[0 0] ~90% of samples; brief [1 1] refreeze blips at
+       poke#4/#6/#16/#29 each cleared by next poke (~1-5s gaps).
+       ssh=ok throughout. Refreeze ~5-10s after pokes stop
+       (post-poke frz went 1 within seconds) → cadence must stay ≲10s.
+
+     Evidence C — REAL in-use scenario (Tony actively using Devin app,
+     ai.cognition.devin/.MainActivity focused, wakefulness=Awake,
+     frz=1): poke → frz=0 at t+1s, mFocusedApp stayed
+     ai.cognition.devin/.MainActivity at ALL 8 samples, ssh ok x3.
+     ZERO visible disruption — warm-process thaw is ~1s and the
+     noHistory receiver never held focus.
+
+     Caveats for v3.4 implementation:
+       - Each `am start` counts as user activity → keeps
+         mWakefulness=Awake while poking (same as today's
+         KEYCODE_WAKEUP+TermuxActivity pokes; not worse).
+       - With a COLD-frozen process the receiver holds mFocusedApp
+         ~5s while resuming — but only while screen is Asleep, so
+         invisible; if screen on+unlocked a brief Termux-branded
+         flash is possible (unverified visually — no screenshot).
+       - Behavior WITHOUT the termux-url-opener no-op is untested —
+         keep the no-op script in place.
+       - TermuxService is exported=false so the inner
+         startService(EXTRA_ARGUMENTS) path cannot be poked directly;
+         the activity is the only door (confirmed).
+
+  3. Wake-lock / service state — DEAD END (already optimal).
+     `dumpsys activity services com.termux`: TermuxService
+     isForeground=true, foregroundId=1337 ONGOING notification,
+     startForegroundCount=1. `dumpsys power`: PARTIAL_WAKE_LOCK
+     'termux:service-wakelock' held continuously by uid 10218 pid 5347
+     (ACQ~-10min, LONG) — also tracked by powergenius
+     (`holding wl uid:10218 ... total time: 625727`).
+     Freeze happens anyway → FGS+wakelock do not exempt the UID
+     cgroup. Shell cannot acquire a wakelock for another uid; no
+     remaining lever here.
+
+  4. PowerGenie surface — read-only, no adb write path.
+     `cmd powergenius` → "No shell command implementation."
+     `dumpsys powergenius` → dump-only (`-a` = all info).
+     `dumpsys powergenius -a` shows PGMODULE CachedFreezerManager,
+     mExemptPkgList (Honor "App launch: manage manually" DB —
+     com.termux NOT in it; UI-managed only), mStandbyUnprotectedApps
+     already contains com.termux/com.termux.api/com.termux.boot —
+     ignored by the freezer anyway. `am freeze com.termux` →
+     "Freezing process ... sticky=false" then NPE in
+     CachedAppOptimizer.freezeAppAsyncInternalLSP (MagicOS build bug);
+     state ended unfrozen — NOT a usable freeze harness.
+     settings global: cached_apps_freezer=disabled already set
+     (AOSP flag, ignored by PG). No hihonor freezer keys found.
+
+ranked_verdict: |
+  (b) FileShareReceiverActivity poke — WINNER, verified live.
+      Replaces `am start -n com.termux/.app.TermuxActivity` in
+      phone-watchdog's poke/poke_daemon with the SEND intent above.
+      Same ~5s cadence requirement (refreeze ~5-10s after last poke).
+      KEYCODE_WAKEUP not required for thaw (activity start alone
+      unfreezes even while Asleep) — optional to keep for parity.
+  (a) run-as — impossible (not debuggable).
+  (c) wake-lock/service-state — already maxed out, doesn't help.
+  (d) no-UI mechanism — not needed; (b) is effectively non-UI in
+      practice (noHistory receiver, focus returns to prior app).
+
+rollback: |
+  No watchdog/system changes made. Phone left unfrozen, ssh ok,
+  Tony's Devin app still focused. Persisting artifacts on phone:
+  ~/bin/termux-url-opener (no-op, mode 700) — REQUIRED if v3.4 adopts
+  the poke; remove with `rm ~/bin/termux-url-opener` to revert.
+  Probe scripts on idc03: /tmp/thaw-probe.sh /tmp/thaw-probe2.sh
+  /tmp/thaw-hold.sh (tmp, ephemeral).
