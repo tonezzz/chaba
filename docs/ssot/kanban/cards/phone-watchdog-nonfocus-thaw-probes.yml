@@ -1,0 +1,106 @@
+id: phone-watchdog-nonfocus-thaw-probes
+title: Probe non-focus lifecycle thaw mechanisms for chaba-phone
+column: backlog
+updated: 2026-12-20 19:49
+priority: high
+tags:
+- phone-node
+- watchdog
+- live-verification
+spec: 'Follow-up to OPS-2866 / PR #392. Do NOT deploy anything and do NOT merge PR #392. Live facts already established
+  on chaba-phone (Honor NAA-LX2, MagicOS 9, Android 15): `am unfreeze --sticky com.termux` is accepted but does
+  not prevent/thaw PowerGenie CachedFreezer; direct cgroup.freeze write is permission-denied; TermuxService is non-exported;
+  RunCommandService and Termux ContentProviders are denied because adb shell lacks com.termux.permission.RUN_COMMAND;
+  only starting TermuxActivity is currently proven to thaw. Goal now is to find a lifecycle-event thaw that does
+  not visibly steal focus.
+
+
+  Runs on: tony-omen. Use existing ssh access to idc03, then idc03''s authorized adb access to the phone. This is
+  a read/diagnostic probe except for one explicitly authorized reversible file creation below. Do not edit kanban
+  YAML directly. Do not disable PowerGenie or make system-level changes.
+
+
+  Test in priority order and report exact command/output/evidence:
+
+  1. Determine whether installed Termux is debuggable: `adb shell run-as com.termux id` or equivalent. If run-as
+  works, test whether run-as can start TermuxService/RunCommandService without UI and whether that thaws cgroup.freeze
+  / restores ssh. If run-as is denied, record it and move on.
+
+  2. FileShareReceiverActivity exported-activity poke. During a normal v3.2 thaw/ssh window, backup any existing
+  `/data/data/com.termux/files/home/bin/termux-url-opener` and create a tiny executable no-op shell script there
+  (`#!/data/data/com.termux/files/usr/bin/sh` + `exit 0`, correct owner/mode) so the receiver finishes immediately.
+  Then test: `am start -f 0x00010000 -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT
+  http://127.0.0.1/ -n com.termux/.app.api.file.FileShareReceiverActivity` from idc03 adb. Measure cgroup.freeze
+  before/during/after, ssh banner/ssh command result, and `dumpsys window` focused app before/immediately/after.
+  Important: determine whether the user sees a persistent Termux screen, a brief flash, or no visible UI. If the
+  component name is wrong because it is an activity-alias, inspect `cmd package resolve-activity`/`dumpsys package
+  com.termux` and use the correct exported alias/component.
+
+  3. Test wake-lock state: whether TermuxService is actually foreground (`dumpsys activity services com.termux`
+  / notification state), whether `termux-wake-lock` is held, and if not whether acquiring it during ssh changes
+  time-to-freeze. Do not leave a new wake lock held unless it clearly prevents freezing; otherwise release/restore
+  prior state.
+
+  4. Read-only PowerGenie surface: `cmd -l`, `dumpsys`/settings keys/services mentioning powergenie/freezer/cached/background,
+  looking for a supported per-app exemption or nondestructive command. Do not `pm disable`/`uninstall` powergenie
+  and do not change settings globally.
+
+
+  Done-condition: a ranked verdict for v3.4 candidates: (a) direct run-as/service poke, (b) FileShareReceiverActivity
+  poke, (c) wake-lock/service-state fix, (d) no viable non-UI mechanism. Include enough exact commands that the
+  parent session can implement the winning watchdog poke. If a probe would visibly disturb the phone user, keep
+  it as short as possible and restore the prior focused app/state.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-omen
+  status: queued
+  queued_at: 1797770968
+ref: OPS-2868
+comms:
+- at: 2026-12-20 19:49
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-20 19:49
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-node-chaba-spec-gap'' (review/done shares android, honor,
+    lx2, naa, node, phone)'
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-find-a-non-foreground-keepal-8426bb'' (backlog/idle
+    shares foreground, node, phone, sticky, unfreeze)'
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (backlog/idle shares android, app, background,
+    honor, phone)'
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''jobs-render-freshness-gate'' (review/idle shares edit, installed,
+    output, prevent, yaml)'
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v33-live-verify-deploy'' (doing/running shares focu,
+    node, phone, unfreeze, verification)'
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares accepted, reversible)'
+- at: 2026-12-20 19:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares edit, order,
+    yaml)'
