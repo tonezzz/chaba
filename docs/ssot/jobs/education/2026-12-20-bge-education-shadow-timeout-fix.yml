@@ -1,0 +1,59 @@
+title: bge-education-shadow timeout fix — bulk lesson read + revision skip
+subtitle: >
+  chaba-bge-education-shadow.service on idc03 timed out daily at
+  TimeoutStartSec=1800 because step 1 (bge-lessons-shadow.py --sync)
+  did one board-api /lesson op=get per lesson — each get rescans the
+  whole Education: wiki namespace (~8s x ~370 lessons = ~48min).
+icon: education
+version: 1
+
+card: chaba-bge-education-shadow-times-out-dai-e44272
+date: 2026-12-20
+dispatch: dispatch/20261220-083117-make-chaba-bge-education-shado
+
+goal: "unit finishes inside TimeoutStartSec=1800; steps 2-3
+  (bge-hybrid-recall --build, bge-education-shadow report) actually run."
+
+root_cause: "verified 2026-12-19 (docs/reports/triage/2026-12-19-idc03-
+  chaba-bge-education-shadow.md): 363 sequential op=get at ~8s each =
+  ~48min of GETs; killed at 30min with 3.6s CPU (I/O-bound)."
+
+what_shipped:
+  scripts/ada/bge-lessons-shadow.py:
+    - "sync() now fetches ALL lessons in ONE board-api call:
+      POST /lesson {op:list, content:1} — the wiki read path already
+      bulk-returns wikitext body + meta per row (added for
+      lesson-audit-scheduled); ~9s for 369 lessons / 3.8MB vs ~48min."
+    - "unchanged-skip: each /v1/add stamps meta.shadow_rev = the wiki
+      revision timestamp (row.modified); a paged /v1/search of the
+      shadow collection (1000/page, embed-lane offset guard) builds
+      key->rev once per run and skips re-embedding unchanged lessons."
+    - "wp-source fallback kept: if a list row lacks 'content' (the wp
+      branch ignores content:1), that lesson falls back to per-slug
+      op=get — slow path only when the bulk read can't supply a body."
+    - "/v1/search pagination loops on offset with a seen-set guard —
+      the server caps pages at 1000 and ignores include_content."
+
+measured:
+  when: "mn01 -> live idc03 board-api + idc02 mddb-embed :11028,
+    2026-12-20 ~08:45 UTC"
+  results:
+    - "op:list content:1 full corpus: 9.3s, 369 lessons, 3.8MB"
+    - "first full --sync (all docs lacked shadow_rev): 366 writes,
+      2m50s — worst case, still 6x under the 30min budget"
+    - "second --sync (steady state): 0 writes, 369 unchanged, 11.5s"
+    - "bge-hybrid-recall.py --build: 40.7s (24 collections, 6348 docs)"
+    - "bge-education-shadow.py: 53 due lessons, 87.8s wall, 0 vector
+      errors"
+    - "projected unit total: ~2.5-5min vs TimeoutStartSec=1800"
+
+verification_pending: "done-when is the next scheduled 07:00 ICT run
+  (2026-12-21) result=success + docs.json mtime refresh — requires the
+  dispatch branch to merge and idc03's chaba-repo-sync (hourly) to
+  pull it into ~/CascadeProjects/chaba before then; both automatic."
+
+notes:
+  - "the shadow collection was fully re-synced during verification
+    (366 docs re-embedded once); lesson/__probe__ doc left untouched."
+  - "deleted lessons still leave stale shadow docs — pre-existing
+    behavior, unchanged by this fix."
