@@ -1,7 +1,7 @@
 id: prod-rerank-adoption-decision
 title: Prod rerank adoption — the real open embed decision (dense bge ~.767 vs reranked .938 vs voice budget)
 column: review
-updated: 2026-12-20 10:21
+updated: 2026-12-20 10:22
 brief: 'MEM-2709 reframed the embed question: production already serves dense-only bge-m3 (~MRR .767 class) — below
   the old Gemini bar (.893) and far below reranked bge (.938). GPU leg measured viable (~45ms/pair v2-m3 idle, ~13ms/pair
   bge-reranker-base). The remaining decision is rerank model+depth+sync-vs-async, gated on a judged-fixture rebuild.'
@@ -37,6 +37,8 @@ action:
     | devin-task-20261220-091058-from-docs-reports-bge-cutover-.service: Consumed 42.272s CPU time, 264.2M memory
     peak, 0B memory swap peak.'
   verified: true
+  sweep:
+    stale_running: 2026-12-20 10:22
 ref: MEM-2825
 comms:
 - at: 2026-12-20 08:33
@@ -165,6 +167,10 @@ comms:
   from: chaba
   text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-091058-from-docs-reports-bge-cutover-,
     branch dispatch/20261220-091058-from-docs-reports-bge-cutover-'
+- at: 2026-12-20 10:22
+  from: chaba
+  text: 'merge-sweep: devin-task-20261220-091058-from-docs-reports-bge-cutover- no longer active on idc02 but card
+    still says running — sweeping its branch'
 spec_verified: '2026-12-20'
 claim:
   since: 2026-12-20 09:10
