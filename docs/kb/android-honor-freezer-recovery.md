@@ -194,6 +194,42 @@ change force-stopped com.termux — in that case sshd is dead, not frozen,
 and only opening the Termux app or rebooting revives it; the watchdog
 cannot restart Termux services over adb).
 
+## Update 2026-12-20 (v3.3 candidate) — non-UI sticky unfreeze, foreground only as escalation
+
+Tony reported the visible failure mode created by v3.1/v3.2: while he uses
+another app, Termux becomes cached, ssh flaps down, the watchdog detects the
+failure, and `am start` pulls Termux back over the foreground app. The
+watchdog was working as designed for node reachability, but the thaw path
+itself caused the user-visible loop.
+
+AOSP Android 14+ exposes a non-UI freezer control:
+
+    adb shell 'am unfreeze --sticky com.termux'
+
+In current AOSP source this sets `ProcessCachedOptimizerRecord.freezeSticky`;
+`CachedAppOptimizer.freezeAppAsyncLSP` then skips non-forced automatic freezes
+for that process for the process lifetime. v3.3 therefore layers mitigation:
+
+1. In guard mode, continuously apply `am unfreeze --sticky com.termux` plus a
+   no-action `am startservice -n com.termux/.app.TermuxService` lifecycle poke.
+   Both are UI-invisible, so this also runs while the phone is unlocked/in use.
+2. Keep `input keyevent KEYCODE_WAKEUP` in the locked-screen/ssh-failure poke
+   path as before.
+3. Use `am start -n com.termux/.app.TermuxActivity` only after ssh has stayed
+   down for `FG_AFTER` seconds (default 120). It is now an outage escalation,
+   not the routine thaw mechanism.
+
+Honor caveat: PowerGenius/CachedFreezerManager may bypass or reimplement the
+AOSP cached-app freezer, so this is not proven on NAA-LX2 until live adb plus
+ssh testing shows (a) the command is accepted, (b) `cgroup.freeze` stays 0
+after Termux is backgrounded, and (c) ssh no longer flaps. If Honor ignores
+sticky unfreeze, the v3.3 fallback still foregrounds Termux after the ssh
+outage persists, preserving reachability at the cost of the old focus steal.
+
+`--once` manual recovery still foregrounds Termux once by default because an
+operator-invoked recovery prioritizes certainty; set
+`PHONE_WATCHDOG_ONCE_FOREGROUND=0` to avoid that.
+
 ## Durable fix (Tony-only, UI)
 
 Honor Settings → Battery → App launch → com.termux → **Manage manually** with
