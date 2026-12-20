@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-21 05:27
+updated: 2026-12-21 06:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,31 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-19 08:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: trading-lifecycle-sweep — was failing (units-missing:trading-lifecycle-sweep.service,trading-lifecycle-sweep.timer),
-    now green.'
-  req: jhs-idc03-trading-lifecycle-sweep-rec-e1
-- at: 2026-12-19 09:28
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: gmail-mail-watch (Gmail unread-mail watch — TG digest on flagged
-    mail + ephemeral archive) — timer-no-next-elapse — journal: 161 attempt(s), 161 success(es), consec-fail=0'
-  req: jhs-idc03-gmail-mail-watch-new-e8
-- at: 2026-12-19 09:28
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: media-inbox-update-kk (Media inbox page family (kk lane)) — timer-no-next-elapse
-    — journal: 160 attempt(s), 88 success(es), consec-fail=0'
-  req: jhs-idc03-media-inbox-update-kk-new-e9
-- at: 2026-12-19 09:28
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: deploy-preflight — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-deploy-preflight-rec-e14
-- at: 2026-12-19 10:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: jev-lane-probe (Jev lane-classify probe — hourly jevos accuracy/drift
-    vs labeled corpus (runs on idc03, targets idc03:8017)) — timer-no-next-elapse — journal: 33 attempt(s), 33 success(es),
-    consec-fail=0'
-  req: jhs-idc03-jev-lane-probe-new-e13
 - at: 2026-12-19 10:26
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: kanban-sync (Kanban <-> CMS sync (xmatch)) — timer-no-next-elapse
@@ -1065,5 +1040,29 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: yomi-update-all — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc03-yomi-update-all-rec-e8
+- at: 2026-12-21 06:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 1222 attempt(s), 1221 success(es), consec-fail=0'
+  req: jhs-idc03-cam-wall-pull-vps-new-e36
+- at: 2026-12-21 06:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: job-run-distill (Job-run regression distill -> auto-cards on slowdown/rc-streak)
+    — timer-no-next-elapse — journal: 2 attempt(s), 1 success(es), consec-fail=1 — last error: ''{"ok": true, "job":
+    "job-run-distill", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": null, "mddb_error'''
+  req: jhs-idc03-job-run-distill-new-e9
+- at: 2026-12-21 06:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: deploy-preflight — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-deploy-preflight-rec-e19
+- at: 2026-12-21 06:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: jev-lane-probe — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-jev-lane-probe-rec-e23
+- at: 2026-12-21 06:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: wiki-talk-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-wiki-talk-watch-rec-e12
 action:
   status: done
