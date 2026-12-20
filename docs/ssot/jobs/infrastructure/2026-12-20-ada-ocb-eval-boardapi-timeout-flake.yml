@@ -1,0 +1,42 @@
+title: ada-ocb-eval idc02 — 06:22 run FAIL 9/10 on card-context-pack 20s board-api timeout (transient, deps healthy now)
+subtitle: runner-agent redeploy re-verified; root cause unchanged — ada-voice client timeout vs slow idc03 /board/context; fix already carded
+card: timer-alert-idc02-ada-ocb-eval
+date: 2026-12-20
+host: idc02
+
+summary: |
+  Fourth+ dispatch on card timer-alert-idc02-ada-ocb-eval (spec is a
+  stale re-queue — see KNOWN_PITFALLS: timer-alert cards re-fire the
+  same runner-agent redeploy spec while the real defect lives in
+  ada-voice, a different repo).
+
+  - runner-agent: re-ran `scp scripts/board/runner-agent.py
+    idc02:~/.local/bin/runner-agent`; md5
+    b44d3959ef9975516ff61c1d54d5b522 == worktree repo file (repo file
+    changed since attempt-3's 58c46f53 — now current).
+  - Journal re-investigated: latest scheduled run 2026-12-20 06:22 +07
+    scored 9/10, sole FAIL `card-context-pack` at exactly 20.056s —
+    the ada-voice `ada_mcp._board_get` 20s client timeout firing when
+    idc03 `/board/context` is slow. Tool returned ok:false
+    (answer missing pack_markdown/ADA-1837/mutations_performed),
+    service exited rc=1.
+  - The job-runner's own mddb publish also logged
+    `TimeoutError: timed out` at 06:23 — transient dependency slowness,
+    not a persistent wedge.
+  - Live probes now: idc03 board-api `GET /board/context?ref=...` →
+    200 in 0.68s; mddb-cms :11027 `/v1/search` → 200 in ~10ms. Both
+    dependencies healthy at investigation time; next timer run
+    2026-12-20 12:24 +07.
+  - Root cause and fix ownership unchanged from attempt-2 (con01,
+    merged 29ad2b72): real fix is card `ada-ocb-eval-boardapi-timeout-
+    flake` (review) / ADA-2826 — ada-voice should retry or degrade
+    gracefully on the 20s board-api timeout. The ada-voice resilience
+    commit 5055f33 (mddb-wedge retry+degraded) is still stranded on
+    `origin/dispatch/20261219-131111-repo-ada-voice-idc02-cascadepr`,
+    tracked by card `ada-voice-stranded-dispatch-branch-5055f33`.
+
+  No chaba-side change needed; spec satisfied (copy + journal
+  investigation).
+
+action_items:
+  - "None for this card. Real fix lives in ada-voice: ada-ocb-eval-boardapi-timeout-flake (review) and merge of stranded branch 5055f33 (ada-voice-stranded-dispatch-branch-5055f33)."
