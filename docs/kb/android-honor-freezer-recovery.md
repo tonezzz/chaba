@@ -162,6 +162,38 @@ CachedFreezerManager. It may reduce process kills but is NOT verified to
 exempt the UID cgroup from freezing; treat v3.1 foreground-pokes as the
 load-bearing mitigation until the immunity test proves otherwise.
 
+## Update 2026-12-20 (v3.2) — poke coverage gaps during outages
+
+Postmortem of the 10:24→ outage (phone dark ~30 min, adb unreachable):
+two watchdog gaps let the freeze deepen while the guard was "running".
+
+1. **Pokes stopped during EP="" dead windows.** `poke_daemon` only fired
+   when the main loop's live `EP` was set; whenever `adb_ok` failed the
+   flag file was removed and pokes stopped until the next successful
+   `discover()` (~15–65 s later). Each gap let the phone reach Asleep and
+   re-freeze. v3.2: the flag now gates on `$EPFILE` (last known endpoint,
+   persists across dead windows) and `poke_daemon` runs `adb connect`
+   itself before each poke — transport re-establishment no longer waits
+   on the main loop.
+2. **Immunity test fired mid-outage.** The 30-min test paused pokes for
+   120 s even while `ssh=fail` — a guaranteed freeze on top of an active
+   one (observed 10:51). v3.2: tests only start when `LAST_SSH=ok`;
+   otherwise `NEXT_TEST` is deferred by `TEST_EVERY`.
+
+Trade-off accepted: pokes can now fire on a stale `LOCKED` flag during
+EP="" windows, so `am start` may briefly foreground Termux on an
+unlocked in-use phone — requires EP="" AND ssh=fail simultaneously,
+i.e. the node is already degraded. The poke command itself is unchanged
+(v3.1-verified thaw path).
+
+Deployed 2026-12-20 10:53 +07 (`v3.2 daemon start` in the log). Phone
+was still dark at deploy time — v3.2's value is proven on the NEXT
+outage, not this one. If the phone stays dark for hours, suspect
+physical state (powered off / out of WiFi coverage / Tony's App-launch
+change force-stopped com.termux — in that case sshd is dead, not frozen,
+and only opening the Termux app or rebooting revives it; the watchdog
+cannot restart Termux services over adb).
+
 ## Durable fix (Tony-only, UI)
 
 Honor Settings → Battery → App launch → com.termux → **Manage manually** with

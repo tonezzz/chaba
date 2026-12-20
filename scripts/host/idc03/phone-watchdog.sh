@@ -29,6 +29,21 @@
 # Verified live: single `am start`/monkey unfroze pid_5347 cgroup.freeze
 # 1->0 in ~3s and it stayed 0 for 5+min under poke-held Awake/locked.
 #
+# v3.2 (2026-12-20): two gaps found during a deep-outage postmortem.
+# (a) poke_daemon only fired when the main loop's live EP was set — during
+#     EP="" dead windows pokes stopped entirely and the phone re-froze
+#     between discovers. The daemon now re-connects the transport itself
+#     (`adb connect` on the cached EPFILE endpoint, ~free when already up)
+#     and the flag gates on EPFILE existence, not live EP. Trade-off: with
+#     pokes firing through EP="" windows the LOCKED flag can be stale, so
+#     `am start` could briefly foreground Termux on an unlocked in-use
+#     phone — accepted: that state needs EP="" AND ssh=fail simultaneously,
+#     which means the node is already degraded. The poke command itself
+#     stays unconditional (v3.1-verified thaw path).
+# (b) the immunity test paused pokes even while ssh was already failing —
+#     a guaranteed 120s freeze fired mid-outage (seen 10:51). Tests now
+#     only start when LAST_SSH=ok and defer TEST_EVERY otherwise.
+#
 # Pokes run in a DEDICATED background loop (poke_daemon) gated by a flag
 # file — idc03 runs at load ~20/4cores, and main-loop stalls (adb/ssh
 # spawn latency, port scans) were stretching poke-to-poke past the 10s
@@ -170,20 +185,25 @@ POKE_SLEEP=${PHONE_WATCHDOG_POKE_SLEEP:-5}
 [[ "$POKE_SLEEP" =~ ^[0-9]+$ ]] || POKE_SLEEP=5
 
 poke_daemon(){ # dedicated poke loop — enabled via $POKE_FLAG, endpoint via $EPFILE
+  # v3.2: re-establish the adb transport ourselves before each poke. The main
+  # loop only reconnects inside discover() while EP=""; during endpoint flaps
+  # pokes used to silently no-op for whole dead windows, letting the phone
+  # slip into Asleep and re-freeze. `adb connect` is a cheap no-op when the
+  # transport is already up.
   local last=0 ep now
   while :; do
     if [ -f "$POKE_FLAG" ]; then
       ep=$(cat "$EPFILE" 2>/dev/null)
-      if [ -n "$ep" ]; then
-        now=$(epoch)
-        if [ $last -gt 0 ] && [ $((now - last)) -gt 9 ] && [ $((now - last)) -lt 90 ]; then
-          log "poke gap $((now - last))s"
-        fi
-        if timeout 6 "$ADB" -s "$ep" shell \
-             'input keyevent KEYCODE_WAKEUP; am start -n com.termux/.app.TermuxActivity' \
-             >/dev/null 2>&1; then
-          last=$now
-        fi
+      [ -z "$ep" ] && ep="$PHONE_TS:5555"
+      timeout 4 "$ADB" connect "$ep" >/dev/null 2>&1
+      now=$(epoch)
+      if [ $last -gt 0 ] && [ $((now - last)) -gt 9 ] && [ $((now - last)) -lt 90 ]; then
+        log "poke gap $((now - last))s"
+      fi
+      if timeout 6 "$ADB" -s "$ep" shell \
+           'input keyevent KEYCODE_WAKEUP; am start -n com.termux/.app.TermuxActivity' \
+           >/dev/null 2>&1; then
+        last=$now
       fi
     else
       last=0
@@ -284,7 +304,7 @@ rm -f "$RESFILE" "$POKE_FLAG"
 poke_daemon &
 POKE_PID=$!
 NEXT_TEST=$(( $(epoch) + 300 ))
-log "v3.1 daemon start (tick=${TICK}s poke_sleep=${POKE_SLEEP}s ssh_every=${SSH_EVERY}s probe_every=${PROBE_EVERY}s test_every=${TEST_EVERY}s test_secs=${TEST_SECS}s)"
+log "v3.2 daemon start (tick=${TICK}s poke_sleep=${POKE_SLEEP}s ssh_every=${SSH_EVERY}s probe_every=${PROBE_EVERY}s test_every=${TEST_EVERY}s test_secs=${TEST_SECS}s)"
 
 while :; do
   TICKN=$((TICKN+1)); NOW=$(epoch)
@@ -306,8 +326,11 @@ while :; do
 
   # dedicated poke daemon on/off — pokes only in guard mode while locked
   # (or while ssh is failing); flag file gates the background loop so main
-  # -loop stalls can never stretch poke-to-poke past the 10s override
-  if [ "$MODE" = guard ] && [ -n "$EP" ] && { [ "$LOCKED" != no ] || [ "$LAST_SSH" = fail ]; }; then
+  # -loop stalls can never stretch poke-to-poke past the 10s override.
+  # v3.2: gate on EPFILE (last known endpoint) not live EP — the poke daemon
+  # re-connects the transport itself, so pokes must keep firing through
+  # main-loop EP="" dead windows or the phone re-freezes between discovers.
+  if [ "$MODE" = guard ] && [ -s "$EPFILE" ] && { [ "$LOCKED" != no ] || [ "$LAST_SSH" = fail ]; }; then
     touch "$POKE_FLAG"
   else
     rm -f "$POKE_FLAG"
@@ -339,8 +362,15 @@ while :; do
     case "$MODE" in
       guard)
         if [ $((NOW - NEXT_TEST)) -ge 0 ]; then
-          MODE=test; TEST_UNTIL=$((NOW+TEST_SECS)); TEST_SAW_ASLEEP=0; TEST_SAW_LOCKED=0
-          log "immunity test: pokes paused for ${TEST_SECS}s"
+          if [ "$LAST_SSH" = ok ]; then
+            MODE=test; TEST_UNTIL=$((NOW+TEST_SECS)); TEST_SAW_ASLEEP=0; TEST_SAW_LOCKED=0
+            log "immunity test: pokes paused for ${TEST_SECS}s"
+          else
+            # v3.2: never pause pokes during an active ssh outage — the test
+            # guarantees a freeze, which is exactly what we are fighting.
+            # Defer the next test instead of running it into the outage.
+            NEXT_TEST=$((NOW+TEST_EVERY))
+          fi
         fi ;;
       test)
         if [ "$S" = fail ]; then
