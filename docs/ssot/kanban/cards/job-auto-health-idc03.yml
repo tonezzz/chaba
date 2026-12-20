@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-20 19:26
+updated: 2026-12-20 20:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,16 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-19 00:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: media-inbox-update-kk (Media inbox page family (kk lane)) — timer-no-next-elapse
-    — journal: 147 attempt(s), 52 success(es), consec-fail=0'
-  req: jhs-idc03-media-inbox-update-kk-new-e7
-- at: 2026-12-19 00:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: ada-spend-ledger — was failing (zero-successes:2 attempt(s), 0 success(es)
-    in journal window), now green.'
-  req: jhs-idc03-ada-spend-ledger-rec-e1
 - at: 2026-12-19 01:23
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: backlog-spec-enrich (Backlog spec enrichment (thin cards -> drafted
@@ -1068,5 +1058,14 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: wp-news-digest — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc03-wp-news-digest-rec-e12
+- at: 2026-12-20 20:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 1277 attempt(s), 1276 success(es), consec-fail=0'
+  req: jhs-idc03-cam-wall-pull-vps-new-e33
+- at: 2026-12-20 20:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: qc-scoreboard — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-qc-scoreboard-rec-e3
 action:
   status: done
