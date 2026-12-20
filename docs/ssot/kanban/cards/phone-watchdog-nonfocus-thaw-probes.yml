@@ -1,7 +1,7 @@
 id: phone-watchdog-nonfocus-thaw-probes
 title: Probe non-focus lifecycle thaw mechanisms for chaba-phone
 column: doing
-updated: 2026-12-20 19:51
+updated: 2026-12-20 20:00
 priority: high
 tags:
 - phone-node
@@ -124,6 +124,13 @@ comms:
   from: devin
   text: dispatch 20261220-195112 started on tony-omen — probing run-as, FileShareReceiverActivity poke, wake-lock
     state, powergenius surface via idc03->adb
+- at: 2026-12-20 20:00
+  from: devin
+  text: 'Extra reversible candidates if FileReceiver/run-as fail: `cmd deviceidle whitelist +com.termux` (record
+    prior whitelist, revert with `-com.termux` if no benefit); `cmd appops get/set com.termux RUN_IN_BACKGROUND`
+    and `RUN_ANY_IN_BACKGROUND`; `cmd usagestats set-standby-bucket com.termux active` if supported; `am set-inactive
+    com.termux false`. These are still adb-shell surfaces and may be safer than a companion APK. Do not make global
+    app_standby/freezer changes.'
 claim:
   since: 2026-12-20 19:50
   session: 20261220-195112-follow-up-to-ops-2866-pr-392-d
