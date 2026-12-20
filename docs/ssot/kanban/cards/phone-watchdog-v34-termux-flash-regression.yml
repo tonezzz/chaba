@@ -1,7 +1,7 @@
 id: phone-watchdog-v34-termux-flash-regression
 title: Investigate v3.4 Termux flash regression and find truly invisible keepalive
 column: backlog
-updated: 2026-12-20 20:46
+updated: 2026-12-20 20:47
 priority: high
 spec_verified: '2026-12-20'
 tags:
@@ -102,3 +102,23 @@ comms:
 
     1. Ensure Termux:Widget is installed (check `pm list packages | grep termux.widget`; install only if already
     part of the phone''s Termux app family o'
+- at: 2026-12-20 20:47
+  from: devin
+  text: 'Correction/precision for the Termux:Widget candidate before anyone implements it: source master shows the
+    exact intent construction in `ShortcutFile.getExecutionIntent()`.
+
+
+    Exact fields:
+
+    - action: `com.termux.service_execute`
+
+    - data URI scheme: `com.termux.file` (not `file:`), e.g. `com.termux.file:///data/data/com.termux/files/home/.shortcuts/tasks/keepalive-noop`
+
+    - token extra key: `com.termux.shortcut.token`
+
+    - component: `com.termux.widget/.TermuxLaunchShortcutActivity`
+
+
+    Shape:
+
+    `am start -f 0'
