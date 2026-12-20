@@ -1,0 +1,53 @@
+id: ada-memory-search-propagate-rerank-flags
+title: 'ada_memory_search: propagate reranked/refined_age_s flags to tool output'
+column: backlog
+updated: 2026-12-20 11:08
+priority: low
+tags:
+- ada-voice
+- rerank
+- memory
+spec: 'Found during prod-rerank-async lab verify (2026-12-20, card prod-rerank-async-wire-memory-search-den-143170):
+  memory_ops.memory_search returns {reranked: true, refined_age_s} on a refine-cache hit, but tool_runner.ada_memory_search
+  (backend/tool_runner/memory.py ~line 317) only reads res[hits]/degraded/error and reshapes the response — the
+  flags never reach the tool output. Refined hits ARE distinguishable via per-hit rerank_score and banks_ms=0 in
+  the timing log, so this is cosmetic/observability, not correctness. Fix: capture res.get("reranked")/res.get("refined_age_s")
+  in the banks branch and include them in the ada_memory_search result dict (both bank=all fan-out and single-bank
+  paths go through the same res). Ship as an ada-voice drop via integrations/ada-voice/ per the drop pattern. Evidence:
+  docs/kb/async-rerank-memory-search.md §Lab verification caveat; jobs/voice/2026-12-20-async-rerank-memory-search.yml
+  lab_verification_2026-12-20.caveat.'
+ref: MEM-2856
+comms:
+- at: 2026-12-20 11:08
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 11:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''prod-rerank-async-wire-memory-search-den-143170'' (review/done
+    shares 143170, async, den, memory, prod, rerank)'
+- at: 2026-12-20 11:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''prod-rerank-async-wire-memory-search-den-143170-spec-gap'' (doing/running
+    shares 143170, async, den, memory, prod, rerank)'
+- at: 2026-12-20 11:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-lanes-panel-single-pane-for-queue-aa9eed'' (backlog/idle
+    shares observability)'
+- at: 2026-12-20 11:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares degraded)'
+- at: 2026-12-20 11:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-omen-home-hit-100-was-516m-free-cac-298323'' (backlog/queued
+    shares cache)'
+- at: 2026-12-20 11:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares age)'
+- at: 2026-12-20 11:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares cache)'
+- at: 2026-12-20 11:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-usb-camera-integration'' (backlog/idle shares integration,
+    prod)'
