@@ -1,0 +1,60 @@
+id: 2026-12-20-phone-watchdog-filereceiver-thaw
+title: chaba-phone — FileShareReceiver SEND probe thaws frozen com.termux but steals TermuxActivity focus persistently
+card: phone-watchdog-v33-live-verify-deploy-spec-gap (OPS-2866)
+dispatch: 20261220-195613-remainder-of-phone-watchdog-v3
+parent_card: chaba-phone-find-a-non-foreground-keepalive-8426bb
+status: verified-negative-for-purpose; last untested Tony follow-up candidate exhausted
+
+context: |
+  Remainder pass on the v3.3 live-verify card. Prior sessions proved
+  v3.3's non-UI thaw impossible (sticky unfreeze ignored; every
+  non-UI entry point permission-walled — see
+  2026-12-20-phone-watchdog-nonui-thaw-candidates.yml). Tony's 19:43
+  comms authorized one last probe: the exported
+  `com.termux/.filepicker.TermuxFileReceiverActivity` with a
+  reversible no-op `~/bin/termux-url-opener` (exits 0), to learn whether
+  an exported activity poke can thaw without a persistent focus steal.
+
+  The no-op opener already existed at probe time
+  (`/data/data/com.termux/files/home/bin/termux-url-opener`,
+  `#!/data/data/com.termux/files/usr/bin/sh` + `exit 0`, mtime
+  2026-12-20 19:54 +07 — created before this session, presumably by
+  Tony or a parallel session; left in place, flagged on the card).
+
+findings: |
+  Device state at probe time: watchdog v3.2 live on idc03
+  (sha256 1e2ecb8d…), service+timer active, adb 100.92.65.6:5555,
+  Android 15/SDK35 MagicOS 9.
+
+  - Focus behavior (unfrozen): KEYCODE_HOME then
+    `am start -a android.intent.action.SEND -t text/plain
+    --es android.intent.extra.TEXT "https://example.com" -n
+    com.termux/.filepicker.TermuxFileReceiverActivity` → receiver
+    briefly held mFocusedApp, then `com.termux/.app.TermuxActivity`
+    took focus and HELD it ≥20 s (sampled 1 Hz). No auto-return to
+    the prior app.
+  - Thaw behavior (frozen): waited for PowerGenius to set
+    `/sys/fs/cgroup/uid_10218/pid_5347/cgroup.freeze=1` (~48 s after
+    backgrounding), fired the same SEND intent → freeze flipped 1→0
+    within ~2 s. So the exported activity poke DOES thaw the frozen
+    process — but via the same TermuxActivity foreground path as
+    v3.2.
+  - Post-thaw the freeze flag flapped 0→1→0 again within ~25 s
+    (PowerGenius re-freezes; com.termux.api `termux:service-wakelock`
+    ACQ/REL churn every ~10–30 s in dumpsys power coincides with the
+    thaw — wakelock acquisitions mark the process important).
+  - ssh :8022 (tailnet 100.92.65.6) recovered OK after thaw;
+    watchdog logged `ssh fail->ok`/`start-all.sh` at 19:58:46 and
+    stayed active throughout. LAN IP 192.168.2.78:8022 timed out
+    (tailnet-only path is the working one).
+
+  Conclusion: every adb-reachable route into com.termux either needs
+  RUN_COMMAND permission or ends in TermuxActivity foreground. There
+  is no non-UI, non-focus-stealing keepalive on this build. v3.3
+  stays undeployed; v3.2 remains the deployed protection.
+
+rollback: |
+  No host/service changes. Probes only: KEYCODE_HOME, am start
+  (TermuxActivity + TermuxFileReceiverActivity), adb get-state/shell
+  reads. The pre-existing no-op termux-url-opener was not created or
+  modified by this session.
