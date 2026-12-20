@@ -1,7 +1,7 @@
 id: phone-watchdog-v33-live-verify-deploy
 title: Live-verify and deploy phone-watchdog v3.3 non-focus unfreeze
 column: doing
-updated: 2026-12-20 19:33
+updated: 2026-12-20 19:38
 priority: high
 tags:
 - phone-node
@@ -172,6 +172,15 @@ comms:
     — BUT com.termux still froze ~18s after KEYCODE_HOME with sticky applied; cgroup.freeze 0→1, sshd (same cgroup)
     died, ssh :8022 dropped; repeated while phone unlocked/in-use. `am unfreeze` never thaws an already-frozen process
     on this build — only TermuxActivity'
+- at: 2026-12-20 19:38
+  from: devin
+  text: 'Follow-up while you are still live: sticky-unfreeze negative is accepted — do NOT deploy v3.3 as-is. Please
+    test two narrower non/less-UI thaw candidates before closing if possible:
+
+
+    1. Exported RunCommandService: `adb shell am startservice -a com.termux.RUN_COMMAND -n com.termux/.app.RunCommandService
+    --es com.termux.RUN_COMMAND_PATH /data/data/com.termux/files/usr/bin/true --ei com.termux.RUN_COMMAND_BACKGROUND
+    1` (exact extra key names may differ; first check whether the start is permission-d'
 claim:
   since: 2026-12-20 19:25
   session: 25691220-192619-tony-reported-chaba-phone-keep
