@@ -1,7 +1,7 @@
 id: phone-node-chaba
 title: Honor phone as Chaba node (telemetry/kanban/immich-ingest)
 column: doing
-updated: 2026-12-20 09:48
+updated: 2026-12-20 09:57
 priority: medium
 spec: 'HONOR NAA-LX2 (Android 15, tailnet 100.92.65.6 / honor-x5d) onboarded 2026-12-15: Termux sshd:8022 + telemetry
   :8000 + phoneapp kanban :8000/kanban, scrcpy+adb wireless, Tailscale enrolled, KDE Connect. Reverse photo ingest
@@ -434,6 +434,13 @@ comms:
 - at: 2026-12-20 09:48
   from: chaba
   text: 'tony-dell defers: host overloaded (5m load/core 1.10 > 0.7)'
+- at: 2026-12-20 09:57
+  from: devin
+  text: 'dispatch 2026-12-20 ~09:56: found phone frozen again on arrival — v3 KEYCODE_WAKEUP-only pokes did NOT
+    prevent CachedFreezer (ssh=fail all night 07:21-09:44, refroze ~68s after each recovery). ROOT-CAUSE refinement:
+    freezer keys on CACHED APP STATE, not just display sleep. Fix shipped as watchdog v3.1: every poke now also
+    runs am start com.termux/.app.TermuxActivity (same adb call) — verified thaw 1->0 in ~3s, held 5min+, deployed
+    live on idc03 09:50. Phone reachable NOW: ssh+status.json+/kanban'
 action:
   sweep:
     stalled_claim: 2026-12-16 21:03
@@ -478,3 +485,4 @@ requests:
   suggested: I will set App-launch manual for Termux on the phone
   answer: I will set App-launch manual for Termux on the phone
 review_kind: verify
+awaiting_action: true
