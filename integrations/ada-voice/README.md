@@ -2186,3 +2186,72 @@ Copy `opencode/ada_mcp.py` over `<ada-voice>/opencode/ada_mcp.py`
 "Doc-archive door" section (~lines 2458-2680) onto current `main` if
 the file has drifted. No `opencode.json` change needed — tool names
 are discovered from the bridge.
+
+## Drop 28 — async-refine rerank for memory_search (prod-rerank-async-wire)
+
+**Status (2026-12-20): STAGED** — card
+`prod-rerank-async-wire-memory-search-den-143170`, bench
+`docs/reports/embed-rerank-bench-2026-12-20.md` DECISION=ADOPT-ASYNC
+(v2-m3, depth 30). Sync rerank was measured dead on the omen GTX 1650
+(v2-m3 d5 = 2.5 s p50 vs ~500 ms voice budget); this drop implements
+the async-refine pattern instead.
+
+### What the drop does
+
+- **`backend/rerank_refine.py` (NEW, full-file drop)** — background
+  refine engine. `schedule()` fires a bounded asyncio task (default
+  `ADA_RERANK_MAX_INFLIGHT=1`, queue cap 8 — GPU is shared with the
+  llama pins) that re-fetches a deep dense pool (~`ADA_RERANK_DEPTH=30`
+  per merged pool, per-bank fetch sized so single-bank searches still
+  reach it), POSTs `{query, docs[]}` to `ADA_RERANK_URL/rerank` with
+  `ADA_RERANK_TOKEN` bearer auth, and caches the refined top-`limit`
+  hits for `ADA_RERANK_TTL_S=900`s keyed by sha1(normalized query +
+  sorted bank names + person_entity + instance) — person-scoped banks
+  can never cross-serve. `lookup()` serves fresh entries; every
+  failure mode (timeout `ADA_RERANK_TIMEOUT_S=35`, HTTP error, bad
+  score count, empty pool) logs one `rerank_refine status=...` line
+  and stores nothing — the dense result already returned stands.
+- **`backend/memory_ops.py` (`memory_ops.rerank-refine.patch`)** —
+  both `memory_search` branches (bank='all'/comma fan-out and
+  single-bank) check the refine cache before fetching and serve
+  `reranked: true` + `refined_age_s` hits on a key hit; on a miss they
+  run the unchanged dense path and queue a refine beside the existing
+  `_schedule_bge_shadow` call. `record_use_bg` bookkeeping is replayed
+  for refined-served docs. Disabled unless
+  `ADA_RERANK_REFINE_ENABLED=1` + `ADA_RERANK_URL` are set.
+- **`tests/test_rerank_refine.py` (NEW)** — 5 tests: disabled default,
+  refined serve on repeat query (incl. whitespace/case-normalized
+  key), rerank failure leaves dense untouched, person-scope cache
+  isolation, TTL expiry fallback.
+
+### Swap mechanism (spec asked to pick + document)
+
+**Cached-result swap**, not follow-up turn injection: the tool path is
+stateless per call, injection would need provider plumbing plus
+unsolicited-speech risk mid-conversation, and the cache benefits every
+caller (voice, REST, ada-ocb). Runbook:
+`docs/kb/async-rerank-memory-search.md` (chaba).
+
+### Prerequisites before this drop is live
+
+1. chaba side merged + omen GPU leg restored —
+   `ansible/playbooks/tony-omen-rerank-gpu.yml` removes the
+   `CUDA_VISIBLE_DEVICES=-1` drop-in and asserts `/health
+   device=cuda`; `scripts/ada/bge-rerank-server.py` now honors
+   `RERANK_DTYPE` (auto = fp16 on cuda — the VRAM fit that lets v2-m3
+   coexist with the llama pins).
+2. Env on the ada backend units (idc03 prod / idc02 staging):
+   `ADA_RERANK_REFINE_ENABLED=1`, `ADA_RERANK_URL=http://100.75.102.88:11555`,
+   `ADA_RERANK_TOKEN` = the `RERANK_AUTH_TOKEN` value from omen's
+   `~/.config/secrets/bge-rerank.env` (never committed — copy via the
+   secrets flow).
+3. Apply patch + copy new files onto ada-voice `main`, deploy via
+   `deploy-ada.sh` (idc02 staging verify first), then replay real
+   `memory_search` queries on mn-ha-dev/lab per the card's verify step.
+
+### Verified
+
+Scratch clone on `main` @ `f23ebd63`: `git apply --check` clean;
+`pytest tests/test_rerank_refine.py` 5/5; `test_bge_memory_shadow` +
+`test_tool_runner` 311 passed; memory suite 149 passed;
+`scripts/tool-lint.py` clean.

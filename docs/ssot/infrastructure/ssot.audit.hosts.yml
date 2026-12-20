@@ -924,9 +924,13 @@ hosts:
         scope: user
         expected_state: active
         critical: false
-        note: warm bge-reranker-v2-m3 endpoint on tailnet :11555 (GPU lane,
+        note: >-
+          warm bge-reranker-v2-m3 endpoint on tailnet :11555 (GPU lane,
           chaba-ml-gpu-venv; coexists with ollama via expandable_segments) —
-          landed 2026-11-08 MEM-1129, #108/#109
+          landed 2026-11-08 MEM-1129, #108/#109; CPU-pinned 2026-11-30 by
+          tony-omen-gpu-rebalance, GPU restore pending via
+          tony-omen-rerank-gpu.yml (card prod-rerank-async-wire, fp16
+          ~1.2 GiB fits beside llama pins)
       - name: tei-embed-bge-m3.service
         type: service
         scope: user
