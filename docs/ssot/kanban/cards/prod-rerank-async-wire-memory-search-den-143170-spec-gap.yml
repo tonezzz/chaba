@@ -1,0 +1,105 @@
+id: prod-rerank-async-wire-memory-search-den-143170-spec-gap
+title: 'prod-rerank-async-wire-memory-search-den-143170: spec-gap remainder (2 item(s))'
+column: backlog
+updated: 2026-12-20 10:51
+brief: 'Auto-carded by merge-sweep: dispatch 25691220-102108-from-docs-reports-embed-rerank covered only part of
+  prod-rerank-async-wire-memory-search-den-143170''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of prod-rerank-async-wire-memory-search-den-143170 — spec_coverage gap declared by dispatch 25691220-102108-from-docs-reports-embed-rerank
+  (outcome doc dispatch-outcome-25691220-102108-from-docs-reports-embed-rerank.md).
+
+  Parent card: docs/ssot/kanban/cards/prod-rerank-async-wire-memory-search-den-143170.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - (1) Serving leg: lift GPU for dedicated instance or second GPU-enabled unit; v2-m3 fp16 ~2.3GB fits 4GB GTX1650
+  alongside llama pins; keep RERANK_AUTH_TOKEN auth
+
+  - (4) Verify on mn-ha-dev or lab before prod: replay real queries, confirm refined lands + dense untouched on
+  rerank failure
+
+
+  --- parent spec (context) ---
+
+  From docs/reports/embed-rerank-bench-2026-12-20.md DECISION=ADOPT-ASYNC. Implement async-refine rerank in the
+  memory_search path. DECIDED PARAMETERS: model BAAI/bge-reranker-v2-m3, depth 30 (d50 acceptable if GPU contention
+  is a non-issue — d30=0.674 ndcg@10 vs d50=0.712, both >> dense 0.488; do NOT ship depth<20 — d10 only +0.04).
+  WORK: (1) Serving leg: bge-rerank.service on omen :11555 is CPU-forced via CUDA_VISIBLE_DEVICES=-1 drop-in — either
+  lift GPU for a dedicated instance or add a second GPU-enabled unit; v2-m3 fp16 ~2.3GB fits the 4GB GTX1650 alongside
+  llama pins (bench peaked 3.7GB). Keep RERANK_AUTH_TOKEN auth. (2) Wire path: memory_search returns dense top-10
+  immediately (unchanged latency); kick a background rerank job over dense pool[:30]; when it lands, store refined
+  ranking (short TTL ~15min, keyed by query+bank-set) and serve it on the user''s next turn / explicit refresh —
+  pick the concrete swap mechanism that fits the ada-voice/memory_search architecture (follow-up turn injection
+  vs cached-result swap; document choice). (3) Robustness: rerank timeout/error -> dense fallback silently; queue/throttle
+  rerank jobs (voice query rate is low; GPU is shared); never block the voice path on rerank. (4) Verify on mn-ha-dev
+  or lab before prod: replay a few real memory_search queries, confirm refined results land and dense path is untouched
+  when rerank fails. DO NOT implement sync rerank — measured dead on this hardware (v2-m3 d5=2.5s, base d5=0.75s
+  vs ~500ms budget). Fixture + bench artifacts: evals/embed-rerank-bench-2026-12-20/ and idc03:~/data/embedeval-rerank/.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1797738688
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-20 10:51
+  from: chaba
+  text: classified as free_lane (kw:report* conf 1.00)
+- at: 2026-12-20 10:51
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-20 10:51
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 10:51
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 10:51
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 10:51
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2026-12-20 10:51
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2026-12-20 10:51
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 10:51
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-20 10:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''prod-rerank-async-wire-memory-search-den-143170'' (review/done
+    shares 143170, async, background, budget, d30, den)'
+- at: 2026-12-20 10:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gpu-pilot-xgb-cuda-vs-hgb'' (backlog/idle shares cuda, gpu)'
+- at: 2026-12-20 10:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares bge, cpu, depth,
+    gpu, memory, timeout)'
+- at: 2026-12-20 10:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-lane-auto-start-queue-on-runtime-r-a0d597'' (backlog/idle
+    shares budget, gpu)'
+- at: 2026-12-20 10:51
+  from: chaba
+  text: auto-carded from prod-rerank-async-wire-memory-search-den-143170's spec_coverage gap — dispatch 25691220-102108-from-docs-reports-embed-rerank
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-25691220-102108-from-docs-reports-embed-rerank.md)
+    carry the context
+ref: OPS-2852
