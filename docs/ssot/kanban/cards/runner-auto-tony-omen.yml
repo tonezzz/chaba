@@ -1,5 +1,5 @@
 id: runner-auto-tony-omen
-title: Runner host `tony-omen` fails 4 dispatch bootstrap check(s)
+title: Runner host `tony-omen` fails 3 dispatch bootstrap check(s)
 brief: Automated fleet audit found provisioning gaps on tony-omen that will strand dispatch cards. Read the note,
   fix on the host, close the card.
 column: review
@@ -8,18 +8,15 @@ generated: runner-fleet-health
 program: chaba-ci
 area: dispatch
 priority: medium
-note: 'Failing: chaba clone 217 commits behind origin/master (limit 200); ~/.local/bin/fleet-restic-backup.sh sha
-  1245de2d186cfa5c != repo 3ceb9469b8e3c010 (scripts/ops/fleet-restic-backup.sh) — installed copy drifted; redeploy
-  via ansible:fleet-restic.yml. If the host copy is intentionally ahead, port it into the repo FIRST; ~/.local/bin/job-run
-  sha 9de2f66a8329847d != repo 855960871ac7d6c9 (scripts/devin/job-run.sh) — installed copy drifted; redeploy via
-  manual (repo-canonical scripts/devin/job-run.sh). If the host copy is intentionally ahead, port it into the repo
-  FIRST; ~/.local/bin/staleness-sentinel.sh sha 10fe35d4bfae761a != repo 9efae1939b6d9aaf (scripts/ops/staleness-sentinel.sh)
-  — installed copy drifted; redeploy via manual bin copy (tony-dell unit ExecStarts ~/.local/bin; tony-omen unit
-  runs the repo path — bin copy is a stray). If the host copy is intentionally ahead, port it into t'
+note: 'Failing: ~/.local/bin/fleet-restic-backup.sh sha 1245de2d186cfa5c != repo 3ceb9469b8e3c010 (scripts/ops/fleet-restic-backup.sh)
+  — installed copy drifted; redeploy via ansible:fleet-restic.yml. If the host copy is intentionally ahead, port
+  it into the repo FIRST; ~/.local/bin/job-run sha 9de2f66a8329847d != repo 855960871ac7d6c9 (scripts/devin/job-run.sh)
+  — installed copy drifted; redeploy via manual (repo-canonical scripts/devin/job-run.sh). If the host copy is intentionally
+  ahead, port it into the repo FIRST; ~/.local/bin/staleness-sentinel.sh sha 10fe35d4bfae761a != repo 9efae1939b6d9aaf
+  (scripts/ops/staleness-sentinel.sh) — installed copy drifted; redeploy via manual bin copy (tony-dell unit ExecStarts
+  ~/.local/bin; tony-omen unit runs the repo path — bin copy is a stray). If the host copy is intentionally ahead,
+  port it into the repo FIRST. Info: chaba origin is fetch-only (by design'
 help: 'Per-check fixes:
-
-  - clone-stale: ssh <host> ''git -C ~/CascadeProjects/chaba pull --ff-only'' — stale clones crash runner-agent
-  on missing dispatch_repos helpers (idc01, 860 behind).
 
   - local-bin: A ~/.local/bin script declared in scripts/devin/local-bin-deploys.manifest.json differs from its
   repo source at origin/master (or a required deploy is missing). Converge via the entry''s deploy path — the ansible
