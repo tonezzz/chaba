@@ -62,3 +62,13 @@ class ValidateRefsTests(unittest.TestCase):
             "infrastructure/ssot.search-indexes.yml#indexes[id=nope]",
             "docs/ssot/infrastructure/ssot.data-catalog.yml", files)
         self.assertIn("missing key", err)
+
+    def test_prose_ref_is_not_treated_as_file_path(self):
+        self.assertIsNone(VALIDATOR.resolve_ref(
+            "OPS-2741 / free-opencode lane (ssot.devnest-lanes.yml)",
+            "docs/ssot/jobs/ops/example.yml", {}))
+
+    def test_home_path_ref_is_external(self):
+        self.assertIsNone(VALIDATOR.resolve_ref(
+            "~/set-eval/paper/ledger_oos_lowvolq.csv",
+            "docs/ssot/idea-register.yml", {}))
