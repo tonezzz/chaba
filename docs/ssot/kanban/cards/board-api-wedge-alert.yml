@@ -1,7 +1,7 @@
 id: board-api-wedge-alert
 title: board-api wedge watchdog — health/degrade alert log
-column: review
-updated: 2026-12-20 01:05
+column: done
+updated: 2026-12-20 09:52
 brief: 'Auto card from scripts/board/board-api-watchdog.py (card board-api-wedge-watchdog-v2). Each comment is one
   unhealthy episode: consecutive /health probe failures or degraded-but-alive signals (commit/pub outbox backlog,
   WP write-failure streak). The watchdog does NOT restart board-api.service — auto-remediation is gated behind a
@@ -35,3 +35,13 @@ comms:
   from: chaba
   text: '[2026-12-20 01:05] RESOLVED — board-api healthy again after 2 consecutive unhealthy probe(s). Episode closed;
     no restart was performed (auto-remediation gated).'
+- at: 2026-12-20 09:52
+  from: devin
+  text: 'auto-close (dispatch review-heap-tranche-2): episode RESOLVED 2026-12-20 01:05 and board-api has been healthy
+    since — the watchdog used to comment ''episode closed'' but never moved the card; producer now closes on recovery
+    (scripts/board/board-api-watchdog.py close_pending).'
+- at: 2026-12-20 09:52
+  from: devin
+  text: closed by devin
+action:
+  status: done
