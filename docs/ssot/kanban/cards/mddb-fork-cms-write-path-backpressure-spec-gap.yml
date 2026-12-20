@@ -1,7 +1,7 @@
 id: mddb-fork-cms-write-path-backpressure-spec-gap
 title: 'mddb-fork-cms-write-path-backpressure: spec-gap remainder (1 item(s))'
 column: doing
-updated: 2026-12-20 09:28
+updated: 2026-12-20 09:36
 brief: 'Auto-carded by merge-sweep: dispatch 20261220-084716-follow-up-from-card-mddb-embed covered only part of
   mddb-fork-cms-write-path-backpressure''s spec — these items were declared not-done/partial in its outcome doc.'
 tags:
@@ -146,7 +146,32 @@ comms:
   text: 'progress: remainder = spec item 3 only (vector checkpoint coverage). Prior dispatch chose config-only quantization
     rollout + runbook (docs/ssot/jobs/mddb/2026-12-20-mddb-write-backpressure-spill-checkpoints.yml); held partial
     pending live-window approval. Verifying live mddb state now, then raising board request for pilot approval.'
+- at: 2026-12-20 09:36
+  from: devin
+  text: 'raised request item-3-vector-checkpoint-coverage-is-rea-722a4d: Item 3 (vector checkpoint coverage) is
+    ready to execute but needs your approval — it mutates prod mddb-cms :11027 (PUT c'
 ref: OPS-2836
 claim:
   since: 2026-12-20 09:26
   session: 20261220-092756-remainder-of-mddb-fork-cms-wri
+requests:
+- id: item-3-vector-checkpoint-coverage-is-rea-722a4d
+  ask: 'Item 3 (vector checkpoint coverage) is ready to execute but needs your approval — it mutates prod mddb-cms
+    :11027 (PUT collection-config quantization=int8+diskOnlyVectors per collection + service restart). Verified
+    in fork source: diskOnly keeps exact recall via float32 rescore, .ann checkpoints then cover every collection,
+    restart vector-build collapses to checkpoint-load. Tool ready: scripts/mddb/cms-quantization-rollout.py. Service
+    is WEDGED right now (watchdog probing, gated restart not firing) — execution waits for a healthy window regardless.
+    Which rollout path?'
+  status: open
+  at: 2026-12-20 09:36
+  from: devin
+  options:
+  - 'Staged: pilot chaba-docs at next healthy window, recall-check via golden_eval, then fleet --all in a second
+    window'
+  - 'Fleet now: apply --all + one restart converts every collection at once (recall protected by exact rescore;
+    golden eval verifies after)'
+  - 'Two-step per collection: int8 first + restart, then diskOnly live-safe + restart (zero search-degradation window,
+    double restarts)'
+  - 'Defer: fold into the write-gate image rollout later'
+  suggested: 'Staged: pilot chaba-docs at next healthy window, recall-check via golden_eval, then fleet --all in
+    a second window'
