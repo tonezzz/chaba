@@ -8,20 +8,11 @@ generated: runner-fleet-health
 program: chaba-ci
 area: dispatch
 priority: medium
-note: 'Failing: ~/.local/bin/fleet-restic-backup.sh sha 0b933627e41616d4 != repo 3ceb9469b8e3c010 (scripts/ops/fleet-restic-backup.sh)
-  — installed copy drifted; redeploy via ansible:fleet-restic.yml. If the host copy is intentionally ahead, port
-  it into the repo FIRST. Info: chaba origin is push-capable; no sunsynk-card checkout — host can''t take action.repo=sunsynk-card
-  cards; no mddb-fork checkout — host can''t take action.repo=mddb-fork cards; no gods-eye-view checkout — host
-  can''t take action.repo=gods-eye-view cards; ada-voice: push probe ok — declare push:ada-voice in RUNNER_LABELS
-  for the fast path (live probe still gates); repos.conf differs from canonical (extra=[] missing=[''ada-pi''] branch-diff=[])
-  — per-host table, review only; devin: /home/tony/.local/bin/devin (devin 3000.17.20 (5f23852263c1)).'
+note: 'Failing: probe failed: ssh: connect to host tony-macbook port 22: Connection timed out.'
 help: 'Per-check fixes:
 
-  - local-bin: A ~/.local/bin script declared in scripts/devin/local-bin-deploys.manifest.json differs from its
-  repo source at origin/master (or a required deploy is missing). Converge via the entry''s deploy path — the ansible
-  playbook for ansible-managed entries, or scp the repo source for ''manual'' entries. If the installed copy is
-  intentionally ahead of repo, port it back into the repo FIRST — never redeploy over a newer host copy (the 2026-12-07
-  desktop-standard.sh power-profile regression).'
+  - unreachable: ssh <host> fails — the runner can''t be probed, claimed, or salvaged. Check tailscale + sshd +
+  the key on the host.'
 updated: 2026-12-19 20:02
 action:
   status: done
