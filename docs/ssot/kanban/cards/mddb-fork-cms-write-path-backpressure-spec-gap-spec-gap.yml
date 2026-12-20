@@ -1,0 +1,124 @@
+id: mddb-fork-cms-write-path-backpressure-spec-gap-spec-gap
+title: 'mddb-fork-cms-write-path-backpressure-spec-gap: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-20 09:50
+brief: 'Auto-carded by merge-sweep: dispatch 20261220-092756-remainder-of-mddb-fork-cms-wri covered only part of
+  mddb-fork-cms-write-path-backpressure-spec-gap''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of mddb-fork-cms-write-path-backpressure-spec-gap — spec_coverage gap declared by dispatch 20261220-092756-remainder-of-mddb-fork-cms-wri
+  (outcome doc dispatch-outcome-20261220-092756-remainder-of-mddb-fork-cms-wri.md).
+
+  Parent card: docs/ssot/kanban/cards/mddb-fork-cms-write-path-backpressure-spec-gap.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - 3. VECTOR CHECKPOINT COVERAGE — persist flat indexes or per-collection quantization rollout
+
+
+  --- parent spec (context) ---
+
+  REMAINDER of mddb-fork-cms-write-path-backpressure — spec_coverage gap declared by dispatch 20261220-084716-follow-up-from-card-mddb-embed
+  (outcome doc dispatch-outcome-20261220-084716-follow-up-from-card-mddb-embed.md).
+
+  Parent card: docs/ssot/kanban/cards/mddb-fork-cms-write-path-backpressure.yml — read its spec and comms for full
+  context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - 3. VECTOR CHECKPOINT COVERAGE — persist flat indexes or per-collection quantization rollout
+
+
+  --- parent spec (context) ---
+
+  Follow-up from card mddb-embed-throughput-idc03 (2026-12-19 wedge investigation, trail doc docs/ssot/jobs/mddb/2026-12-19-mddb-cms-embed-path.yml).
+  The embed path itself is healthy (embed-pool-shim :11436, bge-m3 ~880ms); the wedge mechanism is host CPU saturation
+  + unbounded write handlers + restart cost. Three mddb-fork changes:
+
+
+  1. WRITE ADMISSION BACKPRESSURE — /v1/add handlers block ~9min under saturation (journal: elapsed=8m50s vs 120s
+  MDDB_HTTP_WRITE_TIMEOUT) because the single bbolt writer + FTS commit + meta-index writes starve on a 0%-idle
+  4-core host. Add a bounded writer queue or fast 429/503 when saturated instead of unbounded handler blocking —
+  clients (sync-ssot-to-mddb, job-emit, board-api) can retry; today they hang for minutes and hold connections.
+
+
+  2. DURABLE EMBED QUEUE — embedding_queue.go PerKey buffer is in-memory (size 4000, wait 2s then park); restart
+  wipes pending embeds. Docs written during wedge windows keep the doc but lose the queued embed until re-embed
+  (measured: infrastructure-ssot 1,239-doc gap after 2026-12-19 wedges). Persist pending jobs (bbolt bucket or spill
+  file) or accept-and-requeue on boot.
+
+
+  3. VECTOR CHECKPOINT COVERAGE — checkpoints only persist for QUANTIZED collections; inside mddb-cms only chaba-glossary.ann
+  exists (it is the only collection with quantization=int8). Every restart rebuilds all 20 indexes / 354k vectors
+  ~3min. Either persist flat indexes or roll out per-collection quantization (int8) via CollectionManager config
+  — smaller RAM + checkpointable + faster restart.
+
+
+  Context: idc03 4-core/16GB at 0% idle, DB 39GB, job-runs 553k docs/5.2M meta-index entries. Companion card mddb-fork-collection-embed-policy-scalab-45de73
+  covers collection embed policy + scalable stats walk. Same rollout path: fork branch -> image build on tony-dell
+  -> staged quadlet rollout.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1797735025
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-20 09:50
+  from: chaba
+  text: classified as devin (fallback conf 0.20)
+- at: 2026-12-20 09:50
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 09:50
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 09:50
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 09:50
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 09:50
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-20 09:50
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-cms-write-path-backpressure'' (review/done shares 429,
+    backpressure, checkpoint, durable, fork, saturation)'
+- at: 2026-12-20 09:50
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-collection-embed-policy-scalab-45de73'' (backlog/idle
+    shares 45de73, fork, policy, scalab, scalable, stat)'
+- at: 2026-12-20 09:50
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares 4000, bge, cpu,
+    handler, memory, restart)'
+- at: 2026-12-20 09:50
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-cms-write-path-backpressure-spec-gap'' (review/done shares
+    084716, 20261220, backpressure, fork)'
+- at: 2026-12-20 09:50
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares healthy, merged, meta, starve)'
+- at: 2026-12-20 09:50
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''prod-rerank-adoption-decision'' (doing/running shares bge, idle,
+    measured, rebuild)'
+- at: 2026-12-20 09:50
+  from: chaba
+  text: auto-carded from mddb-fork-cms-write-path-backpressure-spec-gap's spec_coverage gap — dispatch 20261220-092756-remainder-of-mddb-fork-cms-wri
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261220-092756-remainder-of-mddb-fork-cms-wri.md)
+    carry the context
+ref: OPS-2844
