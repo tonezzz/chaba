@@ -182,6 +182,7 @@ discover(){
 adb_ok(){ timeout 8 "$ADB" -s "$EP" shell true >/dev/null 2>&1; }
 
 NONFOCUS_THAW='am unfreeze --sticky com.termux >/dev/null 2>&1 || true; am startservice -n com.termux/.app.TermuxService >/dev/null 2>&1 || true'
+CLEAR_STICKY='am unfreeze com.termux >/dev/null 2>&1 || true'
 FG_THAW='am start -n com.termux/.app.TermuxActivity >/dev/null 2>&1 || true'
 
 wake_seq(){
@@ -409,8 +410,12 @@ while :; do
       guard)
         if [ $((NOW - NEXT_TEST)) -ge 0 ]; then
           if [ "$LAST_SSH" = ok ]; then
+            # Sticky-unfreeze survives paused pokes by design. Clear it once
+            # before the immunity test or the test would measure v3.3's own
+            # exemption instead of the phone's native freezer behavior.
+            [ -n "$EP" ] && timeout 6 "$ADB" -s "$EP" shell "$CLEAR_STICKY" >/dev/null 2>&1 || true
             MODE=test; TEST_UNTIL=$((NOW+TEST_SECS)); TEST_SAW_ASLEEP=0; TEST_SAW_LOCKED=0
-            log "immunity test: pokes paused for ${TEST_SECS}s"
+            log "immunity test: sticky cleared; pokes paused for ${TEST_SECS}s"
           else
             # v3.2: never pause pokes during an active ssh outage — the test
             # guarantees a freeze, which is exactly what we are fighting.
