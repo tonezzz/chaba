@@ -1,7 +1,7 @@
 id: mddb-embed-11028-retire-execution
 title: 'Retire mddb-embed :11028 on idc02 — reclaim ~20.6G (probe verdict: RETIRE)'
 column: doing
-updated: 2026-12-20 08:58
+updated: 2026-12-20 09:05
 brief: 'MEM-2709 probes returned RETIRE: production :11023 already serves bge-m3 dense via embed-pool-shim; :11028''s
   only consumers are shadow/eval scripts comparing bge vs bge. Stopping it reclaims ~20.6G on idc02 (86% full) and
   frees the hourly embed-lane-banks ollama budget.'
@@ -34,6 +34,8 @@ action:
   runner: idc02
   attempts: 1
   task_id: 20261220-084445-execute-the-mem-2709-recommend
+  sweep:
+    stale_running: 2026-12-20 09:05
 ref: MEM-2824
 comms:
 - at: 2026-12-20 08:33
@@ -116,6 +118,10 @@ comms:
     DB (20.6G) cold-copied to ~/backups/mddb-embed-11028-retired-20261220/ (declared archive tier; needed podman
     unshare — files owned by container subuid 100999). RESTORE.md inside = rollback path; KEEP until ~2026-12-27
     then delete (fleet-restic picks up $HOME
+- at: 2026-12-20 09:05
+  from: chaba
+  text: 'merge-sweep: devin-task-20261220-084445-execute-the-mem-2709-recommend no longer active on idc02 but card
+    still says running — sweeping its branch'
 spec_verified: '2026-12-20'
 claim:
   since: 2026-12-20 08:43
