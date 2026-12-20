@@ -1,7 +1,7 @@
 id: job-chronic-opencode-models-sync-tony-dell
 title: Chronic job failure — opencode-models-sync on tony_dell
 column: done
-updated: 2026-12-19 19:24
+updated: 2026-12-20 09:23
 brief: 'Automated chronic-failure pin (scripts/ops/job-health-sweep.py, card fleet-jobs-chronic-failure-triage):
   this job has been failing >7d or >=20 consecutive activations and keeps getting drowned in the per-host job-auto-health
   triage card. Fix on the host; the pin auto-closes when the job recovers.'
@@ -40,5 +40,12 @@ comms:
 - at: 2026-12-19 19:24
   from: chaba
   text: '[job-health-sweep] chronic pin closed — opencode-models-sync on tony_dell recovered / no longer chronic.'
+- at: 2026-12-20 09:23
+  from: devin
+  text: 'card stamped: auto_done_when=[''job_green:opencode-models-sync@tony_dell''], autonomy=t2 by devin: auto-triage
+    backfill: stamp job_green contract on done card so a producer reopen keeps the auto-close path'
 action:
   status: done
+auto_done_when:
+- job_green:opencode-models-sync@tony_dell
+autonomy: t2
