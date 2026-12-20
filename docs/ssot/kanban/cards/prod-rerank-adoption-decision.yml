@@ -1,7 +1,7 @@
 id: prod-rerank-adoption-decision
 title: Prod rerank adoption — the real open embed decision (dense bge ~.767 vs reranked .938 vs voice budget)
 column: doing
-updated: 2026-12-20 09:11
+updated: 2026-12-20 09:29
 brief: 'MEM-2709 reframed the embed question: production already serves dense-only bge-m3 (~MRR .767 class) — below
   the old Gemini bar (.893) and far below reranked bge (.938). GPU leg measured viable (~45ms/pair v2-m3 idle, ~13ms/pair
   bge-reranker-base). The remaining decision is rerank model+depth+sync-vs-async, gated on a judged-fixture rebuild.'
@@ -121,6 +121,12 @@ comms:
   text: 'dispatch started on idc02 worktree. Plan: locate prior eval artifacts (evals/tei-rerank-*, bge-cutover
     report), rebuild judged fixture on idc03/omen under declared path, bench rerankers, write docs/reports/embed-rerank-bench-*.md
     + decision + follow-up card.'
+- at: 2026-12-20 09:29
+  from: devin
+  text: 'fixture rebuilt at idc03:~/data/embedeval-rerank/ (declared path, not /tmp): 48 queries + 5890-doc snapshot
+    preserved from embedeval-distill, dense top-50 pools re-fetched live from :11023 (ada-ha banks) + :11027 (cms/ssot/kb
+    — split routing, 0 errors), qrels re-judged 2400 candidates via Gemini (~9 rel/query). omen GPU scoring v2-m3
+    running now (~24s/query at depth-50, real doc lengths).'
 spec_verified: '2026-12-20'
 claim:
   since: 2026-12-20 09:10
