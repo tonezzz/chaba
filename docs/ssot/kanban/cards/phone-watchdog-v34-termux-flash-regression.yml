@@ -1,7 +1,7 @@
 id: phone-watchdog-v34-termux-flash-regression
 title: Investigate v3.4 Termux flash regression and find truly invisible keepalive
 column: backlog
-updated: 2026-12-20 20:43
+updated: 2026-12-20 20:46
 priority: high
 spec_verified: '2026-12-20'
 tags:
@@ -90,3 +90,15 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (backlog/idle shares app, background,
     honor)'
+- at: 2026-12-20 20:46
+  from: devin
+  text: 'Additional high-value candidate discovered from Termux:Widget source (not considered in earlier exhaustion
+    pass): `com.termux.widget/.TermuxLaunchShortcutActivity` is exported=true, noHistory=true, singleInstance, taskAffinity
+    separate, and `@android:style/Theme.NoDisplay`. It exists specifically to execute a shortcut without showing
+    UI.
+
+
+    Mechanism:
+
+    1. Ensure Termux:Widget is installed (check `pm list packages | grep termux.widget`; install only if already
+    part of the phone''s Termux app family o'
