@@ -2,7 +2,7 @@ id: review-heap-tranche-2-machine-alert-producers
 title: 'Review-heap tranche 2: self-close/lane treatment for cms-auto, timer-alert, runner-auto, watchdog alert
   producers'
 column: doing
-updated: 2026-12-20 09:39
+updated: 2026-12-20 09:53
 brief: 'After kanban-review-heap-auto-triage (job-health cards, converge digests, disk lane), review still holds
   ~55 machine-filed alert cards with no auto-close path: ~35 cms-auto-*-digest staleness cards, 6 runner-auto-*
   bootstrap-check cards, 5 timer-alert-* cards, and watchdog alerts (board-api-wedge, mddb-cms-wedge, openchamber-wedge,
@@ -140,6 +140,12 @@ comms:
     primer injected 8 lesson(s): ti; board attention surface = `column:backlog` + open `requests:` only; watchers
     tha; timer-alert cards for ada-ocb-eval re-queue a stale runner-agent spec; the real ; timer-alert cards keep
     re-queueing this same stale runner-age'
+- at: 2026-12-20 09:53
+  from: devin
+  text: 'attempt-2 progress: all named producers now self-close or stamp job_green — board-api/cms/openchamber wedge
+    watchdogs close their alert card on recovery (close_pending retry), kanban-commit reset_tick closes ops-kanban-commit-guard
+    on any clean tick, reconcile-local-conflicts closes ops-local-conflict-guard at zero conflicts, timer-sentinel
+    stamps autonomy:t2+job_green on declared-job timer cards. Live: stamped 5 timer-alert cards, closed board-api-wedge/openchamber-wedge/ops-kanban-commit-guard'
 ref: KNB-2839
 claim:
   since: 2026-12-20 09:38
