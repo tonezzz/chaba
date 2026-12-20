@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-20 15:27
+updated: 2026-12-20 16:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,11 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-18 21:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: google-calendar-token-watch (Google Calendar OAuth token freshness
-    watch — refresh probe + consent-age fuse) — units-missing:google-calendar-token-watch.service,google-calendar-token-watch.timer'
-  req: jhs-idc03-google-calendar-token-watch-new-e0
 - at: 2026-12-18 21:26
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: media-inbox-update-kk (Media inbox page family (kk lane)) — timer-no-next-elapse
@@ -1073,5 +1068,10 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: wp-news-digest — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc03-wp-news-digest-rec-e11
+- at: 2026-12-20 16:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 1194 attempt(s), 1193 success(es), consec-fail=0'
+  req: jhs-idc03-cam-wall-pull-vps-new-e32
 action:
   status: done
