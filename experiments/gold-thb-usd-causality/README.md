@@ -82,3 +82,18 @@ source. Runbook: docs/ssot/jobs/lab/2026-12-13-usd-thb-stale-repo-sync-recover.y
 - New scheduled code goes in `live/`; experiments go in `research/`.
 - `.venv/` is the project venv — chain scripts needing pandas/statsmodels
   run via `.venv/bin/python` (see job exec lines).
+
+## Data freshness caveat (2026-12-13, OPS-2328/OPS-2329)
+
+`data/*.csv` market series are **git-tracked** even though `collect.py`
+rewrites them daily. On the tony-dell exec checkout, ansible
+`repo-sync-recover` (Sun 07:00 full lane) treats the daily appends as
+WIP: it commits them to `rescue/tony-dell-wip-<epoch>` (pushed to
+origin — rows are preserved there, not lost) then `git checkout master`
+reverts the files to the last *committed* snapshot. If a series looks
+stale (e.g. `usd_thb.csv` ending days behind `xau_usd.csv`), check
+`git log -1 --format=%ci -- data/<file>` and `git ls-remote origin
+"rescue/*"` before blaming the Yahoo/FRED source — the fetch itself is
+healthy (journal shows per-series `added=` counts). Refresh is just
+`python3 collect.py` (+ the analyze chain); the durable fix is tracked
+in OPS-2329.
