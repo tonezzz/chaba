@@ -463,7 +463,7 @@ while :; do
   # directly instead of waiting for the immunity test's slow path.
   # probe self-corrects on any ssh fail, so a revoked exemption re-engages
   # pokes on the next real outage.
-  if [ "$MODE" != probe ] && [ -n "$EP" ] \
+  if [ "$MODE" != probe ] && [ "$LAST_SSH" != fail ] && [ -n "$EP" ] \
      && [ $((NOW - LAST_EXEMPT)) -ge "$EXEMPT_EVERY" ]; then
     LAST_EXEMPT=$NOW
     if exempt_now; then
