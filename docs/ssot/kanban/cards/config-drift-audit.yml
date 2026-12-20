@@ -1,7 +1,7 @@
 id: config-drift-audit
 title: Ansible config drift — codified host config diverged
 column: review
-updated: 2026-12-20 06:52
+updated: 2026-12-21 06:54
 brief: Automated drift sweep (scripts/ops/config-drift-audit.py) ran the codified host-config playbooks in report
   mode and found divergence. Each comment names the playbook/host and the drift detail. Converge with the playbook's
   *_apply run; the card auto-closes when green.
@@ -211,5 +211,12 @@ comms:
     playbooks/idc03-base.yml --limit idc03 -e idc03_base_apply=true\n- fleet-health.yml @ tony-macbook: drift —
     failed-units: apport-autoreport.service, zram-swap.service; zram: expected but no zram device in /proc/swaps\n
     \ fix: no converge playbook — investigate tony-macbook (cd"
+- at: 2026-12-21 06:54
+  from: chaba
+  text: "[config-drift-audit 2026-12-21 06:48] drift signature changed:\n- idc03-base.yml @ idc03: drift — 0 /etc
+    target(s) missing, 0 retired file(s) present, 6 junk file(s)\n  fix: cd ~/CascadeProjects/chaba && scripts/ansible-run.sh
+    playbooks/idc03-base.yml --limit idc03 -e idc03_base_apply=true\n- fleet-health.yml @ tony-dell: drift — failed-units:
+    sync-to-hdd.service\n  fix: no converge playbook — investigate tony-dell (cd ~/CascadeProjects/chaba && scripts/ansible-run.sh
+    playbooks/fleet-health.yml --li"
 action:
   status: done
