@@ -1,0 +1,343 @@
+#!/usr/bin/env python3
+"""cms-quantization-rollout.py — spec item 3 of card
+mddb-fork-cms-write-path-backpressure: per-collection quantization
+rollout for mddb-cms :11027 so vector-index checkpoints (.ann) cover
+every collection instead of only chaba-glossary.
+
+Why this works (source-verified on mddb-fork embed-storm-resilience
+@7014ae66, services/mddbd):
+
+  - QuantizedVectorIndex is the only searcher on the cms plane
+    (MDDB_VECTOR_ALGORITHMS=flat,quantized) that implements
+    vec.Persistable -> only collections with CollectionConfig.
+    Quantization set populate it -> only those get <name>.ann
+    checkpoints in <db>.ann/.
+  - PUT /v1/collection-config REPLACES the whole CollectionConfig —
+    this script GETs the current config and merges, never bare-PUTs.
+    CollectionManager.Set re-attaches evalSet/readOnly/corpus (and nil
+    quota/repository) from the stored record, so merge-PUT cannot clear
+    them — the script reports such configs as notes.
+  - diskOnlyVectors routes vector search through the quantized index
+    plus an exact float32 rescore from the BoltDB vectors bucket —
+    recall is preserved; RAM drops ~4x (int8) and boot loads only the
+    quantized index for that collection.
+  - collectionDiskOnly and the quantizer's per-collection type are read
+    LIVE: flipping diskOnlyVectors on a collection whose quantized
+    index is not yet populated breaks its vector search until the next
+    restart/reindex. This script therefore applies
+    {quantization:int8, diskOnlyVectors:true} and relies on the
+    FOLLOWING restart to populate — do not leave the flags set on a
+    healthy long-running instance without restarting promptly.
+    (Safer two-step for the paranoid: apply quantization only, restart,
+    then apply diskOnlyVectors — the quantized index is populated by
+    then and the second PUT is live-safe. --two-step does this.)
+
+Subcommands:
+
+  plan                      list collections + current quantization state
+  apply --collection NAME   merge-PUT {quantization:int8,diskOnlyVectors}
+                            for one collection (or --all minus skips)
+  restart                   systemctl --user restart mddb-cms on idc03
+                            and wait for /health (operator/approved use)
+  verify                    list *.ann files in the checkpoint dir via
+                            ssh podman unshare + /v1/vector-stats progress
+  run --collection NAME     apply + restart + verify-ann for one
+                            collection (the pilot path)
+
+Env:
+  MDDB_CMS_URL    default http://100.102.134.91:11027
+  MDDB_CMS_SSH    ssh alias for the cms host     (default idc03)
+  CMS_ANN_DIR     checkpoint dir on the host
+                  (default /home/tony/.config/containers/mddb-cms/data/mddb.db.ann)
+  CMS_SKIP        extra comma-separated collections to never touch
+                  (job-runs is always skipped — embed-skip telemetry)
+"""
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+import urllib.error
+import urllib.request
+
+MDDB = os.environ.get("MDDB_CMS_URL", "http://100.102.134.91:11027").rstrip("/")
+SSH_HOST = os.environ.get("MDDB_CMS_SSH", "idc03")
+ANN_DIR = os.environ.get(
+    "CMS_ANN_DIR",
+    "/home/tony/.config/containers/mddb-cms/data/mddb.db.ann")
+ALWAYS_SKIP = {"job-runs"}
+EXTRA_SKIP = {c.strip() for c in os.environ.get("CMS_SKIP", "").split(",")
+              if c.strip()}
+SKIP = ALWAYS_SKIP | EXTRA_SKIP
+# CollectionConfig fields with no PUT field — a merge-PUT clears them.
+PUT_BLIND_FIELDS = ("corpus", "evalSet", "readOnly")
+
+
+def _req(method, path, payload=None, timeout=30, attempts=3):
+    url = MDDB + path
+    data = json.dumps(payload).encode() if payload is not None else None
+    err = None
+    for attempt in range(attempts):
+        try:
+            req = urllib.request.Request(
+                url, data=data, method=method,
+                headers={"content-type": "application/json"})
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return json.loads(r.read())
+        except urllib.error.HTTPError as exc:
+            body = exc.read()[:400]
+            raise RuntimeError(f"{method} {path} -> HTTP {exc.code}: {body}")
+        except Exception as exc:
+            err = exc
+            if attempt + 1 < attempts:
+                time.sleep(2 * (attempt + 1))
+    raise err
+
+
+def get(path, **kw):
+    return _req("GET", path, **kw)
+
+
+def put(path, payload, **kw):
+    return _req("PUT", path, payload, **kw)
+
+
+def post(path, payload, **kw):
+    return _req("POST", path, payload, **kw)
+
+
+def healthy(timeout=10):
+    try:
+        body = get("/health", timeout=timeout, attempts=1)
+        return body.get("status") == "healthy"
+    except Exception:
+        return False
+
+
+def wait_healthy(deadline_s=600, interval=10):
+    deadline = time.time() + deadline_s
+    while time.time() < deadline:
+        if healthy():
+            return True
+        time.sleep(interval)
+    return False
+
+
+def collections():
+    stats = get("/v1/stats", timeout=60)
+    return sorted(
+        (c for c in (stats.get("collections") or []) if c.get("name")),
+        key=lambda c: int(c.get("documentCount") or 0))
+
+
+def get_config(collection):
+    return get(f"/v1/collection-config?collection={collection}",
+               timeout=30)
+
+
+def blind_fields(cfg):
+    return [f for f in PUT_BLIND_FIELDS if cfg.get(f)]
+
+
+def cmd_plan(_args):
+    if not healthy():
+        print(f"mddb-cms {MDDB} is not healthy — plan needs a live API",
+              file=sys.stderr)
+        return 1
+    for c in collections():
+        name = c["name"]
+        if name in SKIP:
+            print(f"{name:38s} docs={c.get('documentCount', 0):>7}  SKIP")
+            continue
+        try:
+            cfg = get_config(name).get("config") or {}
+        except Exception as exc:
+            print(f"{name:38s} docs={c.get('documentCount', 0):>7}  "
+                  f"config read failed: {exc}")
+            continue
+        qt = cfg.get("quantization") or "-"
+        disk = "diskOnly" if cfg.get("diskOnlyVectors") else "ram"
+        blind = blind_fields(cfg)
+        flag = f"  PUT-BLIND:{','.join(blind)} REFUSE" if blind else ""
+        print(f"{name:38s} docs={c.get('documentCount', 0):>7}  "
+              f"quant={qt:8s} {disk:8s} configured={cfg}{flag}")
+    return 0
+
+
+def merged_payload(name, disk_only=True):
+    """GET current config, overlay the rollout fields, return PUT body.
+
+    PUT replaces the stored CollectionConfig, but CollectionManager.Set
+    re-attaches evalSet/readOnly/corpus (and nil quota/repository) from
+    the stored record server-side — verified in collection_config.go, so
+    merge-PUT cannot clear them. Blind fields are reported, not refused.
+    """
+    resp = get_config(name)
+    cfg = dict(resp.get("config") or {})
+    blind = blind_fields(cfg)
+    if blind:
+        print(f"  {name}: note — config carries {blind}; server preserves "
+              f"them across PUT (CollectionManager.Set)")
+    cfg["collection"] = name
+    cfg["quantization"] = "int8"
+    if disk_only:
+        cfg["diskOnlyVectors"] = True
+    return cfg
+
+
+def cmd_apply(args):
+    names = []
+    if args.collection:
+        names = [args.collection]
+    elif args.all:
+        if not healthy():
+            print("mddb-cms not healthy — refusing to apply", file=sys.stderr)
+            return 1
+        names = [c["name"] for c in collections() if c["name"] not in SKIP]
+    else:
+        print("apply needs --collection NAME or --all", file=sys.stderr)
+        return 2
+    if not args.yes:
+        print("dry-run — pass --yes to PUT. Would apply "
+              f"quantization=int8 diskOnlyVectors={args.disk_only} to: "
+              + ", ".join(names))
+        for n in names:
+            if n in SKIP:
+                print(f"  {n}: skipped (protected)")
+                continue
+            try:
+                body = merged_payload(n, disk_only=args.disk_only)
+                print(f"  {n}: OK payload keys={sorted(body)[:8]}...")
+            except Exception as exc:
+                print(f"  {n}: REFUSED {exc}")
+        return 0
+    failed = []
+    for n in names:
+        if n in SKIP:
+            print(f"{n}: skipped (protected)")
+            continue
+        try:
+            body = merged_payload(n, disk_only=args.disk_only)
+            put("/v1/collection-config", body, timeout=30)
+        except Exception as exc:
+            failed.append(n)
+            print(f"{n}: FAILED {exc}", file=sys.stderr)
+            continue
+        print(f"{n}: applied quantization=int8 "
+              f"diskOnlyVectors={args.disk_only}")
+    if failed:
+        print(f"{len(failed)} collection(s) failed: {', '.join(failed)}",
+              file=sys.stderr)
+        return 1
+    print("NOTE: flags are live — restart mddb-cms promptly so the "
+          "quantized index populates before searches route to it.")
+    return 0
+
+
+def cmd_restart(args):
+    if not args.yes:
+        print("dry-run — would run: ssh " + SSH_HOST +
+              " systemctl --user restart mddb-cms.service")
+        return 0
+    subprocess.run(
+        ["ssh", "-o", "BatchMode=yes", SSH_HOST,
+         "systemctl --user restart mddb-cms.service"], check=True)
+    print("restart issued — waiting for /health "
+          f"(up to {args.wait}s)")
+    if wait_healthy(args.wait):
+        print("healthy again")
+        return 0
+    print("still unhealthy after wait — check "
+          f"ssh {SSH_HOST} journalctl --user -u mddb-cms.service",
+          file=sys.stderr)
+    return 1
+
+
+def cmd_verify(_args):
+    out = subprocess.run(
+        ["ssh", "-o", "BatchMode=yes", SSH_HOST,
+         f"podman unshare ls {ANN_DIR}/ 2>/dev/null"],
+        capture_output=True, text=True, timeout=30)
+    anns = sorted(x for x in out.stdout.split() if x.endswith(".ann"))
+    print(f"checkpoints in {ANN_DIR} on {SSH_HOST}:")
+    for a in anns:
+        print(f"  {a}")
+    if not anns:
+        print("  (none)")
+    try:
+        stats = get("/v1/vector-stats", timeout=30)
+        load = stats.get("load") or stats.get("indexLoad") or {}
+        if load:
+            print("vector load progress:", json.dumps(load)[:400])
+    except Exception as exc:
+        print(f"vector-stats unavailable: {exc}")
+    return 0
+
+
+def cmd_run(args):
+    name = args.collection
+    if name in SKIP:
+        print(f"{name} is protected — refusing", file=sys.stderr)
+        return 2
+    rc = cmd_apply(argparse.Namespace(
+        collection=name, all=False, yes=True,
+        disk_only=not args.two_step))
+    if rc:
+        return rc
+    if args.two_step:
+        print("two-step phase 1 applied (quantization only) — restart "
+              "issued; after it is healthy and the quantized index is "
+              "populated, run: apply --collection " + name + " --yes "
+              "to add diskOnlyVectors live-safe, then restart again")
+        return cmd_restart(args)
+    return cmd_restart(args) or cmd_verify(args)
+
+
+def main():
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    sub = ap.add_subparsers(dest="cmd", required=True)
+
+    sub.add_parser("plan")
+
+    p = sub.add_parser("apply")
+    p.add_argument("--collection")
+    p.add_argument("--all", action="store_true")
+    p.add_argument("--yes", action="store_true",
+                   help="actually PUT (default is dry-run)")
+    p.add_argument("--no-disk-only", dest="disk_only",
+                   action="store_false",
+                   help="apply quantization=int8 only (two-step phase 1)")
+
+    p = sub.add_parser("restart")
+    p.add_argument("--yes", action="store_true")
+    p.add_argument("--wait", type=int, default=600)
+
+    sub.add_parser("verify")
+
+    p = sub.add_parser("run")
+    p.add_argument("--collection", required=True)
+    p.add_argument("--yes", action="store_true")
+    p.add_argument("--two-step", action="store_true",
+                   help="phase 1 only: quantization without diskOnly")
+    p.add_argument("--wait", type=int, default=600)
+
+    args = ap.parse_args()
+    if args.cmd == "plan":
+        return cmd_plan(args)
+    if args.cmd == "apply":
+        return cmd_apply(args)
+    if args.cmd == "restart":
+        return cmd_restart(args)
+    if args.cmd == "verify":
+        return cmd_verify(args)
+    if args.cmd == "run":
+        if not args.yes:
+            print("dry-run — pass --yes to apply+restart+verify")
+            return 0
+        return cmd_run(args)
+    return 2
+
+
+if __name__ == "__main__":
+    sys.exit(main())

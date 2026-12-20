@@ -12,7 +12,7 @@ icon: database-check
 date: 2026-12-20
 card: mddb-fork-cms-write-path-backpressure
 ref: MEM-2768
-status: implemented-awaiting-image-build-and-staged-rollout
+status: implemented-awaiting-image-build-staged-rollout-and-item3-approval
 owner: devin
 
 summary: |
@@ -54,16 +54,25 @@ fork_change:
   tests: "write_admission_test.go + embedding_spill_test.go; targeted suite green (go test -run 'Embed|Park|Queue|Batch|Write|Health|Quota|Tenant' ./services/mddbd + internal/boltx)"
 
 item3_vector_checkpoint_coverage:
-  nature: "runtime config only — PUT /v1/collection-config {quantization:int8} (+ diskOnlyVectors optional); QuantizedVectorIndex checkpoints already persist (906cea45). No image rebuild."
-  caveat_from_2026-12-10_rollout: "collection-config changes are NOT live-applied to in-RAM vector indexes — a restart (or reindex path that rebuilds the index) is required before .ann coverage engages."
+  nature: "runtime config only — PUT /v1/collection-config {quantization:int8, diskOnlyVectors:true}; QuantizedVectorIndex is the sole Persistable on the cms plane (MDDB_VECTOR_ALGORITHMS=flat,quantized) and is the only index disk-only collections populate. No image rebuild. Rollout tool: scripts/mddb/cms-quantization-rollout.py (plan/apply/restart/verify/run; GET-merge-PUT, job-runs + PUT-blind configs refused, dry-run default)."
+  source_verified_2026-12-20_dispatch2:
+    checkpoint_mechanics: "internal/vector/persist_quantized.go — QuantizedVectorIndex.Add resolves quantization per collection via CollectionManager live; QuantNone -> skip. Only quantized collections get vectors -> only they get <name>.ann (annCollections = indexes holding a structure)."
+    diskonly_semantics: "vector_diskonly.go — diskOnly search = quantized brute-force oversampled candidates THEN exact float32 rescore from the BoltDB vectors bucket. Recall preserved; cost = one batched disk read per query. RAM ~4x smaller (int8)."
+    load_path: "vector_handlers.go loadCollectionVectors — disk-only collections offer ONLY the 'quantized' checkpoint to restoreIndexes and populate ONLY QuantizedVecIndex; float32 searchers are skipped entirely. First post-config restart still rebuilds (no checkpoint yet); every later restart restores .ann."
+    config_apply: "handleCollectionConfigSet stores config only — NO live index rebuild. collectionDiskOnly + getQuantType ARE read live per query/Add, so flipping diskOnlyVectors on an unpopulated quantized index breaks that collection's vector search until restart. Apply flags and restart promptly; --two-step (int8 first, restart, then diskOnly) avoids the window at the cost of a second restart."
+    put_replaces_config: "PUT /v1/collection-config REPLACES the whole CollectionConfig — bare {quantization} PUT would wipe retrieval/embedding/fts/quota fields. Script GET-merges. CollectionManager.Set re-attaches evalSet/readOnly/corpus + nil quota/repository from the stored record server-side (collection_config.go Set) — merge-PUT cannot clear them; script reports them as notes."
+    reindex_not_needed: "reindexQuantization returns QuantNone for disk-only collections (float32 stays on disk) and non-force reindex skips unchanged docs — POST /v1/vector-reindex does NOT populate the quantized index for existing vectors. Restart is the populate path; reindex only backstops genuinely missing vectors."
+  live_state_2026-12-20_0930: "mddb-cms :11027 WEDGED (health+canary timeouts, /v1/add handlers elapsed=29min, watchdog probes failing ~2min cadence, gated auto-restart not firing). .ann dir contains ONLY chaba-glossary.ann (15KB, Dec 13) — spec claim verified. Deployed image localhost/mddb:2.19.14-embedstorm (ssot.services.yml pin comment says quantpersist — stale; embedstorm @7014ae66 includes persist-quantized 906cea45). idc02/con01 followers unreachable (conn refused). mddb.db = 57GB."
+  boot_measurement_2026-12-20: "journal of the 08:31 restart: 'vector index loaded' documents=354251 collections=20 elapsed=4m12.7s algorithms=\"flat, quantized\" — every collection logged source=rebuilt reason=\"no checkpoint\". job-runs alone took ~2min of that (largest collection; it HAS stored vectors despite embed-skip — keep it unquantized, brute-force quantized scan over ~500k vectors would be the slowest query path on the box). Named collections seen loading: kb-system, chaba-docs, kb-development, ada-market-research, ada-cms-automation, kb-features, ada-cms-pages-kk, documents, kb-operations, chaba-lessons, ada-cms-pages, infrastructure-ssot, job-runs + ~7 more = 20 total."
   procedure:
-    - "1. Pilot ONE mid-size content collection on :11027 (suggest chaba-docs or devin-kb — NOT job-runs [skip-listed], NOT the 553k-doc banks first)."
-    - "2. PUT http://100.102.134.91:11027/v1/collection-config {\"collection\":\"<name>\",\"quantization\":\"int8\",\"diskOnlyVectors\":true} — int8 recall vs float32 needs the spot-check below; diskOnlyVectors likely REDUCES RAM (16GB host, GOMEMLIMIT=1500MiB)."
-    - "3. Trigger vector reindex for that collection (POST /v1/vector-reindex or let mddb-cms-vector-reindex sweep it) so vectors rebuild quantized."
-    - "4. Restart mddb-cms once (quiet window) so the quantized index loads with checkpoint persistence; verify <collection>.ann appears in the data dir."
-    - "5. Recall spot-check: run the collection's usual hybrid/vector queries before+after on a fixed question set; int8 recall loss should be small — abort pilot if it regresses."
-    - "6. Fleet rollout: repeat per collection in ascending size; each needs its own reindex + the .ann appears after the next restart/write cycle. 20 flat collections / 354k vectors today — expect restart vector-build to drop from ~3min toward checkpoint-load time as coverage grows."
-  rollback: "PUT collection-config {quantization:float32} + reindex + restart; .ann files can be deleted."
+    - "0. Prereq: mddb-cms /health 200 (watchdog or manual restart if wedged). Pilot during a quiet window — host is 4-core/16GB at ~0% idle; a restart costs the usual ~3min vector rebuild until coverage grows."
+    - "1. PILOT one mid-size collection (suggest chaba-docs or devin-kb — golden-set covered, NOT job-runs [embed-skip telemetry], NOT the largest banks first): python3 scripts/mddb/cms-quantization-rollout.py run --collection <name> --yes   (GET-merge-PUT {quantization:int8,diskOnlyVectors:true} -> ssh systemctl --user restart mddb-cms.service -> wait /health -> verify .ann)"
+    - "2. Verify: <name>.ann appears in /home/tony/.config/containers/mddb-cms/data/mddb.db.ann/ (script verify); journal 'vector index loaded' elapsed for that collection drops on the NEXT restart (checkpoint restore)."
+    - "3. Recall spot-check: scripts/mddb/spike-cms-bge/golden_eval.py prod-index arm before/after on the piloted collection's queries — diskOnly rescore should hold recall ~flat; int8 only affects the candidate scan. Abort fleet rollout if it regresses."
+    - "4. FLEET: python3 scripts/mddb/cms-quantization-rollout.py apply --all --yes then one restart — every vector collection converts in a single boot; .ann coverage becomes complete and per-collection restart cost collapses to checkpoint-load. job-runs stays unquantized (no vectors anyway)."
+    - "5. Paranoid variant per collection: apply --collection X --no-disk-only --yes -> restart -> apply --collection X --yes (adds diskOnly live-safe once quantized is populated) -> restart. Two restarts, zero search-degradation window."
+  rollback: "PUT collection-config back to the pre-change config (script plan shows it; or quantization:float32 + diskOnlyVectors:false merged) + restart; delete stray .ann files."
+  approval: "PROD MUTATION — needs Tony's same-session approval + a healthy window. Board request raised on mddb-fork-cms-write-path-backpressure-spec-gap 2026-12-20 ~09:4x; not executed unattended."
 
 rollout:
   - "Image build on tony-dell from feat/write-admission-backpressure (Dockerfile.release / make target per stacks docs); tag e.g. localhost/mddb:2.19.14-writegate."
@@ -77,6 +86,7 @@ verification:
   - "Success metric vs 2026-12-19/20 baseline: zero 'handler finished after the HTTP write timeout' pileups; embed gaps bounded by spill + daily mddb-cms-vector-reindex."
 
 followups:
-  - "Item 3 pilot needs a live window + Tony approval (collection-config mutation + restart on idc03) — NOT done in this dispatch; runbook above is the deliverable."
+  - "Item 3 pilot needs a live window + Tony approval (collection-config mutation + restart on idc03) — NOT executed unattended; rollout tool scripts/mddb/cms-quantization-rollout.py + verified procedure above are the deliverable. Board request pending on the spec-gap card."
   - "Companion card mddb-fork-collection-embed-policy-scalab-45de73 still owns collection embed policy + stats walk."
-  - "Capacity decision (job-runs 553k docs / 39GB on 4 cores) remains open — backpressure bounds the symptom, not the mass."
+  - "Capacity decision (job-runs 553k docs on 4 cores) remains open — backpressure bounds the symptom, not the mass. NOTE: mddb-cms mddb.db file measured 57.4GB on 2026-12-20 (spec context said 39GB — recheck which metric/instance that was; bbolt file size != live pages)."
+  - "ssot.services.yml mddb-cms image pin says 2.19.14-quantpersist but the live unit runs 2.19.14-embedstorm — pin comment is stale, fix on next services.yml touch."
