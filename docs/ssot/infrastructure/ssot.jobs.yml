@@ -2129,7 +2129,7 @@ jobs:
   emit_run: true
   on_calendar: '*-*-* 04:00:00'
   persistent: true
-  timeout: 30m
+  timeout: 60m
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/report-distill.py
   on_failure: ada-report-fail@%p.service
   note: nightly bank->report promotion per ssot.apps.ada-cms-reports.yml distill_jobs — refreshes every <domain>-digest
@@ -2142,7 +2142,9 @@ jobs:
     con01->idc03 MDDB (:11023/:11027) timeouts — health answered in 0.4s but collection scans + registry writes exceeded
     script HTTP timeouts, leaving all ~30 <domain>-digest pages stale and cms-auto-health filing ~30 cards per incident.
     Co-locating with the MDDB leader removes the WAN/tailnet hop; script also gained retry-with-backoff in _post as
-    belt-and-suspenders. con01 unit must be disabled+removed on next jobs-units-converge; idc03 install needs the served
+    belt-and-suspenders. Timeout 30m->60m same day — the 11:18 post-writegate-deploy manual run was killed at 30m
+    while the :11027 write herd was still draining; extra headroom keeps drain nights from counting as failures.
+    con01 unit must be disabled+removed on next jobs-units-converge; idc03 install needs the served
     checkout pulled (script path %h/CascadeProjects/chaba on idc03 is the exec checkout — verify which tree the unit runs).
 - id: board-janitor
   name: Board Janitor Tick (runs all kanban sweeps)
