@@ -1,7 +1,7 @@
 id: phone-watchdog-v33-live-verify-deploy
 title: Live-verify and deploy phone-watchdog v3.3 non-focus unfreeze
 column: doing
-updated: 2026-12-20 19:40
+updated: 2026-12-20 19:43
 priority: high
 tags:
 - phone-node
@@ -195,6 +195,13 @@ comms:
     /data/data/com.termux/files/usr/bin/true --ez com.termux.RUN_COMMAND_BACKGROUND true`. First try without executable
     too if you only need to learn whether the component start itself is permission-denied; do not accidentally launch
     a foreground terminal session.'
+- at: 2026-12-20 19:43
+  from: devin
+  text: 'Update/relaxation on the FileShareReceiver probe: creating a reversible no-op `/data/data/com.termux/files/home/bin/termux-url-opener`
+    is authorized for verification if ssh is available during a thaw. Make it exactly a tiny executable shell script
+    that exits 0, back up any existing file first, and record the change. That should let the SEND-URL intent finish
+    immediately instead of showing an error. The key measurement is whether the exported activity poke thaws without
+    a persistent focus steal/v'
 claim:
   since: 2026-12-20 19:25
   session: 25691220-192619-tony-reported-chaba-phone-keep
