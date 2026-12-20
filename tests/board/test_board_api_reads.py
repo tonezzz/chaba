@@ -246,7 +246,7 @@ class GetRoutingTest(unittest.TestCase):
 
     def test_health(self):
         st, body = self.get("/health")
-        self.assertEqual((st, body), (200, {"ok": True}))
+        self.assertEqual((st, body.get("ok")), (200, True))  # /health gained watchdog fields (AUD-2765)
 
     def test_bare_cards_legacy_shape(self):
         st, body = self.get("/cards")

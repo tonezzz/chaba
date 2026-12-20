@@ -4604,6 +4604,14 @@ def do_create(body: dict, frm: str) -> dict:
     for w in swarns:
         card["comms"].append({"at": now(), "from": "chaba",
                               "text": f"schema: {w}"})
+    # spec-refs evidence (write-door integration of
+    # scripts/spec-refs-verify): when spec/brief cites live infra, the
+    # mechanical verdict lands as comms so a spec_verified stamp is
+    # evidence-backed rather than honor-system.
+    ev = _spec_refs_evidence(card)
+    if ev:
+        card["comms"].append({"at": now(), "from": "chaba",
+                              "text": ev})
     if uncl:
         card["comms"].append({"at": now(), "from": "chaba",
                               "text": uncl})
@@ -4719,6 +4727,81 @@ def _drop_stale_lane_envelope(a: dict) -> list:
     classifier OUTPUT, not author intent — a lane/executor edit must
     drop it or the stale envelope silently overrides the new pin)."""
     return dr.drop_stale_lane_envelope(a)
+
+
+_SPEC_REFS_MOD = None        # None=untried, False=load failed
+_SPEC_REFS_CORPORA = {"at": 0.0, "data": None}
+_SPEC_REFS_TTL = 3600.0      # declared-truth corpus refresh — infra SSOT
+                             # moves on repo-sync cadence, not per write
+
+
+def _spec_refs_mod():
+    """Lazy-load scripts/spec-refs-verify.py (hyphenated filename →
+    importlib file load, same pattern as lab-review-sweep). Returns the
+    module or None — the write door must never break on a verifier
+    problem."""
+    global _SPEC_REFS_MOD
+    if _SPEC_REFS_MOD is None:
+        import importlib.util
+        path = REPO / "scripts" / "spec-refs-verify.py"
+        if not path.exists():
+            _SPEC_REFS_MOD = False
+        else:
+            try:
+                spec = importlib.util.spec_from_file_location(
+                    "spec_refs_verify", path)
+                mod = importlib.util.module_from_spec(spec)
+                spec.loader.exec_module(mod)
+                _SPEC_REFS_MOD = mod
+            except Exception:
+                _SPEC_REFS_MOD = False
+    return _SPEC_REFS_MOD or None
+
+
+def _spec_refs_corpora(mod):
+    """Declared-truth corpora behind a TTL cache — the cold build walks
+    the SSOT declaration surfaces (~1s), too slow to pay per create."""
+    now = time.time()
+    c = _SPEC_REFS_CORPORA
+    if c["data"] and now - c["at"] < _SPEC_REFS_TTL:
+        return c["data"]
+    hosts, retired = mod.load_declared_hosts(REPO)
+    data = {"hosts": hosts, "retired": retired, "live_hosts": set(),
+            "units": mod.load_declared_units(REPO),
+            "entities": mod.load_declared_entities(REPO)}
+    _SPEC_REFS_CORPORA.update(at=now, data=data)
+    return data
+
+
+def _spec_refs_evidence(card: dict) -> str | None:
+    """Mechanical spec/brief infra-ref verdict attached as comms at
+    create time — the evidence half of the spec_verified freshness
+    lint. Runs the same extract/resolve as scripts/spec-refs-verify.py
+    against declared truth; returns a comms-ready line, or None when the
+    text cites no infra refs. Never raises: a verifier failure must not
+    break card create."""
+    try:
+        mod = _spec_refs_mod()
+        if mod is None:
+            return None
+        corpora = _spec_refs_corpora(mod)
+        refs = mod.extract_refs(
+            "\n".join(str(card.get(k) or "")
+                      for k in ("spec", "brief")))
+        if not refs:
+            return None
+        res = mod.verify_card(card, corpora)
+        ok = sum(1 for r in res["refs"] if r["verdict"] == "ok")
+        stale = sum(1 for r in res["refs"]
+                    if r["verdict"].startswith("stale"))
+        missing = sum(1 for r in res["refs"]
+                      if r["verdict"] == "missing")
+        flag = "" if res["verdict"] == "ok" else f" [{res['verdict'].upper()}]"
+        return (f"spec-refs: {len(refs)} refs — {ok} ok, {stale} stale, "
+                f"{missing} missing (declared-truth corpus){flag} — "
+                "judge, then stamp spec_verified via /card-set")
+    except Exception:
+        return None
 
 
 def _spec_verified_value(v) -> str | None:
@@ -11654,6 +11737,21 @@ def _selftest() -> None:
     do_create({"title": "t", "id": "spawn-2", "report": "dev-kanban",
                "spec": "custom spec"}, "devin")
     assert mkfile("spawn-2")["spec"] == "custom spec"
+    # spec-refs evidence — a spec citing live infra gets the mechanical
+    # declared-truth verdict as comms (write-door integration of
+    # scripts/spec-refs-verify.py); prose-only specs get nothing
+    do_create({"title": "t", "id": "spawn-refs",
+               "spec": "restart idc03 and check "
+                       "bogus-nonexistent.service"}, "devin")
+    crefs = mkfile("spawn-refs")
+    sev = [m["text"] for m in crefs["comms"]
+           if m["text"].startswith("spec-refs:")]
+    assert sev and "1 missing" in sev[0], sev
+    do_create({"title": "t", "id": "spawn-norefs",
+               "spec": "pure prose spec with no infra identifiers"},
+              "devin")
+    assert not [m for m in mkfile("spawn-norefs")["comms"]
+                if m["text"].startswith("spec-refs:")]
     # action validation
     rejects(lambda: do_create({"title": "t", "id": "s3",
                                "action": {"type": "bogus"}}, "devin"),

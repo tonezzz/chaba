@@ -161,7 +161,7 @@ class SpawnIsolationTest(_ServerCase):
             time.sleep(0.2)              # let it park inside start()
             # other doors still answer while the spawn is stuck
             st, body = self.get(port, "/health")
-            self.assertEqual((st, body), (200, {"ok": True}))
+            self.assertEqual((st, body.get("ok")), (200, True))  # /health gained watchdog fields (AUD-2765)
             st, body = self.get(port, "/cards?id=c-one&compact=1")
             self.assertEqual(st, 200)
             self.assertEqual(body["cards"][0]["id"], "c-one")
@@ -196,7 +196,7 @@ class SpawnIsolationTest(_ServerCase):
                 except Exception:
                     pass          # failed spawn -> dropped connection
             st, body = self.get(port, "/health")
-            self.assertEqual((st, body), (200, {"ok": True}))
+            self.assertEqual((st, body.get("ok")), (200, True))  # /health gained watchdog fields (AUD-2765)
 
 
 class WatchdogRecoveryTest(_ServerCase):
