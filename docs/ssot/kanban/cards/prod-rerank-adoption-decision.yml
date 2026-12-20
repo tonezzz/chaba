@@ -1,7 +1,7 @@
 id: prod-rerank-adoption-decision
 title: Prod rerank adoption — the real open embed decision (dense bge ~.767 vs reranked .938 vs voice budget)
-column: backlog
-updated: 2026-12-20 08:46
+column: doing
+updated: 2026-12-20 09:10
 brief: 'MEM-2709 reframed the embed question: production already serves dense-only bge-m3 (~MRR .767 class) — below
   the old Gemini bar (.893) and far below reranked bge (.938). GPU leg measured viable (~45ms/pair v2-m3 idle, ~13ms/pair
   bge-reranker-base). The remaining decision is rerank model+depth+sync-vs-async, gated on a judged-fixture rebuild.'
@@ -28,8 +28,10 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: queued
+  status: running
   queued_at: 1797730435
+  runner: idc02
+  attempts: 1
 ref: MEM-2825
 comms:
 - at: 2026-12-20 08:33
@@ -100,4 +102,9 @@ comms:
 - at: 2026-12-20 08:46
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 1.53 > 1.5)'
+- at: 2026-12-20 09:10
+  from: idc02
+  text: claimed
 spec_verified: '2026-12-20'
+claim:
+  since: 2026-12-20 09:10
