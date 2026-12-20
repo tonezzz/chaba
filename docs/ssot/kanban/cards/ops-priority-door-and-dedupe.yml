@@ -2,7 +2,7 @@ id: ops-priority-door-and-dedupe
 title: Priority-edit door + queue-time dedupe (coverage-aware card filing)
 priority: high
 column: doing
-updated: 2026-12-20 07:39
+updated: 2026-12-20 07:46
 brief: 'Two efficiency fixes: (1) admit priority in /card-set (backlog card board-api-priority-edit-door exists
   — implement it); (2) dedupe/coverage check at card-create so auto-filed event-study cards don''t collide with
   in-flight or cataloged classes (OPS-2704 vs auto-filed positions 17-19).'
@@ -228,6 +228,13 @@ comms:
   text: 'attempt 2 (mn01): prior run landed the work on dispatch/20261219-212746 (ca0ae412168+42a63f85420) but merge-sweep
     hit conflicts in board-api.py/board-cli.py/.render-state-board2. Tony answered resolve+land. Merging that branch
     into fresh master now and resolving.'
+- at: 2026-12-20 07:46
+  from: devin
+  text: 'attempt 2 DONE — conflict resolution, not reimplementation. Merged dispatch/20261219-212746 into fresh
+    master on dispatch/20261220-073842 (merge 837f5c7a25f + outcome dd88b62a8ed, pushed). Resolved: priority joined
+    meta_keys alongside master''s auto_done_when/autonomy/ref (union, both field families work); board-cli kept
+    --ref + gained --priority/queue/retry; .render-state-board2 took master hash; KB doc extended to full field
+    set. Verified: --selftest ok, merge-gate pytest set 287 green (incl. t'
 ref: OPS-2730
 claim:
   since: 2026-12-20 07:38
