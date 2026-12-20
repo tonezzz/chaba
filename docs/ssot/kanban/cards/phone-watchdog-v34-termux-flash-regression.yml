@@ -1,7 +1,7 @@
 id: phone-watchdog-v34-termux-flash-regression
 title: Investigate v3.4 Termux flash regression and find truly invisible keepalive
 column: doing
-updated: 2026-12-20 21:02
+updated: 2026-12-20 21:05
 priority: high
 spec_verified: '2026-12-20'
 tags:
@@ -145,6 +145,13 @@ comms:
     START -> com.termux (uid 10218) internally STARTs TermuxActivity LAUNCH_SINGLE_TASK (TermuxService session-execute
     default OPEN_ACTIVITY; Termux has SYSTEM_ALERT_WINDOW so startTermuxActivity succeeds) -> TermuxActivity RESUMED
     + window focus + IME show'
+- at: 2026-12-20 21:05
+  from: devin
+  text: 'Important correction/caveat before treating v3.5 as verified: the statement "Awake+unlocked means CachedFreezer
+    cannot engage" is not fully supported by prior evidence. OPS-2868 Evidence C explicitly sampled Tony actively
+    using Devin with wakefulness=Awake, keyguard dismissed, and com.termux already frozen (frz=1); the receiver
+    thawed it in ~1s while focus stayed in Devin. That may have been a frozen leftover rather than a fresh awake-state
+    freeze, so the gate may still be useful, but it is not '
 claim:
   since: 2026-12-20 20:49
   session: 20261220-205043-regression-follow-up-to-phone-
