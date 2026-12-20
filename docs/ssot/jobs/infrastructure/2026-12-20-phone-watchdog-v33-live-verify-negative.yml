@@ -1,0 +1,82 @@
+id: 2026-12-20-phone-watchdog-v33-live-verify-negative
+title: chaba-phone reachability — watchdog v3.3 live verification FAILED (Honor PowerGenius ignores `am unfreeze --sticky`); v3.2 stays deployed
+date: 2026-12-20
+card: phone-watchdog-v33-live-verify-deploy (OPS-2866)
+dispatch: 25691220-192318-tony-reported-chaba-phone-keep
+parent_card: phone-node-chaba (OPS-2605)
+status: verified-negative; NO deploy — idc03 keeps v3.2 (sha256 1e2ecb8d…)
+
+context: |
+  Tony reported chaba-phone keeps auto-switching into Termux. PR #392
+  (watchdog v3.3) proposed replacing the routine TermuxActivity foreground
+  poke with non-UI `am unfreeze --sticky com.termux` + a no-action
+  TermuxService start, escalating to foreground only after 120s of
+  sustained ssh failure. This dispatch live-verified the mechanism on the
+  real device before any deploy, per card spec.
+
+findings: |
+  Device: chaba-phone = HONOR NAA-LX2, MagicOS 9 / Android 15 (SDK 35),
+  tailnet 100.92.65.6, adb endpoint 100.92.65.6:5555 (cached in
+  ~/.local/state/phone-watchdog.adb-endpoint on idc03).
+
+  - `adb shell am unfreeze --sticky com.termux` is ACCEPTED:
+    "Unfreezing process com.termux (5347) sticky=true", rc=0.
+  - `adb shell am startservice -n com.termux/.app.TermuxService` fails
+    harmlessly as predicted: "Error: Requires permission not exported
+    from uid 10218", rc=255 — the `|| true` in NONFOCUS_THAW absorbs it,
+    but it means the service poke is a no-op; sticky unfreeze is the only
+    real mechanism in v3.3's routine path.
+  - Neither command changes mFocusedApp (verified before/after).
+  - NEGATIVE RESULT: with sticky=true applied, com.termux (pid 5347) still
+    froze ~18s after KEYCODE_HOME backgrounded it —
+    /sys/fs/cgroup/uid_10218/pid_5347/cgroup.freeze went 0->1, sshd (which
+    lives in that same cgroup: /proc/22011/cgroup = 0::/uid_10218/pid_5347)
+    froze with it, and ssh :8022 dropped (banner timeout). A second freeze
+    cycle repeated while the phone was unlocked/Awake and another app
+    (ai.cognition.devin) was foreground — Tony was actively using the phone
+    during the test.
+  - `am unfreeze` / `am unfreeze --sticky` do NOT thaw an already-frozen
+    process on this build: after freeze=1, both variants printed success
+    yet cgroup.freeze stayed 1. Only the v3.1-verified foreground path
+    (`am start -n com.termux/.app.TermuxActivity`) cleared it (~15-60s,
+    via the running v3.2 watchdog's own pokes).
+  - com.termux is already on the deviceidle whitelist
+    (`dumpsys deviceidle whitelist` shows user,com.termux,10218) and
+    standby bucket 5 — PowerGenius's cached freezer ignores both.
+  - `cmd powergenius` exposes no shell interface ("No shell command
+    implementation"), so there is no adb-level Honor exemption to find.
+  - Interpretation: Honor PowerGenius/CachedFreezerManager force-freezes
+    the com.termux cgroup through its own path, bypassing the AOSP
+    CachedAppOptimizer sticky-unfreeze flag — exactly the caveat the PR
+    documented. v3.3's routine path would degenerate to "no poke at all"
+    while freezes continue, then foreground Termux anyway after FG_AFTER
+    — strictly worse than v3.2 (slower recovery, same focus steal).
+
+changes: |
+  - NONE on idc03. Deployed ~/.local/bin/phone-watchdog.sh untouched:
+    sha256 1e2ecb8dccd259fcdd335251bc8320e6d26950a6ce2c8e49fd81505975323a26
+    = repo master v3.2. `systemctl --user is-active phone-watchdog.service`
+    = active throughout; it recovered every ssh outage my tests caused
+    (fail->ok transitions ~19:26-19:29 +07), confirming existing
+    protection is intact.
+  - PR #392 NOT merged; its branch was fetched read-only for diff review
+    and the local ref deleted after use.
+
+verification: |
+  - Timeline (all times +07, 2026-12-20): sticky applied ~19:25:4x;
+    KEYCODE_HOME; freeze=1 + SSH_FAIL at ~t+18s of sampling; watchdog
+    detected ssh ok->fail 19:26:22 and recovered by foreground pokes
+    (ssh fail->ok 19:27:17); second freeze+SSH_FAIL ~19:28-19:29 while
+    phone unlocked and ai.cognition.devin foreground; recovered again.
+  - Watchdog log excerpt shows normal v3.2 flap cycle continuing —
+    the pre-existing condition Tony reported is unchanged.
+
+remaining: |
+  - The durable fix is Tony-only UI: Honor Settings → Battery → App
+    launch → com.termux → Manage manually (all background activity
+    allowed), per docs/kb/android-honor-freezer-recovery.md. Whether it
+    prevents PowerGenius freeze is unverified — HwStartupManager and
+    PowerGenius may be different subsystems.
+  - Follow-up card filed for investigating remaining shell-level
+    exemptions / alternative keepalive designs that never need Termux
+    foreground.
