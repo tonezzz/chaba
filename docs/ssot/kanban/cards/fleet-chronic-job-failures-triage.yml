@@ -1,0 +1,74 @@
+id: fleet-chronic-job-failures-triage
+title: Chronic fleet job failures triage — 7d ledgers (2026-12-20)
+column: backlog
+updated: 2026-12-20 09:40
+brief: 'Failed user units are everywhere (idc03 25, tony-dell 13, idc02 12, tony-omen 10, con01 6) and the 7-day
+  job-run ledgers show most are not one-offs. 100% failing: ci-master-transition-watch (531/531), chaba-pytest-suite
+  (13/13), aihub-credit-usage-sweep (28/28). High-rate: wp-cam-snapshot 69%, timer-timeline-update 68%, house-timeline
+  53%, news-flood 46%, flood-alert 42%, db-freshness-watchdog 40%, gmail-mail-watch 36%, chaba-kanban-brief 35%,
+  kanban-sync 32%. A cluster is timeout-killed at RuntimeMaxSec (code=timeout, SIGTERM): chaba-education-report,
+  chaba-cms-regen, fleet-jobs-report, bank-'
+priority: medium
+tags:
+- ops
+- jobs
+- systemd
+spec: 'Goal: each failed job gets one verdict - fix root cause, raise its runtime cap, retire it, or mark expected.
+
+  1) Timeout cluster: check the shared RuntimeMaxSec cap vs each job''s real runtime (mddb-backup already starved
+  by the 90min cap per its card); decide per job: raise cap / make incremental / split.
+
+  2) 100% failures: read the last run per job (journalctl --user -u <unit>) and fix or retire.
+
+  3) High-rate: group by root cause (auth, network, render, mddb timeouts) before touching individually.
+
+  Data: MDDB collection host-status (per-host snapshot, key host-status-<host>) written by ansible/playbooks/host-status-snapshot.yml;
+  recurrence from ~/var/chaba/reports/job-runs.jsonl.
+
+  Out of scope: host reboots - do not schedule blanket restarts; fix jobs instead.'
+ref: OPS-2843
+comms:
+- at: 2026-12-20 09:40
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-20 09:40
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 09:40
+  from: chaba
+  text: 'spec-refs: 5 refs — 5 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 09:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-model-data-retention'' (backlog/idle shares touching, user)'
+- at: 2026-12-20 09:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-breadth-momentum-nb10'' (backlog/idle shares high, killed)'
+- at: 2026-12-20 09:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''robustness-pass-political-event-promote-6a09ca'' (backlog/idle
+    shares cluster, split)'
+- at: 2026-12-20 09:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-idc03-house-timeline'' (backlog/done shares house,
+    timeline)'
+- at: 2026-12-20 09:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-tony-omen-chaba-pytest-suite'' (backlog/done shares
+    pytest, suite)'
+- at: 2026-12-20 09:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-lane-auto-start-queue-on-runtime-r-a0d597'' (backlog/idle
+    shares runtime)'
+- at: 2026-12-20 09:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03-spec-gap'' (backlog/queued shares goal)'
+- at: 2026-12-20 09:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares blanket)'
+- at: 2026-12-20 09:40
+  from: chaba
+  text: 'card stamped: spec_verified=2026-12-20 by chaba: counts verified today from job-runs.jsonl ledgers and
+    live failed-unit state'
+spec_verified: '2026-12-20'
