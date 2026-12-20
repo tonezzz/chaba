@@ -1,7 +1,7 @@
 id: phone-watchdog-v33-live-verify-deploy
 title: Live-verify and deploy phone-watchdog v3.3 non-focus unfreeze
 column: doing
-updated: 2026-12-20 19:43
+updated: 2026-12-20 19:45
 priority: high
 tags:
 - phone-node
@@ -202,6 +202,13 @@ comms:
     that exits 0, back up any existing file first, and record the change. That should let the SEND-URL intent finish
     immediately instead of showing an error. The key measurement is whether the exported activity poke thaws without
     a persistent focus steal/v'
+- at: 2026-12-20 19:45
+  from: devin
+  text: 'attempt 2 DONE — verdict NEGATIVE confirmed independently, v3.3 NOT deployed, v3.2 kept (sha256 1e2ecb8d,
+    service+timer active, still recovering outages). New evidence vs attempt-1: ran a 4min NONFOCUS_THAW@5s simulation
+    — cgroup.freeze stayed 1 across ~9 unfreeze applications; Honor re-freezes faster than poke cadence. Tony 19:38
+    follow-up candidates all tested: RunCommandService + both ContentProviders = permission denied (RUN_COMMAND),
+    direct cgroup.freeze write = denied, no exported receiver'
 claim:
   since: 2026-12-20 19:25
   session: 25691220-192619-tony-reported-chaba-phone-keep
