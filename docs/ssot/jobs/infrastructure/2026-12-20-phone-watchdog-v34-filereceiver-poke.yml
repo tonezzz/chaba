@@ -1,9 +1,9 @@
 id: 2026-12-20-phone-watchdog-v34-filereceiver-poke
-title: chaba-phone reachability — watchdog v3.4 FileReceiver non-focus lifecycle poke
+title: chaba-phone reachability — watchdog v3.4 FileReceiver poke regression record
 date: 2026-12-20
 card: phone-node-chaba
 parent_card: phone-node-chaba (OPS-2605)
-status: repo candidate verified on-device; idc03 deployment pending
+status: superseded — v3.4 regression confirmed; v3.5 deployed as mitigation
 
 context: |
   Watchdog v3.1/v3.2 kept chaba-phone reachable by foregrounding
@@ -61,10 +61,29 @@ verification: |
     `ssh fail 3s - enabling Termux foreground escalation` and only then added
     TermuxActivity to the poke command.
 
+regression_update_2026_12_20: |
+  Tony reported "Temux issue is back" at 20:35 after v3.4 deployment. OPS-2874
+  root-caused the regression: the FileReceiver thawed the process, but each
+  poke also made TermuxService execute the URL through a session path without
+  EXTRA_BACKGROUND. Because Termux holds SYSTEM_ALERT_WINDOW, com.termux itself
+  then started TermuxActivity — about 13 receiver/activity starts per 95s —
+  so v3.4 was not actually focus-safe in normal unlocked use. The earlier
+  mFocusedApp samples were incomplete evidence: they proved no persistent
+  external focus switch in one warm test, not that the mechanism was invisible
+  at production cadence.
+
+  v3.5 (PR #392 head f60316648e0) was deployed on idc03 at ~21:05. It keeps
+  the receiver thaw only while asleep/keyguard-locked or when ssh is already
+  failing, and skips the poke sequence when the phone reports Awake+unlocked.
+  Live verification 21:05-21:09 showed zero TermuxFileReceiverActivity or
+  TermuxActivity STARTs while Tony actively used the phone. Residual: asleep/
+  locked pokes can leave TermuxActivity frontmost, so unlock may land on
+  Termux once per sleep cycle. The Honor manual app-launch exemption remains
+  the durable cure.
+
 remaining: |
-  - Deploy v3.4 to idc03 with backup/rollback, verify the daemon starts and
-    phone reachability survives backgrounding/sleep without visible Termux
-    focus-stealing, then update ssot.apps.android-node.yml and this record
-    from candidate to deployed.
+  - Treat v3.4 as disproven for routine unlocked use; do not re-enable it
+    without a different foreground/background execution contract.
   - Long-term durable fix remains Honor's UI-managed App-launch exemption or
-    a native/companion app; v3.4 is an adb lifecycle workaround.
+    a native/companion app; v3.5 is an adb lifecycle mitigation, not a clean
+    architectural fix.

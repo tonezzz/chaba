@@ -1,0 +1,64 @@
+id: 2026-12-20-phone-watchdog-v35-inuse-gate
+title: chaba-phone reachability — watchdog v3.5 in-use gate deployed
+date: 2026-12-20
+card: phone-watchdog-v34-termux-flash-regression
+parent_card: phone-node-chaba (OPS-2605)
+status: deployed mitigation; residual unlock-after-sleep foreground remains
+
+trigger: |
+  Tony reported "Temux issue is back" at 2026-12-20 20:35 +07 after watchdog
+  v3.4 was deployed. v3.4 had been intended as a non-focus FileReceiver thaw
+  mechanism.
+
+root_cause: |
+  The FileReceiver component did thaw the frozen Termux cgroup, but it was not
+  focus-safe. Every SEND poke made TermuxService execute the loopback URL. That
+  execution path lacked EXTRA_BACKGROUND, while Termux holds SYSTEM_ALERT_WINDOW,
+  so com.termux itself started TermuxActivity after each receiver poke. At the
+  production ~5s cadence this produced continuous visible Termux focus stealing
+  whenever the phone was awake and unlocked.
+
+deployed_change: |
+  phone-watchdog v3.5 (scripts/host/idc03/phone-watchdog.sh, PR #392 head
+  f60316648e0) adds INUSE_GATE. Routine poke_daemon and locked-screen wake/poke
+  paths first inspect:
+
+    dumpsys power  -> mWakefulness
+    dumpsys window -> mDreamingLockscreen
+
+  If the phone is Awake and not dreaming/locked, the poke command exits before
+  running KEYCODE_WAKEUP, keyguard dismissal, or the FileReceiver SEND thaw.
+  The gate is bypassed when ssh is already failing, preserving recovery priority
+  when the node is degraded. `--once` remains forceful manual recovery.
+  TermuxActivity foregrounding remains the final escalation after sustained
+  ssh failure (default 120s).
+
+live_evidence: |
+  v3.5 was deployed to idc03 at approximately 21:05 +07; deployed script
+  sha256 prefix 92de86e2. While Tony actively used the unlocked phone from
+  21:05-21:09, logcat showed zero starts of TermuxFileReceiverActivity and
+  TermuxActivity. Under v3.4 the same receiver/activity pair was starting
+  about 13 times per 95 seconds. External reachability through the tailnet
+  was also healthy during the follow-up window.
+
+limitations: |
+  This is a mitigation, not the durable architecture. The receiver poke still
+  runs while the phone is asleep or keyguard-locked because it is currently
+  the only verified thaw path. Those pokes can leave TermuxActivity frontmost,
+  so unlocking after sleep may land on Termux once per sleep cycle. Awake+
+  unlocked behavior is corrected, but frozen-before-unlock and awake-freeze
+  edge cases remain governed by the ssh-fail bypass.
+
+negative_context: |
+  v3.3 sticky unfreeze was verified ineffective on MagicOS. Direct cgroup
+  writes, RunCommandService, providers, and non-exported broadcast paths were
+  permission-walled or ineffective. Termux:Widget has a cleaner NoDisplay
+  execution model but was not installed/provisioned in this iteration.
+
+durable_next_steps: |
+  - Tony: Honor Settings > Battery > App launch > com.termux > Manage manually
+    with Auto-launch + Secondary launch + Run in background all enabled, then
+    verify powergenius exemption/freeze immunity before moving watchdog toward
+    probe-only behavior.
+  - Investigate the minimal same-signature Termux:Widget path only if the
+    Honor exemption does not hold.

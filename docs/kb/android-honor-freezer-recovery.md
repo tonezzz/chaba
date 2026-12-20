@@ -235,10 +235,11 @@ or absent. v3.3 was therefore never deployed.
 operator-invoked recovery prioritizes certainty; set
 `PHONE_WATCHDOG_ONCE_FOREGROUND=0` to avoid that.
 
-## Update 2026-12-20 (v3.4) — FileReceiver SEND poke, verified non-focus thaw
+## Update 2026-12-20 (v3.4) — FileReceiver SEND poke, later disproven as non-focus
 
-OPS-2868 found the working non-focus lifecycle poke on the installed Termux
-0.118.3 build. The exported noHistory receiver is
+OPS-2868 initially appeared to find a working non-focus lifecycle poke on the
+installed Termux 0.118.3 build, but the v3.4 regression below shows that this
+was an incomplete conclusion. The exported noHistory receiver is
 `com.termux/.filepicker.TermuxFileReceiverActivity` (the
 `.app.api.file.FileShareReceiverActivity` name exists only on newer upstream
 master). Required phone-side prep is a no-op URL opener:
@@ -262,13 +263,47 @@ was actively using the Devin app `mFocusedApp` never left
 cadence kept ssh up; PowerGenius re-froze within ~5-10s after pokes stopped,
 so the existing 5s poke cadence is required.
 
-Caveats: each `am start` is user activity and keeps the device awake while
-pokes are active (same trade-off as v3.2). A cold-frozen process can hold the
-invisible receiver as focused for a few seconds while the display is asleep;
-an awake user could theoretically see a brief Termux-branded flash, but no
-focus steal was observed in the real in-use test. TermuxService already runs
+v3.4 regression (Tony report 2026-12-20 20:35, root-caused by OPS-2874):
+the receiver itself is only no-history, not focus-safe. Every poke makes
+`com.termux` execute the URL through `TermuxService`; because the service
+session-execute path lacks `EXTRA_BACKGROUND` and Termux holds
+`SYSTEM_ALERT_WINDOW`, Termux then starts `TermuxActivity` itself. In normal
+use that stole focus about every 5s. The original in-use `mFocusedApp` samples
+missed this mechanism even though they showed no persistent external focus
+change. v3.4 therefore must not be described or reused as a routine non-focus
+poke while the phone is awake and unlocked.
+
+Caveats retained: each `am start` is user activity and keeps the device awake
+while pokes are active (same trade-off as v3.2). TermuxService already runs
 as a foreground service with a partial wake lock, and PowerGenius freezes it
 anyway — wake-lock/FGS changes are not a fix.
+
+## Update 2026-12-20 (v3.5) — in-use gate, deployed mitigation
+
+v3.5 keeps the FileReceiver thaw mechanism only where it is effectively
+invisible, and adds an in-use gate:
+
+    mWakefulness=Awake AND mDreamingLockscreen=false -> skip the poke sequence
+
+The gate is bypassed when ssh is already failing, because reachability is
+already degraded and recovery takes precedence. `--once` remains forceful
+manual recovery. TermuxActivity foregrounding is still the final escalation
+after sustained ssh failure.
+
+Deployment/evidence: v3.5 was deployed on idc03 at ~21:05 +07 (PR #392 head
+`f60316648e0`, live script sha256 prefix `92de86e2`). From 21:05-21:09 while
+Tony used the unlocked phone, logcat showed zero starts of either
+`TermuxFileReceiverActivity` or `TermuxActivity`; under v3.4 the same path
+was firing about 13 times per 95s. This confirms the user-visible flashing
+loop is fixed for active use.
+
+Residual limitation: pokes still run while asleep/locked because that is the
+only verified thaw mechanism. They can leave `TermuxActivity` frontmost, so
+unlocking after a sleep/lock cycle may land on Termux once. This is much less
+harmful than continuous focus stealing but is not the desired final state.
+The Honor manual app-launch exemption remains the durable fix; Termux:Widget
+is a possible future invisible execution path but was not installed/provisioned
+in this iteration.
 
 ## Durable fix (Tony-only, UI)
 
