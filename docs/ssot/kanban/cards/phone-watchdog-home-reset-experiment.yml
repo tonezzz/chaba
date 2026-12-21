@@ -1,7 +1,7 @@
 id: phone-watchdog-home-reset-experiment
 title: 'phone-watchdog: test KEYCODE_HOME reset after thaw poke'
 column: doing
-updated: 2026-12-21 11:12
+updated: 2026-12-21 11:21
 brief: Controlled live experiment for the residual once-per-sleep Termux landing; no production script change.
 priority: high
 spec_verified: '2026-12-21'
@@ -75,6 +75,8 @@ action:
   runner: con01
   attempts: 1
   task_id: 20261221-105611-controlled-experiment-only-do-
+  sweep:
+    stale_running: 2026-12-21 11:21
 ref: HOM-2904
 comms:
 - at: 2026-12-21 10:54
@@ -144,6 +146,10 @@ comms:
     (mDreamingLockscreen=true 29/29 samples). topResumedActivity=com.termux/.app.TermuxActivity in 28/29 samples,
     mFocusedApp agreed — ZERO non-Termux readings; HOME behind secure keyguard produced no observable task switch.
     Safety clean: no sustained freeze (9 isolated pid_26096 freeze='
+- at: 2026-12-21 11:21
+  from: chaba
+  text: 'merge-sweep: devin-task-20261221-105611-controlled-experiment-only-do- no longer active on con01 but card
+    still says running — sweeping its branch'
 claim:
   since: 2026-12-21 10:54
   session: 20261221-105611-controlled-experiment-only-do-
