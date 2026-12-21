@@ -1,0 +1,95 @@
+id: ops-mddb-cms-quantization-fleet-all-20261221
+title: 'ops: mddb-cms (:11027) Phase 2 int8 quantization rollout (run --all, skip job-runs)'
+column: backlog
+updated: 2026-12-21 16:20
+brief: Phase 1 pilot (MEM-2913, chaba-docs) passed with identical recall (r@5=0.6473, r@10=0.6618, mrr=0.6454) and
+  :11027 stayed healthy 2h+ on 2.19.14-writegate. Execute Tony-approved Phase 2 (`run --all`, skipping job-runs)
+  to checkpoint the remaining 19 CMS collections.
+priority: high
+tags:
+- mddb
+- mddb-cms
+- quantization
+- ops
+spec: 'Goal: Execute Phase 2 (fleet --all) of Tony-approved item-3 vector checkpoint rollout (OPS-2836 / MEM-2913).
+
+  Pre-condition verified: MEM-2913 chaba-docs pilot passed with identical recall (n=69: r@5=0.6473, r@10=0.6618,
+  mrr=0.6454), chaba-docs.ann checkpointed (2/21), and mddb-cms (:11027) is healthy on 2.19.14-writegate.
+
+  Constraints: job-runs MUST remain skipped (ALWAYS_SKIP in scripts/mddb/cms-quantization-rollout.py). Do NOT touch
+  :11023 primary Ada banks.
+
+  Steps:
+
+  1. Verify http://100.102.134.91:11027/health is HTTP 200 and capture `python3 scripts/mddb/cms-quantization-rollout.py
+  coverage`.
+
+  2. Run `python3 scripts/mddb/cms-quantization-rollout.py run --all` (applies int8+diskOnlyVectors to remaining
+  non-skip collections, restarts mddb-cms on idc03, waits for every non-skip collection .ann checkpoint).
+
+  3. Verify post-fleet: `python3 scripts/mddb/cms-quantization-rollout.py coverage` (all non-skip collections checkpointed,
+  job-runs skipped), `python3 scripts/mddb/cms-quantization-rollout.py recall --label post-fleet` (compare vs pre-pilot
+  r@5=0.6473 / r@10=0.6618 / mrr=0.6454), and `/v1/search` on ada-cms-pages HTTP 200.
+
+  4. Record coverage + recall proof in card comms (and comment on OPS-2836 / mddb-fork-cms-write-path-backpressure-spec-gap).
+  If no repo commit is needed, close with `no-op: mddb-cms fleet --all quantization rollout verified`.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: queued
+  queued_at: 1797844818
+ref: MEM-2932
+comms:
+- at: 2026-12-21 16:20
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 16:20
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 16:20
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 16:20
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-21 16:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-cms-write-path-backpressure'' (review/done shares backpressure,
+    checkpoint, fork, vector)'
+- at: 2026-12-21 16:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares 200, restart,
+    vector)'
+- at: 2026-12-21 16:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares alway,
+    wait)'
+- at: 2026-12-21 16:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-cms-write-path-backpressure-spec-gap'' (review/done shares
+    backpressure, fork)'
+- at: 2026-12-21 16:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-cms-write-path-backpressure-spec-gap-spec-gap'' (review/done
+    shares backpressure, fork)'
+- at: 2026-12-21 16:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-cms-write-path-backpressure-spec-gap-spec-gap-spec''
+    (review/done shares backpressure, fork)'
+- at: 2026-12-21 16:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares healthy, record)'
+- at: 2026-12-21 16:20
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-21 by tony: Verified MEM-2913 pilot recall proof, healthy :11027 on
+    2.19.14-writegate, and Tony approval for Phase 2 fleet --all'
+- at: 2026-12-21 16:20
+  from: tony
+  text: queued for processing
+spec_verified: '2026-12-21'
+claim: {}
