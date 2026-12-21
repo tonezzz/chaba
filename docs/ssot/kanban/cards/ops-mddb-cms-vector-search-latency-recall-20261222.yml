@@ -1,0 +1,30 @@
+id: ops-mddb-cms-vector-search-latency-recall-20261222
+title: Investigate :11027 vector-search latency (~2.9s vs 2.5s breaker) & verify oversample=10 recall
+column: backlog
+updated: 2026-12-22 06:58
+priority: high
+spec_verified: '2026-12-22'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: paid_frontier
+note: 'Context: Live probes 2026-12-22 post-MEM-2945 showed embed-pool-shim (:11436) taking ~1.22s/query, chaba-docs
+  vector-search (:11027, int8+diskOnlyVectors, oversample=10) taking ~2.87s (with occasional >8s spikes), and primary
+  :11023 general taking ~2.39s. ADA-2900 CMS circuit breaker defaults to ADA_CMS_PLANE_TIMEOUT_S=2.5s, so healthy
+  CMS searches risk tripping the breaker.
+
+  Done conditions:
+
+  1. Profile :11027 vector-search latency breakdown (embed-pool-shim :11436 vs mddb-cms rescore/disk I/O ac'
+ref: MEM-2962
+comms:
+- at: 2026-12-22 06:58
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 06:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''forecast-report-cms-timeout'' (backlog/idle shares investigate)'
+- at: 2026-12-22 06:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-deploy-ada-ha-tony-20261221'' (review/done shares 11027, breaker)'
