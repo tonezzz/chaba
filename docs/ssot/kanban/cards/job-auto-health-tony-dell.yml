@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-22 01:24
+updated: 2026-12-22 02:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,16 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-18 20:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: tony-dell-monitor — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-tony_dell-tony-dell-monitor-rec-e45
-- at: 2026-12-18 21:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: google-calendar-token-watch (Google Calendar OAuth token freshness
-    watch — refresh probe + consent-age fuse) — units-missing:google-calendar-token-watch.service,google-calendar-token-watch.timer'
-  req: jhs-tony_dell-google-calendar-token-watch-new-e0
 - at: 2026-12-18 21:23
   from: chaba
   text: '[job-health-sweep] NEW failure on tony_dell: nest-queue-health (Nest queue health snapshot — ada-nest +
@@ -1060,5 +1050,15 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on tony_dell: flood-alert — was failing (consecutive-failures:18), now green.'
   req: jhs-tony_dell-flood-alert-rec-e22
+- at: 2026-12-22 02:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: flood-alert (Flood situation alert push (severity watchdog
+    -> HA/ntfy)) — consecutive-failures:5 — journal: 332 attempt(s), 113 success(es), consec-fail=5 — last error:
+    ''ValueError: too many values to unpack (expected 2, got 14)'''
+  req: jhs-tony_dell-flood-alert-new-e22
+- at: 2026-12-22 02:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: devin-watchdog — was failing (timer-no-next-elapse), now green.'
+  req: jhs-tony_dell-devin-watchdog-rec-e15
 action:
   status: done
