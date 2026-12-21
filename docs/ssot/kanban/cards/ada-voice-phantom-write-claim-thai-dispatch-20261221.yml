@@ -1,7 +1,7 @@
 id: ada-voice-phantom-write-claim-thai-dispatch-20261221
 title: 'ada-voice: prevent repeated Thai phantom_write_claim without tool call (session fd451a1e53)'
 column: doing
-updated: 2026-12-21 11:25
+updated: 2026-12-21 11:34
 brief: In session fd451a1e53 (2026-12-21 10:48-10:49 ICT), Ada twice promised in Thai to update ssot.jobs.yml /
   dispatch Devin without invoking any write/dispatch tool, triggering phantom_claim_revoice twice in 44s.
 priority: medium
@@ -32,6 +32,8 @@ action:
   runner: tony-dell
   attempts: 1
   task_id: 25691221-111731-repro-evidence-mddb-ops-11025-
+  sweep:
+    stale_running: 2026-12-21 11:34
 ref: DEV-2906
 comms:
 - at: 2026-12-21 11:16
@@ -109,6 +111,10 @@ comms:
     claims — promise corrections now invite the backing kanban/devin call; _revoice_in_flight persists to the final
     boundary; DEVIN/KANBAN instructions now require same-turn call on Thai/EN affirmation. Tests: revoice->tool-call
     regression + guard-persistence; pytest tests/ 2130 pass'
+- at: 2026-12-21 11:34
+  from: chaba
+  text: 'merge-sweep: devin-task-25691221-111731-repro-evidence-mddb-ops-11025- no longer active on tony-dell but
+    card still says running — sweeping its branch'
 spec_verified: '2026-12-21'
 claim:
   since: 2026-12-21 11:16
