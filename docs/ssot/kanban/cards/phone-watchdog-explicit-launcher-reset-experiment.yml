@@ -1,7 +1,7 @@
 id: phone-watchdog-explicit-launcher-reset-experiment
 title: 'phone-watchdog: test explicit launcher reset behind keyguard'
 column: doing
-updated: 2026-12-21 13:13
+updated: 2026-12-21 13:35
 priority: high
 spec: 'Controlled EXPERIMENT only; do not change production watchdog, install packages, dismiss the keyguard, or
   edit phone files.
@@ -134,6 +134,13 @@ comms:
   from: devin
   text: dispatch started on con01 — reading prior exp drivers, will baseline phone state via idc03 then run isolated
     launcher-start cycles behind keyguard
+- at: 2026-12-21 13:35
+  from: devin
+  text: DONE — VERIFIED-POSITIVE for reorder mechanism. Window 13:32:18-13:32:29 +07 (phone naturally locked 13:32:02
+    after ~17min wait; watchdog stopped/restored via trap, ~12s downtime). Generic HOME intent `am start -f 0x10000000
+    -a MAIN -c HOME` (no component needed — resolves to UniHomeLauncher isDefault=true) made mFocusedApp+topResumedActivity=UniHomeLauncher
+    t2 <1s post-start, stayed top through Dozing->Asleep all 6 samples, mDreamingLockscreen=true throughout (no
+    keyguard bypass). Spec abort fi
 claim:
   since: 2026-12-21 13:12
   session: 20261221-131301-controlled-experiment-only-do-
