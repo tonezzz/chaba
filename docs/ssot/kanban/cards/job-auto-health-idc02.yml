@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-21 06:28
+updated: 2026-12-21 07:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,18 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-15 17:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: retry-storm-watch — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc02-retry-storm-watch-rec-e11
-- at: 2026-12-15 17:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: wp-watch — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc02-wp-watch-rec-e10
-- at: 2026-12-15 18:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: ada-ocb-eval — was failing (consecutive-failures:3), now green.'
-  req: jhs-idc02-ada-ocb-eval-rec-e3
 - at: 2026-12-15 18:24
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
@@ -1033,5 +1021,24 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc02-cam-wall-pull-vps-rec-e44
+- at: 2026-12-21 07:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 1876 attempt(s), 1876 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e44
+- at: 2026-12-21 07:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cms-publish-site (CMS -> www static publish (every 15min)) — consecutive-failures:4
+    — journal: 348 attempt(s), 200 success(es), consec-fail=4 — last error: ''{"ok": true, "job": "cms-publish-site",
+    "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
+    "mddb_erro'''
+  req: jhs-idc02-cms-publish-site-new-e9
+- at: 2026-12-21 07:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: litellm-ledger (Daily LiteLLM spend ledger to CMS (07:10 +07 —
+    off the 05:55 bench chain)) — consecutive-failures:3 — journal: 6 attempt(s), 1 success(es), consec-fail=3 —
+    last error: ''{"ok": true, "job": "litellm-ledger", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": null, "mddb_error"'''
+  req: jhs-idc02-litellm-ledger-new-e1
 action:
   status: done
