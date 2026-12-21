@@ -1,0 +1,115 @@
+id: 2026-12-21-phone-task-reset-experiment
+title: chaba-phone — task-API reset experiment INCONCLUSIVE (no natural lock in 35min wait); shell task verbs + IDs fully mapped read-only for retry
+date: 2026-12-21
+card: phone-watchdog-task-reset-experiment
+dispatch: 20261221-131912-controlled-experiment-only-do-
+status: inconclusive — zero experiment pokes fired; safety gate held (phone never naturally locked while Tony active)
+
+device: |
+  chaba-phone = HONOR NAA-LX2, tailnet 100.92.65.6, adb endpoint
+  100.92.65.6:5555 via idc03:~/platform-tools/adb. Production watchdog
+  v3.7 live on idc03 — NEVER stopped this session (verified active +
+  heartbeats throughout). Monitor/safety driver prepared but not run:
+  2026-12-21-phone-task-monitor.sh (deployed-copy ready for retry).
+
+window: |
+  Baseline 13:19-13:55 +07: phone continuously Awake+unlocked/in-use
+  (mFocusedApp cycled ai.cognition.devin → chrome → filemanager →
+  freeaRDP → opencode). screen_off_timeout=600000 (10min),
+  stay_on_while_plugged_in=15, battery status=3 (charging) — idle
+  unlocked stretches kept resetting the 10min timeout. Only natural
+  lock observed: 13:31:50-13:32:5x blip (Asleep+mDreamingLockscreen=true,
+  TermuxActivity t969 focused) — consumed by the SIBLING dispatch
+  phone-watchdog-explicit-launcher-reset-experiment (window
+  13:32:02-13:32:29, VERIFIED-POSITIVE, see its outcome doc). That
+  dispatch finished/merged 13:40; serialization constraint honored —
+  this session never contended for phone-watchdog.service/.timer.
+  Waited ~35min total (>20min spec cap) → inconclusive per safety gate.
+  ZERO FileReceiver pokes, ZERO task commands with real IDs fired by
+  this session; production untouched.
+
+recon_findings: |
+  All read-only, safe while in use (13:22-13:41 +07):
+
+  1. `am stack list` WORKS on MagicOS 9/Android 15. Output = "RootTask
+     id=N" blocks each containing "taskId=M: pkg/activity". On this
+     device RootTask id == taskId for standard tasks, EXCEPT the home
+     stack: RootTask id=1 holds taskId=2 (launcher).
+
+  2. Task map (stable across session):
+       - LAUNCHER/HOME: taskId=2, rootTaskId=1,
+         com.hihonor.android.launcher/.unihome.UniHomeLauncher,
+         type=home, isDefault=true (recents Recent #1).
+       - TERMUX residual: taskId=969, rootTaskId=969,
+         com.termux/com.termux.app.TermuxActivity, type=standard
+         (recents Recent #3, baseIntent flg=0x10000000).
+       - Others seen: devin t1637, opencode t1951, telegram t1639,
+         chrome t967, youtube t1653, tailscale t1652, bard t1665,
+         settings-wifi t1959, chrome-webapp t1643.
+
+  3. Verb availability (probed via bare-invocation arg errors, zero
+     side effects):
+       - `am task focus <taskId>` EXISTS → runTaskFocus →
+         ActivityTaskManagerInternal.setFocusedTask(taskId). AOSP
+         semantics = recents-card focus switch (same primitive tile.sh
+         scripts use). `am task focus -1`/`0` printed "Setting focus to
+         task N" and were confirmed no-ops (mFocusedApp unchanged).
+         Arg = TASK ID (2 for launcher), NOT rootTaskId.
+       - `am stack remove <rootTaskId>` EXISTS → runRootTaskRemove —
+         removes the whole root-task card (recents "swipe away"
+         equivalent). For termux: `am stack remove 969`.
+       - `am stack` also has list/info (info needs 2 args — likely
+         rootTaskId+taskId); NO focus/move/resize/get/set subcommands.
+       - `am task` also has lock/resizeable; NO remove/to-front/
+         bring-to-front/suspend/exclusive/profile subcommands.
+
+  4. `am task focus` takes taskId per AOSP source
+     (ActivityManagerShellCommand.runTaskFocus → setFocusedTask) —
+         distinct code path from the sibling's verified
+         `am start -a MAIN -c HOME` activity-start primitive. Whether
+         setFocusedTask reorders/resumes behind the secure keyguard is
+         UNTESTED — that is the remaining experiment.
+
+sibling_context: |
+  phone-watchdog-explicit-launcher-reset-experiment VERIFIED-POSITIVE
+  13:40: generic HOME start (`am start -f 0x10000000 -a MAIN -c HOME`)
+  moved mFocusedApp+topResumedActivity to UniHomeLauncher t2 <1s behind
+  mDreamingLockscreen=true. For v3.8 the reorder mechanism is already
+  proven; `am task focus`/`am stack remove` are now ALTERNATIVE
+  primitives — worth testing only if task-API semantics prove safer
+  (e.g. stack remove eliminates the task rather than reordering, though
+  the next FileReceiver poke likely recreates it via the v3.4
+  service→activity path).
+
+safety: |
+  Clean non-run: production watchdog active whole session (heartbeats
+  13:42/13:47/13:52 mode=guard ssh=ok), ssh :8022 + phoneapp :8000
+  probed ok all session, no pokes fired, no units stopped, no phone
+  files touched, no packages installed, keyguard never touched.
+  Read-only dumps/am help probes only.
+
+retry_recipe: |
+  When phone next locks naturally (evening):
+    1. scp docs/ssot/jobs/infrastructure/2026-12-21-phone-task-monitor.sh
+       to idc03:~/phone-task-monitor.sh
+    2. `ssh idc03 'nohup bash ~/phone-task-monitor.sh 600
+       ~/.local/state/phone-task-exp.log &'` — stops units, samples
+       7s + ssh/phoneapp 12s, auto-abort on unlock-bypass/freeze-streak/
+       ssh-fail, trap-restores on exit.
+    3. Drive from idc03 via ~/platform-tools/adb -s 100.92.65.6:5555:
+       - baseline + NONFOCUS_THAW poke (exact v3.7 line, see
+         2026-12-21-phone-watchdog-v37-deployed.sh:229)
+       - `am stack list` re-resolve IDs (termux may get new taskId)
+       - poke → sleep 2 → `am task focus 2` → sample ~15s @1.5s
+         (mFocusedApp/topResumed/mDreamingLockscreen/freeze)
+       - if still Termux: poke → `am stack remove <termuxRootTaskId>`
+         → same 15s sample; ≤3 cycles
+    4. `touch /tmp/phone-task-exp-abort` on idc03 OR wait for monitor
+       MAX → trap restores service+timer; verify v3.7 log line.
+
+verification: |
+  Evidence: this file; card comms on
+  phone-watchdog-task-reset-experiment; sibling outcome
+  dispatch-outcome-20261221-131301-controlled-experiment-only-do-.md;
+  live `am stack list`/`am task focus -1` outputs quoted in session
+  transcript (idc03 adb, 13:22-13:41 +07).
