@@ -1,0 +1,51 @@
+id: phone-remote-access-tailscale-rdp
+title: "phone remote access: Tailscale + SSH/RDP fleet standard, starting with tony-dell"
+column: backlog
+updated: 2026-12-21 12:20
+priority: medium
+spec_verified: 2026-12-21
+tags:
+  - infra
+  - remote-access
+  - tailscale
+  - tony-dell
+  - phone
+spec: |-
+  Tony direction (2026-12-21): after asking whether Devin can run as a phone app, he chose: "Use Tailscale plus SSH/RDP apps, avoiding Google dependency". The phone becomes a thin client; hosts do the real work.
+
+  RELATIONSHIP: distinct from honor-phone-devnest-edge-eval / phone-node-chaba, which use the Honor as a managed edge node. This card is the inverse direction: the Honor is the operator client used to remote into fleet hosts.
+
+  TARGET DESIGN:
+  1. The Honor NAA-LX2 is already enrolled on the tailnet as chaba-phone/honor-x5d at 100.92.65.6 and already has Termux. No Tailscale onboarding step is needed; keep that existing enrollment healthy.
+  2. SSH client: use the existing Termux openssh first. ConnectBot (open-source, F-Droid build does not depend on Google Play Services) is the simpler optional saved-host client.
+  3. RDP client: prefer aRDP/freeaRDP (open-source, active arm64 Android builds) for a Google-free path. Microsoft Windows App is the polished alternative but requires Play-store distribution and Android 11+.
+  4. First host: tony-dell at 100.68.142.13. xrdp is already declared active on tcp/3389, but the current SSOT posture says the allow rule is LAN-class. Harden it to effective tailnet-only before calling this done.
+  5. Security boundary: no public exposure, no funnel, no LAN broad allow for 3389. RDP rides inside WireGuard/Tailscale. SSH remains key-only. Chrome Remote Desktop may remain as recovery/out-of-band, but it is no longer the primary phone-access standard.
+
+  IMPLEMENTED REPO SUPPORT:
+  - ansible/playbooks/remote-access-xrdp-tailscale.yml — probe-only by default; approval-gated apply removes the broad LAN allow, adds a tailscale0-specific RDP allow, and verifies UFW rule shape. Rollback: same playbook with -e xrdp_tailnet_only=false.
+
+  EXECUTION PLAN:
+  1. Review/merge the playbook PR.
+  2. On the Ansible controller, run probe: scripts/ansible-run.sh playbooks/remote-access-xrdp-tailscale.yml --limit tony-dell
+  3. Run plan: same command with --check --diff -e remote_access_apply=true -e card_id=phone-remote-access-tailscale-rdp
+  4. After Tony approval, apply with --limit tony-dell -e remote_access_apply=true -e card_id=phone-remote-access-tailscale-rdp
+  5. Verify producer proof: xrdp/xrdp-sesman active, tailscale IPv4 present, UFW active deny(incoming), no broad 3389 allow, tailscale0-specific 3389 allow present.
+  6. Verify consumer proof from the phone: Tailscale connected, then aRDP/Windows App connects to 100.68.142.13:3389. Separately verify SSH from the phone — existing Termux first, ConnectBot optional — using key auth.
+
+  DONE CONDITION: Tony can open the tony-dell desktop from the Honor phone over Tailscale without Chrome Remote Desktop; tony-dell's security SSOT and drain-plan no longer contradict the Tailscale+RDP standard; the setup is reproducible through Ansible for the next host.
+comms:
+  - at: 2026-12-21 12:20
+    from: devin
+    text: captured from chat after Tony selected Tailscale + SSH/RDP apps; board-api unreachable from the cloud session, so the card arrives through the PR lane
+requests:
+  - id: approve-tony-dell-xrdp-tailnet-apply
+    ask: "After reviewing the playbook PR, approve applying the UFW/service convergence on tony-dell? Expected effect: tcp/3389 stops being broadly allowed on LAN and remains reachable only through tailscale0; xrdp/xrdp-sesman are enabled and started if needed. Rollback is the same playbook with xrdp_tailnet_only=false."
+    status: open
+    at: 2026-12-21 12:20
+    from: devin
+    options:
+      - approve — run the tony-dell apply now
+      - hold — keep the design unapplied
+      - adjust — change the exposure design first
+    suggested: approve — run the tony-dell apply now
