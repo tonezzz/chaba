@@ -1,7 +1,7 @@
 id: mddb-fork-vector-skip-embed-skip-collections
 title: 'mddb-fork: VECTOR_SKIP for embed-skip collections (job-runs vectors never load)'
 column: doing
-updated: 2026-12-21 18:51
+updated: 2026-12-21 18:52
 brief: job-runs has zero vector-search consumers but 331,720 embedded docs force a ~4min float32 bbolt scan + ~1.4GB
   RAM on every mddb-cms boot — a wedge co-factor (card ops-mddb-cms-jobruns-vector-rebuild-wedge-20261221). Honor
   the embed-skip list at vector load so skipped collections never build/load vector indexes.
@@ -154,6 +154,13 @@ comms:
   from: devin
   text: 'attempt 2 on con01: found fork worktree ~/CascadeProjects/worktrees/mddb-vector-skip @38e1a9d0 (writegate
     head); implementing vectorIndexSkipped across load/write/stats/reindex paths now'
+- at: 2026-12-21 18:52
+  from: devin
+  text: 'coordination: attempt-1 session (devin-task-20261221-184130) is actually STILL ALIVE on con01 — merge-sweep
+    declared it dead at 18:42 but PID 686971 kept running and is mid-implementation in ~/CascadeProjects/worktrees/mddb-vector-skip
+    (uncommitted WIP: vectorIndexSkipped across load/write/stats/reindex + vector_skip_test.go). Attempt-2 (me)
+    will NOT touch that worktree — standing by to verify its commit, run the tests, and land the chaba-side trail/outcome.
+    If attempt-1 stalls I will pick up it'
 spec_verified: '2026-12-21'
 action:
   type: dispatch
