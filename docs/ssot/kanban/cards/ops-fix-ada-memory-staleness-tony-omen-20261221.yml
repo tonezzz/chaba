@@ -1,0 +1,79 @@
+id: ops-fix-ada-memory-staleness-tony-omen-20261221
+title: 'ops: diagnose & fix ada-memory-staleness.service on tony-omen (unblocks ADA-2847)'
+column: backlog
+updated: 2026-12-21 16:34
+brief: ADA-2847 (ada-memory-staleness.service exit-code on tony-omen) is stuck looping in opencode ops-readonly
+  without mutating the host. Diagnose via journalctl on tony-omen, fix the failure, verify a manual run passes,
+  and check why 71-83d Ada drafts are not expiring.
+priority: high
+tags:
+- ada
+- memory
+- ops
+- tony-omen
+spec: 'Goal: Diagnose and fix `ada-memory-staleness.service` (scripts/ada/memory-staleness-sweep.py) failing with
+  exit-code on host `tony-omen` (linked card: ADA-2847 / timer-alert-tony-omen-ada-memory-staleness).
+
+  Steps:
+
+  1. On `tony-omen`, inspect `journalctl --user -u ada-memory-staleness.service -n 100 --no-pager` and `ada-memory-staleness-apply.service`
+  to identify the exact root cause of the 12-20 10:03 exit-code failure.
+
+  2. Fix the root cause (code/config/unit as appropriate — follow Ansible-first if changing host units/configs).
+
+  3. Trigger a manual verification run (`systemctl --user start ada-memory-staleness.service`) on `tony-omen` and
+  confirm exit=0 + clean job-emit.
+
+  4. Briefly note whether the 71-83d stale draft pile-up reported by `ops-memory-standard` (developer-tony 37 drafts,
+  devin-handoff 78 drafts) is blocked by this failure or requires a separate draft-expiry/promotion policy.
+
+  5. Comment on ADA-2847 with root cause + verification proof. If no repo commit is needed, close with `no-op: ada-memory-staleness.service
+  on tony-omen verified green`.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+ref: ADA-2933
+comms:
+- at: 2026-12-21 16:34
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 16:34
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 16:34
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 16:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares clean, confirm)'
+- at: 2026-12-21 16:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''backup-auto-freshness'' (review/done shares reported)'
+- at: 2026-12-21 16:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares stuck)'
+- at: 2026-12-21 16:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hw-auto-tony-dell-sdb'' (review/done shares inspect)'
+- at: 2026-12-21 16:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''jobs-render-freshness-gate'' (review/idle shares require)'
+- at: 2026-12-21 16:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03-spec-gap'' (review/done shares goal)'
+- at: 2026-12-21 16:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares confirm)'
+- at: 2026-12-21 16:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares require)'
+- at: 2026-12-21 16:34
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-21 by tony: Verified ADA-2847 looping in opencode ops-readonly on idc02
+    and systemd unit ada-memory-staleness.service on tony-omen'
+spec_verified: '2026-12-21'
