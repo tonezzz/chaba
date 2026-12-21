@@ -1,0 +1,303 @@
+---
+# openchamber-rdp-launcher.yml — governed RDP-safe OpenChamber desktop launcher.
+#
+# Root cause addressed (OPS-2923, 2026-12-21): xrdp runs on a separate DISPLAY
+# (observed :10) while the normal Chrome singleton belongs to the physical seat
+# (observed :0). Clicking the generated Chrome-PWA launcher inside xrdp hands
+# off to the existing Chrome process and opens the window invisibly on :0.
+#
+# Repair shape: do not mutate Chrome's generated PWA registrations. Install a
+# small user-level wrapper that uses a separate per-display Chrome
+# --user-data-dir and --app=http://127.0.0.1:3000/, put one obvious OpenChamber
+# launcher on ~/Desktop, and archive the two generated desktop copies outside
+# ~/Desktop. Their application-menu twins and Chrome registrations remain for
+# physical-session use.
+#
+# Probe-only by default. Apply requires:
+#   -e openchamber_rdp_apply=true -e card_id=<card> --limit tony-dell
+# Rollback:
+#   same apply gate plus -e openchamber_rdp_enabled=false
+#
+# Usage:
+#   scripts/ansible-run.sh playbooks/openchamber-rdp-launcher.yml --limit tony-dell
+#   scripts/ansible-run.sh playbooks/openchamber-rdp-launcher.yml --check --diff --limit tony-dell \
+#     -e openchamber_rdp_apply=true -e card_id=phone-remote-access-tailscale-rdp
+#   scripts/ansible-run.sh playbooks/openchamber-rdp-launcher.yml --limit tony-dell \
+#     -e openchamber_rdp_apply=true -e card_id=phone-remote-access-tailscale-rdp
+
+- name: Govern RDP-safe OpenChamber launcher
+  hosts: "{{ openchamber_rdp_hosts | default('tony-dell') }}"
+  gather_facts: true
+  become: false
+  serial: 1
+  any_errors_fatal: true
+
+  vars:
+    openchamber_rdp_apply: false
+    openchamber_rdp_enabled: true
+    openchamber_rdp_url: "http://127.0.0.1:3000/"
+    openchamber_rdp_chrome: /opt/google/chrome/google-chrome
+    openchamber_rdp_wrapper: /home/tony/.local/bin/openchamber-rdp
+    openchamber_rdp_desktop: /home/tony/Desktop/OpenChamber.desktop
+    openchamber_rdp_icon: /home/tony/.local/share/icons/hicolor/512x512/apps/openchamber-rdp.png
+    openchamber_rdp_icon_source: /home/tony/.local/share/icons/hicolor/512x512/apps/chrome-hbblfifohofgngfbjbiimbbcimepbdcb-Default.png
+    openchamber_rdp_archive_dir: /home/tony/.local/share/openchamber-physical-pwas
+    openchamber_rdp_archive_items:
+      - src: /home/tony/Desktop/chrome-hbblfifohofgngfbjbiimbbcimepbdcb-Default.desktop
+        dest: chrome-hbblfifohofgngfbjbiimbbcimepbdcb-Default.desktop
+      - src: /home/tony/Desktop/chrome-podbmjelmhhoobihgnhbcjnjoiicfonj-Default.desktop
+        dest: chrome-podbmjelmhhoobihgnhbcjnjoiicfonj-Default.desktop
+      - src: /home/tony/Desktop/OpenChamber.desktop
+        dest: OpenChamber.desktop.pre-rdp
+
+  tasks:
+    - name: Validate playbook variables
+      ansible.builtin.assert:
+        that:
+          - openchamber_rdp_url is match('^http://127\.0\.0\.1:3000/')
+          - openchamber_rdp_chrome | length > 0
+        fail_msg: >-
+          The RDP-safe launcher currently supports only the healthy loopback
+          OpenChamber backend on tony-dell.
+
+    - name: Probe Chrome binary
+      ansible.builtin.stat:
+        path: "{{ openchamber_rdp_chrome }}"
+      register: openchamber_rdp_chrome_stat
+      check_mode: false
+
+    - name: Probe OpenChamber loopback backend
+      ansible.builtin.uri:
+        url: "{{ openchamber_rdp_url }}"
+        method: GET
+        status_code: [200]
+        timeout: 5
+        return_content: false
+      register: openchamber_rdp_backend
+      check_mode: false
+      failed_when: false
+
+    - name: Probe source and destination launcher state
+      ansible.builtin.stat:
+        path: "{{ item.src }}"
+      register: openchamber_rdp_source_stats
+      loop: "{{ openchamber_rdp_archive_items }}"
+      loop_control:
+        label: "{{ item.src }}"
+      check_mode: false
+
+    - name: Probe icon source
+      ansible.builtin.stat:
+        path: "{{ openchamber_rdp_icon_source }}"
+      register: openchamber_rdp_icon_source_stat
+      check_mode: false
+
+    - name: Report current launcher posture
+      ansible.builtin.debug:
+        msg:
+          - "chrome_binary_exists={{ openchamber_rdp_chrome_stat.stat.exists | default(false) }}"
+          - "backend_status={{ openchamber_rdp_backend.status | default('unreachable') }}"
+          - "archive_sources={{ openchamber_rdp_source_stats.results | map(attribute='stat') | map(attribute='path') | list }}"
+          - "icon_source_exists={{ openchamber_rdp_icon_source_stat.stat.exists | default(false) }}"
+          - "apply={{ openchamber_rdp_apply | bool }} enabled={{ openchamber_rdp_enabled | bool }}"
+
+    - name: Require healthy loopback backend before applying
+      ansible.builtin.assert:
+        that:
+          - openchamber_rdp_backend.status | default(0) | int == 200
+          - openchamber_rdp_chrome_stat.stat.exists
+          - openchamber_rdp_icon_source_stat.stat.exists
+        fail_msg: >-
+          Refusing to install the launcher while Chrome, the loopback backend,
+          or the reusable OpenChamber icon is missing.
+      when:
+        - openchamber_rdp_apply | bool
+        - openchamber_rdp_enabled | bool
+
+    - name: Apply gate — approval var + card_id + explicit --limit
+      ansible.builtin.assert:
+        that:
+          - ansible_limit | default('') | length > 0
+          - card_id is defined and (card_id | length) > 0
+        fail_msg: >-
+          openchamber-rdp-launcher apply requires -e openchamber_rdp_apply=true,
+          -e card_id=<CARD>, and an explicit --limit <host>.
+      when: openchamber_rdp_apply | bool
+
+    - name: Ensure launcher directories exist
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: directory
+        owner: tony
+        group: tony
+        mode: '0755'
+      loop:
+        - /home/tony/.local/bin
+        - /home/tony/.local/share/icons/hicolor/512x512/apps
+        - "{{ openchamber_rdp_archive_dir }}"
+      when:
+        - openchamber_rdp_apply | bool
+        - openchamber_rdp_enabled | bool
+
+    - name: Archive generated/legacy desktop copies before rearranging
+      ansible.builtin.copy:
+        src: "{{ item.1.src }}"
+        dest: "{{ openchamber_rdp_archive_dir }}/{{ item.1.dest }}"
+        remote_src: true
+        owner: tony
+        group: tony
+        mode: preserve
+      loop: "{{ openchamber_rdp_source_stats.results | default([]) | zip(openchamber_rdp_archive_items) | list }}"
+      loop_control:
+        label: "{{ item.1.src }}"
+      when:
+        - openchamber_rdp_apply | bool
+        - openchamber_rdp_enabled | bool
+        - item.0.stat.exists | default(false)
+
+    - name: Remove generated Chrome-PWA launchers from the xrdp desktop surface
+      ansible.builtin.file:
+        path: "{{ item.1.src }}"
+        state: absent
+      loop: "{{ openchamber_rdp_source_stats.results | default([]) | zip(openchamber_rdp_archive_items) | list }}"
+      loop_control:
+        label: "{{ item.1.src }}"
+      when:
+        - openchamber_rdp_apply | bool
+        - openchamber_rdp_enabled | bool
+        - item.0.stat.exists | default(false)
+        - item.1.src != openchamber_rdp_desktop
+
+    - name: Install the isolated-profile OpenChamber launcher script
+      ansible.builtin.copy:
+        dest: "{{ openchamber_rdp_wrapper }}"
+        owner: tony
+        group: tony
+        mode: '0755'
+        content: |
+          #!/usr/bin/env bash
+          set -euo pipefail
+
+          display_key="${DISPLAY:-:0}"
+          display_key="${display_key#:}"
+          display_key="${display_key//[^A-Za-z0-9._-]/_}"
+          profile="$HOME/.config/openchamber-rdp-chrome/display-${display_key}"
+          url="{{ openchamber_rdp_url }}"
+
+          mkdir -p "$profile"
+          exec {{ openchamber_rdp_chrome }} \
+            --user-data-dir="$profile" \
+            --no-first-run \
+            --no-default-browser-check \
+            --disable-session-crashed-bubble \
+            --hide-crash-restore-bubble \
+            --app="$url" "$@"
+      when:
+        - openchamber_rdp_apply | bool
+        - openchamber_rdp_enabled | bool
+
+    - name: Install the reusable OpenChamber icon
+      ansible.builtin.copy:
+        src: "{{ openchamber_rdp_icon_source }}"
+        dest: "{{ openchamber_rdp_icon }}"
+        remote_src: true
+        owner: tony
+        group: tony
+        mode: '0644'
+      when:
+        - openchamber_rdp_apply | bool
+        - openchamber_rdp_enabled | bool
+
+    - name: Install the RDP-safe OpenChamber desktop launcher
+      ansible.builtin.copy:
+        dest: "{{ openchamber_rdp_desktop }}"
+        owner: tony
+        group: tony
+        mode: '0755'
+        content: |
+          [Desktop Entry]
+          Version=1.0
+          Type=Application
+          Name=OpenChamber
+          Comment=OpenChamber in an isolated RDP-safe Chrome profile
+          Exec={{ openchamber_rdp_wrapper }}
+          Icon={{ openchamber_rdp_icon }}
+          Terminal=false
+          Categories=Network;Utility;
+          StartupNotify=true
+      when:
+        - openchamber_rdp_apply | bool
+        - openchamber_rdp_enabled | bool
+
+    - name: Mark launcher trusted where the desktop metadata service permits it
+      ansible.builtin.command: >-
+        gio set {{ openchamber_rdp_desktop }} metadata::trusted true
+      changed_when: false
+      failed_when: false
+      when:
+        - openchamber_rdp_apply | bool
+        - openchamber_rdp_enabled | bool
+
+    - name: Validate launcher script syntax
+      ansible.builtin.command: bash -n {{ openchamber_rdp_wrapper }}
+      changed_when: false
+      when:
+        - openchamber_rdp_apply | bool
+        - openchamber_rdp_enabled | bool
+        - not ansible_check_mode
+
+    - name: Validate desktop launcher syntax
+      ansible.builtin.command: desktop-file-validate {{ openchamber_rdp_desktop }}
+      changed_when: false
+      when:
+        - openchamber_rdp_apply | bool
+        - openchamber_rdp_enabled | bool
+        - not ansible_check_mode
+
+    - name: Remove the RDP-safe launcher for rollback
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - "{{ openchamber_rdp_desktop }}"
+        - "{{ openchamber_rdp_wrapper }}"
+        - "{{ openchamber_rdp_icon }}"
+      when:
+        - openchamber_rdp_apply | bool
+        - not (openchamber_rdp_enabled | bool)
+
+    - name: Probe archived launchers for rollback
+      ansible.builtin.stat:
+        path: "{{ openchamber_rdp_archive_dir }}/{{ item.dest }}"
+      register: openchamber_rdp_archive_stats
+      loop: "{{ openchamber_rdp_archive_items }}"
+      loop_control:
+        label: "{{ openchamber_rdp_archive_dir }}/{{ item.dest }}"
+      check_mode: false
+      when:
+        - openchamber_rdp_apply | bool
+        - not (openchamber_rdp_enabled | bool)
+
+    - name: Restore generated desktop launchers for rollback
+      ansible.builtin.copy:
+        src: "{{ openchamber_rdp_archive_dir }}/{{ item.1.dest }}"
+        dest: "{{ item.1.src }}"
+        remote_src: true
+        owner: tony
+        group: tony
+        mode: '0755'
+      loop: "{{ openchamber_rdp_archive_stats.results | default([]) | zip(openchamber_rdp_archive_items) | list }}"
+      loop_control:
+        label: "{{ item.1.src }}"
+      when:
+        - openchamber_rdp_apply | bool
+        - not (openchamber_rdp_enabled | bool)
+        - item.0.stat.exists | default(false)
+
+    - name: Report completion posture
+      ansible.builtin.debug:
+        msg:
+          - "RDP-safe launcher: {{ openchamber_rdp_desktop }}"
+          - "Archive dir: {{ openchamber_rdp_archive_dir }}"
+          - "enabled={{ openchamber_rdp_enabled | bool }} check_mode={{ ansible_check_mode }}"
+      when: openchamber_rdp_apply | bool

@@ -1,7 +1,7 @@
 id: phone-remote-access-tailscale-rdp
 title: "phone remote access: Tailscale + SSH/RDP fleet standard, starting with tony-dell"
 column: backlog
-updated: 2026-12-21 14:45
+updated: 2026-12-21 15:09
 priority: medium
 spec_verified: 2026-12-21
 tags:
@@ -24,6 +24,7 @@ spec: |-
 
   IMPLEMENTED REPO SUPPORT:
   - ansible/playbooks/remote-access-xrdp-tailscale.yml — probe-only by default; approval-gated apply removes the broad LAN allow, adds a tailscale0-specific RDP allow, and verifies UFW rule shape. Rollback: same playbook with -e xrdp_tailnet_only=false.
+  - ansible/playbooks/openchamber-rdp-launcher.yml — probe-only by default; approval-gated apply installs one RDP-safe OpenChamber launcher using a per-display isolated Chrome profile and archives the generated physical-session PWA desktop copies outside ~/Desktop. Rollback: same playbook with -e openchamber_rdp_enabled=false.
 
   EXECUTION PLAN:
   1. Review/merge the playbook PR.
@@ -32,7 +33,7 @@ spec: |-
   4. After Tony approval, apply with --limit tony-dell -e remote_access_apply=true -e card_id=phone-remote-access-tailscale-rdp
   5. Verify producer proof: xrdp/xrdp-sesman active, tailscale IPv4 present, UFW active deny(incoming), no broad 3389 allow, tailscale0-specific 3389 allow present.
   6. Verify consumer proof from the phone: Tailscale connected, then aRDP/Windows App connects to 100.68.142.13:3389. Separately verify SSH from the phone — existing Termux first, ConnectBot optional — using key auth.
-  7. Verify desktop usability inside that RDP session: the OpenChamber icon opens the pane. Treat icon failure as a separate consumer-proof defect; do not rewrite the launcher until live evidence identifies whether the failure is Chrome profile/session affinity, stale PWA registration, or the Cloudflare-auth edge path.
+  7. Verify desktop usability inside that RDP session: the OpenChamber icon opens the pane. Root cause is now proven by OPS-2923: xrdp used DISPLAY :10 while the only normal Chrome singleton belonged to physical seat0 on DISPLAY :0, so generated PWA clicks handed off and opened invisibly outside RDP. The governed fix is openchamber-rdp-launcher.yml: install a per-display isolated-profile Chrome launcher for the healthy loopback backend, archive the two generated desktop copies (their application-menu twins/registrations remain), then ask Tony for click-level consumer proof.
 
   DONE CONDITION: Tony can open the tony-dell desktop from the Honor phone over Tailscale without Chrome Remote Desktop; tony-dell's security SSOT and drain-plan no longer contradict the Tailscale+RDP standard; the setup is reproducible through Ansible for the next host.
 comms:
@@ -47,7 +48,10 @@ comms:
     text: correction from OPS-2920 evidence — the real desktop entries are two valid Chrome PWA launchers (`chrome-hbblfifohofgngfbjbiimbbcimepbdcb-Default.desktop` for http://localhost:3000/ and `chrome-podbmjelmhhoobihgnhbcjnjoiicfonj-Default.desktop` for https://ada-ocb.surf-thailand.com). Both are mode 755, desktop-file-validate clean, Chrome binary/profile/icons valid, and openchamber.service is active with localhost:3000 returning 200. The icons are byte-identical and both named OpenChamber; the evidenced problem is duplicate indistinguishable PWAs plus possible Chrome session/profile or Cloudflare-auth behavior, not corrupt launchers or an inactive service. The wrong Ansible launcher playbook was removed from this PR; see the next comm for the corrected mutation state.
   - at: 2026-12-21 14:45
     from: devin
-    text: mutation-state correction — OPS-2921 did rewrite the four real Chrome-PWA launcher copies before the hold took effect, changing their Exec lines to `xdg-open http://127.0.0.1:3000`. It first backed them up at `/home/tony/var/chaba/openchamber-desktop-icon-backup-25691221-144117/`. OPS-2923 is instructed to restore those backups byte-for-byte before doing only read-only xrdp/DISPLAY/Chrome-process/web-app-registration diagnosis; no rename/dedupe/uninstall is authorized without Tony's symptom answer or explicit approval.
+    text: mutation-state correction — OPS-2921 did rewrite the four real Chrome-PWA launcher copies before the hold took effect, changing their Exec lines to `xdg-open http://127.0.0.1:3000`. It first backed them up at `/home/tony/var/chaba/openchamber-desktop-icon-backup-25691221-144117/`. OPS-2923 was instructed to restore those backups byte-for-byte before doing only read-only xrdp/DISPLAY/Chrome-process/web-app-registration diagnosis.
+  - at: 2026-12-21 15:09
+    from: devin
+    text: "OPS-2923 completed restoration and diagnosis. All four generated launcher copies were restored byte-for-byte (sha256 live==backup; modes/owners/mtimes restored; backup dir untouched). Root cause is not launcher corruption or service health: phone RDP was xrdp session c5 on DISPLAY :10 while the only Chrome SingletonLock/process belonged to physical seat0 on DISPLAY :0. PWA clicks on :10 were singleton handoffs that opened invisibly on :0. The fix implemented in this PR is a separate per-display Chrome user-data-dir wrapper for http://127.0.0.1:3000/, one visible desktop launcher, and archival of the two generated physical-session desktop copies; no Chrome web-app registration is mutated."
 requests:
   - id: approve-tony-dell-xrdp-tailnet-apply
     ask: "After reviewing the playbook PR, approve applying the UFW/service convergence on tony-dell? Expected effect: tcp/3389 stops being broadly allowed on LAN and remains reachable only through tailscale0; xrdp/xrdp-sesman are enabled and started if needed. Rollback is the same playbook with xrdp_tailnet_only=false."
