@@ -1,7 +1,7 @@
 id: ops-deploy-ada-ha-tony-20261221
 title: 'ops: merge DEV-2906 & deploy ada-voice main (ADA-2900 + DEV-2906) to ada-ha-tony on idc03'
-column: doing
-updated: 2026-12-21 12:36
+column: review
+updated: 2026-12-21 12:37
 brief: Merge pushed DEV-2906 branch (dispatch/25691221-111731-repro-evidence-mddb-ops-11025-, held by 300s test-gate
   timeout despite 2130 tests passing) to origin/main, then pull/deploy ada-voice main to ada-ha-tony on idc03 (includes
   ADA-2900 :11027 circuit breaker + DEV-2906 revoice fix).
@@ -32,7 +32,7 @@ action:
   repo: ada-voice
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1797829942
   runner: idc02
   attempts: 1
@@ -40,6 +40,10 @@ action:
   sweep:
     stale_running: 2026-12-21 12:36
     merge_err: 2026-12-21 12:36
+  result: 'exit=0 : ~/.local/share/devin-dispatch/tasks/20261221-121308-goal-land-dev-2906-and-deploy-/transcript.json
+    | devin-task-20261221-121308-goal-land-dev-2906-and-deploy-.service: Consumed 2min 28.152s CPU time, 1.3G memory
+    peak, 0B memory swap peak.'
+  verified: false
 ref: OPS-2909
 comms:
 - at: 2026-12-21 12:12
@@ -127,7 +131,23 @@ comms:
   text: 'merge-sweep: landing devin-task-20261221-121308-goal-land-dev-2906-and-deploy- failed: push: fatal: could
     not read Username for ''https://github.com'': No such device or address — 1 commit(s) not in origin/main: work
     stranded, not merged'
+- at: 2026-12-21 12:37
+  from: idc02
+  text: 'finished (ok): exit=0 : ~/.local/share/devin-dispatch/tasks/20261221-121308-goal-land-dev-2906-and-deploy-/transcript.json
+    | devin-task'
+- at: 2026-12-21 12:37
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-21 12:37
+  from: chaba
+  text: pushed dispatch/20261221-121308-goal-land-dev-2906-and-deploy- to origin
+- at: 2026-12-21 12:37
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (300s)'
+- at: 2026-12-21 12:37
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/main'
 spec_verified: '2026-12-21'
 claim:
   since: 2026-12-21 12:12
-  session: 20261221-121308-goal-land-dev-2906-and-deploy-
+review_kind: verify
