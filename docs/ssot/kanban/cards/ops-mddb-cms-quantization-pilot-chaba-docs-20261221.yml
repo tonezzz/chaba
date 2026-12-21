@@ -1,0 +1,88 @@
+id: ops-mddb-cms-quantization-pilot-chaba-docs-20261221
+title: 'ops: recover mddb-cms (:11027) & run staged chaba-docs int8 quantization pilot'
+column: backlog
+updated: 2026-12-21 13:06
+brief: mddb-cms (:11027) re-wedged (>8s timeout). Recover mddb-cms.service on idc03 and execute the Tony-approved
+  staged chaba-docs quantization pilot via scripts/mddb/cms-quantization-rollout.py + golden_eval recall check.
+priority: high
+tags:
+- mddb
+- mddb-cms
+- quantization
+- ops
+spec: 'Goal: Recover wedged mddb-cms (:11027) on idc03 and execute phase 1 (chaba-docs pilot) of Tony-approved item-3
+  quantization rollout (OPS-2836 / mddb-fork-cms-write-path-backpressure-spec-gap).
+
+  Constraints: job-runs MUST remain skipped (ALWAYS_SKIP in scripts/mddb/cms-quantization-rollout.py). Do NOT run
+  --all in this window (pilot chaba-docs + recall check only).
+
+  Steps:
+
+  1. Recover mddb-cms on idc03: capture brief journal tail, then run `python3 scripts/mddb/cms-quantization-rollout.py
+  restart` and wait for http://100.102.134.91:11027/health HTTP 200.
+
+  2. Capture pre-pilot state: `python3 scripts/mddb/cms-quantization-rollout.py plan`, `coverage`, and `recall --label
+  pre-pilot`.
+
+  3. Run pilot: `python3 scripts/mddb/cms-quantization-rollout.py run --collection chaba-docs` (merge-PUT int8+diskOnlyVectors,
+  restart mddb-cms, wait for chaba-docs.ann, verify checkpoint).
+
+  4. Verify post-pilot: `python3 scripts/mddb/cms-quantization-rollout.py recall --label post-pilot` and `coverage`.
+  Confirm chaba-docs.ann exists in /home/tony/.config/containers/mddb-cms/data/mddb.db.ann, recall@5/10 + MRR did
+  not regress vs pre-pilot, and /v1/search on ada-cms-pages returns HTTP 200.
+
+  5. Post pre/post recall + coverage proof in card comms (and comment on OPS-2836 / mddb-fork-cms-write-path-backpressure-spec-gap).
+  If no repo commit is needed, close with `no-op: mddb-cms recovered and chaba-docs quantization pilot verified`.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+ref: MEM-2913
+comms:
+- at: 2026-12-21 13:06
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 13:06
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 13:06
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 13:06
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-21 13:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-cms-write-path-backpressure'' (review/done shares backpressure,
+    checkpoint, fork)'
+- at: 2026-12-21 13:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-cms-wedge-alert'' (review/done shares 11027, recovered, restart)'
+- at: 2026-12-21 13:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares 200, restart,
+    wedged)'
+- at: 2026-12-21 13:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares alway,
+    wait)'
+- at: 2026-12-21 13:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc02-reclaim-plan-86-248g-290g-42g-free-14bd39'' (backlog/idle
+    shares execute, plan)'
+- at: 2026-12-21 13:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-cms-write-path-backpressure-spec-gap'' (review/done shares
+    backpressure, fork)'
+- at: 2026-12-21 13:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-cms-write-path-backpressure-spec-gap-spec-gap'' (review/done
+    shares backpressure, fork)'
+- at: 2026-12-21 13:06
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-21 by tony: Verified scripts/mddb/cms-quantization-rollout.py subcommands,
+    live :11027 timeout, and Tony approval on OPS-2836'
+spec_verified: '2026-12-21'
