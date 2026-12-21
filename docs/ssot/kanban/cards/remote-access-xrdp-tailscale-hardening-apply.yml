@@ -1,7 +1,7 @@
 id: remote-access-xrdp-tailscale-hardening-apply
 title: Apply tailnet-only xrdp hardening on tony-dell
 column: doing
-updated: 2026-12-21 21:42
+updated: 2026-12-21 21:47
 brief: 'Approved firewall/service mutation after PR #395 merged to master as f196a89a8b5; Tony explicitly chose
   review/merge PR first, then apply hardening. Use master commit f196a89a8b5 or later only; do not use deleted PR
   branch or earlier branch head.'
@@ -103,6 +103,13 @@ comms:
   from: devin
   text: 'dispatch started: verified worktree HEAD contains playbook commit f196a89a8b5 (PR #395); running gated
     sequence probe -> plan --check --diff -> apply per spec'
+- at: 2026-12-21 21:47
+  from: devin
+  text: 'DONE: gated sequence applied on tony-dell. probe rc=0 -> plan --check --diff rc=0 changed=2 (expected only)
+    -> apply rc=0 changed=2 failed=0. UFW delta: removed broad `ufw allow 3389/tcp`, added `ufw allow in on tailscale0
+    to any port 3389 proto tcp`. Verified: xrdp+xrdp-sesman enabled/active, tailscale 100.68.142.13, UFW active
+    deny(incoming), no broad 3389 allow remains, tailscale0 3389 allow present, listener *:3389 intact. Rollback:
+    same playbook + -e xrdp_tailnet_only=false. Trail: docs/sso'
 action:
   type: dispatch
   status: running
