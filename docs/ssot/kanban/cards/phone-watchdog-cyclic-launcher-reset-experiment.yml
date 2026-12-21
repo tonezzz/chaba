@@ -1,7 +1,7 @@
 id: phone-watchdog-cyclic-launcher-reset-experiment
 title: 'phone-watchdog: stress-test cyclic launcher reset behind keyguard'
-column: doing
-updated: 2026-12-21 14:37
+column: review
+updated: 2026-12-21 14:40
 priority: high
 spec: 'Controlled EXPERIMENT only; do not change production watchdog, install packages, dismiss/bypass keyguard,
   force-stop com.termux, or edit phone files.
@@ -57,13 +57,17 @@ action:
   repo: chaba
   executor: devin
   target_host: con01
-  status: running
+  status: done
   queued_at: 1797835477
   runner: con01
   attempts: 1
   task_id: 20261221-140502-controlled-experiment-only-do-
   sweep:
     stale_running: 2026-12-21 14:37
+  result: 'exit=0  ~/.local/share/devin-dispatch/tasks/20261221-140502-controlled-experiment-only-do-/transcript.json
+    | devin-task-20261221-140502-controlled-experiment-only-do-.service: Consumed 1min 3.183s CPU time, 185.4M memory
+    peak, 0B memory swap peak.'
+  verified: false
 ref: DEV-2917
 comms:
 - at: 2026-12-21 13:44
@@ -142,6 +146,13 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261221-140502-controlled-experiment-only-do- no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-21 14:40
+  from: con01
+  text: 'finished (ok): exit=0  ~/.local/share/devin-dispatch/tasks/20261221-140502-controlled-experiment-only-do-/transcript.json
+    | devin-task-'
+- at: 2026-12-21 14:40
+  from: chaba
+  text: ran under executor=devin provider=devin
 claim:
   since: 2026-12-21 14:04
-  session: 20261221-140502-controlled-experiment-only-do-
+review_kind: verify
