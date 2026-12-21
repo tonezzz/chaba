@@ -1,0 +1,106 @@
+id: openchamber-real-cause-readonly-diagnosis
+title: tony-dell OpenChamber xrdp/Chrome read-only root-cause diagnosis
+column: backlog
+updated: 2026-12-21 14:39
+priority: high
+spec: 'Follow-up requested by sibling Devin session devin-4e957ff1fd004dd292dbc692adf1f9cf. First verify/undo any
+  accidental OPS-2921 mutation; then perform a narrow READ-ONLY diagnosis of the real OpenChamber desktop-icon failure.
+  Do not mutate anything after rollback. No sudo, no firewall/edge/Caddy changes, no repo/SSOT edits.
+
+
+  Known truth from OPS-2920: the three filenames `open-chamber.desktop`, `openchamber-2.desktop`, `openchamber.desktop`
+  were NOT observed. Real visible desktop launchers were:
+
+  - `/home/tony/Desktop/chrome-hbblfifohofgngfbjbiimbbcimepbdcb-Default.desktop` (mode 755, twin in ~/.local/share/applications
+  mode 600), Chrome PWA app-id hbblfifohofgngfbjbiimbbcimepbdcb -> http://localhost:3000/
+
+  - `/home/tony/Desktop/chrome-podbmjelmhhoobihgnhbcjnjoiicfonj-Default.desktop` (mode 755, twin in ~/.local/share/applications
+  mode 600), Chrome PWA app-id podbmjelmhhoobihgnhbcjnjoiicfonj -> https://ada-ocb.surf-thailand.com/
+
+  openchamber.service was already active and localhost:3000 curled 200.
+
+
+  Step 1 — mutation check/rollback:
+
+  1. Inspect the real launcher paths and the three wrongly assumed filenames. Report exact current paths, modes,
+  mtimes, Exec lines, and whether any backup directory `/home/tony/var/chaba/openchamber-desktop-icon-backup-*`
+  exists.
+
+  2. Determine whether OPS-2921 rewrote any launcher (especially Exec changed to `xdg-open http://127.0.0.1:3000`)
+  or changed modes/trusted metadata.
+
+  3. If any launcher was rewritten and a timestamped backup exists, restore only the affected file(s) from that
+  backup immediately and report exactly what was restored. If rewritten but no backup exists, do not improvise beyond
+  restoring the exact OPS-2920 contents if they are fully known; report clearly. If no mutation happened, say so
+  clearly.
+
+  4. After any rollback, STOP all mutation.
+
+
+  Step 2 — READ-ONLY root-cause diagnosis:
+
+  - xrdp/X session state: `loginctl list-sessions`, `who`, relevant `ps` for Xorg/Xvnc/xrdp/xrdp-sesman, and which
+  DISPLAY belongs to active RDP vs physical seat.
+
+  - Chrome process state: existing `/opt/google/chrome/google-chrome` processes, their session/pid/ppid/lstart/cmd,
+  and DISPLAY from `/proc/<pid>/environ` (DISPLAY only; do not dump secrets). Hypothesis: Chrome may already run
+  on physical :0, so clicking in separate xrdp opens nothing visible there.
+
+  - Chrome web-app registration state for app ids hbblfifohofgngfbjbiimbbcimepbdcb and podbmjelmhhoobihgnhbcjnjoiicfonj
+  under `~/.config/google-chrome/Default`; verify they still exist in profile/web-app database/readable registry
+  evidence. Read-only only.
+
+  - User journal errors around the recent click/repair window for chrome/xrdp/gnome-shell if visible without secrets.
+  Do not expose environment variables or credentials.
+
+
+  End with comm beginning `no-op:` because no repo commit is expected. Report concise exact evidence.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: queued
+  queued_at: 1797838775
+ref: OPS-2923
+comms:
+- at: 2026-12-21 14:39
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 14:39
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 14:39
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 14:39
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 14:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''openchamber-desktop-icon-safe-repair'' (doing/running shares desktop,
+    icon, openchamber, repair, user)'
+- at: 2026-12-21 14:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    secret, sibling, sudo, var)'
+- at: 2026-12-21 14:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares 200, cause, restored)'
+- at: 2026-12-21 14:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-rate-limit-governance'' (review/queued shares default,
+    opt)'
+- at: 2026-12-21 14:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares display, mutation)'
+- at: 2026-12-21 14:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares cause,
+    display, share)'
+- at: 2026-12-21 14:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares edit,
+    mode, mutation)'
