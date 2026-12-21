@@ -1,7 +1,7 @@
 id: phone-watchdog-v36-exemption-final-verify
 title: Verify Honor Termux exemption final state
 column: doing
-updated: 2026-12-21 07:49
+updated: 2026-12-21 07:50
 priority: high
 spec: 'Tony answered "All 3 are ON — verify again" for Honor Settings → Battery → App launch → Termux → Manage manually.
   PR #392 watchdog v3.6 head 2160ab284e0 is already deployed live on idc03 (sha256 prefix 64232309e055d08e) and
@@ -93,6 +93,13 @@ comms:
     Dispatcher guidance for the l; A swept zero-commit dispatch can still have completed a host-side deploy — alway;
     Honor ''App launch: manage manually'' registers in deviceidle Whitelist user apps ; [phone-watchdog-v33-live-verify-deploy]
     DONE — verdict NEGATI'
+- at: 2026-12-21 07:50
+  from: devin
+  text: 'no-op: read-only Honor exemption verification completed; VERDICT ABSENT - dumpsys powergenius -a via idc03
+    adb 100.92.65.6:5555 at 2026-12-21 07:50 +07 (re-dump confirms): CachedFreezerManager.mExemptPkgList has 39
+    elements, com.termux NOT an exact element (no substring match either); mExemptPerceptiblePkgs empty. com.termux
+    DOES appear only in doze/battery lists: deviceidle Whitelist user apps (com.termux + com.termux.boot, uid 10218
+    in except-idle whitelists) and powergenius mNeverOptimizeApps'
 spec_verified: '2026-12-20'
 claim:
   since: 2026-12-21 07:47
