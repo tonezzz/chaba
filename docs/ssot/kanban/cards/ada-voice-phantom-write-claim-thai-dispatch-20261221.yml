@@ -1,0 +1,64 @@
+id: ada-voice-phantom-write-claim-thai-dispatch-20261221
+title: 'ada-voice: prevent repeated Thai phantom_write_claim without tool call (session fd451a1e53)'
+column: backlog
+updated: 2026-12-21 11:16
+brief: In session fd451a1e53 (2026-12-21 10:48-10:49 ICT), Ada twice promised in Thai to update ssot.jobs.yml /
+  dispatch Devin without invoking any write/dispatch tool, triggering phantom_claim_revoice twice in 44s.
+priority: medium
+tags:
+- ada-voice
+- phantom-claim
+- tools
+spec: 'Repro evidence (mddb-ops:11025 ada-ha-events-tony, session fd451a1e53):
+
+  - 2026-12-21T10:48:58+07:00 phantom_write_claim + phantom_claim_revoice: Ada claimed she would update ssot.jobs.yml
+  path on idc02 with no backing write tool call.
+
+  - 2026-12-21T10:49:42+07:00 phantom_write_claim + phantom_claim_revoice: Ada claimed she was dispatching Devin
+  immediately with no backing tool call.
+
+  Goal: Inspect phantom_write_claim / phantom_claim_revoice handling and tool-calling instructions in ada-voice
+  so that after a phantom_claim_revoice correction (or when Tony confirms a fix/dispatch in Thai), Ada actually
+  invokes the backing board/dispatch tool instead of repeating another unbacked verbal promise.
+
+  Add unit/regression test covering the revoice -> tool-call path.'
+action:
+  type: dispatch
+  repo: ada-voice
+  executor: devin
+  lane: free_lane
+ref: DEV-2906
+comms:
+- at: 2026-12-21 11:16
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 11:16
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 11:16
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 11:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-ada-transcript-audit-fd451a1e53-20261221'' (doing/running shares
+    20261221, fd451a1e53, ict, phantom, revoice)'
+- at: 2026-12-21 11:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares confirm)'
+- at: 2026-12-21 11:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hw-auto-tony-dell-sdb'' (review/done shares inspect)'
+- at: 2026-12-21 11:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''jobs-render-freshness-gate'' (review/idle shares prevent)'
+- at: 2026-12-21 11:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03-spec-gap'' (review/done shares goal)'
+- at: 2026-12-21 11:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares confirm)'
+- at: 2026-12-21 11:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-tony-dell-bank-inspect'' (backlog/done shares inspect)'
