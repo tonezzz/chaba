@@ -229,6 +229,16 @@ adb_ok(){ timeout 8 "$ADB" -s "$EP" shell true >/dev/null 2>&1; }
 NONFOCUS_THAW='am start -f 0x00010000 -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "http://127.0.0.1/" -n com.termux/.filepicker.TermuxFileReceiverActivity >/dev/null 2>&1 || am start -f 0x00010000 -a android.intent.action.SEND -t text/plain --es android.intent.extra.TEXT "http://127.0.0.1/" -n com.termux/.app.api.file.FileShareReceiverActivity >/dev/null 2>&1 || true'
 FG_THAW='am start -n com.termux/.app.TermuxActivity >/dev/null 2>&1 || true'
 
+# v3.8: FileReceiver thaws the node but leaves TermuxActivity frontmost.
+# The generic HOME intent is shell-accessible even behind the secure keyguard
+# (unlike KEYCODE_HOME) and was stress-tested for 44 poke/reset cycles with
+# pid_5347+ssh+phoneapp staying healthy. Reset after every routine poke unless
+# the phone is visibly in unlocked use; this leaves the launcher, not Termux,
+# underneath the keyguard before the user wakes/unlocks it.
+LAUNCHER_RESET='am start -f 0x10000000 -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1 || true'
+SAFE_LAUNCHER_RESET='A=$(dumpsys power | grep -m1 -o "mWakefulness=[A-Za-z]*" | cut -d= -f2); L=$(dumpsys window | grep -m1 -o "mDreamingLockscreen=[a-z]*" | cut -d= -f2); if [ "$A" = Awake ] && [ "$L" = false ]; then :; else sleep 2; '"$LAUNCHER_RESET"'; fi'
+NONFOCUS_THAW_RESET="$NONFOCUS_THAW; $SAFE_LAUNCHER_RESET"
+
 # v3.5 in-use gate, evaluated ON the phone inside the same adb shell call
 # (one round-trip, atomic decision): skip the whole poke sequence only
 # while the display is Awake AND the keyguard is dismissed — the state
@@ -264,23 +274,23 @@ poke_daemon(){ # dedicated poke loop — enabled via $POKE_FLAG/$NONFOCUS_FLAG, 
   # pokes used to silently no-op for whole dead windows, letting the phone
   # slip into Asleep and re-freeze. `adb connect` is a cheap no-op when the
   # transport is already up.
-  local last=0 ep now cmd
+  local last=0 ep now cmd elapsed
   while :; do
+    now=$(epoch)
     if [ -f "$POKE_FLAG" ] || [ -f "$NONFOCUS_FLAG" ]; then
       ep=$(cat "$EPFILE" 2>/dev/null)
       [ -z "$ep" ] && ep="$PHONE_TS:5555"
       timeout 4 "$ADB" connect "$ep" >/dev/null 2>&1
-      now=$(epoch)
       if [ $last -gt 0 ] && [ $((now - last)) -gt 9 ] && [ $((now - last)) -lt 90 ]; then
         log "poke gap $((now - last))s"
       fi
       cmd=""
-      [ -f "$NONFOCUS_FLAG" ] && cmd="$NONFOCUS_THAW"
+      [ -f "$NONFOCUS_FLAG" ] && cmd="$NONFOCUS_THAW_RESET"
       if [ -f "$POKE_FLAG" ]; then
         if [ -n "$cmd" ]; then
           cmd="input keyevent KEYCODE_WAKEUP; $cmd"
         else
-          cmd="input keyevent KEYCODE_WAKEUP; $NONFOCUS_THAW"
+          cmd="input keyevent KEYCODE_WAKEUP; $NONFOCUS_THAW_RESET"
         fi
       fi
       if [ -f "$POKE_FG_FLAG" ]; then
@@ -299,7 +309,13 @@ poke_daemon(){ # dedicated poke loop — enabled via $POKE_FLAG/$NONFOCUS_FLAG, 
     else
       last=0
     fi
-    sleep "$POKE_SLEEP"
+    # v3.8: the locked-reset adds ~2s inside the adb shell call. Treat
+    # POKE_SLEEP as cadence, not extra idle time, so the poke period stays
+    # below the secure-keyguard ~10s screen-off override.
+    elapsed=$(( $(epoch) - now ))
+    if [ "$elapsed" -lt "$POKE_SLEEP" ]; then
+      sleep $((POKE_SLEEP - elapsed))
+    fi
   done
 }
 
@@ -406,7 +422,7 @@ rm -f "$RESFILE" "$POKE_FLAG" "$NONFOCUS_FLAG" "$POKE_FG_FLAG" "$SSHFAIL_FLAG"
 poke_daemon &
 POKE_PID=$!
 NEXT_TEST=$(( $(epoch) + 300 ))
-log "v3.7 daemon start (tick=${TICK}s poke_sleep=${POKE_SLEEP}s ssh_every=${SSH_EVERY}s probe_every=${PROBE_EVERY}s test_every=${TEST_EVERY}s test_secs=${TEST_SECS}s fg_after=${FG_AFTER}s inuse_gate=on probe_default=off immunity_test=${IMMUNITY_TEST})"
+log "v3.8 daemon start (tick=${TICK}s poke_sleep=${POKE_SLEEP}s ssh_every=${SSH_EVERY}s probe_every=${PROBE_EVERY}s test_every=${TEST_EVERY}s test_secs=${TEST_SECS}s fg_after=${FG_AFTER}s inuse_gate=on launcher_reset=on probe_default=off immunity_test=${IMMUNITY_TEST})"
 
 while :; do
   TICKN=$((TICKN+1)); NOW=$(epoch)

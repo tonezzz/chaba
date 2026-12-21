@@ -237,6 +237,37 @@ TermuxActivity may be left frontmost after pokes run while asleep — on
 unlock the user can land on Termux once per sleep cycle until the Honor
 exemption below lands and the node moves to probe mode.
 
+## Update 2026-12-21 (v3.8) — launcher reset after receiver pokes
+
+The remaining v3.5/v3.7 residual was task ordering, not a renewed freeze:
+FileReceiver pokes kept ssh/phoneapp alive but left `TermuxActivity`
+frontmost behind the secure keyguard, so unlocking could land on Termux
+once per sleep cycle.
+
+Verified negative/positive reset evidence:
+
+- `KEYCODE_HOME` does not reorder tasks behind the secure keyguard.
+- The exported foreground broadcast path is permission-denied or hits the
+  wrong process/cgroup.
+- A generic launcher HOME intent **does** reorder tasks behind the secure
+  keyguard without dismissing it:
+
+      am start -f 0x10000000 -a android.intent.action.MAIN \
+        -c android.intent.category.HOME
+
+- Stress test OPS-2917 ran 44 cycles of exact v3.7 FileReceiver thaw +
+  ~2s delay + generic HOME reset at ~4.8s cadence behind the keyguard.
+  Launcher focus dominated, `mDreamingLockscreen=true` stayed engaged,
+  uid_10218 and node-critical pid_5347 remained `cgroup.freeze=0` in all
+  79 samples, ssh passed 16/16, and phoneapp returned 200 sixteen times.
+
+v3.8 therefore appends the launcher reset to routine receiver pokes,
+except when the phone is actively Awake+unlocked. It also treats
+`POKE_SLEEP` as total cadence rather than extra idle time because the
+reset intentionally adds about two seconds inside the adb shell call.
+This is the zero-install production path; Termux:Widget remains an
+experimental alternative, not a dependency.
+
 ## Durable fix (Tony-only, UI)
 
 Honor Settings → Battery → App launch → com.termux → **Manage manually** with

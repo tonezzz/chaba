@@ -1,0 +1,56 @@
+id: 2026-12-21-phone-watchdog-v38-launcher-reset
+title: chaba-phone — v3.8 launcher reset after FileReceiver thaw pokes
+card: phone-watchdog-v34-termux-flash-regression (OPS-2874)
+parent_cards: phone-watchdog-explicit-launcher-reset-experiment (OPS-2914), phone-watchdog-cyclic-launcher-reset-experiment (DEV-2917)
+date: 2026-12-21
+status: code-complete — awaiting live deployment
+code: PR #392 branch devin/1797766704-phone-watchdog-nonfocus-unfreeze
+
+evidence: |
+  OPS-2914 proved that a generic launcher HOME intent started from adb
+  shell reorders tasks behind the secure keyguard without dismissing it:
+  mFocusedApp and topResumedActivity moved to Honor UniHomeLauncher while
+  mDreamingLockscreen remained true.
+
+  DEV-2917 stress-tested the production-shaped loop for 44 cycles over
+  2026-12-21 14:19:11-14:22:44 +07: exact v3.7 KEYCODE_WAKEUP +
+  FileReceiver thaw, about two seconds, then generic HOME reset at about
+  4.8s cadence. Launcher focus dominated while Termux appeared only as
+  the short post-poke blip. mDreamingLockscreen=true in 78/79 samples;
+  uid_10218 and node-critical pid_5347 cgroup.freeze remained 0 in all
+  79 samples; ssh passed 16/16 and phoneapp returned 200 sixteen times.
+
+v38_change: |
+  scripts/host/idc03/phone-watchdog.sh appends a guarded generic launcher
+  HOME reset to routine FileReceiver pokes. The reset is skipped only when
+  the phone is actively Awake+unlocked; while asleep/dozing/locked it
+  leaves the launcher rather than TermuxActivity under the keyguard before
+  the user wakes or unlocks the phone.
+
+  POKE_SLEEP is now treated as total poke cadence rather than additional
+  idle time. This prevents the intentional two-second reset delay inside
+  the adb shell call from stretching the effective poke period toward the
+  secure-keyguard ten-second screen-off override.
+
+decision_record: |
+  Jev code-decision compared conditional launcher reset, unconditional
+  reset, state-transition-only reset, and Termux:Widget thaw. The choice
+  backend was unavailable and noul gates were OOD degraded; the operator
+  choice is conditional launcher reset based on the live 44-cycle evidence.
+  Termux:Widget remains an experimental alternative and is not required by
+  v3.8.
+
+verification_plan: |
+  - bash -n scripts/host/idc03/phone-watchdog.sh before commit
+  - deploy exact PR head to idc03 ~/.local/bin/phone-watchdog.sh with a
+    fresh timestamped backup and restart phone-watchdog.service
+  - verify live sha256 matches the committed blob, service active, and log
+    line v3.8 daemon start includes launcher_reset=on
+  - observe at least one locked/asleep production window: launcher or
+    non-Termux task should be left top/focused after pokes, keyguard must
+    remain engaged, and ssh plus phoneapp must remain reachable
+  - observe normal unlocked use: in-use gate must continue suppressing
+    routine pokes and no Termux/launcher focus stealing should occur
+
+deployment_evidence: |
+  pending
