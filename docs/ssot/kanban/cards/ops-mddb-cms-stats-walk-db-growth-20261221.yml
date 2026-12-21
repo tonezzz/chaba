@@ -1,7 +1,7 @@
 id: ops-mddb-cms-stats-walk-db-growth-20261221
 title: 'ops: mddb-cms stats-walk + 61GB DB growth — wedge co-factor remediation'
 column: doing
-updated: 2026-12-21 19:20
+updated: 2026-12-21 19:25
 brief: The hourly database-statistics walk (took=6m37s on 61GB mddb.db) plus post-restart catch-up is the dominant
   wedge co-factor behind the 2026-12-21 job-runs vector-rebuild outages — reduce its frequency/cost and review DB
   growth policy.
@@ -144,6 +144,13 @@ comms:
     quadlet on idc03 + daemon-reload (generated unit verified --env MDDB_STATS_TTL=86400); restart DEFERRED — idc03
     load5/core ~3.1, writeAdmission refused=602 climbing, restart would pay vector-rebuild+stats-walk into saturation.
     Next restart of any kind applies it (Sun 05:00 weekl'
+- at: 2026-12-21 19:25
+  from: devin
+  text: 'FINAL — dispatch complete. Deliverables: (1) worktree commits 5b29434 (MDDB_STATS_TTL 3600->86400 in stacks/idc03/mddb-cms/mddb-cms.container),
+    b74845c+8e2f736 (docs/ssot/jobs/mddb/2026-12-21-mddb-cms-stats-walk-db-growth.yml decision record), 9b07714
+    (dispatch-outcome doc w/ spec_coverage). (2) Live idc03: quadlet env staged + daemon-reload, generated unit
+    verified --env MDDB_STATS_TTL=86400; restart deferred — host in ACTIVE congestion collapse (load1 22, writeAdmission
+    refused=1341+), any nex'
 spec_verified: '2026-12-21'
 action:
   type: dispatch
