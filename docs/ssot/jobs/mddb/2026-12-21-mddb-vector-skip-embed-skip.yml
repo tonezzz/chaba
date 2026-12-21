@@ -1,0 +1,87 @@
+---
+title: "mddb vector-index skip for embed-skipped collections — fork commit landed, deploy handoff"
+subtitle: >
+  2026-12-21: MEM-2939 / card mddb-fork-vector-skip-embed-skip-collections.
+  Fork commit eb84aad3 on feat/vector-skip-embed-skip-collections makes
+  MDDB_EMBEDDING_SKIP_COLLECTIONS (and new MDDB_VECTOR_SKIP_COLLECTIONS)
+  exclude collections from the vector index entirely — load, per-write
+  indexing, reindex, stats. job-runs' ~331k legacy vectors stop costing a
+  bbolt scan on every mddb-cms boot. Coding dispatch only; image build +
+  quadlet repin + restart is the separate deploy step below.
+icon: database-check
+date: 2026-12-21
+card: mddb-fork-vector-skip-embed-skip-collections
+ref: MEM-2939
+status: code-merged-awaiting-image-build-and-restart
+owner: devin
+
+summary: |
+  mddb-cms (:11027, localhost/mddb:2.19.14-writegate) sets
+  MDDB_EMBEDDING_SKIP_COLLECTIONS=job-runs, so no NEW job-runs vectors are
+  produced — but the ~331,720 legacy embedded docs were still loaded into
+  every in-memory vector index on each boot (~4min bbolt scan, a wedge
+  co-factor per ops-mddb-cms-jobruns-vector-rebuild-wedge-20261221). No
+  consumer vector-searches job-runs (all readers use /v1/search query=""
+  + meta filters). The fork now honors the skip list at the vector layer:
+  a skipped collection keeps its stored vectors on disk but builds no
+  index, accepts no per-write vectors, refuses reindex, and reports zero
+  embeddings on every stats surface.
+
+fork_change:
+  repo: "mddb-fork (canonical checkout tony-dell:~/CascadeProjects/mddb-fork)"
+  branch: "feat/vector-skip-embed-skip-collections"
+  commit: "eb84aad3 feature + 9cf3b79b/00554d29 allowlist (base 38e1a9d0 = deployed writegate line; branch head 00554d29)"
+  pushed: "github fork remote + tony-dell remote (both at 00554d29)"
+  authored_by: "dispatch 20261221-184130 (attempt 1, con01) — verified + documented by dispatch 20261221-184400 (attempt 2)"
+  files:
+    - "services/mddbd/embedding_worker.go: collectionSkipListed() shared matcher; vectorIndexSkipped() = EMBEDDING_SKIP ∪ VECTOR_SKIP"
+    - "services/mddbd/vector_handlers.go: loadVectorIndex filters skip-listed collections out of loadCounts (counts kept intact for sweepCheckpoints); loadCollectionVectors early-return; handleVectorReindex refuses"
+    - "services/mddbd/vector_indexing.go: indexChunkWhere early-return — choke point for worker/replication/reindex/startup-load chunk indexing"
+    - "services/mddbd/summary_index.go: summaryIndex.add guard — covers summary AND image indexes (imageIndex is a second summaryIndex)"
+    - "services/mddbd/embedding_worker.go flatIndexer.IndexChunk + vector_reindex.go reindexVectors guards"
+    - "services/mddbd/db_stats.go: addVectorCounts skips vector-skipped collections — covers /v1/vector-stats, /v1/stats, gRPC, MCP, GraphQL in one place"
+    - "services/mddbd/vector_skip_test.go: skip-matcher, load-absence, write-path, stats-zero, reindex-refusal tests"
+    - "services/mddbd/config_allowlist.go (9cf3b79b + 00554d29): skip vars + writegate knobs classified cfgPublic — suite's TestEveryConfigKeyIsClassified failure fixed on-branch"
+    - "docs/config.md + CHANGELOG.md: both env vars documented (EMBEDDING_SKIP was previously undocumented)"
+  env:
+    MDDB_EMBEDDING_SKIP_COLLECTIONS: "existing; now ALSO excludes the collection from the vector index"
+    MDDB_VECTOR_SKIP_COLLECTIONS: "new (fork); additive — can skip embedded collections too, same comma-separated '*' = prefix syntax; cannot un-skip an embed-skipped collection"
+  semantics: >
+    Union, not override: vector skip = embed-skip ∪ vector-skip. A
+    collection skipped for embedding can never receive new vectors, so an
+    index over its stored set is a frozen snapshot that still costs boot
+    time and RAM — there is no case for indexing it. Stored vectors stay
+    in BoltDB and .ann checkpoints are kept, so lifting the env restores
+    the index on next boot. Vector search on a skipped collection answers
+    empty immediately, exactly like a collection with no vectors.
+
+deploy_handoff:
+  nature: "separate dispatch — needs Tony/quiet window; do NOT deploy from the coding dispatch"
+  build_precedent: "docs/ssot/jobs/mddb/2026-12-20-mddb-embed-verify-bar-recheck-0955.yml — writegate image was built on tony-dell from a git worktree @38e1a9d0: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build + podman build services/mddbd/Dockerfile.release TARGETARCH=amd64, then podman save | ssh idc03 podman load"
+  steps:
+    - "on tony-dell: checkout/branch feat/vector-skip-embed-skip-collections @eb84aad3+ in ~/CascadeProjects/mddb-fork (or a worktree), build mddbd, podman build -t localhost/mddb:2.19.14-vectorskip services/mddbd/Dockerfile.release TARGETARCH=amd64"
+    - "podman save localhost/mddb:2.19.14-vectorskip | ssh idc03 'podman load'"
+    - "repin Image= in live quadlet ~/.config/containers/systemd/mddb-cms.container AND canonical stacks/idc03/mddb-cms/mddb-cms.container (comment already added noting the skip coverage), daemon-reload, restart mddb-cms"
+    - "no new env needed: MDDB_EMBEDDING_SKIP_COLLECTIONS=job-runs already set — job-runs is covered via it"
+  verify:
+    - "journal: 'collections excluded from the vector index by the skip list; stored vectors untouched' collections=[job-runs]; NO 'vector indexes are built from the stored vectors' line for job-runs"
+    - "boot time drops ~4min (job-runs was the dominant collection of 354k stored vectors); remaining ~22k vectors load in seconds"
+    - "GET /health 200; POST /v1/search on job-runs with meta filters still 200"
+    - "GET /v1/vector-stats: job-runs embedded_documents=0, total_chunks=0 (total_documents unchanged)"
+    - "index_ready true after the (now short) load; indexProgress.collectionsTotal excludes job-runs"
+  rollback: "repin Image=localhost/mddb:2.19.14-writegate + restart — writegate image retained on idc03; stored job-runs vectors were never touched so the old index rebuilds exactly as before"
+  watch_out: >
+    cms-wedge-watchdog owns mddb-cms restarts — coordinate the window.
+    Post-restart thundering herd is much smaller now (no job-runs vector
+    rebuild), but embed spill replay still applies. /v1/vector-stats
+    indexProgress should be polled: index_ready=false means vector search
+    503s during the remaining load.
+
+verification_done_this_dispatch:
+  - "go build clean; new vector_skip_test.go tests pass (skip matcher, load absence, write-path choke, stats zero, reindex refusal)"
+  - "full go test . GREEN at 00554d29: 'ok mddb 471.092s' in golang:1.27.4 container (earlier 10m timeout was the command cap, not a hung test; the unclassified-env failure it surfaced is fixed by the two allowlist commits)"
+  - "branch pushed: github.com/tonezzz/mddb feat/vector-skip-embed-skip-collections @00554d29 AND tony-dell remote (canonical host for image builds)"
+
+followups:
+  - "deploy dispatch: image build + quadlet repin + restart per deploy_handoff (needs Tony/quiet window)"
+  - "job-runs stored vectors (~331k) still occupy bbolt — a future collection-offload/compaction card could reclaim the disk; out of scope here"
