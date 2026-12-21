@@ -1,7 +1,7 @@
 id: ops-mddb-cms-quantization-pilot-chaba-docs-20261221
 title: 'ops: recover mddb-cms (:11027) & run staged chaba-docs int8 quantization pilot'
 column: doing
-updated: 2026-12-21 13:32
+updated: 2026-12-21 13:48
 brief: mddb-cms (:11027) re-wedged (>8s timeout). Recover mddb-cms.service on idc03 and execute the Tony-approved
   staged chaba-docs quantization pilot via scripts/mddb/cms-quantization-rollout.py + golden_eval recall check.
 priority: high
@@ -116,6 +116,12 @@ comms:
     completed 13:09, vector index loaded 13:13:42 (354k vecs), served ~5min then re-wedged ~13:16: HTTP dead, accept
     queue growing, fuse-overlayfs reading ~290MB/s (likely freelist/checkpoint scan of 57GB db), journal silent
     20min. Watchdog daily restart cap reached (6/6) so no auto-restart. Monitoring for self-recovery before pilot.'
+- at: 2026-12-21 13:48
+  from: devin
+  text: 'progress: service recovered on 2nd restart (writegate image) and stayed healthy through full golden eval.
+    Pre-pilot recall captured: prod r@5=0.6473 r@10=0.6618 mrr=0.6454 (n=69) -> data/mddb-recall/pre-pilot.json.
+    Fixed golden_eval.py ZeroDivisionError on --skip-doccos arm aggregation. Now running pilot: apply chaba-docs
+    int8+diskOnly + restart + wait .ann.'
 spec_verified: '2026-12-21'
 claim:
   since: 2026-12-21 13:06
