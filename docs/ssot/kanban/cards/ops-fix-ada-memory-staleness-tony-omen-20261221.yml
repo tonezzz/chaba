@@ -1,6 +1,6 @@
 id: ops-fix-ada-memory-staleness-tony-omen-20261221
 title: 'ops: diagnose & fix ada-memory-staleness.service on tony-omen (unblocks ADA-2847)'
-column: backlog
+column: doing
 updated: 2026-12-21 16:35
 brief: ADA-2847 (ada-memory-staleness.service exit-code on tony-omen) is stuck looping in opencode ops-readonly
   without mutating the host. Diagnose via journalctl on tony-omen, fix the failure, verify a manual run passes,
@@ -34,8 +34,10 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: queued
+  status: running
   queued_at: 1797845696
+  runner: idc02
+  attempts: 1
 ref: ADA-2933
 comms:
 - at: 2026-12-21 16:34
@@ -85,5 +87,9 @@ comms:
   from: chaba
   text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
     the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-21 16:35
+  from: idc02
+  text: claimed
 spec_verified: '2026-12-21'
-claim: {}
+claim:
+  since: 2026-12-21 16:35
