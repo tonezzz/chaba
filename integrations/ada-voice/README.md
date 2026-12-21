@@ -2255,3 +2255,80 @@ Scratch clone on `main` @ `f23ebd63`: `git apply --check` clean;
 `pytest tests/test_rerank_refine.py` 5/5; `test_bge_memory_shadow` +
 `test_tool_runner` 311 passed; memory suite 149 passed;
 `scripts/tool-lint.py` clean.
+
+## Drop 29 — ada_market_quote source rewrite (audit-fail-ada-market-quote / ADA-2907)
+
+**Status (2026-12-21): STAGED, verified live from chaba worktree** —
+card `audit-fail-ada-market-quote`. Session-audit signature
+`fail:ada_market_quote` (`kind='gold'` -> `{'ok': False, 'error':
+'None'}` x3 on 2026-12-20, sessions 1829fda323/b3c1d4258b).
+
+### Root cause (two layers)
+
+1. **Upstream retired**: trade-api was retired 2026-12-12 (OPS-2197) —
+   quadlet parked, tailscale-serve :9002 removed, `/apps/trade/api/*`
+   Caddy routes dropped. The tool's default base URL
+   (`https://tony-dell.taila0626a.ts.net/apps/trade/api`) now 404s at
+   the edge for EVERY kind, not just gold. Verified live: bare Caddy
+   404, empty body.
+2. **Tool bug**: `_get()`'s HTTP>=400 path did
+   `str(msg) or fallback` where `msg = data.get("error")`. A 404 with
+   an empty/non-JSON body (or a FastAPI `{"detail": ...}` body) leaves
+   `msg=None`, and `str(None)` == `'None'` is truthy — so the literal
+   string `'None'` became the tool's `error` field. That is the exact
+   audit signature.
+
+### What the drop does
+
+- **`backend/tools.d/ada_market_quote.py` (full-file replacement)** —
+  same DECLARATION contract (kind enum, currency arg, ok/kind/quotes
+  shape, as_of/age_days/stale, ops-event on transport outage) but the
+  backend moves to the live feeds `scripts/ada/market-report-update.py`
+  already uses: **Frankfurter** `api.frankfurter.dev/v1` range fixings
+  for fx (same 24 ccy), **api.chnwt.dev** `thai-gold-api/latest` for
+  thai_gold_bar (GTA gold_bar sell, THB/baht-weight, Buddhist-era
+  update_date parsed to as_of), **Yahoo chart API** for gold_spot
+  (GC=F — no XAUUSD spot ticker exists), DXY (DX-Y.NYB), oil (CL=F +
+  BZ=F), silver (SI=F), copper (HG=F, honest USD/**lb** — was wrongly
+  "USD per ton"), natgas (NG=F). Per-kind series fetch concurrently;
+  partial outages return the surviving quotes + an `unavailable:` note
+  instead of a hard fail. `_err_text()` extracts error/detail/message
+  and falls back to `HTTP <status>` — an error string can never be
+  `'None'` again. `follow_redirects=True` (frankfurter.app 301s to
+  .dev); 8s timeout covers frankfurter cold starts (~7s measured).
+- **`backend/tool_guide.ada_market_quote.patch`** — refreshes the
+  error-path guide (new sources, copper unit, thai_gold_bar
+  single-fixing caveat). `git apply --check` clean vs `main`.
+- **`tests/test_market_quote.py` (full-file replacement)** — 14 tests:
+  gold success (thai_gold_bar + gold_spot with as_of), edge-404-empty-
+  body -> `HTTP 404` never `'None'`, FastAPI `{"detail": ...}` -> real
+  message, transport outage -> ops event, partial outage keeps
+  surviving quotes, fx/dxy/oil paths, stale flag, manifest wiring.
+- **`tests/scenarios-live/market_quote.yaml` (comment refresh)** —
+  same assertions; comments now name the new sources.
+
+### Install (ada-voice worktree)
+
+1. `cd <ada-voice> && git apply <chaba>/integrations/ada-voice/backend/tool_guide.ada_market_quote.patch`
+2. `cp <chaba>/integrations/ada-voice/backend/tools.d/ada_market_quote.py backend/tools.d/ada_market_quote.py`
+3. `cp <chaba>/integrations/ada-voice/tests/test_market_quote.py tests/test_market_quote.py`
+4. `cp <chaba>/integrations/ada-voice/tests/scenarios-live/market_quote.yaml tests/scenarios-live/market_quote.yaml`
+5. No manifest change needed — `ada_market_quote` entry already exists
+   (policy read, secondary_allowed, timeout_s 20 — worst-case fetch
+   path is ~16s).
+6. Gates: `python3 scripts/tool-lint.py`, `.venv/bin/python -m pytest
+   tests/ -x -q`; deploy via `deploy-ada.sh` (idc02 staging first),
+   then replay `tests/scenarios-live/market_quote.yaml` on idc03.
+
+### Verified (from the chaba dispatch worktree, 2026-12-21)
+
+- `pytest tests/test_market_quote.py` — 14 passed, 1 skipped
+  (manifest test skips outside the ada-voice repo).
+- Live run of `run()` against the real sources: gold (thai_gold_bar
+  59,350 THB/baht-w as_of 2026-12-21 + gold_spot 3,682.20 USD/oz),
+  fx THB 34.20 / JPY 161.50, dxy 106.34, oil WTI 81.28 + Brent 88.27,
+  silver 43.45, copper 5.53 USD/lb, natgas 3.51 — all `ok:true` with
+  as_of/age_days/prev/change populated.
+- Reproduced the audit failure live: `curl
+  https://tony-dell.taila0626a.ts.net/apps/trade/api/...` -> bare Caddy
+  404 empty body for every kind.
