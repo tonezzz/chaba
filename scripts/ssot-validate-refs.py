@@ -19,6 +19,7 @@ NON_FILE_REF_KEYS = {"base_ref"}
 # List-item selector in a ref path, e.g. indexes[id=mddb] selects the
 # entry of the `indexes` list whose `id` field equals `mddb`.
 SELECTOR_RE = re.compile(r"^([^\[\]]+)\[([^\[\]=]+)=([^\[\]]+)\]$")
+CARD_REF_RE = re.compile(r"^[A-Z]{2,5}-\d+\b")
 
 
 def is_ref_key(key):
@@ -94,12 +95,8 @@ def resolve_ref(ref, source_rel, all_files):
         return None
     if ref.startswith("~"):
         return None  # host-local path, outside the repo
-    # Prose annotations often mention paths or card IDs in parentheses
-    # ("OPS-123 (options a/b deferred)"). They are not one resolvable
-    # file target; whitespace in the pre-anchor portion is the tell.
-    pre_anchor = ref.split("#", 1)[0]
-    if any(ch.isspace() for ch in pre_anchor):
-        return None
+    if CARD_REF_RE.match(ref):
+        return None  # card ID, possibly with a prose annotation
     if ".yml" in ref:
         if "#" in ref:
             target, _, path = ref.partition("#")

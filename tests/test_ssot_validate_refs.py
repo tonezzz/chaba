@@ -49,6 +49,12 @@ class ValidateRefsTests(unittest.TestCase):
             "OPS-1731 (inventory), disk-remediate.yml (playbook contract)",
             "docs/ssot/jobs/ops/example.yml", {}))
 
+    def test_file_path_containing_whitespace_is_still_validated(self):
+        err = VALIDATOR.resolve_ref(
+            "docs/ssot/missing file.yml",
+            "docs/ssot/jobs/ops/example.yml", {})
+        self.assertIn("missing file", err)
+
     def test_list_item_selector_resolves(self):
         # indexes[id=mddb] selects the entry of the `indexes` list whose
         # `id` matches — used by ssot.data-catalog.yml refs into
