@@ -1,7 +1,7 @@
 id: honor-phone-devnest-edge-eval
 title: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
 column: backlog
-updated: 2026-12-21 17:56
+updated: 2026-12-21 17:58
 spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone as (1) pilot DevNest supplying processing/AI
   to a companion app on iPhone, (2) edge-computing node on the Honor itself, (3) communication device interface
   with Ada/Chaba/Kaewta where a novice can grab the phone and ask questions immediately.
@@ -596,3 +596,9 @@ comms:
     2026-12-21T17:53:15+07:00 heartbeat tick=150 mode=guard locked=no ssh=ok ep=100.92.65.6:5555
 
     RC:0'
+- at: 2026-12-21 17:58
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''EP=\$(cat
+    \$HOME/.local/state/phone-watchdog.adb-endpoint); \$HOME/platform-tools/adb -s \$EP shell \"dumpsys power |
+    grep mWakefulness=; dumpsys window | grep mCurrentFocus | head -1; cat /sdcard/Android/media/com.termux/watchdog-thaw.stamp
+    2>/dev/null | tail -1\"''" 2>&1; echo RC:$?; true'
