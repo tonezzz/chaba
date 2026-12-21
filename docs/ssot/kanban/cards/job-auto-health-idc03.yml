@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-21 15:25
+updated: 2026-12-21 16:28
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,49 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-19 18:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: mddb-cms-wedge-watchdog (mddb-cms wedge watchdog (:11027 health
-    + write-canary probes -> alert + gated auto-restart)) — consecutive-failures:8 — journal: 1148 attempt(s), 1075
-    success(es), consec-fail=8 — last error: ''{"ok": true, "job": "mddb-cms-wedge-watchdog", "service_result":
-    "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "md'''
-  req: jhs-idc03-mddb-cms-wedge-watchdog-new-e9
-- at: 2026-12-19 18:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: tmp-reaper (/tmp job-scratch reaper — pattern 24h / generic 7d,
-    pressure-escalated, live-proc gated) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal:
-    1 attempt(s), 0 success(es), consec-fail=1 — last error: ''{"ok": true, "job": "tmp-reaper", "service_result":
-    "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "mddb_error": "T'''
-  req: jhs-idc03-tmp-reaper-new-e1
-- at: 2026-12-19 18:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: wp-news-digest (Hourly WP news digest (:20)) — timer-no-next-elapse
-    — journal: 38 attempt(s), 37 success(es), consec-fail=0'
-  req: jhs-idc03-wp-news-digest-new-e8
-- at: 2026-12-19 18:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: job-health-sweep — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-job-health-sweep-rec-e2
-- at: 2026-12-19 19:25
-  from: chaba
-  text: '[job-health-sweep] 8 NEW failures on idc03 (1/1):
-
-    - cam-wall-pull-vps[timer-no-next-elapse]
-
-    - chaba-kanban-brief[consecutive-failures consec=3]
-
-    - chaba-nag[consecutive-failures consec=3]
-
-    - chaba-tony-ideas[consecutive-failures consec=3]
-
-    - media-inbox-update-kk[consecutive-failures consec=5]
-
-    - media-inbox-update-tony[consecutive-failures consec=4]
-
-    - ops-health-report[consecutive-failures consec=5]
-
-    - qc-scoreboard[timer-no-next-elapse]'
-  req: jhs-idc03-newbatch-2026-12-19-0
 - at: 2026-12-19 19:25
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: data-quality-audit — was failing (units-missing:data-quality-audit.service,data-quality-audit.timer),
@@ -1074,5 +1031,29 @@ comms:
   text: '[job-health-sweep] RECOVERED on idc03: chaba-starboard-tracker — was failing (consecutive-failures:21),
     now green.'
   req: jhs-idc03-chaba-starboard-tracker-rec-e8
+- at: 2026-12-21 16:28
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-starboard-tracker (Starboard catalogs tracker -> CMS page)
+    — consecutive-failures:3 — journal: 121 attempt(s), 32 success(es), consec-fail=3 — last error: ''{"ok": true,
+    "job": "chaba-starboard-tracker", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": null, "md'''
+  req: jhs-idc03-chaba-starboard-tracker-new-e8
+- at: 2026-12-21 16:28
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: deploy-preflight (Deploy-preflight gate (merged cards -> Tony
+    approval -> prod deploy)) — timer-no-next-elapse — journal: 668 attempt(s), 667 success(es), consec-fail=0'
+  req: jhs-idc03-deploy-preflight-new-e21
+- at: 2026-12-21 16:28
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-nag — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc03-chaba-nag-rec-e14
+- at: 2026-12-21 16:28
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-tony-ideas — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc03-chaba-tony-ideas-rec-e17
+- at: 2026-12-21 16:28
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: fleet-jobs-report — was failing (consecutive-failures:14), now green.'
+  req: jhs-idc03-fleet-jobs-report-rec-e3
 action:
   status: done
