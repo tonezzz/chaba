@@ -13,6 +13,7 @@ action:
   queued_at: 1797897537
   runner: mn01
   attempts: 1
+  task_id: 20261222-065946-investigate-11027-vector-searc
 note: 'Context: Live probes 2026-12-22 post-MEM-2945 showed embed-pool-shim (:11436) taking ~1.22s/query, chaba-docs
   vector-search (:11027, int8+diskOnlyVectors, oversample=10) taking ~2.87s (with occasional >8s spikes), and primary
   :11023 general taking ~2.39s. ADA-2900 CMS circuit breaker defaults to ADA_CMS_PLANE_TIMEOUT_S=2.5s, so healthy
@@ -38,5 +39,16 @@ comms:
 - at: 2026-12-22 06:59
   from: mn01
   text: claimed
+- at: 2026-12-22 06:59
+  from: chaba
+  text: started devin-task-20261222-065946-investigate-11027-vector-searc on mn01 (dispatch executor=devin)
+- at: 2026-12-22 06:59
+  from: chaba
+  text: 'primer injected 8 lesson(s): mddb-cms :11027 binds the tailscale IP only — TCP connect timeout (not refused)
+    ; [ops-mddb-cms-quantization-pilot-chaba-docs-20261221] primer injected 8 lesson(s; "Prod mddb corpus is split-brain
+    across instances: ada-ha-bank-* on :11023, ada-; diskOnlyVectors flips live per query but the quantized index
+    only fills at boot/; idc03 load ~12 on 4 cores makes even single embeds take ~10s; embed-pool-shim ra; [lesson-audit-scheduled]
+    primer injected 8 lesson(s): [lesson'
 claim:
   since: 2026-12-22 06:59
+  session: 20261222-065946-investigate-11027-vector-searc
