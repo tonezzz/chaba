@@ -1,7 +1,7 @@
 id: honor-phone-devnest-edge-eval
 title: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
 column: backlog
-updated: 2026-12-21 17:18
+updated: 2026-12-21 17:20
 spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone as (1) pilot DevNest supplying processing/AI
   to a companion app on iPhone, (2) edge-computing node on the Honor itself, (3) communication device interface
   with Ada/Chaba/Kaewta where a novice can grab the phone and ask questions immediately.
@@ -386,3 +386,12 @@ comms:
     curl: (28) Operation timed out after 8001 milliseconds with 0 bytes received
 
     HEALTH:000RC:28'
+- at: 2026-12-21 17:20
+  from: devin
+  text: 'phone-cmd: exec echo NCTEST:$(ssh -q -oBatchMode=yes tony@100.72.146.39 ''nc -vz -w3 100.123.163.11 4096''
+    2>&1 | tail -1); true'
+- at: 2026-12-21 17:20
+  from: devin
+  text: 'phone-cmd: exec out=$(printf "GET /global/health HTTP/1.1\r\nHost: 100.123.163.11:4096\r\nConnection: close\r\n\r\n"
+    | timeout 8 ssh -q -oBatchMode=yes tony@100.72.146.39 ''nc 100.123.163.11 4096'' 2>/dev/null | head -1); echo
+    RAW:$out; true'
