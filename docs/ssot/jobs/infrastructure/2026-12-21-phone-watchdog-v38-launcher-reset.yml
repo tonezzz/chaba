@@ -3,7 +3,7 @@ title: chaba-phone — v3.8 launcher reset after FileReceiver thaw pokes
 card: phone-watchdog-v34-termux-flash-regression (OPS-2874)
 parent_cards: phone-watchdog-explicit-launcher-reset-experiment (OPS-2914), phone-watchdog-cyclic-launcher-reset-experiment (DEV-2917)
 date: 2026-12-21
-status: code-complete — awaiting live deployment
+status: deployed and live-verified
 code: PR #392 branch devin/1797766704-phone-watchdog-nonfocus-unfreeze
 
 evidence: |
@@ -56,4 +56,21 @@ verification_plan: |
     routine pokes and no Termux/launcher focus stealing should occur
 
 deployment_evidence: |
-  pending
+  OPS-2926 deployed the exact reviewed v3.8 script to idc03 on
+  2026-12-21 15:01:31 +07. Source commit for the watchdog logic was
+  9b753f6c099ee11e7b4bb5b2ad29b79018b86756; live script sha256 is
+  ec1681f27dd7d7d65a150d21e19f2a184b3d031142448685c71657ff5643d2e1.
+  Previous v3.7 script sha256 was
+  80f20a6c0175e45deefc2300ed9e02bc04cdaa3e57b9fe22ec276f6467d41c36;
+  backup is idc03 ~/.local/bin/phone-watchdog.sh.bak-v38pre-20261221-150123.
+
+  phone-watchdog.service restarted active/running; timer remained active.
+  Live log contains `v3.8 daemon start ... launcher_reset=on probe_default=off`.
+  ssh to tony@100.92.65.6:8022 recovered OK and phoneapp
+  http://100.92.65.6:8000/status.json returned HTTP 200. During a 3.5
+  minute naturally locked observation window, keyguard stayed engaged in
+  every sample and the steady post-poke foreground was Honor
+  UniHomeLauncher rather than Termux. One transient TermuxActivity sample
+  appeared while the phone was waking mid-poke, then launcher focus held
+  in subsequent Awake+locked and Asleep+locked samples. Rollback was not
+  needed; restore command is documented in the OPS-2926 outcome.
