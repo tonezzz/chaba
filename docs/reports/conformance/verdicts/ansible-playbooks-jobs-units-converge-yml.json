@@ -1,0 +1,27 @@
+{
+  "unit": "ansible/playbooks/jobs-units-converge.yml",
+  "purpose": "Fleet converge of rendered ssot.jobs.yml units — copies committed manifests to ~/.config/systemd/user, gated activation of timers, optional orphan prune",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "at": "2026-12-21T21:40:00+07:00",
+  "strengths": [
+    "Reference implementation of the governed converge contract: COPY ungated (inert files), ACTIVATE gated on jobs_units_apply — new-unit drift is always auto-apply eligible (OPS-2320 documented)",
+    "Consumes COMMITTED manifests (systemd/generated/<host>/) not live renders — converges to reviewed state only; drift gated upstream by jobs-render-drift + ci gate.jobs-render",
+    "Scale-hardened: single batched sha256 probe, delta-or-bulk copy (>30 files -> one recursive copy), single enable/start delta probe, single verify probe — fixes the 420s converge-check timeout",
+    "jobs_units inventory group correctly mirrors ssot.jobs.yml config.repo hosts minus retired idc01; jobs_host mapping documented incl. tony_dell/tony_omen/macbook separator quirks",
+    "Orphan prune is opt-in (-e jobs_units_prune), marker-gated (never deletes hand-written units), converge-check passes it since 2026-12-18",
+    "daemon-reload contract correct: scope:user, once per apply run, never under --check",
+    "Verify probe checks active state + next elapse (monotonic-aware for every:-cadence timers), reports not fails — correct for a read-only census"
+  ],
+  "drift_or_risk": [
+    "Advisory only: gated apply does not assert card_id/card_ref — acceptable because the primary driver is the scheduled converge-check job (automation has no card), but manual applies rely on operator discipline per the run ledger.",
+    "Depends on systemd/generated/ being fresh — a stale controller checkout converges hosts to stale manifests; mitigated by chaba-repo-sync.timer + jobs-render-drift gate."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "children": [],
+  "evidence": "read full playbook (424 lines); verified jobs_units group in ansible/inventory/hosts.yml matches ssot.jobs.yml hosts; diffed rendered manifests exist under systemd/generated/; yaml.safe_load OK"
+}
