@@ -1,0 +1,80 @@
+id: ops-litellm-reset-ada-sec1286-budget-20261221
+title: 'ops: reset LiteLLM key ada-sec1286 spend budget on idc03'
+column: backlog
+updated: 2026-12-21 08:14
+brief: Tony approved resetting LiteLLM virtual key ada-sec1286 spend ($30.371/$30, HTTP 422) so ada-ha-tony background
+  summary/extraction jobs recover.
+priority: high
+tags:
+- litellm
+- spend
+- ops
+- ada
+spec: 'Goal: Reset spend to 0.0 on LiteLLM virtual key key_alias=ada-sec1286 on idc03 (Tony approved 2026-12-21).
+
+  Linked card: budget-watch-ada-sec1286 (ADA-2630).
+
+  Steps (follow docs/ssot/jobs/infrastructure/2026-11-26-litellm-ada-dev-2-cap-raise.yml):
+
+  1. Source LITELLM_MASTER_KEY from ~/.config/secrets/litellm.env on idc03 (never echo/log/commit any key value).
+
+  2. Snapshot pre-change metadata for key_alias=ada-sec1286 (max_budget, budget_duration, spend, budget_reset_at,
+  and full models allowlist) via psql or /key/info.
+
+  3. Call POST http://100.102.134.91:4000/key/update with key_alias="ada-sec1286", spend=0.0, preserving max_budget
+  (30.0) and budget_duration (30d), and explicitly re-sending the captured models allowlist (guards against the
+  2026-11-23 allowlist clobber bug).
+
+  4. Verify via `python3 scripts/litellm/budget-watch.py --dry-run` that ada-sec1286 is ~$0/$30, level OK, models
+  allowlist unchanged, budget_duration=30d.
+
+  5. Verify `https://idc03.taila0626a.ts.net/api/health` (confirm ada-sec1286 422s clear / no new budget errors)
+  and comment on budget-watch-ada-sec1286.
+
+  6. No repo commit needed; end final comm with `no-op: ada-sec1286 LiteLLM spend reset to $0/$30 and verified`.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+ref: OPS-2901
+comms:
+- at: 2026-12-21 08:14
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 08:14
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 08:14
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 08:14
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 08:14
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 08:14
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-21 08:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''budget-watch-ada-sec1286'' (review/idle shares 371, 422, budget,
+    call, litellm, reset)'
+- at: 2026-12-21 08:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-models-sync-route-truth-idc02'' (backlog/idle shares 4000,
+    allowlist, litellm)'
+- at: 2026-12-21 08:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares confirm, max)'
+- at: 2026-12-21 08:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-paid-frontier-dedicated-key'' (backlog/idle shares budget,
+    litellm, sec1286, spend)'
+- at: 2026-12-21 08:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-audit-ansible-mcp-verify-log-shipper-20261206'' (backlog/idle
+    shares echo, env, value)'
