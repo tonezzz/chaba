@@ -1,0 +1,92 @@
+id: fix-jev-retrain-post-deploy-health-check-715d1d-spec-gap
+title: 'fix-jev-retrain-post-deploy-health-check-715d1d: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-21 22:20
+brief: 'Auto-carded by merge-sweep: dispatch 20261221-220502-fix-the-post-deploy-health-che covered only part of
+  fix-jev-retrain-post-deploy-health-check-715d1d''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of fix-jev-retrain-post-deploy-health-check-715d1d — spec_coverage gap declared by dispatch 20261221-220502-fix-the-post-deploy-health-che
+  (outcome doc dispatch-outcome-20261221-220502-fix-the-post-deploy-health-che.md).
+
+  Parent card: docs/ssot/kanban/cards/fix-jev-retrain-post-deploy-health-check-715d1d.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - After merge, git pull --ff-only ~/CascadeProjects/ada-voice on idc02
+
+
+  --- parent spec (context) ---
+
+  Fix the post-deploy health-check race in ada-voice scripts/jev-retrain.sh exposed by timer-alert-idc02-jev-retrain.
+  On idc02 the 2026-12-20 05:00 +07 run completed corpus merge/train/checkpoint/deploy, restarted tony-omen jev-student.service
+  at 06:47:59 +07, then ran `sleep 12 && curl -s http://tony-omen.taila0626a.ts.net:8780/health` around 06:48:11;
+  Uvicorn finished startup at 06:48:14, curl exit 7 made ssh return 7 and jev-retrain.service failed even though
+  jev-student is healthy. Replace the fixed 12s sleep + single curl with a bounded readiness wait (for example `curl
+  -fsS --connect-timeout 2 --max-time 5 --retry 15 --retry-delay 2 --retry-connrefused $SERVE_URL/health` or an
+  equivalent shell loop) so deploy succeeds only after /health returns 200 and still fails if the service never
+  comes up. Keep the change shell-only in scripts/jev-retrain.sh; no unit changes. Verify with `bash -n` and shellcheck
+  if available. After merge, pull ~/CascadeProjects/ada-voice on idc02 with `git pull --ff-only` so the weekly timer
+  uses the fixed script; do not run the full retrain just for verification unless separately approved.'
+action:
+  type: dispatch
+  repo: ada-voice
+  status: queued
+  queued_at: 1797866425
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-21 22:20
+  from: chaba
+  text: classified as devin (fallback conf 0.23)
+- at: 2026-12-21 22:20
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 22:20
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 22:20
+  from: chaba
+  text: 'spec-refs: 5 refs — 5 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 22:20
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 22:20
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-21 22:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-jev-retrain-post-deploy-health-check-715d1d'' (review/done
+    shares 715d1d, jev, race, retrain)'
+- at: 2026-12-21 22:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene'' (backlog/idle shares connect,
+    uvicorn)'
+- at: 2026-12-21 22:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares bounded, max)'
+- at: 2026-12-21 22:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares git,
+    pull, wait)'
+- at: 2026-12-21 22:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (backlog/idle shares available,
+    http, verification)'
+- at: 2026-12-21 22:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares healthy, merged)'
+- at: 2026-12-21 22:20
+  from: chaba
+  text: auto-carded from fix-jev-retrain-post-deploy-health-check-715d1d's spec_coverage gap — dispatch 20261221-220502-fix-the-post-deploy-health-che
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261221-220502-fix-the-post-deploy-health-che.md)
+    carry the context
+ref: OPS-2953
