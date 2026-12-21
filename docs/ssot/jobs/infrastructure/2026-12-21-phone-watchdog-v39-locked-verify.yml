@@ -4,7 +4,7 @@ card: phone-watchdog-v39-widget-deploy-spec-gap
 parent_cards: phone-watchdog-v39-widget-deploy (OPS-2934), phone-watchdog-termux-widget-thaw-experiment (OPS-2919)
 date: 2026-12-21
 dispatch: 20261221-183810-remainder-of-phone-watchdog-v3
-status: partial — keyguard verified; clean locked widget-thaw window ~3.5min then phone-wide transport outage (not widget-path)
+status: partial — keyguard verified; clean locked widget-thaw window ~3.5min then phone-wide transport outage ongoing >35min at dispatch end
 
 source: |
   Remainder dispatch for the two spec_coverage items the 17:15 deploy
@@ -68,10 +68,16 @@ outage_event: |
     suspend/doze, wifi loss, or power event — NOT a widget-path
     failure: the widget helper executed successfully on every poke up
     to the last live sample (stamp_age <=7s).
-  - Watchdog self-heal status at doc time: still dark ~11min; recovery
-    depends on a doze-maintenance window landing a poke, an alarm/
-    motion wake, or physical intervention (runbook: only opening the
-    Termux app or rebooting revives a force-stopped/dead sshd).
+  - Watchdog self-heal status at doc time (19:21 +07): still dark ~35min,
+    exceeding the ~30min historical dark period; tailscale last seen
+    ~18:50; no adb-up since 18:51:17; recovery watcher
+    /tmp/v39-recovery-watch.log on idc03 logged adb_shell=fail every ~66s
+    through 19:21. LAN path also exhausted: tony-dell (192.168.2.67) nmap
+    -p 8000,8022,5555 across 192.168.2.0/24 found no phone; phone's last
+    reported wifi was TONY-IP 172.20.10.3 (not reachable from any chaba
+    host). Recovery now requires doze-maintenance/alarm/motion wake or
+    physical intervention (runbook: only opening the Termux app or
+    rebooting revives a force-stopped/dead sshd).
 
 spec_coverage_note: |
   Parent spec items "keyguard" and "10-minute locked verification
