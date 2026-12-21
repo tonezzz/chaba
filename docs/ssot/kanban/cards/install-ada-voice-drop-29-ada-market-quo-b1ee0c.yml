@@ -1,0 +1,99 @@
+id: install-ada-voice-drop-29-ada-market-quo-b1ee0c
+title: Install ada-voice drop 29 — ada_market_quote source rewrite (ADA-2907)
+column: backlog
+updated: 2026-12-21 12:20
+brief: trade-api retired OPS-2197 killed ada_market_quote; drop 29 rewires it to Frankfurter/chnwt/Yahoo and fixes
+  the error='None' stringify bug. Install + deploy + live-verify.
+priority: high
+program: chaba-ci
+tags:
+- ada
+- tools.d
+- market-data
+- drop-install
+spec: 'Install staged drop 29 from the chaba repo integrations/ada-voice/ tree (landed via card audit-fail-ada-market-quote).
+  The ada_market_quote tool''s trade-api backend was retired 2026-12-12 (OPS-2197) — every kind 404s and the old
+  error path emitted the literal ''None''.
+
+
+  Drop files (in chaba checkout integrations/ada-voice/):
+
+  - backend/tools.d/ada_market_quote.py — full-file replacement; sources now Frankfurter FX fixings + api.chnwt.dev
+  thai gold + Yahoo chart (GC=F/DX-Y.NYB/CL=F/BZ=F/SI=F/HG=F/NG=F). Same DECLARATION/return contract.
+
+  - backend/tool_guide.ada_market_quote.patch — git apply (verified clean vs main).
+
+  - tests/test_market_quote.py — full-file replacement, 14 tests incl. the error!=''None'' regression.
+
+  - tests/scenarios-live/market_quote.yaml — comment refresh only.
+
+
+  Install steps (also in integrations/ada-voice/README.md Drop 29): apply the tool_guide patch, copy the three files
+  into place, run gates (python3 scripts/tool-lint.py, .venv/bin/python -m pytest tests/ -x -q), deploy via scripts/deploy-ada.sh
+  — verify on idc02 staging first, then idc03 prod. No manifest change needed (entry exists, timeout_s 20 covers
+  worst case ~16s).
+
+
+  Done-when: deployed on idc03 and a live ada_market_quote kind=''gold'' call returns ok:true with thai_gold_bar
+  + gold_spot quotes carrying as_of/age_days; upstream-failure path verified to return a real error string (never
+  ''None''). Replay tests/scenarios-live/market_quote.yaml on idc03.'
+action:
+  type: dispatch
+  repo: ada-voice
+  status: queued
+  queued_at: 1797830427
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-21 12:20
+  from: chaba
+  text: classified as free_lane (kw:install conf 1.00)
+- at: 2026-12-21 12:20
+  from: chaba
+  text: lane_envelope not staged (foreign-repo) — fell back to executor=devin
+- at: 2026-12-21 12:20
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 12:20
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-21 12:20
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 12:20
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 12:20
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2026-12-21 12:20
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''dividend_declaration'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    lab-corporate-political-events)'
+- at: 2026-12-21 12:20
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 12:20
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-21 12:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''audit-fail-ada-market-quote'' (doing/running shares kind, none,
+    quote)'
+- at: 2026-12-21 12:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-chronic-job-failures-triage'' (backlog/idle shares killed,
+    pytest)'
+- at: 2026-12-21 12:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    copy, git, literal)'
+- at: 2026-12-21 12:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''jobs-render-freshness-gate'' (review/idle shares manifest, staged,
+    yaml)'
+ref: ADA-2910
