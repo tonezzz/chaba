@@ -1,7 +1,7 @@
 id: remote-access-xrdp-tailscale-hardening-apply
 title: Apply tailnet-only xrdp hardening on tony-dell
 column: doing
-updated: 2026-12-21 21:47
+updated: 2026-12-21 21:51
 brief: 'Approved firewall/service mutation after PR #395 merged to master as f196a89a8b5; Tony explicitly chose
   review/merge PR first, then apply hardening. Use master commit f196a89a8b5 or later only; do not use deleted PR
   branch or earlier branch head.'
@@ -110,6 +110,10 @@ comms:
     to any port 3389 proto tcp`. Verified: xrdp+xrdp-sesman enabled/active, tailscale 100.68.142.13, UFW active
     deny(incoming), no broad 3389 allow remains, tailscale0 3389 allow present, listener *:3389 intact. Rollback:
     same playbook + -e xrdp_tailnet_only=false. Trail: docs/sso'
+- at: 2026-12-21 21:51
+  from: chaba
+  text: 'merge-sweep: devin-task-25691221-214220-run-exactly-this-gated-sequenc no longer active on tony-dell but
+    card still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -120,6 +124,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 25691221-214220-run-exactly-this-gated-sequenc
+  sweep:
+    stale_running: 2026-12-21 21:51
 claim:
   since: 2026-12-21 21:41
   session: 25691221-214220-run-exactly-this-gated-sequenc
