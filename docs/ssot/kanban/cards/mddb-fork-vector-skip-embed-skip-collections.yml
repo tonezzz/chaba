@@ -1,7 +1,7 @@
 id: mddb-fork-vector-skip-embed-skip-collections
 title: 'mddb-fork: VECTOR_SKIP for embed-skip collections (job-runs vectors never load)'
 column: review
-updated: 2026-12-21 19:42
+updated: 2026-12-21 19:45
 brief: job-runs has zero vector-search consumers but 331,720 embedded docs force a ~4min float32 bbolt scan + ~1.4GB
   RAM on every mddb-cms boot — a wedge co-factor (card ops-mddb-cms-jobruns-vector-rebuild-wedge-20261221). Honor
   the embed-skip list at vector load so skipped collections never build/load vector indexes.
@@ -210,6 +210,9 @@ comms:
   from: chaba
   text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as mddb-fork-vector-skip-embed-skip-collections-spec-gap
     (1 item(s): deploy: build image, repin quadlet, restart mddb-cms, verify journal/health/search/vector-stats)'
+- at: 2026-12-21 19:45
+  from: chaba
+  text: ran under executor=devin provider=devin
 spec_verified: '2026-12-21'
 action:
   type: dispatch
