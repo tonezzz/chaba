@@ -8,6 +8,14 @@
 # monitor guards. Abort file: /tmp/phone-task-exp-abort — `touch` it to
 # end the window early and restore production.
 #
+# v2 (2026-12-21, spec-gap dispatch): freeze abort scoped to the critical
+# paths only — uid_10218 aggregate + pid_5347 (the main Termux process
+# whose freeze kills reachability). Aux-pid freezes (e.g. pid_13540,
+# pid_30573) are a KNOWN benign cached-process pattern seen even while
+# unlocked+in use; the v1 blanket `cgroup.freeze=1` grep false-aborted a
+# healthy window on exactly that. ssh-fail x2 remains the backstop for
+# any freeze that actually breaks reachability.
+#
 # Usage: nohup bash phone-task-monitor.sh <max_seconds> <log> &
 set -u
 MAX=${1:-600}
@@ -77,9 +85,11 @@ sample_loop(){
       echo "$(ts) ABORT phone Awake+unlocked/keyguard-bypassed mid-window" >> "$LOG"
       touch "$ABORT_F"; return 0
     fi
-    if echo "$out" | grep -q "cgroup.freeze=1"; then fs=$((fs+1)); else fs=0; fi
+    # v2: abort only on CRITICAL freeze — uid_10218 aggregate or the main
+    # Termux pid_5347. Aux pid freezes are benign (see header).
+    if echo "$out" | grep -qE "uid_10218/cgroup\.freeze=1|pid_5347/cgroup\.freeze=1"; then fs=$((fs+1)); else fs=0; fi
     if [ "$fs" -ge 3 ]; then
-      echo "$(ts) ABORT sustained cgroup.freeze=1 across $fs samples" >> "$LOG"
+      echo "$(ts) ABORT sustained critical cgroup.freeze=1 across $fs samples" >> "$LOG"
       touch "$ABORT_F"; return 0
     fi
     sleep 7
