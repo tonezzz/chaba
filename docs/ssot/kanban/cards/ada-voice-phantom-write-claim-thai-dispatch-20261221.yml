@@ -1,7 +1,7 @@
 id: ada-voice-phantom-write-claim-thai-dispatch-20261221
 title: 'ada-voice: prevent repeated Thai phantom_write_claim without tool call (session fd451a1e53)'
 column: doing
-updated: 2026-12-21 11:18
+updated: 2026-12-21 11:25
 brief: In session fd451a1e53 (2026-12-21 10:48-10:49 ICT), Ada twice promised in Thai to update ssot.jobs.yml /
   dispatch Devin without invoking any write/dispatch tool, triggering phantom_claim_revoice twice in 44s.
 priority: medium
@@ -102,6 +102,13 @@ comms:
     BOTH `~/.local/bin/runner-agent` and `<exec checkout>/scrip; pytest is absent on dispatch hosts; tests/devin/test_runner_tools_converge.py
     is; tony-dell''s `~/CascadeProjects/ada-voice` can be dirty/on a feature branch — alw; [disk-alert-ownership-tony-dell-sdb-idc02]
     primer injected 8 '
+- at: 2026-12-21 11:25
+  from: devin
+  text: 'Done on dispatch/25691221-111731-repro-evidence-mddb-ops-11025- (010c155e + outcome doc). Root cause: re-voice
+    nudge said "No tools" so the correction could only re-promise. Fix: _PROMISE_CLAIM_RE splits promise vs done
+    claims — promise corrections now invite the backing kanban/devin call; _revoice_in_flight persists to the final
+    boundary; DEVIN/KANBAN instructions now require same-turn call on Thai/EN affirmation. Tests: revoice->tool-call
+    regression + guard-persistence; pytest tests/ 2130 pass'
 spec_verified: '2026-12-21'
 claim:
   since: 2026-12-21 11:16
