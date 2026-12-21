@@ -1,0 +1,73 @@
+id: openchamber-desktop-icon-safe-repair
+title: tony-dell OpenChamber desktop icon safe user-level repair
+column: backlog
+updated: 2026-12-21 14:26
+priority: high
+spec: "Narrow SAFE host-local repair on tony-dell, explicitly authorized by sibling Devin session devin-4e957ff1fd004dd292dbc692adf1f9cf
+  after Tony asked: \"please fix open chamber icon on desktop\". Reversible user-level state plus starting an already-declared/expected
+  inactive service. Do not use sudo; do not change firewall/edge/Caddy; do not edit repo or SSOT; sibling session
+  will separately codify the durable Ansible/repo fix.\n\nExact repair scope:\n1. Timestamped backup all three files
+  before editing, preferably under `/home/tony/var/chaba/openchamber-desktop-icon-backup-<ts>/`:\n   - `open-chamber.desktop`\n
+  \  - `openchamber-2.desktop`\n   - `openchamber.desktop`\n   Use the actual paths discovered by OPS-2920 if they
+  are not all in the same directory; if any file is absent, state that and continue with the rest. Do not edit anything
+  else.\n2. Normalize each file's `Exec=` line exactly to `Exec=xdg-open http://127.0.0.1:3000`; keep all other
+  lines unchanged unless obviously malformed. Preserve a backup before editing.\n3. `chmod 0755` all three; run
+  `gio set <file> metadata::trusted true` for each, using the user session DBus if needed. If one gio call fails,
+  report it but continue.\n4. Start the declared fallback service: `systemctl --user start openchamber.service`
+  (expected active per SSOT; do not reconfigure it).\n5. Verify and report concise evidence:\n   - `systemctl --user
+  is-active openchamber.service`\n   - `systemctl --user is-enabled openchamber.service`\n   - `curl -sS -o /dev/null
+  -w '%{http_code}' http://127.0.0.1:3000/`\n   - final file modes/ownership, trusted metadata (`gio info` or equivalent),
+  and final Exec lines\n   - exact backup path and file list\n6. If service start fails, capture `journalctl --user
+  -u openchamber.service -n 40 --no-pager` and stop there; do not improvise repairs.\n\nRollback: restore timestamped
+  backups and `systemctl --user stop openchamber.service` if the start causes a problem. Do not rollback merely
+  because Cloudflare/tailnet edge remains unchanged — the target is loopback on dell.\n\nEnd with a comm beginning
+  `no-op:` because no repo commit is expected. Include exact commands/results but no secrets."
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: queued
+  queued_at: 1797837976
+ref: OPS-2921
+comms:
+- at: 2026-12-21 14:26
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 14:26
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 14:26
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    secret, sibling, sudo, var)'
+- at: 2026-12-21 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares expected, inactive, rollback)'
+- at: 2026-12-21 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares asked, problem,
+    sibling)'
+- at: 2026-12-21 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares else, exact, safe)'
+- at: 2026-12-21 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''openchamber-desktop-icon-readonly-diagnosis'' (doing/running shares
+    desktop, icon, openchamber)'
+- at: 2026-12-21 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares edit, editing)'
+- at: 2026-12-21 14:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares mode, restore)'
