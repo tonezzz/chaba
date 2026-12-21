@@ -1,7 +1,7 @@
 id: phone-watchdog-cyclic-launcher-reset-experiment
 title: 'phone-watchdog: stress-test cyclic launcher reset behind keyguard'
 column: doing
-updated: 2026-12-21 14:26
+updated: 2026-12-21 14:37
 priority: high
 spec: 'Controlled EXPERIMENT only; do not change production watchdog, install packages, dismiss/bypass keyguard,
   force-stop com.termux, or edit phone files.
@@ -62,6 +62,8 @@ action:
   runner: con01
   attempts: 1
   task_id: 20261221-140502-controlled-experiment-only-do-
+  sweep:
+    stale_running: 2026-12-21 14:37
 ref: DEV-2917
 comms:
 - at: 2026-12-21 13:44
@@ -136,6 +138,10 @@ comms:
     samples). Launcher/launcher focus pairs dominant (41 vs 33 termux — termux only ~2s blip per poke); uid_10218
     root + pid_5347 cgroup.freeze=0 ALL 79 samples; aux pid_10271 transient max-2. ssh :8022 16/16 ok, phoneapp
     :8000 200 x16 — zero outages. Spec abort fired correct'
+- at: 2026-12-21 14:37
+  from: chaba
+  text: 'merge-sweep: devin-task-20261221-140502-controlled-experiment-only-do- no longer active on con01 but card
+    still says running — sweeping its branch'
 claim:
   since: 2026-12-21 14:04
   session: 20261221-140502-controlled-experiment-only-do-
