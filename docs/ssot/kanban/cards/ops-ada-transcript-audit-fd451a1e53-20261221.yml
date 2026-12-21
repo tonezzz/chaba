@@ -1,7 +1,7 @@
 id: ops-ada-transcript-audit-fd451a1e53-20261221
 title: 'ops: run ada-transcript-audit for session fd451a1e53 (2026-12-21 10:48 ICT)'
 column: doing
-updated: 2026-12-21 11:18
+updated: 2026-12-21 11:22
 brief: Tony asked to check errors in his last Ada voice session (fd451a1e53, 10:48-10:49 ICT), which logged two
   phantom_write_claim + phantom_claim_revoice events in mddb-ops.
 priority: high
@@ -109,6 +109,12 @@ comms:
   from: devin
   text: 'progress: idc01 is offline; live ada-ha-tony transcripts/journal are on idc03. Marker on tony-dell is 2026-12-06T11:09:12Z;
     auditing idc03 transcripts newer than that window plus fd451a1e53.'
+- at: 2026-12-21 11:22
+  from: devin
+  text: 'progress: fd451a1e53 phantom events root-caused as pure model omission (no failed/timeout tool call before
+    either claim; kanban read was ok). ssot.jobs.yml idc02 fix already carded as fix-models-sync-route-truth-idc02
+    and this worktree shows all opencode-models-sync execs on stacks/idc02/litellm/config.yaml — no duplicate card.
+    Filing one audit triage card for ada_market_quote kind=gold returning ok:false error:"None" x3 on 2026-12-20.'
 spec_verified: '2026-12-21'
 claim:
   since: 2026-12-21 11:15
