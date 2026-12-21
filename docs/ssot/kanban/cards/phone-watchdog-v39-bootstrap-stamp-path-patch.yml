@@ -1,0 +1,81 @@
+id: phone-watchdog-v39-bootstrap-stamp-path-patch
+title: 'patch widget stamp path in phone-watchdog-widget-token-bootstrap.sh (PR #392)'
+column: backlog
+updated: 2026-12-21 17:45
+priority: high
+tags:
+- phone
+- watchdog
+- pr-392
+spec: 'PR #392 head 744c5133 phone-watchdog-widget-token-bootstrap.sh writes the Termux:Widget execution stamp to
+  /storage/emulated/0/Android/data/com.termux/files/watchdog-thaw.stamp. On chaba-phone (Honor MagicOS) that path
+  is UNWRITABLE even for the com.termux app uid (verified 2026-12-21 via Termux ssh: ls+mkdir Permission denied;
+  Android/data/<pkg> self-create denied). Result: widget task executes but stamp never lands -> on-phone helper
+  always times out -> v3.9 silently falls back to FileReceiver every poke.
+
+
+  FIX (already proven live during v3.9 deploy): repoint stamp to /storage/emulated/0/Android/media/com.termux/watchdog-thaw.stamp
+  — 3 occurrences in the bootstrap script (outer STAMP var line ~23, task heredoc ~76-77 incl. mkdir -p line, helper
+  heredoc ~131). Deployed+verified copy: idc03:~/phone-watchdog-v39-staging/phone-watchdog-widget-token-bootstrap.sh
+  sha256 38fc3151e93e64bd5a40ece04dfdb43368a21e8efc6902cd70f491e9ca564565 (diff vs PR head = only those path lines).
+  bootstrap --test RC=0 with fixed path.
+
+
+  Apply the same sed to the PR #392 branch (devin/1797766704-phone-watchdog-nonfocus-unfreeze) before merge, or
+  the next bootstrap run regresses the phone-side helper+task. Evidence trail: docs/ssot/jobs/infrastructure/2026-12-21-phone-watchdog-v39-widget-deploy.yml'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797849923
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-21 17:45
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-21 17:45
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-21 17:45
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 17:45
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 17:45
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 17:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v39-widget-deploy'' (doing/running shares 392, bootstrap,
+    helper, thaw, token, v39)'
+- at: 2026-12-21 17:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares android,
+    helper, ssh, termux)'
+- at: 2026-12-21 17:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/failed
+    shares even, permission, result)'
+- at: 2026-12-21 17:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-widget-thaw-v39-decision'' (backlog/idle shares
+    thaw, v39, widget)'
+- at: 2026-12-21 17:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (backlog/idle shares android, app, honor)'
+- at: 2026-12-21 17:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-act-gated-by-kanban-brief-step'' (review/idle shares during,
+    stamp)'
+- at: 2026-12-21 17:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-find-a-non-foreground-keepal-8426bb'' (backlog/idle
+    shares unfreeze)'
+- at: 2026-12-21 17:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares trail)'
+ref: OPS-2936
