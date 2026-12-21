@@ -1,0 +1,66 @@
+id: ops-mddb-cms-restart-recover-20261221
+title: Recover wedged mddb-cms (:11027) on idc03 after 6/6 restart cap exhausted
+column: backlog
+updated: 2026-12-21 08:06
+priority: high
+spec_verified: '2026-12-21'
+tags:
+- ops
+- mddb
+- idc03
+- incident
+spec: 'Live probe 2026-12-21 08:00 ICT confirmed mddb-cms (100.102.134.91:11027) is completely timed out (>10s on
+  /health, /v1/search, /v1/vector-search) after burning its 6/6 daily watchdog restart budget at 02:12 (card mddb-cms-wedge-alert:
+  32 consecutive failures, write admission saturated 16/16). Primary mddb :11023, embed-pool-shim :11436, and bge-rerank
+  omen:11555 are healthy. WORK: (1) On idc03, capture last 80 lines of `journalctl --user -u mddb-cms.service` and
+  `podman logs --tail 80 mddb-cms` before restarting to identify the writer storm between 01:00-03:00 (e.g. prune-old-docs
+  catch-up or job-runs burst). (2) Restart `systemctl --user restart mddb-cms.service` on idc03 and poll `http://100.102.134.91:11027/health`
+  until 200 (allow ~3-5min for bbolt replay + vector rebuild). (3) Verify `/v1/search` and `/v1/vector-search` on
+  `ada-cms-pages` return 200 in <2s, and record `writeAdmission` stats + host load in card comms. (4) Because this
+  is a host-only operational recovery with no repo commit deliverable, post a final comm line starting with `no-op:
+  mddb-cms restarted and verified healthy on idc03` so merge-sweep closes cleanly.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: queued
+  queued_at: 1797815184
+ref: OPS-2899
+comms:
+- at: 2026-12-21 08:06
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares 200, bge, exhausted,
+    ict, load, restart)'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares healthy, podman)'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-cms-wedge-alert'' (review/done shares 11027, incident, recovery,
+    restart, timed, wedge)'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares healthy, pool, record)'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''prod-rerank-async-wire-memory-search-den-143170'' (review/done
+    shares budget, rerank, search)'
