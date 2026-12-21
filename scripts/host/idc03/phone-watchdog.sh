@@ -97,11 +97,11 @@
 # 180s, keyguard always engaged, node-critical cgroup never froze, ssh 33/33
 # and phoneapp 32/32. Production now prefers that widget intent for routine
 # pokes when its device-local helper is provisioned on the phone. The token
-# stays inside that helper and a chmod-600 idc03 backup env, never logged or
-# interpolated into adb command lines. If the helper is absent/fails or the
-# widget component cannot start, the v3.8 FileReceiver+launcher-reset path
-# remains as the routine fallback; TermuxActivity remains only the sustained
-# ssh-outage escalation.
+# stays only in a chmod-600 shell-local phone secret file, never in the
+# helper, host backup, watchdog log, or adb command lines. If the helper is
+# absent/fails or widget execution cannot be stamp-verified, the v3.8
+# FileReceiver+launcher-reset path remains as the routine fallback;
+# TermuxActivity remains only the sustained ssh-outage escalation.
 #
 # Pokes run in a DEDICATED background loop (poke_daemon) gated by a flag
 # file — idc03 runs at load ~20/4cores, and main-loop stalls (adb/ssh
@@ -251,12 +251,14 @@ SAFE_LAUNCHER_RESET='A=$(dumpsys power | grep -m1 -o "mWakefulness=[A-Za-z]*" | 
 NONFOCUS_THAW_RESET="$NONFOCUS_THAW; $SAFE_LAUNCHER_RESET"
 
 # v3.9 widget thaw. A bootstrap helper is pushed to the phone at
-# /data/local/tmp/chaba-termux-widget-thaw by adb push. Keeping the token
-# inside that chmod-600 shell-local helper avoids putting it in adb command
-# lines, which raw logcat exposes. Runtime never reads or logs the token.
-# `WIDGET=off` forces the v3.8 fallback. If the helper is missing or the
-# widget component is broken enough to return nonzero, fall back immediately
-# to the stress-tested FileReceiver+reset path.
+# /data/local/tmp/chaba-termux-widget-thaw by adb push. It reads the token
+# from a separate chmod-600 shell-local env file and verifies real shortcut
+# execution through a stamp file. Keeping the token out of the helper and
+# adb command lines avoids raw-logcat exposure and satisfies secret/logical
+# separation. Runtime never reads or logs the token. `WIDGET=off` forces the
+# v3.8 fallback. If the helper is missing, the token is stale, the shortcut
+# does not execute, or the widget component is broken, the helper returns
+# nonzero and the stress-tested FileReceiver+reset path runs immediately.
 WIDGET_HELPER='sh /data/local/tmp/chaba-termux-widget-thaw'
 if [ "${PHONE_WATCHDOG_WIDGET:-on}" != off ]; then
   WIDGET_THAW="if $WIDGET_HELPER >/dev/null 2>&1; then :; else $NONFOCUS_THAW; $SAFE_LAUNCHER_RESET; fi"

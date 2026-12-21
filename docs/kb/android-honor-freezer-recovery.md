@@ -279,17 +279,22 @@ Production v3.9 prefers a shortcut named
 execution token is a device-local UUID. Do **not** pass it inline in adb
 shell commands: raw adbd logcat records command lines. The provisioning
 helper is `scripts/host/idc03/phone-watchdog-widget-token-bootstrap.sh`;
-it writes a chmod-600 backup env on idc03 and adb-pushes a chmod-600
-shell-local helper to `/data/local/tmp/chaba-termux-widget-thaw`. Runtime
-then executes only:
+it writes the token only on the phone as chmod-600
+`/data/local/tmp/.config/secrets/phone-watchdog-widget.env` and adb-pushes
+a separate chmod-600 helper to `/data/local/tmp/chaba-termux-widget-thaw`.
+The helper contains no inline token, reads the env file at runtime, and no
+host-side backup is kept. Runtime executes only:
 
     sh /data/local/tmp/chaba-termux-widget-thaw
 
-so the token is not exposed in watchdog logs or adb command lines. If the
-helper is missing/fails, v3.9 automatically falls back to the v3.8
-FileReceiver+launcher-reset path. `PHONE_WATCHDOG_WIDGET=off` plus a
-service restart is the non-destructive runtime rollback; sustained ssh
-failure still escalates to `TermuxActivity` regardless.
+so the token is not exposed in watchdog logs or adb command lines. The
+shortcut writes a unique execution stamp under Termux's app-specific
+external files directory; if the token is stale, the shortcut is missing,
+or the helper cannot verify execution, it exits nonzero and v3.9
+automatically falls back to the v3.8 FileReceiver+launcher-reset path.
+`PHONE_WATCHDOG_WIDGET=off` plus a service restart is the non-destructive
+runtime rollback; sustained ssh failure still escalates to
+`TermuxActivity` regardless.
 
 ## Durable fix (Tony-only, UI)
 

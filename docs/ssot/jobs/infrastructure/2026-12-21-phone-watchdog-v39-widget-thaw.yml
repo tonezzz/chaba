@@ -14,7 +14,11 @@ decision_record: |
   implementation choice is widget-primary with the stress-tested v3.8
   FileReceiver+launcher-reset path as automatic fallback. A second decision
   pass compared inline token use with a shell-local helper; inline use was
-  rejected because raw adbd logcat exposes adb shell command lines.
+  rejected because raw adbd logcat exposes adb shell command lines. Devin
+  Review then required stricter secret separation and execution validation;
+  the final design keeps the token only on the phone in a chmod-600
+  shell-local secret file, keeps no host-side backup, and verifies shortcut
+  execution through a stamp file before suppressing fallback.
 
 v39_change: |
   scripts/host/idc03/phone-watchdog.sh now prefers the OPS-2919-verified
@@ -33,13 +37,23 @@ v39_change: |
 token_hygiene: |
   scripts/host/idc03/phone-watchdog-widget-token-bootstrap.sh provisions the
   Termux:Widget execution token without printing it. The token is extracted
-  through the existing Termux ssh trust boundary, written to chmod-600
-  ~/.config/secrets/phone-watchdog-widget.env as backup material, embedded
-  in a chmod-600 shell-local helper at
-  /data/local/tmp/chaba-termux-widget-thaw, and transferred with adb push.
-  The watchdog itself never reads, logs, commits, or interpolates the token.
-  This design avoids the OPS-2919 observation that inline `--es token`
-  arguments appear in raw adbd logcat command lines.
+  through the existing Termux ssh trust boundary and written only on the
+  phone to chmod-600
+  /data/local/tmp/.config/secrets/phone-watchdog-widget.env. The executable
+  helper /data/local/tmp/chaba-termux-widget-thaw contains no inline token;
+  it reads that env file at runtime. Both files are transferred with adb
+  push. No idc03 host-side backup is written: the token is dynamic
+  device-local material and can be re-read from the phone after fallback
+  recovery. The watchdog itself never reads, logs, commits, or interpolates
+  the token. This design avoids the OPS-2919 observation that inline
+  `--es token` arguments appear in raw adbd logcat command lines.
+
+  The canonical `.shortcuts/tasks/watchdog-thaw` task writes a unique stamp
+  under Termux's app-specific external files directory. The helper polls for
+  that stamp after starting the widget shortcut; if the token is stale, the
+  shortcut is missing, or execution does not complete, the helper exits
+  nonzero and the v3.8 fallback fires instead of silently skipping routine
+  protection.
 
 rollback: |
   Runtime rollback without deleting secret material: restart
@@ -52,8 +66,11 @@ rollback: |
 
 verification_plan: |
   - bash -n both scripts; generated routine thaw shell syntax passes sh -n
-  - bootstrap provisions chmod-600 env backup and byte-identical phone
-    helper without printing the token
+  - bootstrap provisions chmod-600 phone secret and byte-identical phone
+    helper without printing the token or writing a host-side backup
+  - fake transport harness proves helper has no inline token, shortcut has
+    an execution stamp, output does not leak the test UUID, and temp files
+    are cleaned up
   - deploy exact PR head to idc03 with fresh timestamped backup and restart
     phone-watchdog.service
   - verify live sha256 matches the committed blob, service active, and log

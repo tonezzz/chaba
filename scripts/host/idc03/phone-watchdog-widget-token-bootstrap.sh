@@ -1,13 +1,14 @@
 #!/usr/bin/env bash
-# phone-watchdog-widget-token-bootstrap.sh — provision the secret material used
-# by phone-watchdog v3.9 on idc03/chaba-phone. The Termux:Widget execution
-# token is a device-local UUID generated lazily by the widget app. This script
-# never prints the token. It writes:
-#   1. ~/.config/secrets/phone-watchdog-widget.env (chmod 600 backup)
-#   2. /data/local/tmp/chaba-termux-widget-thaw on the phone (chmod 600)
-# The phone helper is transferred with adb push, not shell interpolation, so
-# the token is not exposed in adbd command lines/logcat. Run on idc03.
-# Re-run after reinstalling/clearing Termux:Widget or wiping /data/local/tmp.
+# phone-watchdog-widget-token-bootstrap.sh — provision the device-local secret
+# material used by phone-watchdog v3.9 on chaba-phone. The Termux:Widget
+# execution token is a UUID generated lazily by the widget app. This script
+# never prints the token and never writes a host-side backup. It installs:
+#   1. /data/local/tmp/.config/secrets/phone-watchdog-widget.env (chmod 600)
+#   2. /data/local/tmp/chaba-termux-widget-thaw (chmod 600, no inline token)
+#   3. ~/.shortcuts/tasks/watchdog-thaw in Termux (an execution-stamp no-op)
+# Secret files are transferred with adb push, not shell interpolation, so the
+# token is not exposed in adbd command lines/logcat. Run on idc03. Re-run
+# after reinstalling/clearing Termux:Widget or wiping /data/local/tmp.
 set -euo pipefail
 
 PHONE_TS=100.92.65.6
@@ -16,17 +17,18 @@ ADB=$HOME/platform-tools/adb
 KEY=$HOME/.ssh/id_ed25519_phone
 SSHOPT="-i $KEY -p 8022 -o BatchMode=yes -o ConnectTimeout=4 -o StrictHostKeyChecking=accept-new"
 STATE=$HOME/.local/state
-OUT=$HOME/.config/secrets/phone-watchdog-widget.env
+SECRET_DIR=/data/local/tmp/.config/secrets
+SECRET_FILE=$SECRET_DIR/phone-watchdog-widget.env
 HELPER=/data/local/tmp/chaba-termux-widget-thaw
+STAMP=/storage/emulated/0/Android/data/com.termux/files/watchdog-thaw.stamp
 WIDGET_DATA="com.termux.file:/data/data/com.termux/files/home/.shortcuts/tasks/watchdog-thaw"
 WIDGET_COMP="com.termux.widget/.TermuxLaunchShortcutActivity"
-FORCE=0
+TEST=0
 
 for arg in "$@"; do
   case "$arg" in
-    --force) FORCE=1 ;;
-    --out=*) OUT=${arg#--out=} ;;
-    *) echo "usage: $0 [--force] [--out=PATH]" >&2; exit 2 ;;
+    --test) TEST=1 ;;
+    *) echo "usage: $0 [--test]" >&2; exit 2 ;;
   esac
 done
 
@@ -47,70 +49,100 @@ ssh_phone(){
   timeout 15 ssh $SSHOPT "tony@$PHONE_LAN" "$@" 2>/dev/null
 }
 
-# Provision the canonical no-op background task. Termux:Widget executes files
-# under .shortcuts/tasks with the APP_SHELL runner; the mere service/process
-# start inside the com.termux uid is the thaw. Keep this deterministic so a
-# cleared/reinstalled phone can be reprovisioned from this host script alone.
-ssh_phone 'mkdir -p /data/data/com.termux/files/home/.shortcuts/tasks; printf "%s\n" "#!/data/data/com.termux/files/usr/bin/sh" "exit 0" > /data/data/com.termux/files/home/.shortcuts/tasks/watchdog-thaw; chmod 700 /data/data/com.termux/files/home/.shortcuts/tasks/watchdog-thaw; test -x /data/data/com.termux/files/home/.shortcuts/tasks/watchdog-thaw' || {
-  echo "could not provision watchdog-thaw shortcut on phone" >&2
-  exit 1
+ssh_copy_phone(){ # $1=local file $2=remote destination
+  timeout 15 ssh $SSHOPT "tony@$PHONE_TS" "cat > $2" < "$1" 2>/dev/null || \
+  timeout 15 ssh $SSHOPT "tony@$PHONE_LAN" "cat > $2" < "$1" 2>/dev/null
 }
 
-token=""
-if [ "$FORCE" != 1 ] && [ -s "$OUT" ]; then
-  existing=$(sed -n 's/^PHONE_WATCHDOG_WIDGET_TOKEN=//p' "$OUT" 2>/dev/null | head -1 | tr -d '\r')
-  if valid_uuid "$existing"; then
-    token=$existing
-  fi
-fi
-
 prefs_tmp=""
-outtmp=""
+secret_tmp=""
 helper_tmp=""
+shortcut_tmp=""
 cleanup(){
   [ -z "$prefs_tmp" ] || { shred -u "$prefs_tmp" 2>/dev/null || rm -f "$prefs_tmp"; }
-  [ -z "$outtmp" ] || { shred -u "$outtmp" 2>/dev/null || rm -f "$outtmp"; }
-  [ -z "$helper_tmp" ] || { shred -u "$helper_tmp" 2>/dev/null || rm -f "$helper_tmp"; }
+  [ -z "$secret_tmp" ] || { shred -u "$secret_tmp" 2>/dev/null || rm -f "$secret_tmp"; }
+  [ -z "$helper_tmp" ] || rm -f "$helper_tmp"
+  [ -z "$shortcut_tmp" ] || rm -f "$shortcut_tmp"
 }
 trap cleanup EXIT
 
-if [ -z "$token" ]; then
-  # A dummy-token launch is enough to make Termux:Widget lazily generate its
-  # token. It does not execute the shortcut because the token does not match.
-  timeout 12 "$ADB" -s "$EP" shell \
-    "am start -f 0x10000000 -n $WIDGET_COMP -a com.termux.service_execute -d '$WIDGET_DATA' --es com.termux.shortcut.token DUMMYTOKEN" \
-    >/dev/null 2>&1 || true
-  sleep 4
+# Provision the canonical background task. Termux:Widget executes files under
+# .shortcuts/tasks with the APP_SHELL runner; the mere service/process start
+# inside the com.termux uid is the thaw. The unique execution stamp lets the
+# shell helper distinguish real execution from a stale token or missing task.
+shortcut_tmp=$(mktemp "$STATE/phone-widget-shortcut.XXXXXX")
+cat > "$shortcut_tmp" <<'EOF'
+#!/data/data/com.termux/files/usr/bin/sh
+STAMP=/storage/emulated/0/Android/data/com.termux/files/watchdog-thaw.stamp
+mkdir -p /storage/emulated/0/Android/data/com.termux/files 2>/dev/null
+printf '%s %s\n' "$(date +%s 2>/dev/null)" "$$" > "$STAMP" 2>/dev/null
+exit 0
+EOF
+ssh_phone 'mkdir -p /data/data/com.termux/files/home/.shortcuts/tasks' || {
+  echo "could not create shortcuts directory on phone" >&2
+  exit 1
+}
+ssh_copy_phone "$shortcut_tmp" /data/data/com.termux/files/home/.shortcuts/tasks/watchdog-thaw || {
+  echo "could not install watchdog-thaw shortcut on phone" >&2
+  exit 1
+}
+ssh_phone 'chmod 700 /data/data/com.termux/files/home/.shortcuts/tasks/watchdog-thaw; test -x /data/data/com.termux/files/home/.shortcuts/tasks/watchdog-thaw' || {
+  echo "watchdog-thaw shortcut missing/not executable after install" >&2
+  exit 1
+}
 
-  prefs_tmp=$(mktemp "$STATE/phone-widget-prefs.XXXXXX")
-  chmod 600 "$prefs_tmp"
-  ssh_phone 'cat /data/data/com.termux.widget/shared_prefs/com.termux.widget_preferences.xml' > "$prefs_tmp" || {
-    echo "could not read widget preferences through Termux ssh" >&2
-    exit 1
-  }
+# A dummy-token launch is enough to make Termux:Widget lazily generate its
+# token. It does not execute the shortcut because the token does not match.
+# Always re-read the phone's current preferences; a host-side cached token
+# would become stale after widget data is cleared.
+timeout 12 "$ADB" -s "$EP" shell \
+  "am start -f 0x10000000 -n $WIDGET_COMP -a com.termux.service_execute -d '$WIDGET_DATA' --es com.termux.shortcut.token DUMMYTOKEN" \
+  >/dev/null 2>&1 || true
+sleep 4
 
-  token=$(grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' "$prefs_tmp" | head -1 || true)
-fi
+prefs_tmp=$(mktemp "$STATE/phone-widget-prefs.XXXXXX")
+chmod 600 "$prefs_tmp"
+ssh_phone 'cat /data/data/com.termux.widget/shared_prefs/com.termux.widget_preferences.xml' > "$prefs_tmp" || {
+  echo "could not read widget preferences through Termux ssh" >&2
+  exit 1
+}
 
+token=$(grep -oE '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}' "$prefs_tmp" | head -1 || true)
 valid_uuid "$token" || {
   echo "no valid widget token found/provisioned" >&2
   exit 1
 }
 
-mkdir -p "$(dirname "$OUT")"
-chmod 700 "$(dirname "$OUT")" 2>/dev/null || true
-outtmp=$(mktemp "$OUT.XXXXXX")
-chmod 600 "$outtmp"
-printf 'PHONE_WATCHDOG_WIDGET_TOKEN=%s\n' "$token" > "$outtmp"
-mv -f "$outtmp" "$OUT"
-chmod 600 "$OUT"
-outtmp=""
+# Separate secret material from executable logic. The token lives only in the
+# chmod-600 shell-local env file; the helper reads it at runtime and contains
+# no inline credential.
+secret_tmp=$(mktemp "$STATE/phone-widget-secret.XXXXXX")
+chmod 600 "$secret_tmp"
+printf 'PHONE_WATCHDOG_WIDGET_TOKEN=%s\n' "$token" > "$secret_tmp"
+
+timeout 8 "$ADB" -s "$EP" shell "mkdir -p $SECRET_DIR; chmod 700 $SECRET_DIR" >/dev/null 2>&1 || true
+timeout 15 "$ADB" -s "$EP" push "$secret_tmp" "$SECRET_FILE" >/dev/null
+timeout 8 "$ADB" -s "$EP" shell "chmod 600 $SECRET_FILE" >/dev/null 2>&1 || true
 
 helper_tmp=$(mktemp "$STATE/phone-widget-helper.XXXXXX")
-chmod 600 "$helper_tmp"
-cat > "$helper_tmp" <<EOF
+cat > "$helper_tmp" <<'EOF'
 #!/system/bin/sh
-am start -f 0x10000000 -n $WIDGET_COMP -a com.termux.service_execute -d '$WIDGET_DATA' --es com.termux.shortcut.token '$token' >/dev/null 2>&1
+SECRET=/data/local/tmp/.config/secrets/phone-watchdog-widget.env
+STAMP=/storage/emulated/0/Android/data/com.termux/files/watchdog-thaw.stamp
+WIDGET_DATA='com.termux.file:/data/data/com.termux/files/home/.shortcuts/tasks/watchdog-thaw'
+WIDGET_COMP='com.termux.widget/.TermuxLaunchShortcutActivity'
+TOKEN=$(sed -n 's/^PHONE_WATCHDOG_WIDGET_TOKEN=//p' "$SECRET" 2>/dev/null | head -1 | tr -d '\r')
+printf '%s' "$TOKEN" | grep -Eq '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' || exit 2
+before=$(cat "$STAMP" 2>/dev/null)
+am start -f 0x10000000 -n "$WIDGET_COMP" -a com.termux.service_execute -d "$WIDGET_DATA" --es com.termux.shortcut.token "$TOKEN" >/dev/null 2>&1 || exit 1
+i=0
+while [ "$i" -lt 10 ]; do
+  now=$(cat "$STAMP" 2>/dev/null)
+  [ -n "$now" ] && [ "$now" != "$before" ] && exit 0
+  sleep 0.2
+  i=$((i + 1))
+done
+exit 1
 EOF
 
 timeout 15 "$ADB" -s "$EP" push "$helper_tmp" "$HELPER" >/dev/null
@@ -121,5 +153,18 @@ remote_size=$(timeout 8 "$ADB" -s "$EP" shell "wc -c < $HELPER" 2>/dev/null | tr
   echo "phone helper size mismatch after push" >&2
   exit 1
 }
+secret_size=$(stat -c%s "$secret_tmp")
+remote_secret_size=$(timeout 8 "$ADB" -s "$EP" shell "wc -c < $SECRET_FILE" 2>/dev/null | tr -d '[:space:]' || true)
+[ "$remote_secret_size" = "$secret_size" ] || {
+  echo "phone secret size mismatch after push" >&2
+  exit 1
+}
 
-echo "token env written: $OUT (mode=600); phone helper pushed: $HELPER (bytes=$local_size, mode=600)"
+if [ "$TEST" = 1 ]; then
+  timeout 8 "$ADB" -s "$EP" shell "sh $HELPER" >/dev/null 2>&1 || {
+    echo "phone helper execution test failed" >&2
+    exit 1
+  }
+fi
+
+echo "phone secret/helper provisioned: $SECRET_FILE and $HELPER (modes=600, helper_bytes=$local_size)"
