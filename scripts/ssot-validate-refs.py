@@ -92,6 +92,14 @@ def resolve_ref(ref, source_rel, all_files):
         return None
     if is_placeholder(ref):
         return None
+    if ref.startswith("~"):
+        return None  # host-local path, outside the repo
+    # Prose annotations often mention paths or card IDs in parentheses
+    # ("OPS-123 (options a/b deferred)"). They are not one resolvable
+    # file target; whitespace in the pre-anchor portion is the tell.
+    pre_anchor = ref.split("#", 1)[0]
+    if any(ch.isspace() for ch in pre_anchor):
+        return None
     if ".yml" in ref:
         if "#" in ref:
             target, _, path = ref.partition("#")

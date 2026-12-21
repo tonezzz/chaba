@@ -36,6 +36,19 @@ class ValidateRefsTests(unittest.TestCase):
             "evals/opencode-lane/profiles/ops-readonly/fixture/verify.py",
             "docs/ssot/kanban/cards/example.yml", {}))
 
+    def test_host_local_path_is_external(self):
+        self.assertIsNone(VALIDATOR.resolve_ref(
+            "~/set-eval/paper/ledger_{oos,oos-liq50m}_lowvolq.csv",
+            "docs/ssot/idea-register.yml", {}))
+
+    def test_prose_ref_with_path_like_text_is_not_a_file_target(self):
+        self.assertIsNone(VALIDATOR.resolve_ref(
+            "OPS-2706 (spec option c — the minimal CI check; options a/b deferred)",
+            "docs/ssot/jobs/ops/example.yml", {}))
+        self.assertIsNone(VALIDATOR.resolve_ref(
+            "OPS-1731 (inventory), disk-remediate.yml (playbook contract)",
+            "docs/ssot/jobs/ops/example.yml", {}))
+
     def test_list_item_selector_resolves(self):
         # indexes[id=mddb] selects the entry of the `indexes` list whose
         # `id` matches — used by ssot.data-catalog.yml refs into
