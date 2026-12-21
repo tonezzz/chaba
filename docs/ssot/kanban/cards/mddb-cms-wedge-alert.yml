@@ -1,7 +1,7 @@
 id: mddb-cms-wedge-alert
 title: mddb-cms wedge watchdog — :11027 health alert log
-column: review
-updated: 2026-12-21 20:20
+column: done
+updated: 2026-12-21 20:21
 brief: 'Auto card from scripts/mddb/cms-wedge-watchdog.py (card mddb-cms-wedge-healthcheck, incident 2026-12-14
   MEM-2364: mddb-cms.service active(running) ~28h with a full TCP accept queue — every :11027 client timed out;
   manual restart recovered <1min). Each comment is one wedge episode: probe failures, auto-restart attempts (cooldown
@@ -20,17 +20,6 @@ help: 'Manual check: curl -m8 http://100.102.134.91:11027/health. Remediate: ssh
   mddb-cms.service'' (bbolt replay + vector rebuild ~1-3min).'
 ref: OPS-2368
 comms:
-- at: 2026-12-14 09:48
-  from: chaba
-  text: '[2026-12-14 09:48] RECOVERED — /health back to 200 after 3 consecutive failure(s); 1 auto-restart(s) this
-    episode.'
-- at: 2026-12-14 21:24
-  from: devin
-  text: 'Root cause investigated 2026-12-14 by SubQ on idc03. Evidence from mddb-cms journal before the wedge: repeated
-    embedding failures, ''ollama API error (status 504): no upstream answered in time'' (collection ada-cms-pages
-    / job-runs, attempts 1-2). Interpretation: embedding calls to the ollama pool hung, requests backed up, the
-    TCP accept queue filled, and /health stopped answering while the process still looked active(running) - the
-    exact wedge the watchdog exists for. At kill: 2.0G memory peak, 1'
 - at: 2026-12-14 21:24
   from: devin
   text: closed by devin
@@ -981,6 +970,13 @@ comms:
     | cms embed queue depth=0/4000 dropped=0. Signature of the 2026-12-14 incident: process alive but TCP accept
     queue full — every :11027 client times out while systemd shows active(running). The 2026-12-15 variant (MEM-2549):
     /health 200 while /v1/add wedged — the write canary e'
+- at: 2026-12-21 20:21
+  from: chaba
+  text: '[2026-12-21 20:21] RECOVERED — /health + write canary back to ok after 2 consecutive failure(s) (no restart
+    needed). | cms embed queue depth=0/4000 dropped=0'
+- at: 2026-12-21 20:21
+  from: chaba
+  text: closed by chaba
 action:
   status: done
 spec_verified: '2026-12-19'
