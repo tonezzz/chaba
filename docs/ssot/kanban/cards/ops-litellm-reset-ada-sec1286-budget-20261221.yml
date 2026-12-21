@@ -1,7 +1,7 @@
 id: ops-litellm-reset-ada-sec1286-budget-20261221
 title: 'ops: reset LiteLLM key ada-sec1286 spend budget on idc03'
 column: doing
-updated: 2026-12-21 08:28
+updated: 2026-12-21 08:30
 brief: Tony approved resetting LiteLLM virtual key ada-sec1286 spend ($30.371/$30, HTTP 422) so ada-ha-tony background
   summary/extraction jobs recover.
 priority: high
@@ -129,6 +129,13 @@ comms:
   from: devin
   text: 'starting: snapshotting ada-sec1286 key metadata on idc03, then /key/update spend=0.0 preserving max_budget=30/budget_duration=30d
     + models allowlist'
+- at: 2026-12-21 08:30
+  from: devin
+  text: 'Done. LiteLLM gateway runs on idc02 (idc03 :4000 is socket-proxyd fwd). Snapshot->update->verify all clean:
+    ada-sec1286 spend 30.371->0.0, max_budget=30/30d/models{}/reset 2027-01-01 preserved. litellm journal post-reset:
+    41x200, 0 budget_exceeded (was 96x422 in prior 9min). /api/health ok (errors block = stale pre-reset ts). budget-watch
+    dry-run: level ok. Resolved comment posted on budget-watch-ada-sec1286. Outcome doc: dispatch-outcome-25691221-082753-goal-reset-spend-to-0-0-on-lit.md
+    (spec_c'
 spec_verified: '2026-12-21'
 claim:
   since: 2026-12-21 08:27
