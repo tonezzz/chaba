@@ -1,7 +1,7 @@
 id: phone-remote-access-tailscale-rdp
 title: "phone remote access: Tailscale + SSH/RDP fleet standard, starting with tony-dell"
 column: backlog
-updated: 2026-12-21 14:35
+updated: 2026-12-21 14:42
 priority: medium
 spec_verified: 2026-12-21
 tags:
@@ -24,7 +24,6 @@ spec: |-
 
   IMPLEMENTED REPO SUPPORT:
   - ansible/playbooks/remote-access-xrdp-tailscale.yml — probe-only by default; approval-gated apply removes the broad LAN allow, adds a tailscale0-specific RDP allow, and verifies UFW rule shape. Rollback: same playbook with -e xrdp_tailnet_only=false.
-  - ansible/playbooks/openchamber-desktop-launcher.yml — probe-only by default; approval-gated apply converges the three observed desktop launchers (open-chamber.desktop, openchamber-2.desktop, openchamber.desktop) to xdg-open http://127.0.0.1:3000 with executable/trusted metadata, backs up prior files, and starts/enables the declared local openchamber.service. Rollback: restore timestamped backups and stop the user service if needed.
 
   EXECUTION PLAN:
   1. Review/merge the playbook PR.
@@ -33,7 +32,7 @@ spec: |-
   4. After Tony approval, apply with --limit tony-dell -e remote_access_apply=true -e card_id=phone-remote-access-tailscale-rdp
   5. Verify producer proof: xrdp/xrdp-sesman active, tailscale IPv4 present, UFW active deny(incoming), no broad 3389 allow, tailscale0-specific 3389 allow present.
   6. Verify consumer proof from the phone: Tailscale connected, then aRDP/Windows App connects to 100.68.142.13:3389. Separately verify SSH from the phone — existing Termux first, ConnectBot optional — using key auth.
-  7. Verify desktop usability inside that RDP session: the OpenChamber icon opens the local pane. If the immediate OPS-2921 repair lands before merge, use the playbook afterward to confirm idempotence rather than repeating the manual repair.
+  7. Verify desktop usability inside that RDP session: the OpenChamber icon opens the pane. Treat icon failure as a separate consumer-proof defect; do not rewrite the launcher until live evidence identifies whether the failure is Chrome profile/session affinity, stale PWA registration, or the Cloudflare-auth edge path.
 
   DONE CONDITION: Tony can open the tony-dell desktop from the Honor phone over Tailscale without Chrome Remote Desktop; tony-dell's security SSOT and drain-plan no longer contradict the Tailscale+RDP standard; the setup is reproducible through Ansible for the next host.
 comms:
@@ -42,7 +41,10 @@ comms:
     text: captured from chat after Tony selected Tailscale + SSH/RDP apps; board-api unreachable from the cloud session, so the card arrives through the PR lane
   - at: 2026-12-21 14:35
     from: devin
-    text: Tony verified RDP works from the Honor and reported the desktop OpenChamber icon did not open. Read-only recon (OPS-2920) found three duplicate manually-created launchers — open-chamber.desktop, openchamber-2.desktop, openchamber.desktop — untrusted/non-executable, while the local openchamber.service was inactive. Scoped safe repair dispatched as OPS-2921; durable Ansible convergence added in this PR lane.
+    text: Tony verified RDP works from the Honor and reported the desktop OpenChamber icon did not open. Initial cross-session recon was misread here; corrective live evidence follows in the next comm.
+  - at: 2026-12-21 14:42
+    from: devin
+    text: correction from OPS-2920 evidence — the real desktop entries are two valid Chrome PWA launchers (`chrome-hbblfifohofgngfbjbiimbbcimepbdcb-Default.desktop` for http://localhost:3000/ and `chrome-podbmjelmhhoobihgnhbcjnjoiicfonj-Default.desktop` for https://ada-ocb.surf-thailand.com). Both are mode 755, desktop-file-validate clean, Chrome binary/profile/icons valid, and openchamber.service is active with localhost:3000 returning 200. The icons are byte-identical and both named OpenChamber; the evidenced problem is duplicate indistinguishable PWAs plus possible Chrome session/profile or Cloudflare-auth behavior, not corrupt launchers or an inactive service. The mistaken rewrite plan was held before use and no wrong Ansible launcher playbook is kept in this PR.
 requests:
   - id: approve-tony-dell-xrdp-tailnet-apply
     ask: "After reviewing the playbook PR, approve applying the UFW/service convergence on tony-dell? Expected effect: tcp/3389 stops being broadly allowed on LAN and remains reachable only through tailscale0; xrdp/xrdp-sesman are enabled and started if needed. Rollback is the same playbook with xrdp_tailnet_only=false."
