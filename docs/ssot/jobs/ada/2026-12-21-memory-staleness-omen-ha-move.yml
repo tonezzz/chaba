@@ -1,0 +1,57 @@
+id: memory-staleness-omen-ha-move
+title: ada-memory-staleness on tony-omen repointed to tony-ha after dell->omen move
+date: 2026-12-21
+card: ops-fix-ada-memory-staleness-tony-omen-20261221
+domain: ada
+summary: >-
+  Fixed ada-memory-staleness.service exit-code failures on tony-omen
+  (12-20 10:03 and 12-21 07:37): tony-ha moved dell -> omen 2026-10-20
+  (OPS-0754) but memory-staleness-sweep.py still ssh'd to tony-dell for HA
+  REST, where nothing listens on :8123 -> curl HTTP 000 -> ha_call None ->
+  ask_iphone False -> exit 1.
+change:
+  files:
+    - scripts/ada/memory-staleness-sweep.py
+    - scripts/ada/chaba_event.py
+  what: >-
+    ha_call now curls locally when HA_URL (default http://127.0.0.1:8123)
+    answers on the local host, else ssh ADA_HA_SSH_HOST (default tony-omen)
+    -> loopback curl. Env overrides: ADA_HA_URL, ADA_HA_SSH_HOST.
+    chaba_event.py fast path repointed ssh tony-dell -> tony-omen
+    (chaba-event-log.py lives at the same path there) and DEFAULT_HA_URL ->
+    https://tony-omen.taila0626a.ts.net:8123; both dell endpoints are dead.
+root_cause: >-
+  journalctl on omen: 'ha_call /api/services/input_text/set_value failed:
+  Authorized access only...' was the tailscale ssh banner on stderr; the real
+  failure was curl HTTP 000 — tony-dell has no HA listener (verified: no :8123
+  socket, no tony-ha unit/container; tony-omen 127.0.0.1:8123 -> 200,
+  tony-ha.service active).
+verification:
+  - 'omen live checkout patched with the fixed files; systemctl --user start
+    ada-memory-staleness.service -> Result=success ExecMainStatus=0 (16:40 +07);
+    journal shows 20 stale docs eligible, ask sent, "event: ok via ssh",
+    job-emit rc=0 service_result=success'
+  - 'systemctl --user start ada-memory-staleness-apply.service -> Result=success;
+    helper state read back from omen HA: awaiting stale-b57d28dc verdict'
+  - 'state file now carries pending stale-b57d28dc (Baseus Bowie MA10 purchase
+    check) — Tony''s iPhone got the Still true?/Changed prompt; apply timer
+    consumes the verdict daily 08:30'
+notes:
+  - >-
+    Same dell->omen drift still exists in scripts/ada/ha-events-report.py
+    (tony-ha URL -> tony-dell:8123) and scripts/home-assistant/*.py and
+    scripts/ada/{ha-ada-isolation-cms,ha-svc-user}.py — not in this job's
+    path; flagged for a follow-up sweep.
+  - >-
+    job-emit mddb mirror returned HTTP 503/Timeout on both runs — MDDB write
+    path on idc03 is degraded (jsonl ledger still written, "ok": true);
+    separate issue from this fix.
+  - >-
+    ops-memory-standard draft pile-up (developer-tony 37, devin-handoff 78
+    drafts, 71-83d) is NOT blocked by this failure — the sweep filters
+    status=active only and never sees drafts. Prior decision on
+    ada-draft-backlog (done 2026-11-09): batch-review, no auto-promote;
+    these banks need their own review pass.
+rollback: >-
+  git revert the two script files; omen live checkout currently carries the
+  fixed copies uncommitted — after merge+repo-sync they match HEAD.
