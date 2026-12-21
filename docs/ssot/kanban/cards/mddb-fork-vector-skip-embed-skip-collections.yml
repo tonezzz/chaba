@@ -1,0 +1,90 @@
+id: mddb-fork-vector-skip-embed-skip-collections
+title: 'mddb-fork: VECTOR_SKIP for embed-skip collections (job-runs vectors never load)'
+column: backlog
+updated: 2026-12-21 18:38
+brief: job-runs has zero vector-search consumers but 331,720 embedded docs force a ~4min float32 bbolt scan + ~1.4GB
+  RAM on every mddb-cms boot — a wedge co-factor (card ops-mddb-cms-jobruns-vector-rebuild-wedge-20261221). Honor
+  the embed-skip list at vector load so skipped collections never build/load vector indexes.
+priority: high
+tags:
+- mddb
+- mddb-fork
+- vectors
+- job-runs
+- ops
+spec: 'Goal: in the mddb fork (checkout ~/CascadeProjects/mddb-fork on tony-dell, Go services/mddbd/), add a vector-index
+  skip for collections already excluded from embedding.
+
+
+  Context: MDDB_EMBEDDING_SKIP_COLLECTIONS=job-runs is set on mddb-cms (:11027, image localhost/mddb:2.19.14-writegate)
+  — new job-runs docs get skipEmbeddings so no NEW vectors are produced, but the ~332k legacy embedded docs still
+  force loadVectorIndex() to scan all stored vectors from bbolt on every boot (~4min, 354k docs total across 20
+  collections, job-runs dominating). No consumer vector-searches job-runs (verified: all readers use /v1/search
+  query="" + meta filters).
+
+
+  Change (small):
+
+  1. In services/mddbd/vector_indexing.go (or vector_load.go), read the same MDDB_EMBEDDING_SKIP_COLLECTIONS env
+  (already parsed in embedding_worker.go ~line 232) — or add MDDB_VECTOR_SKIP_COLLECTIONS as an explicit override
+  that defaults to the embed-skip list. Collections matching the skip list must be excluded from vector index load
+  AND from per-write vector indexing (check both the load path and the write path — a skipped collection should
+  behave as if it has no vector index at all).
+
+  2. Keep it env-driven (no per-collection config needed); document in the container/SSOT that job-runs is covered
+  via MDDB_EMBEDDING_SKIP_COLLECTIONS.
+
+  3. Tests: unit test that a skip-listed collection is absent from the loaded index set; existing vector tests stay
+  green (cd services/mddbd && ./test.sh or go test ./...).
+
+
+  Deploy (separate step, needs Tony/quiet window — do NOT deploy from the coding dispatch): build image (follow
+  the writegate image build precedent — check git log/docs for how localhost/mddb:2.19.14-writegate was produced),
+  update stacks/idc03/mddb-cms/mddb-cms.container image tag, restart mddb-cms, verify journal shows job-runs ABSENT
+  from vector load (no "built from the stored vectors" line for job-runs) and /health + /v1/search job-runs meta-filtered
+  listing still 200.
+
+
+  Done-when: fork PR/commit merged; image built; mddb-cms restart shows zero job-runs vector-load work; /v1/vector-stats
+  no longer counts job-runs documents.'
+ref: MEM-2939
+comms:
+- at: 2026-12-21 18:38
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 18:38
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 18:38
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 18:38
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 18:38
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-21 18:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-mddb-cms-jobruns-vector-rebuild-wedge-20261221'' (doing/running
+    shares 11027, 20261221, float32, rebuild, restart, vector)'
+- at: 2026-12-21 18:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares 200, load, restart,
+    stat, vector)'
+- at: 2026-12-21 18:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-cms-write-path-backpressure'' (review/done shares fork,
+    vector)'
+- at: 2026-12-21 18:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares 200,
+    stored)'
+- at: 2026-12-21 18:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene'' (backlog/idle shares query)'
+- at: 2026-12-21 18:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-rate-limit-governance'' (review/queued shares default)'
