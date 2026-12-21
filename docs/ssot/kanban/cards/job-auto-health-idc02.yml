@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-21 09:27
+updated: 2026-12-21 10:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,16 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-15 19:28
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: ada-nest-heartbeat-idc02 (Ada Nest heartbeat — idc02) — timer-no-next-elapse
-    — journal: 597 attempt(s), 597 success(es), consec-fail=0'
-  req: jhs-idc02-ada-nest-heartbeat-idc02-new-e8
-- at: 2026-12-15 19:28
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: chaba-host-loads (Host-loads sampler (fleet load/mem/disk -> system-report
-    monitor page)) — timer-no-next-elapse — journal: 597 attempt(s), 597 success(es), consec-fail=0'
-  req: jhs-idc02-chaba-host-loads-new-e10
 - at: 2026-12-15 19:28
   from: chaba
   text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
@@ -1041,5 +1031,14 @@ comms:
   text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
     timer-no-next-elapse — journal: 78 attempt(s), 72 success(es), consec-fail=0'
   req: jhs-idc02-log-shipper-new-e28
+- at: 2026-12-21 10:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 1710 attempt(s), 1710 success(es), consec-fail=0'
+  req: jhs-idc02-cam-wall-pull-vps-new-e45
+- at: 2026-12-21 10:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-log-shipper-rec-e29
 action:
   status: done
