@@ -1,0 +1,116 @@
+id: mddb-fork-vector-skip-embed-skip-collections-spec-gap
+title: 'mddb-fork-vector-skip-embed-skip-collections: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-21 19:42
+brief: 'Auto-carded by merge-sweep: dispatch 20261221-184400-goal-in-the-mddb-fork-checkout covered only part of
+  mddb-fork-vector-skip-embed-skip-collections''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of mddb-fork-vector-skip-embed-skip-collections — spec_coverage gap declared by dispatch 20261221-184400-goal-in-the-mddb-fork-checkout
+  (outcome doc dispatch-outcome-20261221-184400-goal-in-the-mddb-fork-checkout.md).
+
+  Parent card: docs/ssot/kanban/cards/mddb-fork-vector-skip-embed-skip-collections.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - deploy: build image, repin quadlet, restart mddb-cms, verify journal/health/search/vector-stats
+
+
+  --- parent spec (context) ---
+
+  Goal: in the mddb fork (checkout ~/CascadeProjects/mddb-fork on tony-dell, Go services/mddbd/), add a vector-index
+  skip for collections already excluded from embedding.
+
+
+  Context: MDDB_EMBEDDING_SKIP_COLLECTIONS=job-runs is set on mddb-cms (:11027, image localhost/mddb:2.19.14-writegate)
+  — new job-runs docs get skipEmbeddings so no NEW vectors are produced, but the ~332k legacy embedded docs still
+  force loadVectorIndex() to scan all stored vectors from bbolt on every boot (~4min, 354k docs total across 20
+  collections, job-runs dominating). No consumer vector-searches job-runs (verified: all readers use /v1/search
+  query="" + meta filters).
+
+
+  Change (small):
+
+  1. In services/mddbd/vector_indexing.go (or vector_load.go), read the same MDDB_EMBEDDING_SKIP_COLLECTIONS env
+  (already parsed in embedding_worker.go ~line 232) — or add MDDB_VECTOR_SKIP_COLLECTIONS as an explicit override
+  that defaults to the embed-skip list. Collections matching the skip list must be excluded from vector index load
+  AND from per-write vector indexing (check both the load path and the write path — a skipped collection should
+  behave as if it has no vector index at all).
+
+  2. Keep it env-driven (no per-collection config needed); document in the container/SSOT that job-runs is covered
+  via MDDB_EMBEDDING_SKIP_COLLECTIONS.
+
+  3. Tests: unit test that a skip-listed collection is absent from the loaded index set; existing vector tests stay
+  green (cd services/mddbd && ./test.sh or go test ./...).
+
+
+  Deploy (separate step, needs Tony/quiet window — do NOT deploy from the coding dispatch): build image (follow
+  the writegate image build precedent — check git log/docs for how localhost/mddb:2.19.14-writegate was produced),
+  update stacks/idc03/mddb-cms/mddb-cms.container image tag, restart mddb-cms, verify journal shows job-runs ABSENT
+  from vector load (no "built from the stored vectors" line for job-runs) and /health + /v1/search job-runs meta-filtered
+  listing still 200.
+
+
+  Done-when: fork PR/commit merged; image built; mddb-cms restart shows zero job-runs vector-load work; /v1/vector-stats
+  no longer counts job-runs documents.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1797856955
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-21 19:42
+  from: chaba
+  text: classified as devin (fallback conf 0.27)
+- at: 2026-12-21 19:42
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 19:42
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 19:42
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 19:42
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 19:42
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-21 19:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-vector-skip-embed-skip-collections'' (review/done shares
+    20261221, 4min, bbolt, boot, consumer, embedded)'
+- at: 2026-12-21 19:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares boot, fork,
+    restart, stat, vector)'
+- at: 2026-12-21 19:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares 200,
+    stored)'
+- at: 2026-12-21 19:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene'' (backlog/idle shares query)'
+- at: 2026-12-21 19:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-rate-limit-governance'' (review/queued shares default)'
+- at: 2026-12-21 19:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-repos-conf-drift-ada-pi-legacy-827316'' (backlog/idle
+    shares legacy)'
+- at: 2026-12-21 19:42
+  from: chaba
+  text: auto-carded from mddb-fork-vector-skip-embed-skip-collections's spec_coverage gap — dispatch 20261221-184400-goal-in-the-mddb-fork-checkout
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261221-184400-goal-in-the-mddb-fork-checkout.md)
+    carry the context
+ref: OPS-2942
