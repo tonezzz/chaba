@@ -1,7 +1,7 @@
 id: mddb-cms-job-runs-fts-reindex-purge-off-92c07f
 title: 'mddb-cms: job-runs fts-reindex purge + off-cycle compact (approved 12-21)'
-column: doing
-updated: 2026-12-22 01:10
+column: review
+updated: 2026-12-22 01:20
 brief: 'Tony approved 2026-12-21 20:57 (board request on ops-mddb-cms-stats-walk-db-growth-20261221): purge dead
   job-runs FTS postings via /v1/fts-reindex, then run the off-cycle cms compact — one ~1h approved downtime window,
   before next Monday''s scheduled compact. Disk runway was ~4 days at 16GiB/day regrowth; file stable 2h post-fts-off
@@ -50,13 +50,16 @@ spec: "APPROVED PLAN (Tony, board request answer 2026-12-21 20:57 on card ops-md
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   queued_at: 1797862805
   lane: codemod
   lane_source: kw
   runner: tony-dell
   attempts: 1
   task_id: 25691221-212125-approved-plan-tony-board-reque
+  result: 'exit=0 1221-212125-approved-plan-tony-board-reque/transcript.json | devin-task-25691221-212125-approved-plan-tony-board-reque.service:
+    Consumed 5min 43.806s CPU time over 3h 51min 53.743s wall clock time, 1.1G memory peak, 640.1M memory swap peak.'
+  verified: true
 comms:
 - at: 2026-12-21 21:20
   from: chaba
@@ -173,7 +176,36 @@ comms:
     purge). STEP2: compact PLAY RECAP ok=51 failed=0 — mddb.db 69,369,376,768B -> 5,933,895,680B (-59.1GiB reclaimed),
     docs 620,819->625,318 no-loss, write-probe 0s, downtime ~6min (01:00-01:06). /health 200, journal clean, watchdog
     timer restored. Rollback mddb.db.precompact-17978758'
+- at: 2026-12-22 01:20
+  from: tony-dell
+  text: 'finished (ok): exit=0 1221-212125-approved-plan-tony-board-reque/transcript.json | devin-task-25691221-212125-approved-plan-tony-board-'
+- at: 2026-12-22 01:20
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 01:20
+  from: chaba
+  text: 'session-end checkpoint eb62309e: 13 leftover file(s) committed'
+- at: 2026-12-22 01:20
+  from: chaba
+  text: pushed dispatch/25691221-212125-approved-plan-tony-board-reque to origin
+- at: 2026-12-22 01:20
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 01:20
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 01:20
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 01:20
+  from: chaba
+  text: auto-merged 015f7536 (dispatch/25691221-212125-approved-plan-tony-board-reque) → origin/master
+- at: 2026-12-22 01:20
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691221-212125-approved-plan-tony-board-reque,
+    branch dispatch/25691221-212125-approved-plan-tony-board-reque'
 ref: MEM-2944
 claim:
   since: 2026-12-21 21:20
-  session: 25691221-212125-approved-plan-tony-board-reque
+review_kind: verify
