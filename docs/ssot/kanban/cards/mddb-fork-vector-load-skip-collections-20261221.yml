@@ -1,0 +1,90 @@
+id: mddb-fork-vector-load-skip-collections-20261221
+title: 'mddb-fork: honor MDDB_EMBEDDING_SKIP_COLLECTIONS at vector load & deploy to idc03 mddb-cms'
+column: backlog
+updated: 2026-12-21 21:23
+brief: 'Tony approved option 1 on MEM-2937: honor MDDB_EMBEDDING_SKIP_COLLECTIONS (job-runs) at vector load/index
+  time in mddb-fork, rebuild & deploy the mddb-cms image on idc03, and verify fast restart with 0 job-runs vectors
+  loaded.'
+priority: high
+tags:
+- mddb
+- mddb-cms
+- mddb-fork
+- ops
+spec: 'Goal: Implement Tony-approved option 1 from MEM-2937 (request job-runs-vector-strategy-investigation-s-2ddcd9):
+  honor `MDDB_EMBEDDING_SKIP_COLLECTIONS` at vector load/startup and write-index time in the mddb fork so `job-runs`
+  (331k+ legacy float32 vectors) never loads or indexes vectors.
+
+  Constraints:
+
+  - Do NOT touch :11023 primary Ada banks.
+
+  - Preserve existing writegate backpressure + .ann checkpoint loading for all non-skip collections (21/21 int8+diskOnlyVectors).
+
+  - Follow Ansible-first / quadlet rules for any mddb-cms.container env/image update on idc03.
+
+  Steps:
+
+  1. In the mddb fork (same branch/repo used by 2.19.14-writegate), honor `MDDB_EMBEDDING_SKIP_COLLECTIONS` (comma-separated
+  collection names, e.g. `job-runs`) during startup vector-index loading and write-path vector indexing so skipped
+  collections consume 0 vector RAM and 0 startup vector rebuild time.
+
+  2. Add Go unit tests verifying skipped collections load 0 vectors on startup and skip vector indexing on writes
+  while non-skip collections load/search normally.
+
+  3. Build the updated mddb-cms image, configure `MDDB_EMBEDDING_SKIP_COLLECTIONS=job-runs` in mddb-cms quadlet/env
+  on idc03 (plus commit any watchdog MAX_RESTARTS_PER_DAY update if appropriate), and restart `mddb-cms.service`.
+
+  4. Verify on idc03: fast startup (no 4-min job-runs float32 rebuild), `/health` HTTP 200, `/v1/vector-stats` shows
+  0 vectors loaded for `job-runs`, `/v1/search` on `ada-cms-pages` and `/v1/vector-search` on `chaba-docs` both
+  HTTP 200.
+
+  5. Comment with boot time, RAM delta, and verification proof on MEM-2937 and close.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+ref: MEM-2945
+comms:
+- at: 2026-12-21 21:23
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 21:23
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 21:23
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 21:23
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-21 21:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-vector-skip-embed-skip-collections'' (review/done shares
+    boot, float32, fork, honor, load, ram)'
+- at: 2026-12-21 21:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-cms-write-path-backpressure'' (review/done shares backpressure,
+    checkpoint, fork, vector)'
+- at: 2026-12-21 21:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (backlog/idle shares max, min)'
+- at: 2026-12-21 21:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares boot, fork,
+    rebuild, restart, stat, vector)'
+- at: 2026-12-21 21:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-mddb-cms-jobruns-vector-rebuild-wedge-20261221'' (review/done
+    shares float32, rebuild, restart, vector)'
+- at: 2026-12-21 21:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-cms-write-path-backpressure-spec-gap'' (review/done shares
+    backpressure, fork)'
+- at: 2026-12-21 21:23
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-cms-write-path-backpressure-spec-gap-spec-gap'' (review/done
+    shares backpressure, fork)'
