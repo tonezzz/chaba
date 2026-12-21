@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-22 05:27
+updated: 2026-12-22 06:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,11 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-16 02:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: kk-mac-model-status (Refresh kk-mac model status annotation (OpenChamber
-    picker)) — timer-no-next-elapse — journal: 3140 attempt(s), 3140 success(es), consec-fail=0'
-  req: jhs-idc02-kk-mac-model-status-new-e24
 - at: 2026-12-16 02:24
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: litellm-budget-watch — was failing (timer-no-next-elapse), now green.'
@@ -1039,5 +1034,9 @@ comms:
     timer-no-next-elapse — journal: 85 attempt(s), 84 success(es), consec-fail=1 — last error: ''idc02: 770 shipped
     (910 lines matched, 1327 dups capped, 1 failed)'''
   req: jhs-idc02-log-shipper-new-e32
+- at: 2026-12-22 06:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-log-shipper-rec-e33
 action:
   status: done
