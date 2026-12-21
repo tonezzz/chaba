@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-21 12:28
+updated: 2026-12-21 13:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,28 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-19 14:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: kanban-dispatch — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-kanban-dispatch-rec-e22
-- at: 2026-12-19 14:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: tmp-reaper — was failing (timer-not-enabled:disabled; timer-inactive:inactive),
-    now green.'
-  req: jhs-idc03-tmp-reaper-rec-e1
-- at: 2026-12-19 15:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: jev-lane-probe — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-jev-lane-probe-rec-e15
-- at: 2026-12-19 15:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: mddb-cms-wedge-watchdog — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-idc03-mddb-cms-wedge-watchdog-rec-e9
-- at: 2026-12-19 15:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: merge-sweep — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-merge-sweep-rec-e13
 - at: 2026-12-19 15:25
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: scenario-runner-drift-check — was failing (timer-no-next-elapse),
@@ -1069,5 +1047,27 @@ comms:
   text: '[job-health-sweep] NEW failure on idc03: yomi-update-all (Yomi Update All) — timer-no-next-elapse — journal:
     56 attempt(s), 56 success(es), consec-fail=0'
   req: jhs-idc03-yomi-update-all-new-e8
+- at: 2026-12-21 13:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-cam-wall-pull-vps-rec-e38
+- at: 2026-12-21 13:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-standard-drift — was failing (consecutive-failures:6), now
+    green.'
+  req: jhs-idc03-chaba-standard-drift-rec-e10
+- at: 2026-12-21 13:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: deploy-preflight — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-deploy-preflight-rec-e21
+- at: 2026-12-21 13:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: market-news-refresh — was failing (consecutive-failures:6), now
+    green.'
+  req: jhs-idc03-market-news-refresh-rec-e5
+- at: 2026-12-21 13:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: yomi-update-all — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-yomi-update-all-rec-e9
 action:
   status: done
