@@ -1,0 +1,78 @@
+id: phone-watchdog-immunity-path-inspect
+title: Inspect watchdog immunity path and current mode
+column: backlog
+updated: 2026-12-21 07:55
+priority: high
+spec: 'Follow-up to OPS-2897. Tony correctly enabled all 3 Honor App-launch toggles, but CachedFreezerManager.mExemptPkgList
+  still lacks com.termux; only doze/battery whitelists changed. v3.6 also has an independent immunity-test path
+  that can enter probe mode when ssh survives a real Asleep+locked window, even if mExemptPkgList never changes.
+
+
+  Read-only verification task; no host mutation, no repo commit/push:
+
+  1. On idc03 inspect ~/.local/state/phone-watchdog.log since the v3.6 restart (2026-12-20 22:51 +07) and report
+  the current/latest mode plus every `immunity test`, `IMMUNE`, `test inconclusive`, `probe-mode`, `exempt:`, `ssh
+  ...` transition line.
+
+  2. Determine whether watchdog is currently mode=probe or guard. If probe, verify ssh and phoneapp reachability
+  and report when it flipped.
+
+  3. If guard, determine from the log whether immunity tests ran overnight and whether they were inconclusive because
+  the phone did not reach Asleep+locked, or aborted because ssh dropped.
+
+  4. Sample current phone state read-only via adb: mWakefulness, mDreamingLockscreen, uid_10218 cgroup.freeze if
+  readily available, plus battery/doze whitelist presence. Do not wake, lock, unlock, start, stop, or foreground
+  anything.
+
+  5. Post a comm beginning exactly `no-op: watchdog immunity-path inspection completed;` with concise evidence so
+  zero-commit closeout does not retry.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: con01
+  status: queued
+  queued_at: 1797814522
+ref: OPS-2898
+comms:
+- at: 2026-12-21 07:55
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 07:55
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 07:55
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 07:55
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 07:55
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''product_launch'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 07:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-app-launch-exemption-not-reaching-2322db'' (backlog/queued
+    shares app, cachedfreezermanager, honor, launch, mexemptpkglist, verification)'
+- at: 2026-12-21 07:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares mode,
+    mutation, push, survive, transition)'
+- at: 2026-12-21 07:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-system-volumes-data-critical-92-3-11403c'' (backlog/idle
+    shares enabled, reach, ssh)'
+- at: 2026-12-21 07:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-market-sentiment-doc-is-rolling-1-d-c5888d'' (review/done
+    shares latest, local, survive)'
+- at: 2026-12-21 07:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (backlog/idle shares available,
+    independent, verification)'
+- at: 2026-12-21 07:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares available, mode)'
