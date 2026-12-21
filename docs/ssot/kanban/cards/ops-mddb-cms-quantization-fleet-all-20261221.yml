@@ -1,7 +1,7 @@
 id: ops-mddb-cms-quantization-fleet-all-20261221
 title: 'ops: mddb-cms (:11027) Phase 2 int8 quantization rollout (run --all, skip job-runs)'
 column: doing
-updated: 2026-12-21 16:24
+updated: 2026-12-21 16:50
 brief: Phase 1 pilot (MEM-2913, chaba-docs) passed with identical recall (r@5=0.6473, r@10=0.6618, mrr=0.6454) and
   :11027 stayed healthy 2h+ on 2.19.14-writegate. Execute Tony-approved Phase 2 (`run --all`, skipping job-runs)
   to checkpoint the remaining 19 CMS collections.
@@ -115,6 +115,12 @@ comms:
   text: 'pre-checks OK: :11027 /health=200, coverage 2/21 covered (chaba-docs+chaba-glossary). run --all --yes in
     progress — applies int8+diskOnlyVectors to 19 non-skip collections, restarts mddb-cms on idc03, waits for .ann
     checkpoints (script default waits up to ~30min)'
+- at: 2026-12-21 16:50
+  from: devin
+  text: 'fleet apply+restart done: all 21 non-skip collections now quant=int8+diskOnlyVectors, mddb-cms healthy
+    post-restart. .ann checkpoints present for all 19 vector-bearing collections; ssot+devin-kb have 0 embedded
+    chunks (embedded_documents=0) so no .ann is possible — not a straggler. job-runs untouched (float32, 331k docs).
+    post-fleet recall eval running now'
 spec_verified: '2026-12-21'
 claim:
   since: 2026-12-21 16:20
