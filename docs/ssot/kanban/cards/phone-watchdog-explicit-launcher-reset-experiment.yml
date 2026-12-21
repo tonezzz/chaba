@@ -1,7 +1,7 @@
 id: phone-watchdog-explicit-launcher-reset-experiment
 title: 'phone-watchdog: test explicit launcher reset behind keyguard'
 column: doing
-updated: 2026-12-21 13:35
+updated: 2026-12-21 13:40
 priority: high
 spec: 'Controlled EXPERIMENT only; do not change production watchdog, install packages, dismiss the keyguard, or
   edit phone files.
@@ -73,6 +73,8 @@ action:
   runner: con01
   attempts: 1
   task_id: 20261221-131301-controlled-experiment-only-do-
+  sweep:
+    stale_running: 2026-12-21 13:40
 ref: OPS-2914
 comms:
 - at: 2026-12-21 13:11
@@ -141,6 +143,10 @@ comms:
     -a MAIN -c HOME` (no component needed — resolves to UniHomeLauncher isDefault=true) made mFocusedApp+topResumedActivity=UniHomeLauncher
     t2 <1s post-start, stayed top through Dozing->Asleep all 6 samples, mDreamingLockscreen=true throughout (no
     keyguard bypass). Spec abort fi
+- at: 2026-12-21 13:40
+  from: chaba
+  text: 'merge-sweep: devin-task-20261221-131301-controlled-experiment-only-do- no longer active on con01 but card
+    still says running — sweeping its branch'
 claim:
   since: 2026-12-21 13:12
   session: 20261221-131301-controlled-experiment-only-do-
