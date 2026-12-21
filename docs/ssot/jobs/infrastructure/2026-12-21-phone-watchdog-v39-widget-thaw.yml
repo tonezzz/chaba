@@ -49,7 +49,10 @@ token_hygiene: |
   `--es token` arguments appear in raw adbd logcat command lines.
 
   The canonical `.shortcuts/tasks/watchdog-thaw` task writes a unique stamp
-  under Termux's app-specific external files directory. The helper polls for
+  under `/sdcard/Android/media/com.termux`. Live Honor/Android 15 evidence
+  showed Termux's app-specific external-files directory was not writable
+  even to the app uid, while the Android/media path was writable by Termux
+  and readable by shell. The helper polls for
   that stamp after starting the widget shortcut; if the token is stale, the
   shortcut is missing, or execution does not complete, the helper exits
   nonzero and the v3.8 fallback fires instead of silently skipping routine

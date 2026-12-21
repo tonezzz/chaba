@@ -20,7 +20,7 @@ STATE=$HOME/.local/state
 SECRET_DIR=/data/local/tmp/.config/secrets
 SECRET_FILE=$SECRET_DIR/phone-watchdog-widget.env
 HELPER=/data/local/tmp/chaba-termux-widget-thaw
-STAMP=/storage/emulated/0/Android/data/com.termux/files/watchdog-thaw.stamp
+STAMP=/sdcard/Android/media/com.termux/watchdog-thaw.stamp
 WIDGET_DATA="com.termux.file:/data/data/com.termux/files/home/.shortcuts/tasks/watchdog-thaw"
 WIDGET_COMP="com.termux.widget/.TermuxLaunchShortcutActivity"
 TEST=0
@@ -70,11 +70,14 @@ trap cleanup EXIT
 # .shortcuts/tasks with the APP_SHELL runner; the mere service/process start
 # inside the com.termux uid is the thaw. The unique execution stamp lets the
 # shell helper distinguish real execution from a stale token or missing task.
+# Honor/Android 15 live evidence: the app-specific external-files directory
+# is not writable even to the Termux app uid on this build; Android/media is
+# the verified shared stamp location writable by Termux and readable by shell.
 shortcut_tmp=$(mktemp "$STATE/phone-widget-shortcut.XXXXXX")
 cat > "$shortcut_tmp" <<'EOF'
 #!/data/data/com.termux/files/usr/bin/sh
-STAMP=/storage/emulated/0/Android/data/com.termux/files/watchdog-thaw.stamp
-mkdir -p /storage/emulated/0/Android/data/com.termux/files 2>/dev/null
+STAMP=/sdcard/Android/media/com.termux/watchdog-thaw.stamp
+mkdir -p /sdcard/Android/media/com.termux 2>/dev/null
 printf '%s %s\n' "$(date +%s 2>/dev/null)" "$$" > "$STAMP" 2>/dev/null
 exit 0
 EOF
@@ -128,7 +131,7 @@ helper_tmp=$(mktemp "$STATE/phone-widget-helper.XXXXXX")
 cat > "$helper_tmp" <<'EOF'
 #!/system/bin/sh
 SECRET=/data/local/tmp/.config/secrets/phone-watchdog-widget.env
-STAMP=/storage/emulated/0/Android/data/com.termux/files/watchdog-thaw.stamp
+STAMP=/sdcard/Android/media/com.termux/watchdog-thaw.stamp
 WIDGET_DATA='com.termux.file:/data/data/com.termux/files/home/.shortcuts/tasks/watchdog-thaw'
 WIDGET_COMP='com.termux.widget/.TermuxLaunchShortcutActivity'
 TOKEN=$(sed -n 's/^PHONE_WATCHDOG_WIDGET_TOKEN=//p' "$SECRET" 2>/dev/null | head -1 | tr -d '\r')

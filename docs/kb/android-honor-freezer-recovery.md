@@ -288,8 +288,11 @@ host-side backup is kept. Runtime executes only:
     sh /data/local/tmp/chaba-termux-widget-thaw
 
 so the token is not exposed in watchdog logs or adb command lines. The
-shortcut writes a unique execution stamp under Termux's app-specific
-external files directory; if the token is stale, the shortcut is missing,
+shortcut writes a unique execution stamp under
+`/sdcard/Android/media/com.termux`; live Honor/Android 15 evidence showed
+Termux's app-specific external-files directory was not writable even to
+the app uid, while the Android/media path was writable by Termux and
+readable by shell. If the token is stale, the shortcut is missing,
 or the helper cannot verify execution, it exits nonzero and v3.9
 automatically falls back to the v3.8 FileReceiver+launcher-reset path.
 `PHONE_WATCHDOG_WIDGET=off` plus a service restart is the non-destructive
