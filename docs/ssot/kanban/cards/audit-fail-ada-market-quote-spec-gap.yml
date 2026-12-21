@@ -1,0 +1,115 @@
+id: audit-fail-ada-market-quote-spec-gap
+title: 'audit-fail-ada-market-quote: spec-gap remainder (2 item(s))'
+column: backlog
+updated: 2026-12-21 12:34
+brief: 'Auto-carded by merge-sweep: dispatch 25691221-121236-investigate-ada-session-audit- covered only part of
+  audit-fail-ada-market-quote''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of audit-fail-ada-market-quote — spec_coverage gap declared by dispatch 25691221-121236-investigate-ada-session-audit-
+  (outcome doc dispatch-outcome-25691221-121236-investigate-ada-session-audit-.md).
+
+  Parent card: docs/ssot/kanban/cards/audit-fail-ada-market-quote.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - fix or document and close
+
+  - verify grounding (degraded web_search let Ada speak a gold price)
+
+
+  --- parent spec (context) ---
+
+  Investigate Ada session-audit signature `fail:ada_market_quote`.
+
+
+  Evidence (idc03 journal, ada-ha-tony):
+
+  - 2026-12-20 21:45:18 session=1829fda323 ada_market_quote args={''kind'':''gold''} -> {''ok'': False, ''error'':
+  ''None'', ''usage'': ...}
+
+  - 2026-12-20 21:45:26 same session, same args -> same result
+
+  - 2026-12-20 22:59:16 session=b3c1d4258b ada_market_quote args={''kind'':''gold''} -> same result; fallback web_search
+  was degraded and Ada still spoke a gold price, so verify grounding too.
+
+
+  Expected: kind=''gold'' should return thai_gold_bar (GTA fixing, THB per baht-weight) + gold_spot (USD/oz) with
+  as_of/age_days/stale, or a real error string — never error=''None''. Likely the trade-api/gold path is erroring
+  and the handler stringifies a None exception/message.
+
+
+  Decide: tool bug / upstream data gap / schema-description issue; fix or document and close. Add a regression test
+  for kind=''gold'' success and for upstream failure producing a non-''None'' error.
+
+
+  Report: this card + CMS page ''ada-session-audit'' if the daily audit publishes it.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1797831294
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-21 12:34
+  from: chaba
+  text: classified as free_lane (kw:audit-ro conf 1.00)
+- at: 2026-12-21 12:34
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-21 12:34
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 12:34
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 12:34
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 12:34
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2026-12-21 12:34
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2026-12-21 12:34
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-21 12:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''audit-fail-ada-market-quote'' (review/done shares false, kind,
+    none, quote, signature)'
+- at: 2026-12-21 12:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''install-ada-voice-drop-29-ada-market-quo-b1ee0c'' (doing/running
+    shares bug, none, quote, stringify)'
+- at: 2026-12-21 12:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-stock-jobs-pit-review'' (review/idle shares decide, expected,
+    producing)'
+- at: 2026-12-21 12:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-search-propagate-rerank-flags'' (backlog/idle shares
+    age, search)'
+- at: 2026-12-21 12:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares degraded,
+    publish)'
+- at: 2026-12-21 12:34
+  from: chaba
+  text: auto-carded from audit-fail-ada-market-quote's spec_coverage gap — dispatch 25691221-121236-investigate-ada-session-audit-
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-25691221-121236-investigate-ada-session-audit-.md)
+    carry the context
+- at: 2026-12-21 12:34
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.75 > 0.7)'
+ref: OPS-2911
