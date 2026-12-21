@@ -1,7 +1,7 @@
 id: ops-mddb-cms-restart-recover-20261221
 title: Recover wedged mddb-cms (:11027) on idc03 after 6/6 restart cap exhausted
-column: doing
-updated: 2026-12-21 08:27
+column: review
+updated: 2026-12-21 08:35
 priority: high
 spec_verified: '2026-12-21'
 tags:
@@ -24,11 +24,15 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1797815184
   runner: idc02
   attempts: 1
   task_id: 20261221-082021-live-probe-2026-12-21-08-00-ic
+  result: 'exit=0 rted: ~/.local/share/devin-dispatch/tasks/20261221-082021-live-probe-2026-12-21-08-00-ic/transcript.json
+    | devin-task-20261221-082021-live-probe-2026-12-21-08-00-ic.service: Consumed 8.326s CPU time, 271.0M memory
+    peak, 0B memory swap peak.'
+  verified: false
 ref: OPS-2899
 comms:
 - at: 2026-12-21 08:06
@@ -119,6 +123,25 @@ comms:
   from: devin
   text: 'no-op: mddb-cms restarted and verified healthy on idc03 — host-only operational recovery, no repo commit
     deliverable. Outcome doc: dispatch-outcome-20261221-082021-live-probe-2026-12-21-08-00-ic.md'
+- at: 2026-12-21 08:35
+  from: idc02
+  text: 'finished (ok): exit=0 rted: ~/.local/share/devin-dispatch/tasks/20261221-082021-live-probe-2026-12-21-08-00-ic/transcript.json
+    | devin-'
+- at: 2026-12-21 08:35
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-21 08:35
+  from: chaba
+  text: 'session-end checkpoint 1daa44e8: 1 leftover file(s) committed'
+- at: 2026-12-21 08:35
+  from: chaba
+  text: pushed dispatch/20261221-082021-live-probe-2026-12-21-08-00-ic to origin
+- at: 2026-12-21 08:35
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-21 08:35
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 claim:
   since: 2026-12-21 08:19
-  session: 20261221-082021-live-probe-2026-12-21-08-00-ic
+review_kind: verify
