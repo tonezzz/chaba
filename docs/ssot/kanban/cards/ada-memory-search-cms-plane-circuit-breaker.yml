@@ -1,7 +1,7 @@
 id: ada-memory-search-cms-plane-circuit-breaker
 title: 'ada_memory_search: short timeout + circuit breaker on mddb-cms (:11027) plane'
 column: doing
-updated: 2026-12-21 08:13
+updated: 2026-12-21 08:21
 priority: high
 spec_verified: '2026-12-21'
 tags:
@@ -100,6 +100,11 @@ comms:
     split-brain across instances: ada-ha-bank-* on :11023, ada-; mddb-cms :11027 binds the tailscale IP only — TCP
     connect timeout (not refused) ; "job-runs MDDB plane lives on :11027 (mddb-cms) — the same bank whose wedge
     bloc; "kanban-act''s job_green reads the MDDB job-runs plane (:11027'
+- at: 2026-12-21 08:21
+  from: devin
+  text: 'implemented: ADA_CMS_PLANE_TIMEOUT_S (2.5s) on CMS-plane reads + in-process circuit breaker (2 failures
+    -> 45s open, single half-open probe) in backend/mddb_client.py; memory_ops fast-skips CMS banks with degraded+cms_plane_skipped.
+    11 new tests green, full suite 2125 passed. committing on dispatch branch next.'
 claim:
   since: 2026-12-21 08:11
   session: 25691221-081213-root-cause-verified-live-2026-
