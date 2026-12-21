@@ -1,0 +1,72 @@
+id: phone-watchdog-v36-exemption-final-verify
+title: Verify Honor Termux exemption final state
+column: backlog
+updated: 2026-12-21 07:46
+priority: high
+spec: 'Tony answered "All 3 are ON — verify again" for Honor Settings → Battery → App launch → Termux → Manage manually.
+  PR #392 watchdog v3.6 head 2160ab284e0 is already deployed live on idc03 (sha256 prefix 64232309e055d08e) and
+  OPS-2892 is closed/verified.
+
+
+  Read-only verification task; no host mutation, no repo commit/push:
+
+  1. Via idc03 adb (100.92.65.6:5555), dump `dumpsys powergenius -a`, strip CRLF, extract mExemptPkgList accepting
+  colon or equals format, and exact-match com.termux as one element. Report PRESENT or ABSENT plus the exact list
+  length and relevant line.
+
+  2. If PRESENT: watch ~/.local/state/phone-watchdog.log up to 300s for `exempt: com.termux in mExemptPkgList -
+  probe mode`; then verify mode=probe heartbeat, ssh TCP/probe and phoneapp http://100.92.65.6:8000/status.json
+  reachability, and ideally zero new TermuxFileReceiverActivity/TermuxActivity starts while awake/unlocked.
+
+  3. If ABSENT: report the exact evidence and do not change anything. Also check whether com.termux appears only
+  in doze/battery optimization lists.
+
+  4. Post a comm line beginning exactly `no-op: read-only Honor exemption verification completed;` with the evidence
+  so zero-commit closeout does not retry.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: con01
+  status: queued
+  queued_at: 1797814001
+ref: OPS-2897
+comms:
+- at: 2026-12-21 07:46
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 07:46
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 07:46
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 07:46
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 07:46
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''product_launch'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 07:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares mode,
+    mutation, push)'
+- at: 2026-12-21 07:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares mutation, push)'
+- at: 2026-12-21 07:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v34-termux-flash-regression'' (review/done shares
+    termux, verification)'
+- at: 2026-12-21 07:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares match)'
+- at: 2026-12-21 07:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-find-a-non-foreground-keepal-8426bb'' (backlog/idle
+    shares powergeniu)'
+- at: 2026-12-21 07:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares format)'
