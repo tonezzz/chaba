@@ -1,7 +1,7 @@
 id: ada-voice-phantom-write-claim-thai-dispatch-20261221
 title: 'ada-voice: prevent repeated Thai phantom_write_claim without tool call (session fd451a1e53)'
-column: doing
-updated: 2026-12-21 11:34
+column: review
+updated: 2026-12-21 11:39
 brief: In session fd451a1e53 (2026-12-21 10:48-10:49 ICT), Ada twice promised in Thai to update ssot.jobs.yml /
   dispatch Devin without invoking any write/dispatch tool, triggering phantom_claim_revoice twice in 44s.
 priority: medium
@@ -27,7 +27,7 @@ action:
   repo: ada-voice
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1797826575
   runner: tony-dell
   attempts: 1
@@ -35,6 +35,9 @@ action:
   sweep:
     stale_running: 2026-12-21 11:34
     merge_err: 2026-12-21 11:34
+  result: 'exit=0 b''s official MCP Server, org.opencontainers.image.licenses=MIT) | devin-task-25691221-111731-repro-evidence-mddb-ops-11025-.service:
+    Consumed 1min 58.097s CPU time over 8min 2.888s wall clock time, 1.6G memory peak, 600.1M memory swap peak.'
+  verified: false
 ref: DEV-2906
 comms:
 - at: 2026-12-21 11:16
@@ -121,7 +124,22 @@ comms:
   text: 'merge-sweep: landing devin-task-25691221-111731-repro-evidence-mddb-ops-11025- failed: push: fatal: could
     not read Username for ''https://github.com'': No such device or address — 2 commit(s) not in origin/main: work
     stranded, not merged'
+- at: 2026-12-21 11:39
+  from: tony-dell
+  text: 'finished (ok): exit=0 b''s official MCP Server, org.opencontainers.image.licenses=MIT) | devin-task-25691221-111731-repro-evidence-mddb-'
+- at: 2026-12-21 11:39
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-21 11:39
+  from: chaba
+  text: pushed dispatch/25691221-111731-repro-evidence-mddb-ops-11025- to origin
+- at: 2026-12-21 11:39
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (300s)'
+- at: 2026-12-21 11:39
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/main'
 spec_verified: '2026-12-21'
 claim:
   since: 2026-12-21 11:16
-  session: 25691221-111731-repro-evidence-mddb-ops-11025-
+review_kind: verify
