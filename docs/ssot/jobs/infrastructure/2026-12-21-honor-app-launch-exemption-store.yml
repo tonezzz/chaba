@@ -1,0 +1,162 @@
+id: 2026-12-21-honor-app-launch-exemption-store
+title: "chaba-phone — 'App launch' persistence store mapped; mExemptPkgList is a dead end (feeds disabled Google freezer)"
+card: honor-app-launch-exemption-not-reaching-2322db (OPS-2897)
+parent_cards: phone-watchdog-v36-exemption-final-verify, phone-watchdog-v34-termux-flash-regression (OPS-2874)
+dispatch: 20261221-075858-follow-up-from-phone-watchdog-
+date: 2026-12-21
+status: resolved — store + trigger identified; no device mutation needed or possible; v3.5 in-use gate remains durable fix
+method: read-only — idc03 ~/platform-tools/adb -s 100.92.65.6:5555 (dumpsys, pm, settings, appops, logcat) + pulled /system/framework/{services,services-magic,hncustservices}.jar and /system/app/HAware/HAware.apk, decompiled relevant classes with androguard 4.1.4
+
+device: |
+  chaba-phone = HONOR NAA-LX2, MagicOS 9 / Android 15 (SDK35), tailnet
+  100.92.65.6, adb 100.92.65.6:5555 via idc03 (idc03 adb key authorized;
+  tony-omen key shows 'unauthorized').
+
+finding_1_app_launch_persistence: |
+  Settings > Battery > App launch > <app> > Manage manually
+  (Auto-launch / Secondary launch / Run in background) persists in the
+  app-start management stack, NOT in any Settings.System/Secure/Global
+  key and NOT in powergenie's policy config:
+
+  - Writer side: IMultiTaskManagerService (binder name `multi_task`,
+    android.app.mtm.IMultiTaskManagerService) inside system_server
+    (services-magic.jar, com.android.server.mtm.*). The per-app records
+    are HwAppStartupSetting objects managed by
+    com.android.server.mtm.iaware.appmng.appstart.AwareAppStartupPolicy
+    / datamgr.AppStartupDataMgr.
+  - On-disk cache: /data/system/appstart/appstart_cached_setting.list
+    (+ appstart_cached_boot.list) via datamgr.HsmDataCache /
+    CacheFileOper. The AUTHORITATIVE store is HSM =
+    com.hihonor.systemmanager (phone manager); if the cache file is
+    absent at
+    boot the service sets persist.sys.appstart.sync=true and logs
+    "HSM need sync since the list file is not exist". Observed live:
+    persist.sys.appstart.sync=false, persist.sys.appstart.enable=true
+    (cache populated, feature on).
+  - Reader side: powergenie app (com.hihonor.powergenie, runs inside
+    process com.hihonor.iaware pid 3164, dataDir
+    /data/user_de/0/com.hihonor.powergenie) polls it through
+    integration.adapter.AppAwareAdapter.getAppOptimizeType ->
+    reflective call retrieveAppStartupPackages(List,int[],int[],int[])
+    on the multi_task service -> core.app.ApplistMgr.loadOptimizeAppsNew
+    fills mNeverOptimizeApps / mAlwaysOptimizeApps / mSmartOptimizeApps.
+    mStandbyUnprotectedApps is derived from the same store.
+  - LIVE VERIFIED 2026-12-21 ~08:00 +07 (dumpsys powergenius -a):
+    com.termux IS in mNeverOptimizeApps and mStandbyUnprotectedApps —
+    Tony's "All 3 ON" choice DID persist and DID reach powergenie.
+    (com.termux.api / com.termux.boot appear in mSmartOptimizeApps —
+    sibling packages classified differently.)
+
+finding_2_mExemptPkgList_source: |
+  CachedFreezerManager.mExemptPkgList has exactly ONE writer:
+  handleConfigUpdate() -> mIPolicy.getConfigArray(
+  "LIST_APP_EXEMPT_GOOGLE_FRZ_WHITELIST", "ADD") ->
+  core.policy.ConfigUpdateManager.getConfigArrayLocked -> mConfigLists
+  map parsed from pg_config_list.xml.
+
+  Config file precedence (ConfigUpdateManager.determineUseWhichConfigLocked,
+  newest version wins):
+    1 = Honor cloud push: <dataDir>/app_cloud/cloud_config/pg_config_list.xml
+        (delivered via cloud-config msgs from HSM / HnOuc —
+        handleCloudConfigMsgFromHsm / handleCloudConfigMsgFromHnOuc)
+    2 = COTA carrier config
+    3 = local asset: /system/app/HAware/HAware.apk assets/pg_config_list.xml
+        (encrypted; getDecodeInputStream decrypts at runtime)
+
+  The 39 live entries are Honor-curated partner/system apps — VERIFIED
+  35/39 are NOT installed on this device (pm list packages diff:
+  only com.hihonor.hnstartupguide, com.android.se, com.hihonor.id,
+  com.hihonor.HnMultiScreenShot present). This is a build/cloud
+  whitelist of push-sensitive apps (QQ/WeChat-work/Taobao/Didi/
+  Meituan/Bilibili/XHS/Weibo/Netease...) plus Honor system components —
+  NOT derived from any per-app user setting. No user-facing or adb
+  shell path writes it (powergenie PolicyProvider/IntelligentProvider
+  are signature|system permission-gated).
+
+  Refresh semantics: handleConfigUpdate re-reads the list on
+  powergenie config-update actions (+1s) and ~30s after the
+  boot-complete action — NOT boot-only. But it only re-fires on Honor
+  config pushes; there is no user trigger and no way to inject
+  com.termux into the config.
+
+finding_3_the_list_is_moot: |
+  mExemptPkgList only feeds the GOOGLE cached-app freezer keepalive:
+  CachedFreezerManager -> PGManagerAdapter.notifyGoogleKeepAlive(pkg,Z)
+  -> binder pgservice -> PGManagerService.notifyGoogleKeepAlive ->
+  IHwActivityManagerServiceEx.pgUpdateAppFreezeState(pkg,shouldNotFreeze)
+  -> ProcessCachedOptimizerRecord.setPgShouldNotFreeze +
+  CachedAppOptimizer.unfreezeAppLSP when already frozen.
+
+  On THIS device that whole path is disabled:
+    dumpsys activity -> CachedAppOptimizer settings: use_freezer=false,
+    Apps frozen: 0, freeze_binder_enabled=true;
+    settings list global -> cached_apps_freezer=disabled.
+  So even a hypothetical mExemptPkgList entry would change nothing.
+
+  The freezer that actually engages is HONOR's own:
+  com.android.server.am.HnFreezerController (cgroup.freeze writes,
+  logcat tag HnFreezerController) driven by powergenie's hibernation
+  engine -> PGManagerAdapter.freezeBinder/freezeAppProcessesV2 ->
+  pgservice -> HnFrozenAppService -> HnFreezerController or
+  IPgedBinder.doFreezer ("pged" = powergenius daemon binder).
+
+  LIVE EVIDENCE 2026-12-21 07:58-08:00 +07: logcat shows
+  HnFreezerController freeze/unfreeze flapping on pid uid=10218
+  (the shared UID of com.termux + com.termux.api + com.termux.boot)
+  roughly every ~1s across many transient pids — the Honor freezer is
+  actively cycling Termux-UID processes while the phone is awake.
+
+finding_4_user_setting_reaches_real_freezer: |
+  The Honor freeze decision consults the SAME store the user's
+  App-launch setting writes:
+    core.hibernation.states.AppStatePolicy.isFrzWhitelistByUser(pkg)
+      -> IAppManager.isFrzWhitelistByUser
+      -> ApplistMgr.isFrzWhitelistByUser
+      -> mNeverOptimizeApps.contains(pkg)          (TRUE for com.termux)
+    guards: returns false if mEnableFrzAll (debug freeze-all) or
+    disableUserWhitelist() — power mode 1 or 4 (IPolicy.getPowerMode).
+  Callers: AppStateRunning$1 / ZAppStateRunning$1 handleMessage,
+  AshManager.handleSreenUnlock, isAllowBgSpecApp,
+  isCtrlBgHighPowerSpecApp, isGpsUserSpecApp — i.e., the per-app
+  hibernation/freeze state machine.
+
+  Also: CachedFreezerManager.updateKeepalivePolicyForGoogleFreeze and
+  handleAppFreezerExempt treat isNeverOptimize(pkg) identically to
+  mExemptPkgList members — never-opt apps get keepalive on the Google
+  path too (moot while use_freezer=false).
+
+  Yet termux still freezes (parent-card evidence + today's uid-10218
+  flapping). Open question for phone-watchdog-v34-termux-flash-
+  regression: which freeze path bypasses isFrzWhitelistByUser —
+  candidates: AppActionDoze/AppActionRunning controlNonKeyProcess
+  (non-key-process freezeBinder/freezeAppProcesses on the UID's
+  bash/python/sshd children), or a whole-UID-cgroup freeze that keys on
+  UID not package.
+
+conclusion: |
+  - 'App launch > Manage manually' DOES persist and DOES reach
+    powergenie — via the appstart/HSM store -> mNeverOptimizeApps.
+    Nothing is broken in the setting chain.
+  - mExemptPkgList can never contain com.termux through any user or
+    adb-writable path: it is a Honor/cloud-curated config entry, and
+    the freezer it feeds (Google CachedAppOptimizer) is disabled on
+    this device anyway. No reboot, force-stop, or screen cycle changes
+    that. Board request for reboot/mutation: NOT raised — nothing to
+    approve.
+  - For phone-watchdog-v34-termux-flash-regression: the v3.5 in-use
+    gate remains the durable fix. The exemption hunt should retarget
+    the Honor hibernation freeze path (isFrzWhitelistByUser bypass),
+    not CachedFreezerManager.
+
+commands_used: |
+  adb via idc03: ~/platform-tools/adb -s 100.92.65.6:5555 shell
+    "dumpsys powergenius -a" | "dumpsys activity" | "dumpsys deviceidle
+    whitelist" | "settings list {system,secure,global}" |
+    "appops get <pkg>" | "pm list packages" | "service list" |
+    "logcat -d -b all" | "getprop persist.sys.appstart.*"
+  pulled: /system/framework/services.jar, services-magic.jar,
+    hncustservices.jar, /system/app/HAware/HAware.apk -> androguard
+    4.1.4 method-level disassembly (worktree .venv-dex, scratch files
+    cfm-*/pol-*/al-*/sdm-*/hfs-*/pgs-*/pgma-*.txt + HAware-classes.dex,
+    services*.jar, services-magic/, hncustservices/ — gitignored
+    analysis artifacts).
