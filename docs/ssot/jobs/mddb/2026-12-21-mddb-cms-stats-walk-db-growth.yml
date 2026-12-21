@@ -137,25 +137,39 @@ gomemlimit: |
   DECISION: keep GOMEMLIMIT=1500MiB, do NOT raise — raising it would
   feed dead-weight vectors more RAM and mask the real fix. The
   VECTOR_SKIP fork change (card mddb-fork-vector-skip-embed-skip-
-  collections, in flight on con01) removes job-runs vectors from load
-  entirely (~-1.4GB heap) — re-measure heap_inuse after that deploy;
-  expect ~0.7-1.0GiB, at which point 1500MiB is comfortable headroom.
+  collections) removes job-runs vectors from load entirely.
+  POST-DEPLOY MEASUREMENT (2026-12-21 21:15, vectorskip image live,
+  uptime ~85min): heap_inuse=0.92GiB (was 2.12GB, -57%), sys=3.43GB;
+  /v1/vector-stats job-runs embedded_documents=0 total_chunks=0
+  (586,770 docs, zero vector index — skip fully effective).
+  0.92GiB vs GOMEMLIMIT=1500MiB = comfortable headroom; decision
+  stands, no change needed. Re-check if a future collection grows
+  vectors back into heap.
 
 followups:
   - "Per-collection storage layout (STORAGE-LAYOUT.md eval above):
     card only after runway is safe — offline migration, not now."
-  - "mddb-fork card filed: stats-walk scheduling — post-boot warmup
-    delay / low-traffic window / incremental walk. TTL alone cannot
-    gate the first-demand post-restart walk, which lands inside the
-    fragile boot window next to the vector rebuild."
-  - "Board request raised: fts-reindex purge + off-cycle compact
-    timing (disk runway ~4d vs next scheduled compact 12-28)."
-  - "Verify nextAfter=24h0m0s in journal after next mddb-cms restart."
+  - "mddb-fork-stats-walk-scheduling card filed (backlog): post-boot
+    warmup gate / low-traffic window — TTL cannot gate the first-
+    demand post-restart walk."
+  - "DONE 2026-12-21 21:2x: Tony approved fts-reindex + off-cycle
+    compact (board request answer); execution card filed+queued:
+    mddb-cms-job-runs-fts-reindex-purge-off-92c07f (MEM-2944) with
+    quiet-window gate + defer-via-request path."
+  - "DONE: nextAfter=24h0m0s verified in journal 19:57:46 after the
+    vectorskip restart."
 
 verification: |
   - quadlet live+repo identical pre-edit; live edited + daemon-reload;
     systemctl --user cat shows --env MDDB_STATS_TTL=86400 in
     ExecStart; backup .bak-20261221 kept.
   - mddb.db size samples: 65,342,537,728B @19:06 and @19:16 (stable
-    within window); df 63G avail.
-  - Pending: post-restart journal nextAfter + first 24h-cadence walk.
+    within window); df 63G avail; 65,342,537,728B again @21:13
+    (~2h post-fts-off, no measurable regrowth in window).
+  - VERIFIED LIVE 2026-12-21 21:13: mddb-cms restarted onto
+    mddb:2.19.14-vectorskip ~19:50 (uptime 5134s); journal
+    19:57:46 "database statistics computed took=5m51s
+    nextAfter=24h0m0s" — new TTL active. Stats walk cadence now
+    ~1/day + 1 post-boot walk per restart.
+  - vectorskip live: job-runs embedded_documents=0/total_chunks=0;
+    heap_inuse 2.12GB -> 0.92GiB (see gomemlimit).
