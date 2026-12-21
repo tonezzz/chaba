@@ -22,6 +22,7 @@ exit_code=0 — the evidence tier the verified gate prefers.
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import shutil
@@ -30,6 +31,7 @@ import sys
 import tempfile
 import time
 import unittest
+import urllib.error
 from unittest import mock
 from pathlib import Path
 
@@ -1933,6 +1935,30 @@ class TaskIdReTest(unittest.TestCase):
         for s in ("devin-task-short-123", "devin-task-abc",
                   "no unit here", "devin-task-123"):
             self.assertIsNone(self._hit(s))
+
+
+class ApiPostErrorTest(unittest.TestCase):
+    """board-api validation failures arrive as HTTPError JSON bodies;
+    api_post must surface that message so duplicate-card idempotency can
+    match 'already exists' instead of retry-spamming the parent card."""
+
+    def test_http_error_json_body_is_the_error(self):
+        err = urllib.error.HTTPError(
+            "http://example.test/card", 400, "Bad Request", {},
+            io.BytesIO(json.dumps(
+                {"error": "card child already exists"}).encode()))
+        with mock.patch("urllib.request.urlopen", side_effect=err):
+            self.assertEqual(ms.api_post("/card", {}),
+                             {"error": "card child already exists"})
+
+    def test_non_json_http_error_keeps_exception_text(self):
+        err = urllib.error.HTTPError(
+            "http://example.test/card", 500, "Server Error", {},
+            io.BytesIO(b"not json"))
+        with mock.patch("urllib.request.urlopen", side_effect=err):
+            out = ms.api_post("/card", {})
+        self.assertIn("HTTPError", out["error"])
+        self.assertIn("500", out["error"])
 
 
 if __name__ == "__main__":

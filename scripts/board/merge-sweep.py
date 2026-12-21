@@ -727,6 +727,14 @@ def api_post(path: str, body: dict) -> dict:
             headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=20) as r:
             return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        try:
+            payload = json.loads(e.read().decode("utf-8", "replace"))
+            if isinstance(payload, dict) and payload.get("error"):
+                return {"error": str(payload["error"])}
+        except Exception:
+            pass
+        return {"error": f"{type(e).__name__}: {e}"}
     except Exception as e:
         return {"error": f"{type(e).__name__}: {e}"}
 
