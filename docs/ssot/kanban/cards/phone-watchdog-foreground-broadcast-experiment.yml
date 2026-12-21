@@ -1,0 +1,123 @@
+id: phone-watchdog-foreground-broadcast-experiment
+title: 'phone-watchdog: test foreground broadcast invisible thaw'
+column: backlog
+updated: 2026-12-21 11:30
+priority: high
+spec: 'Controlled EXPERIMENT only; do not change the production watchdog script, install packages, or edit phone
+  files.
+
+
+  Goal: test a zero-install invisible thaw candidate that was NOT covered by the prior probes: foreground-priority
+  delivery of a harmless broadcast to com.termux/.app.TermuxOpenReceiver while uid 10218 is frozen. Prior evidence:
+  a normal `am broadcast -a VIEW -d file:///nonexistent -n com.termux/.app.TermuxOpenReceiver` is accepted from
+  shell but cannot execute inside a frozen process. Test whether foreground receiver priority makes Android/Honor
+  unfreeze the process enough to run onReceive. If yes, repeated broadcasts may be a genuinely non-UI thaw/keepalive
+  mechanism.
+
+
+  Context: chaba-phone HONOR NAA-LX2 tailnet 100.92.65.6; production watchdog v3.7 is live on idc03. The KEYCODE_HOME
+  experiment just failed and is recorded in docs/ssot/jobs/infrastructure/2026-12-21-phone-watchdog-home-reset-experiment.yml.
+  Reuse its access patterns and safety approach. com.termux.widget is not installed and installing it is a separate
+  Tony decision; do not install anything.
+
+
+  Candidate commands to compare read-only first:
+
+  1. `am broadcast --receiver-foreground -a android.intent.action.VIEW -d file:///nonexistent -n com.termux/.app.TermuxOpenReceiver`
+
+  2. If the long option is unsupported on this Android build: `am broadcast -f 0x10000000 -a android.intent.action.VIEW
+  -d file:///nonexistent -n com.termux/.app.TermuxOpenReceiver` (0x10000000 = Intent.FLAG_RECEIVER_FOREGROUND)
+
+  Use the harmless nonexistent file URI so onReceive early-returns without starting any external activity. Record
+  exact command support/errors.
+
+
+  Safety gates:
+
+  - If phone is Awake+unlocked/in use, do NOT force sleep. Wait up to 20 minutes for a natural locked/asleep state;
+  otherwise report inconclusive/no-op.
+
+  - Stop phone-watchdog.timer and service only for the controlled window and restart both via trap/finally. Do not
+  edit ~/.local/bin/phone-watchdog.sh.
+
+  - If ssh already fails before control or broadcast-only protection cannot keep the node alive, restore production
+  immediately.
+
+
+  Method:
+
+  1. Baseline: wakefulness, mDreamingLockscreen, focused/top activity, uid_10218 cgroup.freeze values, ssh :8022
+  result, phoneapp :8000/status.json result.
+
+  2. When naturally locked/asleep, stop timer+service. For 120-180 seconds send the foreground-priority broadcast
+  every ~5s. Do NOT send FileReceiver pokes during the broadcast-only window unless the abort threshold is hit.
+
+  3. Sample every 5-10s: all /sys/fs/cgroup/uid_10218/*/cgroup.freeze, wakefulness/keyguard, focused/top activity,
+  plus ssh/phoneapp every ~20-30s. Capture logcat for TermuxOpenReceiver, TermuxActivity, TermuxFileReceiverActivity,
+  and process/unfreeze lines if practical.
+
+  4. Abort early if freeze=1 persists across 3 consecutive samples or ssh fails twice; in that case immediately
+  restore production service and verify recovery.
+
+  5. At the end restart service+timer, confirm active/v3.7 log, and observe 60s of production operation.
+
+
+  Success criteria for later v3.8: broadcast-only loop keeps cgroup freeze absent/transient and ssh/phoneapp reachable
+  while producing zero TermuxActivity/FileReceiver UI starts; logcat/evidence shows onReceive actually executing
+  rather than merely enqueueing. Failure: command unsupported, no thaw, sustained freeze/ssh failure, or any Termux
+  UI surface appears.
+
+
+  End with a comm beginning `no-op:` if no repo commit is produced. Include exact timestamps, command variants,
+  and enough transcript evidence to decide whether watchdog v3.8 can replace FileReceiver pokes with foreground
+  broadcasts.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: con01
+  status: queued
+  queued_at: 1797827415
+ref: MED-2908
+comms:
+- at: 2026-12-21 11:30
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 11:30
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 11:30
+  from: chaba
+  text: 'spec-refs: 2 refs — 1 ok, 0 stale, 1 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 11:30
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 11:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-node-chaba-spec-gap'' (review/done shares android, honor,
+    lx2, naa)'
+- at: 2026-12-21 11:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-find-a-non-foreground-keepal-8426bb'' (backlog/idle
+    shares foreground, keepalive, unfreeze)'
+- at: 2026-12-21 11:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-phantom-write-claim-thai-dispatch-20261221'' (doing/running
+    shares repeated, twice)'
+- at: 2026-12-21 11:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares accepted, confirm)'
+- at: 2026-12-21 11:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares cannot, produced, production, record)'
+- at: 2026-12-21 11:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/failed
+    shares 180, inside, result)'
+- at: 2026-12-21 11:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares confirm, hit,
+    sample)'
