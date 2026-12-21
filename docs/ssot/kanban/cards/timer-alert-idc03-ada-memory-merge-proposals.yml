@@ -1,7 +1,7 @@
 id: timer-alert-idc03-ada-memory-merge-proposals
 title: Timer ada-memory-merge-proposals on idc03 failing
 column: backlog
-updated: 2026-12-20 11:12
+updated: 2026-12-21 16:23
 priority: high
 auto_done_when:
 - job_green:ada-memory-merge-proposals@idc03
@@ -19,16 +19,37 @@ comms:
   text: card captured via board-api
 - at: 2026-12-20 11:12
   from: devin
-  text: '[still suspicious] Last run (12-20 10:47) of `ada-memory-merge-proposals.service` on `idc03`
-    result=exit-code — investigate journal: `journalctl --user -u ada-memory-merge-proposals.service`
-    on the host. See CMS `timer-timeline-idc03`.'
+  text: '[still suspicious] Last run (12-20 10:47) of `ada-memory-merge-proposals.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u ada-memory-merge-proposals.service` on the host. See CMS `timer-timeline-idc03`.'
 - at: 2026-12-20 13:25
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
-spec: 'Goal: Investigate and resolve the failure of the `ada-memory-merge-proposals.service` systemd user
-  timer on `idc03` which failed with result=exit-code on 12-20 10:47. Host: idc03. Repo: chaba (since
-  this card involves fleet ops, systemd, timer alerts, and host services). Constraints: Inspect the logs
-  using `journalctl --user -u ada-memory-merge-proposals.service` on idc03 and cross-reference the CMS
-  `timer-timeline-idc03` as noted in the card. Testable done-condition: The root cause of the systemd
-  service exit-code failure is identified and resolved, and a subsequent manual trigger or run of `ada-memory-merge-proposals.service`
-  on `idc03` completes successfully without exiting with an error code.'
+- at: 2026-12-21 16:23
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-21 by tony: Verified systemd units in systemd/generated/ and live memory-standard
+    violations; queueing per Tony Continue'
+- at: 2026-12-21 16:23
+  from: chaba
+  text: classified as free_lane (timer-alert conf 1.00)
+- at: 2026-12-21 16:23
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-21 16:23
+  from: tony
+  text: queued for processing
+spec: 'Goal: Investigate and resolve the failure of the `ada-memory-merge-proposals.service` systemd user timer
+  on `idc03` which failed with result=exit-code on 12-20 10:47. Host: idc03. Repo: chaba (since this card involves
+  fleet ops, systemd, timer alerts, and host services). Constraints: Inspect the logs using `journalctl --user -u
+  ada-memory-merge-proposals.service` on idc03 and cross-reference the CMS `timer-timeline-idc03` as noted in the
+  card. Testable done-condition: The root cause of the systemd service exit-code failure is identified and resolved,
+  and a subsequent manual trigger or run of `ada-memory-merge-proposals.service` on `idc03` completes successfully
+  without exiting with an error code.'
+spec_verified: '2026-12-21'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797845002
+  lane: free_lane
+  lane_source: timer-alert
+  executor: devin
+claim: {}
