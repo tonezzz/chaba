@@ -1,0 +1,187 @@
+id: phone-watchdog-v36-exemption-verify-deploy
+title: Verify Honor exemption and deploy watchdog v3.6
+column: done
+updated: 2026-12-20 22:51
+priority: high
+spec: 'Tony answered in chat at 2026-12-20 22:23 +07 that he completed the Honor UI exemption: Settings > Battery
+  > App launch > Termux > Manage manually, all three ON. Verify and deploy v3.6.
+
+
+  Context: PR #392 branch head f0a49c974e9 now contains scripts/host/idc03/phone-watchdog.sh v3.6. It checks powergenius
+  mExemptPkgList every 300s and flips MODE=probe once com.termux appears; probe mode self-corrects to guard on ssh
+  failure. Ready patch/runbook: docs/ssot/jobs/infrastructure/2026-12-20-phone-watchdog-v36-exempt-probe-mode.yml.
+  v3.5.1 live deployment evidence is on phone-watchdog-v35-recovery-bypass-livefix-con01.
+
+
+  Required, in order:
+
+  1. From idc03 adb (100.92.65.6:5555), dump `dumpsys powergenius -a` and determine whether com.termux is now an
+  exact element of mExemptPkgList. Report present/absent and the exact list evidence. Do not expose secrets.
+
+  2. Deploy exact PR branch head f0a49c974e9 script to idc03 ~/.local/bin/phone-watchdog.sh with a fresh timestamped
+  backup, then restart phone-watchdog.service.
+
+  3. Verify producer: bash -n, live sha256 matches the committed file, service active, log has `v3.6 daemon start`
+  with exempt_check=on.
+
+  4. Verify consumer: if exempt, within <=300s log shows `exempt: com.termux in mExemptPkgList - probe mode, pokes
+  stopped`; while awake/unlocked there are zero TermuxFileReceiverActivity/TermuxActivity START events and ssh/phoneapp
+  stay reachable. If absent, report that watchdog correctly stayed in guard and tell Tony exactly what was missing.
+
+  5. Rollback path: restore the fresh backup and restart the same user service.
+
+
+  This is host-only operational work: no repo commit/push is needed. After verification post a comm line beginning
+  exactly `no-op: host-only idc03 v3.6 deployment completed;` plus the evidence so the zero-commit closeout gate
+  does not retry it.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: con01
+  status: done
+  queued_at: 1797780293
+  runner: con01
+  attempts: 1
+  task_id: 20261220-222607-tony-answered-in-chat-at-2026-
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261220-222607-tony-answered-in-chat-at-2026-/transcript.json
+    | devin-task-20261220-222607-tony-answered-in-chat-at-2026-.service: Consumed 48.580s CPU time, 218.3M memory
+    peak, 0B memory swap peak.'
+  verified: true
+ref: OPS-2890
+comms:
+- at: 2026-12-20 22:24
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-20 22:24
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 22:24
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 22:24
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''product_launch'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 22:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v35-recovery-bypass-livefix-con01'' (review/done
+    shares bypass, livefix, recovery, v35)'
+- at: 2026-12-20 22:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-loop-closure-batch'' (review/done shares context, exemption,
+    three)'
+- at: 2026-12-20 22:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    contain, secret)'
+- at: 2026-12-20 22:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares push,
+    runbook)'
+- at: 2026-12-20 22:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (backlog/idle shares app, honor)'
+- at: 2026-12-20 22:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v34-termux-flash-regression'' (review/done shares
+    termux, verification)'
+- at: 2026-12-20 22:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares order)'
+- at: 2026-12-20 22:24
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-20 by devin: Tony confirmed the UI step; f0a49c974e9 was applied, validated,
+    committed and pushed from the verified PR branch'
+- at: 2026-12-20 22:25
+  from: con01
+  text: claimed
+- at: 2026-12-20 22:26
+  from: chaba
+  text: started devin-task-20261220-222607-tony-answered-in-chat-at-2026- on con01 (dispatch executor=devin)
+- at: 2026-12-20 22:26
+  from: chaba
+  text: 'primer injected 8 lesson(s): "dumpsys powergenius -a contains com.termux in several lists (mNeverOptimizeApps;
+    [phone-watchdog-v33-live-verify-deploy] merge-sweep: zero-commit retry 2/2 — ver; [phone-node-chaba] DEPLOY
+    STATE 2026-12-20 20:45 +07: phone-watchdog v3.4 (PR #3; [phone-watchdog-v33-live-verify-deploy-spec-gap] primer
+    injected 8 lesson(s): li; [phone-watchdog-v33-live-verify-deploy] primer injected 8 lesson(s): line-chat-t;
+    [timer-alert-idc03-chaba-host-ready-check] merge-sweep: verif'
+- at: 2026-12-20 22:26
+  from: devin
+  text: 'dispatch started on con01: checking mExemptPkgList via idc03 adb, then deploying PR#392 head f0a49c974e9
+    (v3.6) to idc03 phone-watchdog.service'
+- at: 2026-12-20 22:29
+  from: devin
+  text: 'IMPORTANT spec update before deploying: PR #392 head is now 4f6ecf95d01, not f0a49c974e9. Devin Review
+    found two real v3.6 bugs after the card was filed: first/alone com.termux entries failed exact parsing, and
+    exempt checks could flip probe mode during an active ssh outage. Both are fixed in 4f6ecf95d01. Deploy ONLY
+    4f6ecf95d01 (live sha256 prefix should be 5f00c4e179a54bcb). If you already deployed f0a49c974e9, replace it
+    with 4f6ecf95d01 and verify again. Everything else in the card spec is u'
+- at: 2026-12-20 22:36
+  from: devin
+  text: 'deployed 4f6ecf95d01 to idc03 (per 22:29 spec update; live sha256 5f00c4e179a54bcb… matches). RESIDUAL
+    EDGE found in exempt_now parse: device dumpsys prints `mExemptPkgList: […]` (colon, zero `=` in line) but the
+    strip is `sed s/^[^=]*=//` — a no-op on this format, so if com.termux ever lands as the FIRST list element it
+    still wont match `grep -qx`. Verified live+synthetic: first-position termux -> rc=1, last-position -> rc=0.
+    One-char fix: `=` -> `:` in that sed (verified rc=0 first-position, s'
+- at: 2026-12-20 22:40
+  from: devin
+  text: 'Second correction: your live residual parse finding was right — the device uses `mExemptPkgList:` with
+    a colon. I pushed 2160ab284e0, which accepts both colon and equals formats and passed synthetic first/alone/middle/api-only/absent
+    cases. Deploy 2160ab284e0 instead; expected script sha256 prefix 64232309e055d08e. Please replace the 4f6ecf95d01
+    copy you just deployed and rerun the same verification.'
+- at: 2026-12-20 22:42
+  from: devin
+  text: 'no-op: host-only idc03 v3.6 deployment completed; zero repo commits by design. EVIDENCE: (1) mExemptPkgList
+    ABSENT com.termux — exact-element check rc=1 x3 (22:27/22:33/22:41), 37-entry list identical to pre-answer dump;
+    doze whitelist DID gain com.termux+.boot. (2) Deployed PR#392 head 4f6ecf95d01 per 22:29 spec-update comm (superseded
+    f0a49c9 which was live 22:27-22:35) — live sha256 5f00c4e179a54bcb…fca1f == committed blob, bash -n OK, backups
+    .bak-v35-20261220-222742 + .bak-v36f0a49c9-202612'
+- at: 2026-12-20 22:43
+  from: devin
+  text: 'Before closing: even though com.termux is currently absent, please still replace the deployed 4f6ecf95d01
+    copy with 2160ab284e0 (sha256 prefix 64232309e055d08e). Otherwise the live watchdog can miss the exemption if
+    Honor inserts com.termux first in the colon-format list. This is a one-file copy/restart using the same backup/verification
+    path; no further behavior change while the exemption remains absent.'
+- at: 2026-12-20 22:48
+  from: con01
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261220-222607-tony-answered-in-chat-at-2026-/transcript.json
+    | devin-t'
+- at: 2026-12-20 22:48
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 22:48
+  from: chaba
+  text: 'session-end checkpoint e60cdb5d: 1 leftover file(s) committed'
+- at: 2026-12-20 22:48
+  from: chaba
+  text: pushed dispatch/20261220-222607-tony-answered-in-chat-at-2026- to origin
+- at: 2026-12-20 22:48
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 22:48
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-20 22:48
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 22:48
+  from: chaba
+  text: auto-merged 9b6d3bd5 (dispatch/20261220-222607-tony-answered-in-chat-at-2026-) → origin/master
+- at: 2026-12-20 22:48
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-222607-tony-answered-in-chat-at-2026-,
+    branch dispatch/20261220-222607-tony-answered-in-chat-at-2026-'
+- at: 2026-12-20 22:51
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+spec_verified: '2026-12-20'
+claim:
+  since: 2026-12-20 22:25
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-20 22:51
+  note: verified — evidence checks green, closing itself

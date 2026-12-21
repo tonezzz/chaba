@@ -1,0 +1,60 @@
+id: opencode-phone-termux-proxy-durable
+title: Make OpenCode phone proxy durable on chaba-phone
+column: backlog
+updated: 2026-12-21 17:40
+brief: 'OpenCode Android pairing proof 2026-12-21: Termux socat listens on 127.0.0.1:4096 and proxies through ssh
+  con01 -> ssh idc02 -> nc 100.123.163.11 4096; /global/health returned 200. Helper $HOME/opencode-proxy.sh exists
+  but must currently be rerun after Termux/reboot/process loss. No phone key remains authorized on idc02. Password
+  is stored only in Termux private mode-600 file; never print/store secrets in card comms.'
+priority: medium
+program: chaba-phone
+tags:
+- phone
+- opencode
+spec: 'Integrate proxy start/restart into the existing Termux boot/start-all/nest-agent watchdog path using repeatable/Ansible-first
+  change management where applicable. Verify after reboot and Termux restart: health 200 at http://127.0.0.1:4096/global/health
+  plus Android OpenCode app connect. Document the runbook. Separately evaluate whether a direct phone->idc02 tailnet
+  ACL/firewall path should replace the proxy. Preserve security invariant: no persistent phone SSH key on idc02
+  unless Tony explicitly approves that separate access grant.'
+ref: OPS-2935
+comms:
+- at: 2026-12-21 17:40
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 17:40
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 17:40
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 17:40
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 17:40
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-21 17:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene'' (backlog/idle shares access,
+    connect, security)'
+- at: 2026-12-21 17:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    password, secret, security)'
+- at: 2026-12-21 17:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/failed
+    shares mode, private)'
+- at: 2026-12-21 17:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares mode,
+    runbook)'
+- at: 2026-12-21 17:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-integration-connect-app-aut-06c2e0'' (backlog/idle
+    shares app, connect)'
+- at: 2026-12-21 17:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (backlog/idle shares android, app)'

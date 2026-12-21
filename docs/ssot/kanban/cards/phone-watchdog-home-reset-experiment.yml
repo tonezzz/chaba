@@ -1,0 +1,191 @@
+id: phone-watchdog-home-reset-experiment
+title: 'phone-watchdog: test KEYCODE_HOME reset after thaw poke'
+column: done
+updated: 2026-12-21 11:22
+brief: Controlled live experiment for the residual once-per-sleep Termux landing; no production script change.
+priority: high
+spec_verified: '2026-12-21'
+spec: 'Controlled EXPERIMENT only; do not change the production watchdog script or install packages.
+
+
+  Goal: test whether sending KEYCODE_HOME shortly after the existing asleep/locked FileReceiver thaw poke can prevent
+  TermuxActivity from remaining frontmost, without letting Honor/HnFreezerController re-freeze uid 10218 or losing
+  ssh/phoneapp reachability.
+
+
+  Context: chaba-phone is HONOR NAA-LX2 tailnet 100.92.65.6. Production watchdog v3.7 is live on idc03 as ~/.local/bin/phone-watchdog.sh.
+  Its FileReceiver poke thaws Termux but indirectly opens TermuxActivity; after asleep/locked pokes the user can
+  unlock into Termux once. This experiment tests the Jev-selected home-reset-probe candidate. Do not re-test Honor
+  settings and do not enable probe mode.
+
+
+  Safety gates:
+
+  - If the phone is Awake+unlocked/in active use when the task starts, do NOT force it to sleep. Wait up to 20 minutes
+  for a natural locked/asleep state. If it does not occur, report inconclusive with a no-op comm.
+
+  - If ssh already fails before control is established, restore/restart production watchdog immediately and report
+  rather than experimenting.
+
+  - The production phone-watchdog.service must be restarted before exit even on errors (use trap/finally). Keep
+  a timestamped log artifact under the dispatch task dir and post evidence comms.
+
+
+  Method:
+
+  1. From con01 use the existing adb access path to idc03/phone (same endpoint discovery and deployed variables
+  as phone-watchdog.sh; endpoint cache ~/.local/state/phone-watchdog.adb-endpoint on idc03; ssh key ~/.ssh/id_ed25519_phone
+  on idc03). Read-only baseline first: wakefulness, mDreamingLockscreen, focused/top activity/task, uid_10218 cgroup.freeze
+  values, ssh :8022 result, phoneapp http://100.92.65.6:8000/status.json result.
+
+  2. Only when naturally locked/asleep: temporarily stop phone-watchdog.service on idc03 for the controlled window,
+  and immediately replace its protection with the experimental poke loop. Record the exact stop/start times. If
+  service control is not possible, do not improvise an unsafe overlapping test; report blocked.
+
+  3. For 180 seconds, every ~5 seconds run the existing receiver thaw exactly as the deployed script does, then
+  after ~2 seconds in the same device shell send `input keyevent KEYCODE_HOME`. Use the deployed script''s exact
+  NONFOCUS_THAW command rather than retyping a drifted copy. Include KEYCODE_WAKEUP as production does. The sequence
+  under test is conceptually: wakeup; FileReceiver SEND poke; sleep 2; HOME.
+
+  4. Sample at least every 5-10 seconds during the window: all /sys/fs/cgroup/uid_10218/*/cgroup.freeze values,
+  mWakefulness, mDreamingLockscreen, mFocusedApp and/or top resumed activity/task, plus ssh result every ~20-30s.
+  The important measurements are whether freeze ever becomes 1 after HOME, whether ssh stays ok, and whether TermuxActivity
+  remains frontmost/top after HOME.
+
+  5. At the end immediately restart phone-watchdog.service, confirm active and v3.7 log still present, then observe
+  60s of production operation for ssh/cgroup stability.
+
+
+  Success criteria for later v3.8 work: cgroup.freeze stays 0 or recovers without ssh failure during the HOME loop;
+  ssh/phoneapp stay reachable; post-HOME top/focused non-keyguard activity is launcher/another non-Termux activity
+  rather than com.termux/.app.TermuxActivity. Failure criteria: any sustained cgroup.freeze=1, ssh failure, or HOME
+  does not change the frontmost task behind keyguard. If failure occurs, restart production immediately.
+
+
+  This is host-only verification unless you intentionally create a patch branch (not requested here). End with a
+  comm line beginning `no-op:` if no repo commit is produced. Include exact timestamps and enough shell transcripts
+  for me to decide whether to implement watchdog v3.8.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: con01
+  status: done
+  queued_at: 1797825264
+  runner: con01
+  attempts: 1
+  task_id: 20261221-105611-controlled-experiment-only-do-
+  sweep:
+    stale_running: 2026-12-21 11:21
+  verified: true
+ref: HOM-2904
+comms:
+- at: 2026-12-21 10:54
+  from: tony
+  text: 'created by devin: continue residual watchdog hardening; experiment only, production watchdog must be restored'
+- at: 2026-12-21 10:54
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 10:54
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 10:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/failed
+    shares 180, blocked, even, mode, result, stay)'
+- at: 2026-12-21 10:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-node-chaba-spec-gap'' (review/done shares honor, lx2, naa)'
+- at: 2026-12-21 10:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-revert-fix-loss-detector'' (review/done shares exactly, later)'
+- at: 2026-12-21 10:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares branch, sequence,
+    ssh, user)'
+- at: 2026-12-21 10:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares endpoint, mode, restore)'
+- at: 2026-12-21 10:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares branch,
+    landing, local)'
+- at: 2026-12-21 10:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-integration-connect-app-aut-06c2e0'' (backlog/idle
+    shares app, branch, protection)'
+- at: 2026-12-21 10:54
+  from: con01
+  text: claimed
+- at: 2026-12-21 10:56
+  from: chaba
+  text: started devin-task-20261221-105611-controlled-experiment-only-do- on con01 (dispatch executor=devin)
+- at: 2026-12-21 10:56
+  from: chaba
+  text: 'primer injected 8 lesson(s): adb wake sequence that unfreezes Termux: KEYCODE_WAKEUP + wm dismiss-keyguard
+    + ; "PowerGenie CachedFreezerManager freezes the Termux UID cgroup ~3s after display; adb/ssh mechanics on idc03
+    are non-interactive-shell-hostile: `adb` is `~/platfo; [phone-watchdog-nonfocus-thaw-probes] primer injected
+    8 lesson(s): Honor MagicOS; The phone''s `mDreamingLockscreen` flips false on unlock while `mFocusedApp` can
+    ; line-chat-timeline''s live unit runs `~/.local/bin/` copy, not'
+- at: 2026-12-21 10:58
+  from: devin
+  text: 'Additional read-only check while live: report `pm list packages | grep -E "com.termux(.boot|.api|.widget)?$"`
+    plus installer source/signing-relevant info for `com.termux` (`pm dump com.termux | grep -E "installer|versionName|signatures|pkgFlags"
+    | head -20`). Do NOT install anything. Reason: source review found a possible cleaner path via Termux:Widget''s
+    provider item-click action, but only if the correct signed add-on can be installed later.'
+- at: 2026-12-21 10:58
+  from: devin
+  text: 'baseline ok: phone Awake+unlocked (focused=ai.cognition.devin), cgroup.freeze=0, ssh:8022 ok, phoneapp:8000
+    200. Per safety gate waiting for natural locked/asleep (<=20min). watchdog.timer is OnUnitActiveSec backstop
+    — will stop timer+service together for the window.'
+- at: 2026-12-21 11:12
+  from: devin
+  text: 'RESULT: NEGATIVE for home-reset candidate. Window 11:05:01-11:08:00 +07 (watchdog timer+service stopped
+    11:04:57, restored 11:08:00 via trap): 24 pokes of wakeup+NONFOCUS_THAW+sleep2+KEYCODE_HOME @~7.2s while locked
+    (mDreamingLockscreen=true 29/29 samples). topResumedActivity=com.termux/.app.TermuxActivity in 28/29 samples,
+    mFocusedApp agreed — ZERO non-Termux readings; HOME behind secure keyguard produced no observable task switch.
+    Safety clean: no sustained freeze (9 isolated pid_26096 freeze='
+- at: 2026-12-21 11:21
+  from: chaba
+  text: 'merge-sweep: devin-task-20261221-105611-controlled-experiment-only-do- no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-21 11:22
+  from: chaba
+  text: 'merge-sweep: merged 59f5c671 (dispatch/20261221-105611-controlled-experiment-only-do- from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261221-105611-controlled-experiment-only-do-.md)
+    — auto-closed'
+- at: 2026-12-21 11:22
+  from: local
+  text: 'pub milestone: card verified: phone-watchdog-home-reset-experiment on idc03 — merged 59f5c671 (dispatch/20261221-105611-controlled-experiment-only-do-
+    from con01) -> origin/master — verified — auto- — merged 59f5c671 (dispatch/20261221-105611-controlled-experiment-only-do-
+    from con01) -> origin/master — verified — auto-closed [evt-6ca72261da3bae2f]'
+- at: 2026-12-21 11:22
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261221-105611-controlled-experiment-only-do-,
+    branch dispatch/20261221-105611-controlled-experiment-only-do- on con01'
+- at: 2026-12-21 11:22
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-21 11:22
+  from: chaba
+  text: pushed dispatch/20261221-105611-controlled-experiment-only-do- to origin
+- at: 2026-12-21 11:22
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-21 11:22
+  from: chaba
+  text: 'test gate timed out — docs-only diff merged anyway (gate: timeout-override)'
+- at: 2026-12-21 11:22
+  from: chaba
+  text: auto-merged 59f5c671 (dispatch/20261221-105611-controlled-experiment-only-do-) → origin/master
+- at: 2026-12-21 11:22
+  from: chaba
+  text: 'worktree kept: dirty — 7332 uncommitted file(s)'
+claim:
+  since: 2026-12-21 10:54
+auto_close:
+  by: merge-sweep
+  at: 2026-12-21 11:22
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261221-105611-controlled-experiment-only-do-.md

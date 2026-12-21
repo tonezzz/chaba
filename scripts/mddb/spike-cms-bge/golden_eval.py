@@ -301,7 +301,10 @@ def finish(rows, out):
     for arm in ("prod", "gemini", "bge"):
         vals = {m: [r[arm][m] for r in rows if arm in r]
                 for m in ("recall@5", "recall@10", "mrr")}
-        allrows[arm] = {m: round(sum(v) / len(v), 4) for m, v in vals.items()}
+        if not any(vals.values()):
+            continue
+        allrows[arm] = {m: round(sum(v) / len(v), 4)
+                        for m, v in vals.items() if v}
     summary["overall"] = allrows
 
     print("\n=== OVERALL ===")

@@ -1,0 +1,58 @@
+id: mddb-cms-stats-ttl-live-canonical-drift
+title: 'mddb-cms: reconcile MDDB_STATS_TTL live(86400) vs canonical(3600) drift'
+column: backlog
+updated: 2026-12-21 19:59
+priority: low
+tags:
+- mddb
+- config-drift
+- idc03
+spec: 'Found during mddb-fork-vector-skip deploy (dispatch 20261221-194344). Live quadlet idc03:~/.config/containers/systemd/mddb-cms.container
+  has MDDB_STATS_TTL=86400; canonical stacks/idc03/mddb-cms/mddb-cms.container has MDDB_STATS_TTL=3600 since commit
+  0f270a6ff02 (2026-12-18, "stats walk was a ~100% CPU duty cycle"). Live file was hand-touched 2026-12-21 19:15
+  — unclear if 86400 was deliberate. Decide intended value: if 3600 stands, edit live quadlet + daemon-reload +
+  restart mddb-cms (prod mutation — quiet window); if 86400 is intended, fix canonical to match. Evidence: diff
+  in dispatch-outcome-20261221-194344-remainder-of-mddb-fork-vector-.md; backup of pre-edit live quadlet at idc03:/tmp/mddb-cms.container.bak-20261221.'
+ref: MEM-2943
+comms:
+- at: 2026-12-21 19:59
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 19:59
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 19:59
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 19:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares fork, restart,
+    stat, ttl, vector, walk)'
+- at: 2026-12-21 19:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares cycle,
+    hand, match)'
+- at: 2026-12-21 19:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares edit,
+    mutation)'
+- at: 2026-12-21 19:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-gdelt-pool-merge-stranded'' (backlog/idle shares canonical,
+    stand)'
+- at: 2026-12-21 19:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares daemon, during)'
+- at: 2026-12-21 19:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares container)'
+- at: 2026-12-21 19:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''intraday-chirp-tier-microstructure-match-4bb729'' (backlog/idle
+    shares match)'
+- at: 2026-12-21 19:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-revert-fix-loss-detector'' (review/done shares touched)'

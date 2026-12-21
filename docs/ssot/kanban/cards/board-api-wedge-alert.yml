@@ -1,7 +1,7 @@
 id: board-api-wedge-alert
 title: board-api wedge watchdog — health/degrade alert log
 column: done
-updated: 2026-12-20 09:52
+updated: 2026-12-21 03:52
 brief: 'Auto card from scripts/board/board-api-watchdog.py (card board-api-wedge-watchdog-v2). Each comment is one
   unhealthy episode: consecutive /health probe failures or degraded-but-alive signals (commit/pub outbox backlog,
   WP write-failure streak). The watchdog does NOT restart board-api.service — auto-remediation is gated behind a
@@ -43,5 +43,25 @@ comms:
 - at: 2026-12-20 09:52
   from: devin
   text: closed by devin
+- at: 2026-12-21 03:37
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-21 03:37
+  from: chaba
+  text: '[board-api-watchdog] unhealthy signal reappeared — card reopened.'
+- at: 2026-12-21 03:37
+  from: chaba
+  text: '[2026-12-21 03:37] DEGRADED (HTTP 200 but) board-api unhealthy for 3 consecutive probes (~15min): commit_outbox_pending=14.
+    Probe: http://127.0.0.1:8787/health. Payload: {"ok": true, "uptime_s": 63232, "commit_outbox_pending": 14, "pub_outbox_pending":
+    0, "pub_outbox_due": 0, "last_wp_write_ts": 1797798554.4863176, "last_wp_write_fail_ts": null, "wp_write_fail_streak":
+    0}. Verify: ssh idc03 ''systemctl --user status chaba-board-api.service; curl -m10 http://127.0.0.1:8787/health''.
+    Auto-restart NO'
+- at: 2026-12-21 03:52
+  from: chaba
+  text: '[2026-12-21 03:52] RESOLVED — board-api healthy again after 5 consecutive unhealthy probe(s). Episode closed;
+    no restart was performed (auto-remediation gated).'
+- at: 2026-12-21 03:52
+  from: chaba
+  text: closed by chaba
 action:
   status: done

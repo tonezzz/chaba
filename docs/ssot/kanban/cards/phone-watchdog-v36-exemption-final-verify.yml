@@ -1,0 +1,148 @@
+id: phone-watchdog-v36-exemption-final-verify
+title: Verify Honor Termux exemption final state
+column: done
+updated: 2026-12-21 08:00
+priority: high
+spec: 'Tony answered "All 3 are ON — verify again" for Honor Settings → Battery → App launch → Termux → Manage manually.
+  PR #392 watchdog v3.6 head 2160ab284e0 is already deployed live on idc03 (sha256 prefix 64232309e055d08e) and
+  OPS-2892 is closed/verified.
+
+
+  Read-only verification task; no host mutation, no repo commit/push:
+
+  1. Via idc03 adb (100.92.65.6:5555), dump `dumpsys powergenius -a`, strip CRLF, extract mExemptPkgList accepting
+  colon or equals format, and exact-match com.termux as one element. Report PRESENT or ABSENT plus the exact list
+  length and relevant line.
+
+  2. If PRESENT: watch ~/.local/state/phone-watchdog.log up to 300s for `exempt: com.termux in mExemptPkgList -
+  probe mode`; then verify mode=probe heartbeat, ssh TCP/probe and phoneapp http://100.92.65.6:8000/status.json
+  reachability, and ideally zero new TermuxFileReceiverActivity/TermuxActivity starts while awake/unlocked.
+
+  3. If ABSENT: report the exact evidence and do not change anything. Also check whether com.termux appears only
+  in doze/battery optimization lists.
+
+  4. Post a comm line beginning exactly `no-op: read-only Honor exemption verification completed;` with the evidence
+  so zero-commit closeout does not retry.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: con01
+  status: done
+  queued_at: 1797814001
+  runner: con01
+  attempts: 1
+  task_id: 20261221-074837-tony-answered-all-3-are-on-ver
+ref: OPS-2897
+comms:
+- at: 2026-12-21 07:46
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 07:46
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 07:46
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 07:46
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 07:46
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''product_launch'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 07:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares mode,
+    mutation, push)'
+- at: 2026-12-21 07:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares mutation, push)'
+- at: 2026-12-21 07:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v34-termux-flash-regression'' (review/done shares
+    termux, verification)'
+- at: 2026-12-21 07:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares match)'
+- at: 2026-12-21 07:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-find-a-non-foreground-keepal-8426bb'' (backlog/idle
+    shares powergeniu)'
+- at: 2026-12-21 07:46
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares format)'
+- at: 2026-12-21 07:46
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-20 by devin: OPS-2892 verified v3.6 live; user explicitly reconfirmed
+    all three App-launch toggles ON'
+- at: 2026-12-21 07:47
+  from: con01
+  text: claimed
+- at: 2026-12-21 07:49
+  from: devin
+  text: 'progress: session started on con01; verifying Honor exemption via idc03 adb (read-only)'
+- at: 2026-12-21 07:49
+  from: chaba
+  text: started devin-task-20261221-074837-tony-answered-all-3-are-on-ver on con01 (dispatch executor=devin)
+- at: 2026-12-21 07:49
+  from: chaba
+  text: 'primer injected 8 lesson(s): "dumpsys powergenius -a contains com.termux in several lists (mNeverOptimizeApps;
+    [phone-watchdog-v36-exemption-verify-deploy] primer injected 8 lesson(s): "dumps; [phone-watchdog-v35-recovery-bypass-livefix-con01]
+    Dispatcher guidance for the l; A swept zero-commit dispatch can still have completed a host-side deploy — alway;
+    Honor ''App launch: manage manually'' registers in deviceidle Whitelist user apps ; [phone-watchdog-v33-live-verify-deploy]
+    DONE — verdict NEGATI'
+- at: 2026-12-21 07:50
+  from: devin
+  text: 'no-op: read-only Honor exemption verification completed; VERDICT ABSENT - dumpsys powergenius -a via idc03
+    adb 100.92.65.6:5555 at 2026-12-21 07:50 +07 (re-dump confirms): CachedFreezerManager.mExemptPkgList has 39
+    elements, com.termux NOT an exact element (no substring match either); mExemptPerceptiblePkgs empty. com.termux
+    DOES appear only in doze/battery lists: deviceidle Whitelist user apps (com.termux + com.termux.boot, uid 10218
+    in except-idle whitelists) and powergenius mNeverOptimizeApps'
+- at: 2026-12-21 07:50
+  from: devin
+  text: 'final: verification complete, verdict ABSENT (see no-op line above for full evidence). Deliverable: dispatch-outcome-20261221-074837-tony-answered-all-3-are-on-ver.md
+    in dispatch worktree. Follow-up implication: Honor App-launch manage-manually toggles being ON does not populate
+    CachedFreezerManager.mExemptPkgList on this MagicOS build - the exemption never registered, so watchdog cannot
+    reach probe mode via that path. Worth a card to investigate where Honor stores the app-launch choice (setting'
+- at: 2026-12-21 07:55
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261221-074837-tony-answered-all-3-are-on-ver — nothing to
+    verify'
+- at: 2026-12-21 07:55
+  from: devin
+  text: closed by devin
+- at: 2026-12-21 07:55
+  from: chaba
+  text: session believed-oce… hidden on con01
+- at: 2026-12-21 07:55
+  from: chaba
+  text: 'merge-sweep: devin-task-20261221-074837-tony-answered-all-3-are-on-ver no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-21 07:56
+  from: chaba
+  text: 'merge-sweep: merged 7b895712 (dispatch/20261221-074837-tony-answered-all-3-are-on-ver from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261221-074837-tony-answered-all-3-are-on-ver.md)
+    — auto-closed'
+- at: 2026-12-21 07:56
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261221-074837-tony-answered-all-3-are-on-ver,
+    branch dispatch/20261221-074837-tony-answered-all-3-are-on-ver on con01'
+- at: 2026-12-21 08:00
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-21 08:00
+  from: chaba
+  text: 'session-end checkpoint 6610eb78: 1 leftover file(s) committed'
+- at: 2026-12-21 08:00
+  from: chaba
+  text: pushed dispatch/20261221-074837-tony-answered-all-3-are-on-ver to origin
+- at: 2026-12-21 08:00
+  from: chaba
+  text: dispatch/20261221-074837-tony-answered-all-3-are-on-ver already in origin/master (ancestor check after merge
+    failure)
+spec_verified: '2026-12-20'
+claim:
+  since: 2026-12-21 07:47
+  session: 20261221-074837-tony-answered-all-3-are-on-ver

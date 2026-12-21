@@ -1,0 +1,25 @@
+{
+ "unit": "ansible/playbooks/audit-openrouter-keys.yml",
+ "purpose": "Read-only fleet audit of OPENROUTER_API_KEY identity: reads each key on-host, queries openrouter.ai /auth/key, prints metadata only (label/limit/usage/expiry) — no key material leaves the host.",
+ "ssot_refs": [
+  "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+  "docs/ssot/infrastructure/ssot.host-roles.yml",
+  "docs/ssot/infrastructure/ssot.host-software.yml"
+ ],
+ "strengths": [
+  "Strong secret hygiene: key is grep'd and used in an on-host curl Authorization header; only JSON metadata is emitted — no key value enters Ansible facts/output. Matches the 'no secret values in logs' gate.",
+  "Read-only (changed_when:false, failed_when:false), gather_facts only for $HOME expansion.",
+  "Joins against the documented dashboard-inventory capture path (docs/kb/aihub-page-capture.md + scripts/ops/reconcile-openrouter-keys.py — both exist).",
+  "REMEDIATED 2026-12-20 (card conformance-openrouter-keys-hosts-all): hosts now targets the scoped `secrets_audit` inventory group — enabled Linux hosts carrying ~/.config/secrets env files (tony-dell, tony-omen, idc02, idc03, con01, mn01, tony-macbook). Excludes retired idc01 (disabled) and kk-mac (ssh disabled) per ssot.ansible-change-procedure target_policy."
+ ],
+ "drift_or_risk": [
+  "Secrets-path glob ~/.config/secrets/* matches the host-hygiene secrets convention (EnvironmentFile under ~/.config/secrets/) — consistent.",
+  "Prior drift (hosts: all including disabled idc01 + kk-mac) resolved by the secrets_audit group; blanket-all runs can no longer hit unreachable members."
+ ],
+ "verdict": "conformant",
+ "followups": [],
+ "children": [],
+ "evidence": "ansible-playbook --syntax-check clean (scripts/ansible-run.sh); ansible-inventory --graph secrets_audit lists exactly the 7 enabled Linux hosts; ansible-playbook --check --limit tony-dell ok=1 failed=0 unreachable=0 (run from tony-dell 2026-12-20)",
+ "at": "2026-12-20T22:05:00+07:00",
+ "actor": "devin"
+}

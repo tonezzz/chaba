@@ -1,0 +1,104 @@
+id: phone-watchdog-v38-fixed-launcher-reset-deploy
+title: deploy fixed phone-watchdog v3.8 launcher reset to idc03
+column: done
+updated: 2026-12-21 14:57
+priority: high
+spec: 'Deploy phone-watchdog v3.8 FIXED revision to idc03 from PR #392 branch. This supersedes closed/stale OPS-2924.
+  Narrow reversible production host service change. Do not edit the phone, do not install/remove packages, do not
+  change systemd unit files, and do not bypass the secure keyguard.
+
+
+  Exact source: commit 9b753f6c099ee11e7b4bb5b2ad29b79018b86756 on branch devin/1797766704-phone-watchdog-nonfocus-unfreeze.
+  Canonical file scripts/host/idc03/phone-watchdog.sh sha256 ec1681f27dd7d7d65a150d21e19f2a184b3d031142448685c71657ff5643d2e1.
+  This includes the review fix that re-queries wakefulness/keyguard after the two-second delay before sending HOME.
+  Evidence: OPS-2914 launcher reorder positive; DEV-2917 44-cycle stress positive with ssh 16/16 and phoneapp 200
+  x16.
+
+
+  Required steps:
+
+  1. Fetch/verify exact commit/file from origin in a clean worktree or host exec checkout; do not trust a dirty
+  checkout blindly. Run bash -n.
+
+  2. Backup current `/home/tony/.local/bin/phone-watchdog.sh` (or correct idc03 user home path if different) to
+  a timestamped sibling backup before install. Record current sha256.
+
+  3. Install exact v3.8 script, preserve executable mode, verify deployed sha256 exactly ec1681f27dd7d7d65a150d21e19f2a184b3d031142448685c71657ff5643d2e1.
+
+  4. Restart phone-watchdog.service only (timer may remain active). Verify service active and log contains `v3.8
+  daemon start` with `launcher_reset=on`.
+
+  5. Verify ssh `tony@100.92.65.6:8022` and phoneapp `http://100.92.65.6:8000/status.json` remain reachable. Observe
+  production at least 120s.
+
+  6. If phone is awake+unlocked/in use, confirm no Termux/launcher focus stealing occurs in a short sample. If locked/asleep
+  naturally, confirm post-poke top/focused task is launcher/non-Termux while keyguard remains true; do not force
+  sleep or dismiss keyguard.
+
+  7. If startup fails or hash mismatches, restore backup, restart, and report rollback.
+
+
+  Concurrency note: a comparative Termux:Widget experiment may still be running. If it is actively inside a controlled
+  stop-watchdog window, wait briefly rather than racing it; otherwise this deployment has priority because the zero-install
+  launcher path is already proven.
+
+
+  End with comm including exact backup path, old/new sha256, service/log evidence, and ssh/phoneapp results. Commit
+  no repo changes unless needed for evidence; if none, begin final comm with `no-op:`.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: idc03
+  status: done
+  queued_at: 1797839012
+ref: OPS-2925
+comms:
+- at: 2026-12-21 14:43
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 14:43
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 14:43
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 14:43
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 14:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares bypass, confirm,
+    reversible)'
+- at: 2026-12-21 14:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-task-reset-experiment'' (review/done shares experiment,
+    focu, keyguard, remove, reset, task)'
+- at: 2026-12-21 14:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-explicit-launcher-reset-experiment'' (review/done
+    shares experiment, keyguard, launcher, reset)'
+- at: 2026-12-21 14:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    contain, sibling)'
+- at: 2026-12-21 14:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares clean, confirm,
+    positive, sample)'
+- at: 2026-12-21 14:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares fetch, production, record, worktree)'
+- at: 2026-12-21 14:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-deploy-ada-ha-tony-20261221'' (review/done shares branch, dev,
+    include, origin)'
+- at: 2026-12-21 14:44
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.66 > 0.7)'
+- at: 2026-12-21 14:57
+  from: devin
+  text: closed by devin

@@ -1,0 +1,166 @@
+id: idc03-memory-guard-drop-in-environment-i-351ac9
+title: idc03-memory-guard drop-in Environment= is dead config for quadlet containers — GOMEMLIMIT/embedding overrides
+  never apply
+column: done
+updated: 2026-12-21 04:21
+tags:
+- idc03
+- ansible
+- memory
+- mddb
+- sweep-2026-12-12
+spec: 'Found during idc03-resource-pressure sweep (card idc03-resource-pressure-load-20-swap-9-4-afe9dc), verified
+  live 2026-12-12 ~17:30+07.
+
+
+  ansible/playbooks/idc03-memory-guard.yml writes 60-idc03-memory.conf drop-ins containing [Service] Environment=GOMEMLIMIT=2800MiB,
+  GOGC=150, MDDB_EMBEDDING_PROVIDER=gemini-ollama-proxy, GEMINI_OLLAMA_PROXY_URL for mddb.service (and Memory*-only
+  drop-ins for mddb-cms/mddb-ops/litellm/jevos/runner-agent).
+
+
+  PROBLEM: for quadlet-generated units, systemd Environment= sets env on the podman CLIENT process only — it does
+  not enter the OCI env spec. podman inspect <ctr> --format {{.Config.Env}} on idc03 shows the live values come
+  solely from the .container file Environment= lines:
+
+  - mddb: live GOMEMLIMIT=3000MiB (quadlet) — drop-in intends 2800MiB; MDDB_EMBEDDING_PROVIDER absent (quadlet has
+  it commented out; drop-in wants gemini-ollama-proxy)
+
+  - mddb-cms: live GOMEMLIMIT=1500MiB
+
+  - mddb-ops: live GOMEMLIMIT=2000MiB vs MemoryHigh=1536M (fixed separately in dispatch worktree -> 1300MiB)
+
+
+  So the playbook comments claim alignment that never happened; the mddb embedding-provider migration to gemini-ollama-proxy
+  silently never applied either.
+
+
+  FIX DIRECTION: env that must reach the container belongs in the .container file (quadlet Environment=), deployed
+  via the converge lane (mddb-ops-maintenance.yml for ops; equivalent for mddb/mddb-cms — check stacks/idc03/* canonical
+  copies). Either (a) move the intended env into the quadlet files and drop the dead Environment= lines from the
+  guard drop-ins, or (b) keep drop-ins Memory*/OOM only and document that env lives in quadlets. Also fix the stale
+  comment in mddb-cms drop-in referencing GOMEMLIMIT=2000MiB (live is 1500MiB).
+
+
+  DONE WHEN: podman inspect Config.Env on idc03 matches intended GOMEMLIMIT/embedding values for all three mddb
+  banks, and idc03-memory-guard.yml no longer implies drop-in env reaches containers.'
+ref: MEM-2207
+comms:
+- at: 2026-12-12 17:31
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-12 19:56
+  from: chaba
+  text: classified as devin (kw:quadlet conf 1.00)
+- at: 2026-12-12 19:56
+  from: tony
+  text: queued for processing
+- at: 2026-12-12 19:57
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 1.09 > 0.7)'
+- at: 2026-12-12 19:57
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.77 > 0.7)'
+- at: 2026-12-12 19:58
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-12 19:58
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-12 19:58
+  from: chaba
+  text: started devin-task-20261212-195842-found-during-idc03-resource-pr on tony-macbook (dispatch)
+- at: 2026-12-12 19:58
+  from: chaba
+  text: 'primer injected 8 lesson(s): quadlet containers: env must live in the .container file — systemd drop-in
+    `Envi; systemd drop-ins override quadlet Environment= — check `systemctl --user show -p; [jobs-units-converge-playbook]
+    done — playbooks/jobs-units-converge.yml built + ; Repo container files are not always the live env — idc03
+    mddb-ops has no MDDB_VE; ansible/playbooks/jevos-service.yml was claimed by the live unit header but abse; [conformance-quadlet-converge-basename-co-7eb544]
+    primer inje'
+- at: 2026-12-12 19:59
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-12 20:07
+  from: devin
+  text: 'investigating — live state re-verified: mddb GOMEMLIMIT=3000/no-embed-env, cms=1500+ollama:11436, ops=2000
+    (repo already 1300, deploy approved on parent card). ALSO found mddb-cms actively memcg-wedged (current 2152M
+    > high 2048M, 627k high-events, /v1/health timing out, mddbd D-state) — same class as the mddb-ops wedge. Plan:
+    strip dead Environment= from guard drop-ins, canonize env in quadlets (mddb GOMEMLIMIT->2800 per guard intent),
+    repoint mddb-ops-maintenance to stacks/ canonical + drop an'
+- at: 2026-12-12 20:11
+  from: devin
+  text: 'run2: repo fix already committed (ec22b55). Live state: mddb-ops=1300MiB + mddb-cms=1500MiB already correct;
+    mddb still 3000MiB (quadlet not yet converged) and live drop-in still carries dead Environment= lines. Applying
+    quadlet converge + mddb restart + guard playbook re-run now.'
+- at: 2026-12-12 20:14
+  from: chaba
+  text: ansible-run playbook playbooks/idc03-memory-guard.yml limit=idc03 apply=True check=False rc=2 dur=23s git=ec22b551438
+    host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-12 20:16
+  from: chaba
+  text: ansible-run playbook playbooks/idc03-memory-guard.yml limit=idc03 apply=True check=False rc=0 dur=28s git=7b23115898f
+    host=tony-macbook user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-12 20:18
+  from: devin
+  text: 'DONE (verified live 2026-12-12 ~20:20+07). Commits on dispatch branch (not pushed): ec22b55 repo fix, 7b23115
+    masked-litellm guard fix, b3637fb outcome doc. Live applied: quadlet converge -> mddb.container GOMEMLIMIT=2800MiB
+    + mddb.service restart (/health 200, ~50s warmup); mddb-ops=1300MiB via mddb-ops-maintenance converge; guard
+    playbook re-run ok=18 failed=0, live drop-ins now Memory*-only. podman inspect Config.Env: mddb 2800MiB/GOGC=150/embeddings
+    OFF (deliberate since 2026-12-07, restore '
+- at: 2026-12-12 20:20
+  from: chaba
+  text: 'merge-sweep: devin-task-20261212-195842-found-during-idc03-resource-pr no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-12 20:21
+  from: chaba
+  text: 'merge-sweep: merged 4449cf43 (dispatch/20261212-195842-found-during-idc03-resource-pr from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261212-195842-found-during-idc03-resource-pr.md)
+    — auto-closed'
+- at: 2026-12-12 20:21
+  from: local
+  text: 'pub milestone: card verified: idc03-memory-guard-drop-in-environment-i-351ac9 on idc03 — merged 4449cf43
+    (dispatch/20261212-195842-found-during-idc03-resource-pr from tony-macbook) -> origin/master — verified — merged
+    4449cf43 (dispatch/20261212-195842-found-during-idc03-resource-pr from tony-macbook) -> origin/master — verified
+    — auto-closed [evt-fc5012ede7eb8254]'
+- at: 2026-12-12 20:21
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261212-195842-found-during-idc03-resource-pr,
+    branch dispatch/20261212-195842-found-during-idc03-resource-pr on tony-macbook'
+- at: 2026-12-12 20:24
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (3eaa424) [2026-12-12T13:26]
+    — maps to MEM-2207'
+- at: 2026-12-13 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (382418c) [2026-12-12T13:24]
+    — maps to MEM-2207'
+- at: 2026-12-13 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (4449cf4) [2026-12-12T13:23]
+    — maps to MEM-2207'
+- at: 2026-12-13 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Ansible Lint - master (4449cf4)
+    [2026-12-12T13:22] — maps to MEM-2207'
+- at: 2026-12-21 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: kw
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-12 20:20
+  verified: true
+claim:
+  since: 2026-12-12 19:58
+auto_close:
+  by: merge-sweep
+  at: 2026-12-12 20:21
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261212-195842-found-during-idc03-resource-pr.md

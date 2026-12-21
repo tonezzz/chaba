@@ -1,7 +1,7 @@
 id: timer-alert-idc03-ada-memory-merge-proposals
 title: Timer ada-memory-merge-proposals on idc03 failing
 column: backlog
-updated: 2026-12-20 11:12
+updated: 2026-12-21 17:33
 priority: high
 auto_done_when:
 - job_green:ada-memory-merge-proposals@idc03
@@ -19,16 +19,120 @@ comms:
   text: card captured via board-api
 - at: 2026-12-20 11:12
   from: devin
-  text: '[still suspicious] Last run (12-20 10:47) of `ada-memory-merge-proposals.service` on `idc03`
-    result=exit-code — investigate journal: `journalctl --user -u ada-memory-merge-proposals.service`
-    on the host. See CMS `timer-timeline-idc03`.'
+  text: '[still suspicious] Last run (12-20 10:47) of `ada-memory-merge-proposals.service` on `idc03` result=exit-code
+    — investigate journal: `journalctl --user -u ada-memory-merge-proposals.service` on the host. See CMS `timer-timeline-idc03`.'
 - at: 2026-12-20 13:25
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
-spec: 'Goal: Investigate and resolve the failure of the `ada-memory-merge-proposals.service` systemd user
-  timer on `idc03` which failed with result=exit-code on 12-20 10:47. Host: idc03. Repo: chaba (since
-  this card involves fleet ops, systemd, timer alerts, and host services). Constraints: Inspect the logs
-  using `journalctl --user -u ada-memory-merge-proposals.service` on idc03 and cross-reference the CMS
-  `timer-timeline-idc03` as noted in the card. Testable done-condition: The root cause of the systemd
-  service exit-code failure is identified and resolved, and a subsequent manual trigger or run of `ada-memory-merge-proposals.service`
-  on `idc03` completes successfully without exiting with an error code.'
+- at: 2026-12-21 16:23
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-21 by tony: Verified systemd units in systemd/generated/ and live memory-standard
+    violations; queueing per Tony Continue'
+- at: 2026-12-21 16:23
+  from: chaba
+  text: classified as free_lane (timer-alert conf 1.00)
+- at: 2026-12-21 16:23
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-21 16:23
+  from: tony
+  text: queued for processing
+- at: 2026-12-21 16:23
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.90 > 0.7)'
+- at: 2026-12-21 16:24
+  from: tony-omen
+  text: claimed
+- at: 2026-12-21 16:26
+  from: chaba
+  text: started devin-task-20261221-162552-goal-investigate-and-resolve-t on tony-omen (dispatch executor=devin)
+- at: 2026-12-21 16:26
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-idc03-chaba-lessons-audit] [still suspicious] Last run (12-18
+    07:44; [timer-alert-idc03-prune-old-docs] finished (failed): exit=1 ate-the-failure-of-; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1
+    evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8] finished (failed): exit=1 evin; [edge-exhaust-gate-4-tooling-shared-purge-ca0dc8]
+    finished (f'
+- at: 2026-12-21 16:26
+  from: devin
+  text: dispatch started — pulling journalctl on idc03 for ada-memory-merge-proposals.service
+- at: 2026-12-21 16:29
+  from: devin
+  text: 'root cause: publish step CMS calls to mddb-cms :11027 timed out while write-admission was saturated (16/16
+    in flight) + embed upstream slow/504ing — same wedge hitting many jobs since 12-19. Embed path now responding
+    (shim 200, ~7s). Triggering manual run to verify.'
+- at: 2026-12-21 16:51
+  from: devin
+  text: 'fix committed on dispatch branch: _post_cms now retries retryable HTTP (503 write-admission saturation
+    etc.) honoring retryAfterSeconds, 10 attempts — previously any HTTPError was fatal. Verifying patched script
+    live on idc03 from /tmp/mmp-verify (full --emit run ~15min).'
+- at: 2026-12-21 17:10
+  from: devin
+  text: 'RESOLVED: root cause = publish step hit mddb-cms :11027 WRITE_ADMISSION_SATURATED 503 (systemic idc03 wedge,
+    see jobs/mddb/2026-12-19 doc) and _post_cms treated any HTTPError as fatal. Fix 7b987432290: retry retryable
+    HTTP honoring retryAfterSeconds (10 attempts). Verified: patched --emit run on idc03 published ada-cms-pages/memory-merge-proposals
+    + card comment, rc=0 after 5x503 retries. Unit picks up fix after merge + repo-sync. Trail: docs/ssot/jobs/monitoring/2026-12-21-timer-alert-ada-memor'
+- at: 2026-12-21 17:14
+  from: chaba
+  text: 'merge-sweep: devin-task-20261221-162552-goal-investigate-and-resolve-t no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-21 17:21
+  from: chaba
+  text: 'merge-sweep: merged d524f3d0 (dispatch/20261221-162552-goal-investigate-and-resolve-t from tony-omen) ->
+    origin/master but verified withheld — auto_done_when not met (job_green:ada-memory-merge-proposals@idc03=fail)
+    — deferred to kanban-act'
+- at: 2026-12-21 17:21
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261221-162552-goal-investigate-and-resolve-t,
+    branch dispatch/20261221-162552-goal-investigate-and-resolve-t on tony-omen'
+- at: 2026-12-21 17:23
+  from: tony-omen
+  text: 'finished (ok): exit=0 0261221-162552-goal-investigate-and-resolve-t/transcript.json | devin-task-20261221-162552-goal-investigate-and-r'
+- at: 2026-12-21 17:23
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-21 17:23
+  from: chaba
+  text: pushed dispatch/20261221-162552-goal-investigate-and-resolve-t to origin
+- at: 2026-12-21 17:23
+  from: chaba
+  text: dispatch/20261221-162552-goal-investigate-and-resolve-t already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-21 17:28
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-21 17:33
+  from: tony
+  text: moved done -> backlog
+spec: 'Goal: Investigate and resolve the failure of the `ada-memory-merge-proposals.service` systemd user timer
+  on `idc03` which failed with result=exit-code on 12-20 10:47. Host: idc03. Repo: chaba (since this card involves
+  fleet ops, systemd, timer alerts, and host services). Constraints: Inspect the logs using `journalctl --user -u
+  ada-memory-merge-proposals.service` on idc03 and cross-reference the CMS `timer-timeline-idc03` as noted in the
+  card. Testable done-condition: The root cause of the systemd service exit-code failure is identified and resolved,
+  and a subsequent manual trigger or run of `ada-memory-merge-proposals.service` on `idc03` completes successfully
+  without exiting with an error code.'
+spec_verified: '2026-12-21'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797845002
+  lane: free_lane
+  lane_source: timer-alert
+  executor: devin
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
+  task_id: 20261221-162552-goal-investigate-and-resolve-t
+  sweep:
+    stale_running: 2026-12-21 17:14
+    verify_deferred: 2026-12-21 17:21
+  result: 'exit=0 0261221-162552-goal-investigate-and-resolve-t/transcript.json | devin-task-20261221-162552-goal-investigate-and-resolve-t.service:
+    Consumed 2min 13.848s CPU time over 44min 34.662s wall clock time, 1.1G memory peak, 680.3M memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-21 16:24
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-21 17:28
+  note: verified — evidence checks green, closing itself

@@ -36,6 +36,11 @@ playbooks/verify-host-software.yml # read-only R7 capability audit vs ssot.host-
 playbooks/unit-lifecycle.yml   # gated start/stop/restart/enable/disable/mask/unmask of one
                                # systemd unit (user|system); probe by default,
                                # apply needs unit_lifecycle_apply+card_id+--limit
+playbooks/remote-access-xrdp-tailscale.yml # governed Tailscale-only xrdp exposure;
+                               # probe by default, apply needs remote_access_apply+card_id+--limit
+playbooks/openchamber-rdp-launcher.yml # governed RDP-safe OpenChamber desktop launcher;
+                               # isolated per-display Chrome profile, probe by default,
+                               # apply/rollback need openchamber_rdp_apply+card_id+--limit
 playbooks/env-key-set.yml      # gated surgical set/unset of one KEY= line in a
                                # ~/.config/secrets env file + optional consumer
                                # restart; for fully-declared slots prefer

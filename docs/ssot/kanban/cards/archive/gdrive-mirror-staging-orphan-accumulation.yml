@@ -1,0 +1,123 @@
+id: gdrive-mirror-staging-orphan-accumulation
+title: restic-gdrive-mirror ssh-leg staging accumulates orphans — gdrive hot tier grows unboundedly
+column: done
+updated: 2026-12-21 04:21
+priority: medium
+spec: 'Found during backup-file-tier-restore-proof verification (2026-12-13). restic-gdrive-mirror.sh sync_leg()
+  pulls ssh legs with `rsync -a` (NO --delete) into /dell-backup/gdrive-mirror-staging/<name>/ then `rclone sync
+  staging/ -> gdrive:chaba-*`. Files deleted at the producer stay in staging forever and are re-synced to gdrive
+  permanently — dst accumulates every file ever synced. This defeats the mddb-backup-remote-retention bound on the
+  gdrive hot tier (~10G/week growth flagged on idc02-disk card): retention deletes local dumps, archives to gdrive:chaba-mddb-archive,
+  but the dumps ALSO stay in gdrive:chaba-mddb-backups via staging. Live evidence 2026-12-13: newest object in gdrive:chaba-mddb-backups
+  is mddb-20261122-0230.db.gz which has NO counterpart in idc02:~/mddb-backups-idc03 (deleted by retention) — the
+  file-tier restore drill now skips such orphans (+N orphan(s) skipped in comms) but the gdrive growth is real.
+  Fix options: (a) add --delete to the staging rsync so staging mirrors the producer exactly (staging is a pure
+  pull cache — verify no leg relies on accumulation first); (b) periodic staging wipe/rebuild; (c) rclone sync direct
+  from remote via sftp backend (bigger change, drops the staging cache). Recommend (a) after checking staging has
+  no other consumers.'
+note: Surfaced by the new file-tier leg of restic-restore-drill (card backup-file-tier-restore-proof, 2026-12-13).
+  Drill tolerates orphans; this card is about the underlying mirror semantics.
+ref: OPS-2260
+comms:
+- at: 2026-12-13 09:43
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-13 10:27
+  from: chaba
+  text: classified as free_lane (jevos conf 0.59)
+- at: 2026-12-13 10:27
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-13 10:27
+  from: chaba
+  text: queued for processing
+- at: 2026-12-13 10:27
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.01 > 0.75)'
+- at: 2026-12-13 10:27
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-13 10:27
+  from: chaba
+  text: '[auto-dispatch] wave 53 (2026-12-13 10:27): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-13 10:27
+  from: tony-dell
+  text: claimed
+- at: 2026-12-13 10:27
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.76 > 1.5)'
+- at: 2026-12-13 10:28
+  from: chaba
+  text: started devin-task-25691213-102823-found-during-backup-file-tier- on tony-dell (dispatch executor=devin)
+- at: 2026-12-13 10:28
+  from: chaba
+  text: 'primer injected 8 lesson(s): Mirror ssh legs stage without `--delete`: remote orphans are permanent, so
+    "veri; [gdrive-dr-backup-tier] FOLLOW-UP FIX (found during idc02-disk card probe ~20:10; [gdrive-dr-backup-tier]
+    Night-1 verification + fixes: mirror completed 08:25 fai; [backup-file-tier-restore-proof] primer injected 8
+    lesson(s): [gdrive-dr-backup-; [gdrive-dr-backup-tier] SCOPE ADDITION (2026-12-12, Tony): mirror EVERYTHING
+    to ; [idc02-disk-97-12g-free-backup-container-a7a6d2] mddb-backups'
+- at: 2026-12-13 10:28
+  from: devin
+  text: 'investigating: staging consumers checked — only restic-gdrive-mirror.sh writes/reads /dell-backup/gdrive-mirror-staging
+    (restore drill reads gdrive directly, comments only). Applying option (a): rsync -a --delete so staging mirrors
+    producer; existing gdrive orphans self-heal via rclone sync delete on next run.'
+- at: 2026-12-13 10:31
+  from: devin
+  text: 'DONE (option a): sync_leg() ssh pull now `rsync -a --delete` — staging mirrors producer exactly; rclone
+    sync delete pass then purges the same orphans from gdrive on the same run, so existing gdrive orphans self-heal
+    at the next 06:45 mirror, no manual cleanup. Consumer check: staging has no other readers (restore drill hits
+    gdrive directly). Commits 1f3d81538f2 + 360324e9321 on dispatch branch; ssot.jobs.yml + drill comments updated.
+    NOT yet live — needs ansible converge `playbooks/restic-gdrive'
+- at: 2026-12-13 10:32
+  from: chaba
+  text: 'merge-sweep: devin-task-25691213-102823-found-during-backup-file-tier- no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-13 10:32
+  from: chaba
+  text: 'merge-sweep: merged 8dc80b84 (dispatch/25691213-102823-found-during-backup-file-tier- from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691213-102823-found-during-backup-file-tier-.md)
+    — auto-closed'
+- at: 2026-12-13 10:32
+  from: local
+  text: 'pub milestone: card verified: gdrive-mirror-staging-orphan-accumulation on idc03 — merged 8dc80b84 (dispatch/25691213-102823-found-during-backup-file-tier-
+    from tony-dell) -> origin/master — verified — a — merged 8dc80b84 (dispatch/25691213-102823-found-during-backup-file-tier-
+    from tony-dell) -> origin/master — verified — auto-closed [evt-2c1c4de865fcd889]'
+- at: 2026-12-13 10:32
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691213-102823-found-during-backup-file-tier-,
+    branch dispatch/25691213-102823-found-during-backup-file-tier- on tony-dell'
+- at: 2026-12-13 10:40
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-13 10:40
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-13 10:40
+  from: chaba
+  text: pushed dispatch/25691213-102823-found-during-backup-file-tier- to origin
+- at: 2026-12-13 10:40
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/25691213-102823-found-during-backup-file-tier- - not something
+    we can merge — close will block until merged'
+- at: 2026-12-21 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: jevos
+  executor: devin
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-13 10:32
+  verified: true
+claim:
+  since: 2026-12-13 10:27
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 10:32
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691213-102823-found-during-backup-file-tier-.md

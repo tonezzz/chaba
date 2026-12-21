@@ -1,0 +1,117 @@
+id: ada-voice-icon-merge-rescue
+title: Land stranded Ada PWA icon dispatch branch to main
+column: backlog
+updated: 2026-12-20 21:20
+priority: medium
+spec_verified: '2026-12-20'
+tags:
+- ada-voice
+- merge-rescue
+- pwa
+spec: 'Merge rescue for ada-voice-icon-chaba-phone / ADA-2872.
+
+
+  The idc02 dispatch finished the code and pushed the branch to GitHub, but the merge-sweep cannot land it because
+  idc02''s noninteractive https push has no username. Do NOT reimplement the feature.
+
+
+  Existing remote branch: `dispatch/20261220-203337-tony-asked-on-2026-12-20-20-29`
+
+  Existing head observed from this session: `e2622047a559a07f0d05333a622d4ed45cef1e45`
+
+  Code commit: `9f8d228` plus outcome doc commit.
+
+
+  Runner-verified evidence from ADA-2872 comms: full pytest 2114 pass, tool-lint clean, local uvicorn serves icons,
+  manifest installability clean.
+
+
+  Task:
+
+  1. Fetch/inspect that exact branch in ada-voice.
+
+  2. Verify it is the icon work and no unrelated files beyond the dispatch outcome/doc/icon/manifest/test set.
+
+  3. Land it to origin/main using the host''s normal deploy-key/git-safe path, preserving both commits or a clean
+  merge/squash per repo convention. Do not rewrite the branch.
+
+  4. Comment the resulting main commit SHA on both this card and ada-voice-icon-chaba-phone.
+
+  5. Do not deploy services; deployment is a separate standard deploy-ada.sh step after merge.
+
+
+  If push access is also unavailable on the target host, report that as a blocker rather than weakening the gate.'
+action:
+  type: dispatch
+  repo: ada-voice
+  executor: devin
+  target_host: tony-omen
+  status: idle
+  queued_at: 1797775248
+ref: ADA-2875
+comms:
+- at: 2026-12-20 21:00
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-20 21:00
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-20 21:00
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 21:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares branch,
+    finished, origin, pushed, stranded)'
+- at: 2026-12-20 21:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-icon-chaba-phone'' (doing/running shares icon, pwa)'
+- at: 2026-12-20 21:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-integration-connect-app-aut-06c2e0'' (backlog/idle
+    shares branch, github)'
+- at: 2026-12-20 21:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares asked, land)'
+- at: 2026-12-20 21:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lyapunov-follow-up-volatility-preserving-5245b1'' (backlog/idle
+    shares cannot, preserving)'
+- at: 2026-12-20 21:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-chronic-job-failures-triage'' (backlog/idle shares pytest)'
+- at: 2026-12-20 21:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hw-auto-tony-dell-sdb'' (review/done shares inspect)'
+- at: 2026-12-20 21:00
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-lint-flip-deadline'' (review/done shares lint)'
+- at: 2026-12-20 21:01
+  from: chaba
+  text: 'mn01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-20 21:01
+  from: chaba
+  text: 'idc03 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-20 21:01
+  from: chaba
+  text: 'con01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-20 21:01
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-20 21:20
+  from: devin
+  text: 'retired from backlog: superseded before claim — target_host=tony-omen is not push-capable for ada-voice;
+    refile pinned to tony-dell'
+retired:
+  at: 2026-12-20 21:20
+  by: devin
+  from_column: backlog
+  action_status: queued
+  reason: superseded before claim — target_host=tony-omen is not push-capable for ada-voice; refile pinned to tony-dell
+claim: {}

@@ -1,13 +1,14 @@
 id: ada-voice-icon-merge-rescue
-title: Land stranded Ada PWA icon dispatch branch to main
-column: backlog
-updated: 2026-12-20 21:01
+title: Rescue stranded Ada voice icon branch merge/deploy
+column: done
+updated: 2026-12-21 11:19
 priority: medium
 spec_verified: '2026-12-20'
 tags:
 - ada-voice
 - merge-rescue
-- pwa
+- deploy
+- phone-node
 spec: 'Merge rescue for ada-voice-icon-chaba-phone / ADA-2872.
 
 
@@ -17,7 +18,7 @@ spec: 'Merge rescue for ada-voice-icon-chaba-phone / ADA-2872.
 
   Existing remote branch: `dispatch/20261220-203337-tony-asked-on-2026-12-20-20-29`
 
-  Existing head observed from this session: `e2622047a559a07f0d05333a622d4ed45cef1e45`
+  Existing head observed: `e2622047a559a07f0d05333a622d4ed45cef1e45`
 
   Code commit: `9f8d228` plus outcome doc commit.
 
@@ -28,79 +29,173 @@ spec: 'Merge rescue for ada-voice-icon-chaba-phone / ADA-2872.
 
   Task:
 
-  1. Fetch/inspect that exact branch in ada-voice.
+  1. Fetch/inspect that exact branch in ada-voice on tony-dell.
 
   2. Verify it is the icon work and no unrelated files beyond the dispatch outcome/doc/icon/manifest/test set.
 
-  3. Land it to origin/main using the host''s normal deploy-key/git-safe path, preserving both commits or a clean
+  3. Land it to origin/main using tony-dell''s normal deploy-key/git-safe path, preserving both commits or a clean
   merge/squash per repo convention. Do not rewrite the branch.
 
-  4. Comment the resulting main commit SHA on both this card and ada-voice-icon-chaba-phone.
+  4. Comment the resulting main commit SHA on both ada-voice-icon-chaba-phone and this card.
 
-  5. Do not deploy services; deployment is a separate standard deploy-ada.sh step after merge.
+  5. Deploy through the standard idc03 deploy path (`~/.local/bin/deploy-ada.sh` on idc03) and verify `/apps/ha/ada-tony/manifest.json`
+  includes the 192/512 any+maskable icons over the phone-visible tailnet mount.
+
+  6. Do not install anything on the phone in this card; pairing/install is tracked separately.
 
 
-  If push access is also unavailable on the target host, report that as a blocker rather than weakening the gate.'
+  Routing correction: tony-dell is declared push:ada-voice in ssot.kanban.yml runner_fleet; tony-omen/idc02/idc03/mn01/con01
+  are not. If tony-dell''s live probe contradicts that, report exact evidence instead of defer-looping.'
 action:
   type: dispatch
   repo: ada-voice
   executor: devin
-  target_host: tony-omen
-  status: queued
-  queued_at: 1797775248
-ref: ADA-2875
+  target_host: tony-dell
+  status: done
+  queued_at: 1797776431
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691220-212156-merge-rescue-for-ada-voice-ico
+  sweep:
+    stale_running: 2026-12-20 21:34
+    merge_err: 2026-12-20 21:34
+    close_held: 2026-12-20 21:49
+  result: 'exit=0 asks/25691220-212156-merge-rescue-for-ada-voice-ico/transcript.json | devin-task-25691220-212156-merge-rescue-for-ada-voice-ico.service:
+    Consumed 27.281s CPU time over 9min 52.344s wall clock time, 907.9M memory peak, 8.3M memory swap peak.'
+  verified: true
+ref: ADA-2878
 comms:
-- at: 2026-12-20 21:00
+- at: 2026-12-20 21:20
   from: devin
   text: card captured via board-api
-- at: 2026-12-20 21:00
+- at: 2026-12-20 21:20
   from: chaba
   text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
     queue:false to file unarmed
-- at: 2026-12-20 21:00
+- at: 2026-12-20 21:20
   from: chaba
-  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+  text: 'spec-refs: 6 refs — 6 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
     via /card-set'
-- at: 2026-12-20 21:00
+- at: 2026-12-20 21:20
   from: chaba
   text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares branch,
     finished, origin, pushed, stranded)'
-- at: 2026-12-20 21:00
-  from: chaba
-  text: 'possible duplicate/overlap: live card ''ada-voice-icon-chaba-phone'' (doing/running shares icon, pwa)'
-- at: 2026-12-20 21:00
+- at: 2026-12-20 21:20
   from: chaba
   text: 'possible duplicate/overlap: live card ''github-devin-integration-connect-app-aut-06c2e0'' (backlog/idle
-    shares branch, github)'
-- at: 2026-12-20 21:00
+    shares app, branch, github)'
+- at: 2026-12-20 21:20
   from: chaba
-  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares asked, land)'
-- at: 2026-12-20 21:00
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares app, asked, land)'
+- at: 2026-12-20 21:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-phone-mint-pairing-invite'' (doing/running shares node, pairing)'
+- at: 2026-12-20 21:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-icon-chaba-phone'' (review/done shares icon, node)'
+- at: 2026-12-20 21:20
   from: chaba
   text: 'possible duplicate/overlap: live card ''lyapunov-follow-up-volatility-preserving-5245b1'' (backlog/idle
     shares cannot, preserving)'
-- at: 2026-12-20 21:00
+- at: 2026-12-20 21:20
   from: chaba
   text: 'possible duplicate/overlap: live card ''fleet-chronic-job-failures-triage'' (backlog/idle shares pytest)'
-- at: 2026-12-20 21:00
+- at: 2026-12-20 21:20
   from: chaba
   text: 'possible duplicate/overlap: live card ''hw-auto-tony-dell-sdb'' (review/done shares inspect)'
-- at: 2026-12-20 21:00
+- at: 2026-12-20 21:21
+  from: tony-dell
+  text: claimed
+- at: 2026-12-20 21:21
   from: chaba
-  text: 'possible duplicate/overlap: live card ''kanban-lint-flip-deadline'' (review/done shares lint)'
-- at: 2026-12-20 21:01
+  text: started devin-task-25691220-212156-merge-rescue-for-ada-voice-ico on tony-dell (dispatch executor=devin)
+- at: 2026-12-20 21:21
   from: chaba
-  text: 'mn01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
-    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
-- at: 2026-12-20 21:01
+  text: 'primer injected 8 lesson(s): [ada-voice-icon-chaba-phone] merge-sweep: landing devin-task-20261220-203337-ton;
+    idc03 deploy-ada.sh fetches `origin` = tony-dell''s LOCAL checkout path, not GitH; Card spec named tony-dell
+    as ada-voice edit point, but dispatch ran on tony-macb; The live `~/CascadeProjects/ada-voice` checkout may
+    sit on someone else''s featur; mn01 has no GitHub creds for tonezzz/ada-voice — only the chaba deploy key. Push;
+    [ada-ocb-eval-flake-ssot-cases-fail-while-b7b456] [strand-err'
+- at: 2026-12-20 21:22
+  from: devin
+  text: merge-rescue picked up on tony-dell; fetching dispatch/20261220-203337 branch to verify icon work
+- at: 2026-12-20 21:23
+  from: devin
+  text: 'merge-rescue: landed dispatch/20261220-203337-tony-asked-on-2026-12-20-20-29 to origin/main as merge commit
+    ce0ee110a2f8f535ba6a9c81e0372fc4ae50a065 (both commits preserved: 9f8d228e + e2622047). dell main checkout ff''d;
+    deploying via idc03 deploy-ada.sh next.'
+- at: 2026-12-20 21:31
+  from: devin
+  text: 'DONE: icon branch landed to origin/main as ce0ee110a2f8f535ba6a9c81e0372fc4ae50a065 (merge, both commits
+    preserved). idc03 deploy-ada.sh completed at ce0ee110 — tool-lint clean, 2122 pytest pass, all 7 ada units active.
+    Verified https://idc03.taila0626a.ts.net/apps/ha/ada-tony/manifest.json serves 192/512 any+maskable icons; all
+    icon PNGs 200 over the tailnet mount. SHA commented on ada-voice-icon-chaba-phone too. Outcome doc: dispatch-outcome-25691220-212156-merge-rescue-for-ada-voice-ico.md
+    (c'
+- at: 2026-12-20 21:34
   from: chaba
-  text: 'idc03 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
-    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
-- at: 2026-12-20 21:01
+  text: 'merge-sweep: devin-task-25691220-212156-merge-rescue-for-ada-voice-ico no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-20 21:34
   from: chaba
-  text: 'con01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
-    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
-- at: 2026-12-20 21:01
+  text: 'merge-sweep: landing devin-task-25691220-212156-merge-rescue-for-ada-voice-ico failed: push: fatal: could
+    not read Username for ''https://github.com'': No such device or address — 2 commit(s) not in origin/main: work
+    stranded, not merged'
+- at: 2026-12-20 21:42
+  from: tony-dell
+  text: 'finished (ok): exit=0 asks/25691220-212156-merge-rescue-for-ada-voice-ico/transcript.json | devin-task-25691220-212156-merge-rescue-for'
+- at: 2026-12-20 21:42
   from: chaba
-  text: 'tony-omen defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
-    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 21:42
+  from: chaba
+  text: 'session-end checkpoint 5a3166e1: 1 leftover file(s) committed'
+- at: 2026-12-20 21:42
+  from: chaba
+  text: pushed dispatch/25691220-212156-merge-rescue-for-ada-voice-ico to origin
+- at: 2026-12-20 21:42
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-20 21:42
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests -k 'not slow' -x
+    -q, 582.5s)
+- at: 2026-12-20 21:42
+  from: chaba
+  text: auto-merged b716f277 (dispatch/25691220-212156-merge-rescue-for-ada-voice-ico) → origin/main
+- at: 2026-12-20 21:42
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691220-212156-merge-rescue-for-ada-voice-ico,
+    branch dispatch/25691220-212156-merge-rescue-for-ada-voice-ico'
+- at: 2026-12-20 21:49
+  from: chaba
+  text: 'merge-sweep: verified — held in review (multi-item spec but dispatch-outcome-25691220-212156-merge-rescue-for-ada-voice-ico.md
+    has no spec_coverage declaration — coverage unverified: "Existing remote branch", "Existing head observed",
+    "Code commit", "Runner-verified evidence from ADA-2872 comms", "Task" +1 more)'
+- at: 2026-12-21 11:19
+  from: devin
+  text: 'closeout reconciliation: rescue spec is complete — branch landed as ce0ee110, deploy-ada.sh completed,
+    2122 pytest passed, all ada units active, and tailnet manifest/icons verified 200. Held only because the outcome
+    doc lacked machine-readable spec_coverage.'
+- at: 2026-12-21 11:19
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 25691220-212156-merge-rescue-for-ada-voice-ico — nothing to
+    verify'
+- at: 2026-12-21 11:19
+  from: devin
+  text: closed by devin
+- at: 2026-12-21 11:19
+  from: chaba
+  text: session marmalade-ov… hidden on tony-dell
+- at: 2026-12-21 11:19
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 25691220-212156-merge-rescue-for-ada-voice-ico — nothing to
+    verify'
+- at: 2026-12-21 11:19
+  from: devin
+  text: closed by devin
+- at: 2026-12-21 11:19
+  from: chaba
+  text: session marmalade-ov… hidden on tony-dell
+claim:
+  since: 2026-12-20 21:21
+review_kind: verify

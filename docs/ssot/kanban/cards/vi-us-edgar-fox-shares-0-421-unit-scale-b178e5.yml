@@ -2,7 +2,7 @@ id: vi-us-edgar-fox-shares-0-421-unit-scale-b178e5
 title: 'vi-us-edgar: FOX shares=0.421 unit-scale bug — stale dei cover fact (val=1, 2019) poisons wavg-share scaler
   -> IV $61.6B'
 column: backlog
-updated: 2026-12-15 12:01
+updated: 2026-12-21 13:22
 tags:
 - vi-quant
 - data-quality
@@ -15,3 +15,22 @@ comms:
     heuristic then rescales the good wavg series (~4.3e8) by 1e-9 -> shares=0.421 -> oe_per_share ~1e9x -> FOX/FOXA
     IV=$61.6B, score 83.9/79.5 raw-gate. Reproduced: python3 scripts/vi-us-score.py --symbols FOX FOXA. Fix options:
     (a) sanity-bound the dei anchor before scaling (val'
+- at: 2026-12-21 01:21
+  from: backlog-spec-enrich
+  text: raised a decision request — spec needs owner input
+- at: 2026-12-21 13:22
+  from: chaba
+  text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
+requests:
+- id: the-kanban-card-identifies-a-b-4ae48d
+  ask: The kanban card identifies a bug in scripts/vi-us-edgar.py related to a stale 2019 dei EntityCommonStockSharesOutstanding
+    fact for FOX causing an incorrect unit-scale rescale, but the card does not specify which repository contains
+    these scripts or on which host the fix should be developed and tested.
+  options:
+  - ★ Use repo chaba on host tony-dell to fix the edgar script bug
+  - Use repo mddb-fork on host idc02 to fix the edgar script bug
+  - Postpone the card until the repository and host are explicitly assigned
+  status: open
+  at: 2026-12-21 01:21
+  from: backlog-spec-enrich
+  escalated_at: 2026-12-21 13:22

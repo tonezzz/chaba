@@ -1,7 +1,7 @@
 id: ada-phone-mint-pairing-invite
 title: Mint and open Ada phone pairing invite without exposing secrets
-column: backlog
-updated: 2026-12-20 21:17
+column: done
+updated: 2026-12-20 21:34
 priority: high
 spec_verified: '2026-12-20'
 tags:
@@ -49,8 +49,14 @@ action:
   repo: chaba
   executor: devin
   target_host: tony-dell
-  status: queued
+  status: done
   queued_at: 1797776268
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691220-211857-tony-explicitly-replied-mint-a
+  result: 'exit=0 are/devin-dispatch/tasks/25691220-211857-tony-explicitly-replied-mint-a/transcript.json | devin-task-25691220-211857-tony-explicitly-replied-mint-a.service:
+    Consumed 2min 33.843s CPU time over 6min 56.800s wall clock time, 1.4G memory peak.'
+  verified: true
 ref: ADA-2877
 comms:
 - at: 2026-12-20 21:17
@@ -94,3 +100,68 @@ comms:
 - at: 2026-12-20 21:17
   from: chaba
   text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (backlog/idle shares app, endpoint, honor)'
+- at: 2026-12-20 21:18
+  from: tony-dell
+  text: claimed
+- at: 2026-12-20 21:19
+  from: chaba
+  text: started devin-task-25691220-211857-tony-explicitly-replied-mint-a on tony-dell (dispatch executor=devin)
+- at: 2026-12-20 21:19
+  from: chaba
+  text: 'primer injected 8 lesson(s): The card lives in the chaba kanban but the fix target was the ada-voice repo
+    — c; mn01 has no GitHub creds for tonezzz/ada-voice — only the chaba deploy key. Push; ada-voice dispatch branches
+    under `dispatch/*` are the established landing path ; tony-dell''s `~/CascadeProjects/ada-voice` can be dirty/on
+    a feature branch — alw; [ada-voice-icon-chaba-phone] merge-sweep: landing devin-task-20261220-203337-ton; [timer-alert-mn01-chaba-repo-sync]
+    RESOLVED — fixed via Ansib'
+- at: 2026-12-20 21:21
+  from: devin
+  text: picked up — verified invite API on ada-ha-tony :8002 (idc03), mount /apps/ha/ada-tony strips to /i/<tok>
+    correctly (health 200, bad token 404). user-tony-phone absent from keys file — minting fresh pending invite
+    for person=Tony, then approving as owner-requested. Secrets handled file-side only.
+- at: 2026-12-20 21:23
+  from: devin
+  text: 'DONE (redacted): minted pending invite user-tony-phone (person=Tony, ha_person=person.tony) via POST /api/auth/invites
+    on ada-ha-tony :8002, approved as owner-requested -> status=issued. Invite URL opened on chaba-phone (HONOR
+    NAA-LX2, 100.92.65.6) via adb VIEW intent through the tailnet mount /apps/ha/ada-tony/i/<token> — no secret
+    in comms. Consumer proof: phone loaded /i/<tok> + manifest, POST /api/invite/<tok>/redeem 200, then full Ada
+    PWA asset chain (/, app.js, manifest.json). Key now devi'
+- at: 2026-12-20 21:25
+  from: devin
+  text: 'Follow-up live regression from Tony at 21:23 +07: after the invite redeemed and Ada opened, the phone shows
+    "Web socket error". Please do not close yet if still active: inspect ada-ha-tony websocket/auth logs for the
+    phone client around 21:23-21:24, verify whether the user-tony-phone key/device binding matched, and distinguish
+    auth denial vs proxy/transport/provider failure. Keep all secrets redacted.'
+- at: 2026-12-20 21:30
+  from: tony-dell
+  text: 'finished (ok): exit=0 are/devin-dispatch/tasks/25691220-211857-tony-explicitly-replied-mint-a/transcript.json
+    | devin-task-25691220-211'
+- at: 2026-12-20 21:30
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 21:30
+  from: chaba
+  text: pushed dispatch/25691220-211857-tony-explicitly-replied-mint-a to origin
+- at: 2026-12-20 21:30
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 21:30
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 21:30
+  from: chaba
+  text: auto-merged 587d4e00 (dispatch/25691220-211857-tony-explicitly-replied-mint-a) → origin/master
+- at: 2026-12-20 21:30
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691220-211857-tony-explicitly-replied-mint-a,
+    branch dispatch/25691220-211857-tony-explicitly-replied-mint-a'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+claim:
+  since: 2026-12-20 21:18
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-20 21:34
+  note: verified — evidence checks green, closing itself

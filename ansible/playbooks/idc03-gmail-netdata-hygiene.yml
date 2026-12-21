@@ -19,7 +19,11 @@
 #   ansible/files/idc03/local-bin/gmail-netdata-hygiene.py
 #   ansible/files/idc03/user-units/gmail-netdata-hygiene.{service,timer}
 #
-# Default run is a read-only report (check mode safe). Converge needs:
+# --check run is a read-only report (copy drift + timer/service state).
+# A plain run converges the files — the copy IS the converge
+# (deploy-mcp-scripts.yml precedent: idempotent content-compare copies,
+# no apply gate on file payloads). Only enabling the timer is gated
+# and requires card traceability:
 #   ansible-playbook playbooks/idc03-gmail-netdata-hygiene.yml \
 #     --limit idc03 -e gmail_hygiene_apply=true -e card_id=<card>
 # Enable only — the oneshot service is never restarted by converge;
@@ -53,6 +57,20 @@
         fail_msg: >-
           Scope with --limit idc03; apply additionally requires
           -e gmail_hygiene_apply=true.
+
+    - name: Require card traceability for a gated apply run
+      ansible.builtin.assert:
+        that:
+          - card_id is defined or card_ref is defined
+        fail_msg: >-
+          Gated apply (-e gmail_hygiene_apply=true) requires
+          traceability: re-run with -e card_id=<card> or
+          -e card_ref=<ref> (ssot.ansible-change-procedure gated_apply
+          var contract).
+      when:
+        - gmail_hygiene_apply | bool
+        - not ansible_check_mode
+      tags: [always]
 
     - name: Install gmail-netdata-hygiene.py
       ansible.builtin.copy:

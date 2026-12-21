@@ -1,0 +1,44 @@
+id: tony-omen-unrendered-tg-watch-units
+title: 'tony_omen: ada-tg-webhook-watch + devin-dispatch-tg-watch declared in ssot.jobs.yml but units never rendered/committed
+  (OPS-2068 rebalance gap)'
+column: done
+updated: 2026-12-21 04:21
+brief: 'jobs-render-drift FAIL generated-units tony_omen/{ada-tg-webhook-watch,devin-dispatch-tg-watch}.{service,timer}:
+  missing committed file. ssot.jobs.yml declares both jobs host: tony_omen (added 2026-12-08 in 496c4d31f4e ''rebalance
+  15 units off saturated idc03 -> tony_dell/tony_omen OPS-2068'') but systemd/generated/tony_omen/ was never regenerated+committed,
+  so converge-check/apply has nothing to install and the jobs never run on tony_omen. REVIEW NEEDED before render:
+  the job notes still say ''Runs on idc03 because the relay is loopback-only'' (devin-dispatch-tg-watch posts via
+  idc03 :8911 loopba'
+priority: medium
+tags:
+- ansible
+- jobs-render
+spec: 'Evidence: python3 scripts/ops/jobs-render-drift.py --repo-only -> FAIL generated-units tony_omen/ada-tg-webhook-watch.service|timer
+  + devin-dispatch-tg-watch.service|timer ''missing committed file''. ssot.jobs.yml lines ~3756-3819 (host: tony_omen)
+  vs ~7322-7365 (host: idc03) — duplicate ids, notes written for idc03. Found during idc02-unit-drift-converge-4-emit-jobs-un
+  dispatch 2026-12-13.'
+ref: OPS-2283
+comms:
+- at: 2026-12-13 12:02
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 12:04
+  from: devin
+  text: 'UPDATE 2026-12-13 (dispatch idc02-unit-drift-converge-4-emit-jobs-un): root cause is worse than first carded
+    — the tony_omen entries are MERGE RESURRECTIONS, not unrendered-new jobs. c23d16b9c8c (2026-12-12) and d24583d952c
+    (2026-10-13) both removed them (loopback-only relay :8911 + idc03 MDDB leader — tony_omen can never deliver);
+    stale-branch merges keep re-adding the declarations while generated/tony_omen units stay deleted -> permanent
+    jobs-render-drift FAIL + a loaded gun (next render+commi'
+- at: 2026-12-13 13:30
+  from: devin
+  text: 'VERIFIED FIXED (OPS-2274 cleanup): disabled+removed ada-tg-webhook-watch, devin-dispatch-tg-watch, focus-dispatcher-overnight
+    unit files on tony-omen; focus-dispatcher (distinct job) untouched — still declared. Canonical idc03 timers
+    verified active.'
+- at: 2026-12-13 13:30
+  from: tony
+  text: closed by tony
+- at: 2026-12-21 04:21
+  from: tony
+  text: archived (7d in done, board over card cap)
+action:
+  status: done

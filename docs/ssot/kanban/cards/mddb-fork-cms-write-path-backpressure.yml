@@ -3,7 +3,7 @@ title: 'mddb-fork: cms write-path saturation controls — 429 backpressure, dura
 column: review
 priority: high
 program: chaba-ci
-updated: 2026-12-20 21:09
+updated: 2026-12-21 21:12
 tags:
 - mddb
 - idc03
@@ -37,466 +37,6 @@ spec: 'Follow-up from card mddb-embed-throughput-idc03 (2026-12-19 wedge investi
   -> staged quadlet rollout.'
 ref: MEM-2768
 comms:
-- at: 2026-12-19 21:37
-  from: devin
-  text: card captured via board-api
-- at: 2026-12-19 21:37
-  from: chaba
-  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
-    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
-- at: 2026-12-20 00:38
-  from: devin
-  text: 'SCOPE SHARPENED (spec-gap dispatch 20261220-003212, decision doc docs/ssot/jobs/mddb/2026-12-20-mddb-cms-write-backpressure-decision.yml
-    on branch dispatch/20261220-003212-remainder-of-mddb-embed-throug). Source review of deployed embed-storm-resilience
-    @7014ae66: (1) PRIMARY — write-admission semaphore before DBUpdateC in guardWrite/addDocumentWith: env MDDB_WRITE_MAX_INFLIGHT
-    (~8-16) + queue timeout, refuse 503+Retry-After via existing writeUnavailable() shape. Tenant limits (MDDB_TENANT_MAX_C'
-- at: 2026-12-20 08:31
-  from: devin
-  text: 'card stamped: spec_verified=2026-12-20 by devin: infra refs verified live today: mddb-cms wedged again
-    08:29 (198 consecutive fails), MEM-2751 outcome doc + trail doc read, unit env confirmed'
-- at: 2026-12-20 08:31
-  from: chaba
-  text: classified as free_lane (kw:docs/ conf 1.00)
-- at: 2026-12-20 08:31
-  from: chaba
-  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
-- at: 2026-12-20 08:31
-  from: devin
-  text: queued for processing
-- at: 2026-12-20 08:31
-  from: chaba
-  text: 'idc03 defers: host overloaded (5m load/core 1.85 > 0.7)'
-- at: 2026-12-20 08:31
-  from: chaba
-  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
-- at: 2026-12-20 08:31
-  from: chaba
-  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-20 08:31
-  from: chaba
-  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-20 08:31
-  from: chaba
-  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-20 08:32
-  from: chaba
-  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-20 08:35
-  from: chaba
-  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
-- at: 2026-12-20 08:43
-  from: chaba
-  text: 'tony-dell defers: host overloaded (5m load/core 0.73 > 0.7)'
-- at: 2026-12-20 08:46
-  from: tony-omen
-  text: claimed
-- at: 2026-12-20 08:47
-  from: chaba
-  text: started devin-task-20261220-084716-follow-up-from-card-mddb-embed on tony-omen (dispatch executor=devin)
-- at: 2026-12-20 08:47
-  from: chaba
-  text: 'primer injected 8 lesson(s): mddb vector checkpoints only persist for quantized collections — a collection
-    ne; MDDB_VECTOR_ALGORITHMS=flat,quantized gets zero .ann checkpoint coverage — the "; Per-collection quantization
-    (int8/int4 + diskOnlyVectors) is runtime config via ; A quadlet fix can be DOA on a second missing file: envfile-drop
-    patched the quad; MDDB_HTTP_WRITE_TIMEOUT bounds only the response write; "handler finished after ; Manual nohup
-    drains on idc03 (~/mddb-ops-drain-out-*) keep ru'
-- at: 2026-12-20 08:55
-  from: devin
-  text: 'progress: fork branch feat/write-admission-backpressure @38e1a9d0 pushed to tony-dell origin — items 1
-    (write admission 503+Retry-After, MDDB_WRITE_MAX_INFLIGHT/WAIT) + 2 (durable embed spill MDDB_EMBED_SPILL_FILE)
-    implemented+tested; item 3 is config-only, rollout runbook written. Trail doc docs/ssot/jobs/mddb/2026-12-20-mddb-write-backpressure-spill-checkpoints.yml'
-- at: 2026-12-20 08:56
-  from: devin
-  text: 'done: items 1+2 implemented in mddb-fork feat/write-admission-backpressure @38e1a9d0 (pushed to tony-dell
-    origin) — write admission 503+Retry-After across all write txs (MDDB_WRITE_MAX_INFLIGHT=16/WAIT=5s defaults)
-    + durable embed spill (MDDB_EMBED_SPILL_FILE). Item 3 config-only: quantization rollout runbook in docs/ssot/jobs/mddb/2026-12-20-mddb-write-backpressure-spill-checkpoints.yml
-    (pilot needs live window + approval). Outcome doc + spec_coverage in dispatch-outcome-20261220-084716-follow-'
-- at: 2026-12-20 09:04
-  from: tony-omen
-  text: 'finished (ok): exit=0 are/devin-dispatch/tasks/20261220-084716-follow-up-from-card-mddb-embed/transcript.json
-    | devin-task-20261220-084'
-- at: 2026-12-20 09:04
-  from: chaba
-  text: ran under executor=devin provider=devin model=swe-2-flash-medium
-- at: 2026-12-20 09:04
-  from: chaba
-  text: pushed dispatch/20261220-084716-follow-up-from-card-mddb-embed to origin
-- at: 2026-12-20 09:04
-  from: chaba
-  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
-- at: 2026-12-20 09:04
-  from: chaba
-  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
-- at: 2026-12-20 09:06
-  from: chaba
-  text: 'merge-sweep: merged 6b72e9dc (dispatch/20261220-084716-follow-up-from-card-mddb-embed from tony-omen) ->
-    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261220-084716-follow-up-from-card-mddb-embed.md)
-    — held in review (spec coverage incomplete — dispatch-outcome-20261220-084716-follow-up-from-card-mddb-embed.md
-    declares not-done/partial: "3. VECTOR CHECKPOINT COVERAGE — persist flat indexes or per-")'
-- at: 2026-12-20 09:06
-  from: local
-  text: 'pub milestone: card verified: mddb-fork-cms-write-path-backpressure on idc03 — merged 6b72e9dc (dispatch/20261220-084716-follow-up-from-card-mddb-embed
-    from tony-omen) -> origin/master — verified — h — merged 6b72e9dc (dispatch/20261220-084716-follow-up-from-card-mddb-embed
-    from tony-omen) -> origin/master — verified — held in review (spec coverage incomplete  [evt-fb4e1a4ae5b59182]'
-- at: 2026-12-20 09:06
-  from: chaba
-  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-084716-follow-up-from-card-mddb-embed,
-    branch dispatch/20261220-084716-follow-up-from-card-mddb-embed on tony-omen'
-- at: 2026-12-20 09:09
-  from: chaba
-  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261220-084716-follow-up-from-card-mddb-embed.md
-    declares not-done/partial: "3. VECTOR CHECKPOINT COVERAGE — persist flat indexes or per-")'
-- at: 2026-12-20 09:10
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (TimeoutError: timed out); card the remainder by hand'
-- at: 2026-12-20 09:21
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 09:35
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 09:38
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 09:50
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 09:53
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 09:57
-  from: devin
-  text: 'image staged (dispatch 20261220-094910 on mddb-embed-throughput-idc03-spec-gap): localhost/mddb:2.19.14-writegate
-    007952d3b3ad built on tony-dell from feat/write-admission-backpressure @38e1a9d0 via Dockerfile.release, podman-loaded
-    on idc03 — inert until quadlet Image= flips. Deploy approval request mddb-cms-11027-has-been-write-wedged-8h-8b4baa
-    is open on the spec-gap card (deploy-now recommended; service wedged ~8h, rollback = repin embedstorm). Also:
-    the branch exists ONLY locally on tony-de'
-- at: 2026-12-20 10:06
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 10:20
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 10:23
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 10:36
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 10:50
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 10:53
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 11:05
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 11:08
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 11:20
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 11:23
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 11:35
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 11:38
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 11:50
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 11:53
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 12:05
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 12:10
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 12:21
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 12:25
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 12:36
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 12:39
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 12:50
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 12:54
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 13:05
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 13:09
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 13:20
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 13:24
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 13:35
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 13:39
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 13:50
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 13:54
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 14:05
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 14:09
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 14:20
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 14:24
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 14:35
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 14:39
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 14:50
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 14:54
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 15:05
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 15:09
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 15:20
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 15:24
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 15:35
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 15:39
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 15:50
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 15:54
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 16:05
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 16:09
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 16:20
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 16:24
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 16:35
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 16:39
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 16:50
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 16:54
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 17:05
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 17:09
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 17:20
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 17:24
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 17:35
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 17:39
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 17:50
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 17:54
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 18:05
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 18:09
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 18:20
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 18:24
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 18:35
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 18:39
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 18:50
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 18:54
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 19:05
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 19:09
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 19:20
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 19:24
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 19:35
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 19:39
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 19:50
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 19:54
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 20:05
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
-- at: 2026-12-20 20:09
-  from: chaba
-  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
-    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
 - at: 2026-12-20 20:20
   from: chaba
   text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
@@ -526,6 +66,774 @@ comms:
   text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
     failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
 - at: 2026-12-20 21:09
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 21:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 21:24
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 21:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 21:39
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 21:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 21:55
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 22:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 22:09
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 22:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 22:24
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 22:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 22:39
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 22:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 22:54
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 23:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 23:09
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 23:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 23:24
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 23:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 23:39
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 23:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-20 23:54
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 00:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 00:09
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 00:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 00:24
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 00:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 00:39
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 00:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 00:54
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 01:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 01:09
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 01:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 01:24
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 01:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 01:39
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 01:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 01:54
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 02:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 02:09
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 02:21
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 02:24
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 02:36
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 02:39
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 02:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 02:54
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 03:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 03:10
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 03:21
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 03:25
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 03:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 03:39
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 03:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 03:54
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 04:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 04:10
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 04:21
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 04:25
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 04:36
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 04:40
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 04:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 04:54
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 05:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 05:10
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 05:21
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 05:25
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 05:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 05:39
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 05:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 05:54
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 06:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 06:09
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 06:21
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 06:24
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 06:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 06:39
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 06:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 06:54
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 07:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 07:09
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 07:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 07:24
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 07:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 07:39
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 07:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 07:54
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 08:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 08:09
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 08:21
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 08:24
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 08:36
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 08:39
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 08:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 08:54
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 09:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 09:09
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 09:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 09:24
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 09:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 09:39
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 09:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 09:54
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 10:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 10:09
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 10:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 10:24
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 10:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 10:39
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 10:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 10:54
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 11:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 11:09
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 11:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 11:24
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 11:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 11:39
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 11:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 11:54
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 12:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 12:09
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 12:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 12:25
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 12:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 12:39
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 12:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 12:54
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 13:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 13:09
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 13:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 13:24
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 13:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 13:39
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 13:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 13:54
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 14:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 14:09
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 14:21
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 14:24
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 14:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 14:40
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 14:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 14:54
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 15:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 15:10
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 15:21
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 15:27
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 15:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 15:41
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 15:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 15:56
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 16:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 16:13
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 16:21
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 16:28
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 16:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 16:42
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 16:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 16:57
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 17:06
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 17:12
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 17:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 17:27
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 17:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 17:42
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 17:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 17:57
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 18:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 18:12
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 18:20
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 18:27
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 18:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 18:42
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 18:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 18:57
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 19:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 19:12
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 19:21
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 19:28
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 19:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 19:42
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 19:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 19:57
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 20:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 20:12
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 20:21
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 20:27
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 20:35
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 20:42
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 20:50
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 20:57
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 21:05
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
+    failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
+- at: 2026-12-21 21:12
   from: chaba
   text: 'merge-sweep: spec coverage gap on mddb-fork-cms-write-path-backpressure — auto-card mddb-fork-cms-write-path-backpressure-spec-gap
     failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'

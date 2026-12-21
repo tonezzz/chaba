@@ -1,0 +1,79 @@
+id: phone-watchdog-v35-recovery-bypass-livefix
+title: Deploy watchdog recovery-bypass focus fix
+column: backlog
+updated: 2026-12-20 21:43
+priority: high
+spec: 'URGENT live deploy follow-up for PR #392 commit 26470c9353a (already pushed): scripts/host/idc03/phone-watchdog.sh
+  now clears SSHFAIL_FLAG and POKE_FG_FLAG immediately when ssh transitions fail->ok, BEFORE ensure_url_opener/start-all
+  can block the main loop. Without this, receiver pokes can keep bypassing the v3.5 in-use gate for up to tens of
+  seconds after recovery while the user is awake/unlocked. Deploy this exact committed script to idc03 ~/.local/bin/phone-watchdog.sh
+  with backup, restart phone-watchdog.service, and verify: service active; daemon start line present; no Termux
+  pokes while phone is awake/unlocked and ssh=ok; bash -n/sha256 matches deployed source; rollback path stated.
+  No commit or push needed.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-omen
+  status: idle
+  queued_at: 1797777269
+ref: OPS-2882
+comms:
+- at: 2026-12-20 21:34
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares committed,
+    pushed)'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares bypass, push)'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares rollback)'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-coldcopy-delete-20261227'' (backlog/idle shares rollback)'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-termux-issue-2035-triage'' (backlog/idle shares termux)'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v34-termux-flash-regression'' (review/done shares
+    termux)'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v34-termux-flash-regression-spec-gap'' (doing/running
+    shares termux)'
+- at: 2026-12-20 21:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-idc02-local-bin-census'' (backlog/idle shares bin)'
+- at: 2026-12-20 21:34
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-20 by devin: commit and target host state verified before filing'
+- at: 2026-12-20 21:35
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 21:43
+  from: devin
+  text: 'retired from backlog: retargeting to con01, which already demonstrated idc03 adb access; tony-omen is deferred
+    by fleet devin cap'
+spec_verified: '2026-12-20'
+retired:
+  at: 2026-12-20 21:43
+  by: devin
+  from_column: backlog
+  action_status: queued
+  reason: retargeting to con01, which already demonstrated idc03 adb access; tony-omen is deferred by fleet devin
+    cap
+claim: {}

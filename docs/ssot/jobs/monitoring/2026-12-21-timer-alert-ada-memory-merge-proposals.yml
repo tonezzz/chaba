@@ -1,0 +1,73 @@
+---
+title: "Timer alert: ada-memory-merge-proposals @ idc03 exit-code — CMS 503 treated as fatal"
+subtitle: >
+  2026-12-21: card timer-alert-idc03-ada-memory-merge-proposals. Weekly
+  recommend job failed 12-20 10:47 and again 12-21 07:48 + a manual
+  repro 16:43 — every failure was the publish step dying on mddb-cms
+  :11027 WRITE_ADMISSION_SATURATED 503 (or connect timeouts during the
+  deeper wedge). Client bug: _post_cms replayed transport errors but
+  raised on ANY HTTPError — one saturated window killed a ~14min run.
+icon: timer-cog
+date: 2026-12-21
+card: timer-alert-idc03-ada-memory-merge-proposals
+status: fix-verified-manual-run
+
+problem: >
+  `ada-memory-merge-proposals.service` (Sun 10:30 weekly, idc03)
+  exited 1 on 12-20 10:47 (the alert) and again on the persistent
+  retry 12-21 07:48. Done-condition: root cause found + a manual run
+  completes rc=0.
+
+findings:
+  - "ROOT CAUSE (proximate): publish_report's CMS calls to
+    http://100.102.134.91:11027/v1 timed out / 503'd while mddb-cms
+    write admission was saturated (16/16 slots, 'none finished within
+    5s'). _post_cms retried URLError/timeout 3x but treated every
+    HTTPError as deterministic — a single 503 on /add after the
+    commit-but-drop verify was fatal."
+  - "ROOT CAUSE (systemic): the ongoing mddb-cms wedge — host CPU
+    saturation on idc03 (4c, load ~12) + bbolt single-writer + embed
+    upstream flakiness (local ollama bge-m3 ~10s/embed under load;
+    remote upstreams timing out; KK-mac :11447 fast at ~0.15s). Same
+    wedge is failing ~14 chronic jobs (board-janitor,
+    media-inbox-*, kanban-brief, wedge-watchdog itself). Full diagnosis
+    already in docs/ssot/jobs/mddb/2026-12-19-mddb-cms-embed-path.yml;
+    wedge-watchdog card job-chronic-mddb-cms-wedge-watchdog-idc03 is
+    in review."
+  - "Live probe 16:5x: /v1/add still ~2/3 saturated-503 but DOES
+    succeed after retries (~28s, embeddingQueued=true) — saturation
+    is contention, not a hard wedge; patience pays off."
+
+fix:
+  landed: >
+    scripts/ada/memory-merge-proposals.py — _post_cms now retries
+    retryable HTTP statuses {408,425,429,500,502,503,504} honoring the
+    server's retryAfterSeconds/Retry-After hint, up to 10 attempts
+    (~5s hinted delay typical); deterministic 4xx still raise
+    immediately. Commit 7b987432290 on dispatch branch.
+  residual: >
+    If a wedge outlasts the retry budget the run still fails — that is
+    correct (report must not silently drop). Systemic relief belongs to
+    the mddb-cms capacity cards, not this client.
+
+verification:
+  - "Patched script exported via git archive to idc03:/tmp/mmp-verify
+    and run as `python3 scripts/ada/memory-merge-proposals.py --emit`
+    (identical argv to the unit's ExecStart). /add hit 5x HTTP 503 then
+    succeeded on retry; published -> ada-cms-pages/memory-merge-proposals
+    (updatedAt fresh), card comment posted, exit clean."
+  - "The .service itself still runs pre-fix code until this branch
+    merges and idc03's chaba-repo-sync (15min cadence) pulls it; next
+    manual `systemctl --user start` after sync exercises the same code
+    path verified here."
+
+spec_coverage:
+  - item: "Inspect journalctl on idc03 + cross-reference CMS timer-timeline-idc03"
+    status: done
+    note: "journal shows URLError timeouts then HTTP 503 at publish; timer-timeline-idc03 page is one of the embed-requeue victims seen in mddb-cms logs"
+  - item: "Root cause identified"
+    status: done
+    note: "see findings — client treated retryable 503 as fatal + systemic CMS write saturation"
+  - item: "Resolved + subsequent run completes without error"
+    status: done
+    note: "fix committed; identical --emit invocation on idc03 completed rc=0 with publish + card comment"

@@ -1,0 +1,167 @@
+id: ada-voice-phantom-write-claim-thai-dispatch-20261221
+title: 'ada-voice: prevent repeated Thai phantom_write_claim without tool call (session fd451a1e53)'
+column: done
+updated: 2026-12-21 12:27
+brief: In session fd451a1e53 (2026-12-21 10:48-10:49 ICT), Ada twice promised in Thai to update ssot.jobs.yml /
+  dispatch Devin without invoking any write/dispatch tool, triggering phantom_claim_revoice twice in 44s.
+priority: medium
+tags:
+- ada-voice
+- phantom-claim
+- tools
+spec: 'Repro evidence (mddb-ops:11025 ada-ha-events-tony, session fd451a1e53):
+
+  - 2026-12-21T10:48:58+07:00 phantom_write_claim + phantom_claim_revoice: Ada claimed she would update ssot.jobs.yml
+  path on idc02 with no backing write tool call.
+
+  - 2026-12-21T10:49:42+07:00 phantom_write_claim + phantom_claim_revoice: Ada claimed she was dispatching Devin
+  immediately with no backing tool call.
+
+  Goal: Inspect phantom_write_claim / phantom_claim_revoice handling and tool-calling instructions in ada-voice
+  so that after a phantom_claim_revoice correction (or when Tony confirms a fix/dispatch in Thai), Ada actually
+  invokes the backing board/dispatch tool instead of repeating another unbacked verbal promise.
+
+  Add unit/regression test covering the revoice -> tool-call path.'
+action:
+  type: dispatch
+  repo: ada-voice
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797826575
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691221-111731-repro-evidence-mddb-ops-11025-
+  sweep:
+    stale_running: 2026-12-21 11:34
+    merge_err: 2026-12-21 11:34
+  result: 'exit=0 b''s official MCP Server, org.opencontainers.image.licenses=MIT) | devin-task-25691221-111731-repro-evidence-mddb-ops-11025-.service:
+    Consumed 1min 58.097s CPU time over 8min 2.888s wall clock time, 1.6G memory peak, 600.1M memory swap peak.'
+  verified: true
+ref: DEV-2906
+comms:
+- at: 2026-12-21 11:16
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 11:16
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 11:16
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 11:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-ada-transcript-audit-fd451a1e53-20261221'' (doing/running shares
+    20261221, fd451a1e53, ict, phantom, revoice)'
+- at: 2026-12-21 11:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares confirm)'
+- at: 2026-12-21 11:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hw-auto-tony-dell-sdb'' (review/done shares inspect)'
+- at: 2026-12-21 11:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''jobs-render-freshness-gate'' (review/idle shares prevent)'
+- at: 2026-12-21 11:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03-spec-gap'' (review/done shares goal)'
+- at: 2026-12-21 11:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares confirm)'
+- at: 2026-12-21 11:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-tony-dell-bank-inspect'' (backlog/done shares inspect)'
+- at: 2026-12-21 11:16
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-21 by tony: Verified live mddb-ops:11025 ada-ha-events-tony session
+    fd451a1e53 events'
+- at: 2026-12-21 11:16
+  from: tony
+  text: queued for processing
+- at: 2026-12-21 11:16
+  from: chaba
+  text: 'kk-mac defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /Users/kkkakk/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-21 11:16
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-21 11:16
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.41 > 0.7)'
+- at: 2026-12-21 11:16
+  from: tony-dell
+  text: claimed
+- at: 2026-12-21 11:16
+  from: chaba
+  text: 'idc03 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-21 11:18
+  from: chaba
+  text: started devin-task-25691221-111731-repro-evidence-mddb-ops-11025- on tony-dell (dispatch executor=devin)
+- at: 2026-12-21 11:18
+  from: chaba
+  text: 'primer injected 8 lesson(s): Write-door audit rows keyed off the ssot.tools.yml `backend:` string can be
+    stal; runbook docs/kb/nesttools-tool-call-telemetry-standard.md: NestTools tool-call t; Check `sha256sum` of
+    BOTH `~/.local/bin/runner-agent` and `<exec checkout>/scrip; pytest is absent on dispatch hosts; tests/devin/test_runner_tools_converge.py
+    is; tony-dell''s `~/CascadeProjects/ada-voice` can be dirty/on a feature branch — alw; [disk-alert-ownership-tony-dell-sdb-idc02]
+    primer injected 8 '
+- at: 2026-12-21 11:25
+  from: devin
+  text: 'Done on dispatch/25691221-111731-repro-evidence-mddb-ops-11025- (010c155e + outcome doc). Root cause: re-voice
+    nudge said "No tools" so the correction could only re-promise. Fix: _PROMISE_CLAIM_RE splits promise vs done
+    claims — promise corrections now invite the backing kanban/devin call; _revoice_in_flight persists to the final
+    boundary; DEVIN/KANBAN instructions now require same-turn call on Thai/EN affirmation. Tests: revoice->tool-call
+    regression + guard-persistence; pytest tests/ 2130 pass'
+- at: 2026-12-21 11:34
+  from: chaba
+  text: 'merge-sweep: devin-task-25691221-111731-repro-evidence-mddb-ops-11025- no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-21 11:34
+  from: chaba
+  text: 'merge-sweep: landing devin-task-25691221-111731-repro-evidence-mddb-ops-11025- failed: push: fatal: could
+    not read Username for ''https://github.com'': No such device or address — 2 commit(s) not in origin/main: work
+    stranded, not merged'
+- at: 2026-12-21 11:39
+  from: tony-dell
+  text: 'finished (ok): exit=0 b''s official MCP Server, org.opencontainers.image.licenses=MIT) | devin-task-25691221-111731-repro-evidence-mddb-'
+- at: 2026-12-21 11:39
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-21 11:39
+  from: chaba
+  text: pushed dispatch/25691221-111731-repro-evidence-mddb-ops-11025- to origin
+- at: 2026-12-21 11:39
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (300s)'
+- at: 2026-12-21 11:39
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/main'
+- at: 2026-12-21 12:23
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691221-111731-repro-evidence-mddb-ops-11025-,
+    branch dispatch/25691221-111731-repro-evidence-mddb-ops-11025- on tony-dell'
+- at: 2026-12-21 12:23
+  from: chaba
+  text: 'merge-sweep: dispatch/25691221-111731-repro-evidence-mddb-ops-11025- already in origin/main — marked verified
+    (exit_code=0; outcome doc dispatch-outcome-25691221-111731-repro-evidence-mddb-ops-11025-.md) — auto-closed'
+- at: 2026-12-21 12:23
+  from: local
+  text: 'pub milestone: card verified: ada-voice-phantom-write-claim-thai-dispatch-20261221 on idc03 — dispatch/25691221-111731-repro-evidence-mddb-ops-11025-
+    already in origin/main — verified — auto-closed — dispatch/25691221-111731-repro-evidence-mddb-ops-11025- already
+    in origin/main — verified — auto-closed [evt-f06c903654383873]'
+- at: 2026-12-21 12:27
+  from: devin
+  text: 'Landed + deployed (ops-deploy-ada-ha-tony-20261221): 010c155e fast-forwarded onto origin/main (now 525f842)
+    and pushed; deployed to ada-ha-tony on idc03 via deploy-ada.sh scoped restart — checkout f7bc3bb->525f842, gates
+    clean (2138 passed), service active, /api/health 200 with 25 memory banks, journal clean.'
+spec_verified: '2026-12-21'
+claim:
+  since: 2026-12-21 11:16
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-21 12:23
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691221-111731-repro-evidence-mddb-ops-11025-.md

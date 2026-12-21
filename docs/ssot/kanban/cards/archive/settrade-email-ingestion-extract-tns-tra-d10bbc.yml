@@ -1,0 +1,422 @@
+id: settrade-email-ingestion-extract-tns-tra-d10bbc
+title: 'SETTRADE email ingestion: extract TNS Trade Settlement Alerts from hotmail+gmail into trades JSONL'
+column: done
+updated: 2026-12-21 04:21
+priority: medium
+spec: 'Tony request 2026-12-12: SETTRADE data sits unprocessed in email for years.
+
+
+  FOUND (inventory done):
+
+  - Hotmail (tonezzz@hotmail.com): 33 TNS Trade Settlement Alert emails 2013-01→2025-10 (clusters 2013:18, 2014:5,
+  2017:1, 2021:2, 2022:3, 2025:4) from SETITPAdmin@settrade.com; plus 13 Cash Deposit, Stock Withdraw, collateral
+  notices, 5 dividend notices (TSD_InvestorService@set.or.th). Live-verified: 2025-10-15 alert = Thanachart Securities
+  Cash ATS acct 2039791, BANPU 14,000@4.40, net 61,463.55 — fully structured bilingual body.
+
+  - Gmail (tonezzzz@gmail.com): ~69 settlement-ish from:settrade.com, era 2011-2017 (older format, needs parse check).
+
+
+  WORK:
+
+  1. Fetch all settlement alerts via scripts/hotmail-graph.py (idc03/dell) + scripts/gmail.py.
+
+  2. Parse doc-number/date/security/qty/price/fees/net → normalized JSONL per docs/runbooks/investment-data-sources-kasset-set.md
+  conventions, under ~/gold-eval/imports/settrade-email/ (local, NOT committed — personal financial data).
+
+  3. Dedupe by Doc.Number (CN* contract number); validate required fields.
+
+  4. Report coverage; THEN ask Tony before moving/labeling the source emails (mailbox mutation).
+
+  5. Optional follow-up: same treatment for Cash Deposit/Withdraw + dividend notices as account-events JSONL.'
+ref: OPS-2209
+comms:
+- at: 2026-12-12 17:38
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-12 17:56
+  from: devin
+  text: 'EXTRACTED 2026-12-12. scripts/lab/settrade_email_ingest.py on master (51866cf5b39). Output (local, not
+    committed): ~/gold-eval/imports/settrade-email/ on tony-dell — trades.jsonl 127 fills / 78 docs, 2011-05→2025-10,
+    22 securities, 78 buys / 49 sells, acct 2039791 (Thanachart Cash ATS). Coverage: hotmail 33 index alerts (9
+    folder-moved ids recovered via live search) + gmail 69 candidates; dedupe by doc_number across mailboxes. Format
+    findings: doc prefixes CN=sell-credit / DN=buy-debit, contract'
+- at: 2026-12-12 18:28
+  from: devin
+  text: 'COMPLETE 2026-12-12 (account-events + mailbox cleanup). account-events.jsonl: 555 classified emails → 18
+    unique financial events (9 cash deposits, 2 cash withdrawals, 2 securities withdrawals, 5 TSD dividend notices)
+    + 455 pdf_doc covers; cross-mailbox dedupe verified (all gmail financial notices duplicate hotmail). scripts/lab/settrade_account_events.py
+    on master 9c58fd72218. MAILBOXES CLEANED: hotmail 329 msgs → Archive + SETTRADE category (verified); gmail 328
+    msgs → label SETTRADE + INBOX re'
+- at: 2026-12-12 18:53
+  from: devin
+  text: 'PDF UNLOCK 2026-12-12: Tony provided ID last-4=6956. Password schemes discovered: tns<last4>* (Thanachart
+    era) AND ttbw<last4>* (TTB Wealth era ~2025+, cover emails confirm prefix change). ALL 237 gdrive bank-statements
+    PDFs now decrypted in place (218 tns + 4 ttbw + 15 already plain); manifest.jsonl appended 223 enc=decrypted-tns-pw
+    rows. Secrets: ~/.config/secrets/{tns,ttbw}-edoc-password.txt (0600). bank-harvest.py patched to try edoc pw
+    files — master 85e04020774, deployed copy synced. IN FL'
+- at: 2026-12-12 19:10
+  from: devin
+  text: 'FINAL 2026-12-12: gmail-era e-doc harvest complete — 229/229 PDFs decrypted (tns pw, zero failures) and
+    uploaded to gdrive:bank-statements/thanachart-sec/ (now 455 files). Verified: sample 202105 doc reads clean,
+    Encrypted:no. Coverage now spans 2013→2026 continuously. Remaining optional follow-ups: (a) bank-pdf-index/bank-tx
+    re-index pass over the 455 PDFs if transaction-level extraction wanted; (b) ~1900 marketing mails still in inboxes
+    if Tony wants them swept; (c) card is done-eligible — all'
+- at: 2026-12-12 19:19
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-12 19:19
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S3 host=idc02 executor=opencode)
+- at: 2026-12-12 19:19
+  from: devin
+  text: queued for processing
+- at: 2026-12-12 19:20
+  from: idc02
+  text: claimed
+- at: 2026-12-12 19:20
+  from: chaba
+  text: started devin-task-settrade-email-ingestion-extract-tns-tra-d10bbc-17970 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-12 19:20
+  from: chaba
+  text: 'merge-sweep: devin-task-settrade-email-ingestion-extract-tns-tra-d10bbc-17970 no longer active on idc02
+    but card still says running — sweeping its branch'
+- at: 2026-12-12 19:20
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — branch head == base tip — nothing committed; unit:
+    exit_code=2; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
+    produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-12 19:20
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-12 19:20
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-12 19:50'
+- at: 2026-12-12 19:26
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.56 > 1.5)'
+- at: 2026-12-12 19:31
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-12 19:35
+  from: devin
+  text: 'Marketing-mail sweep done (optional leftover). Hotmail tonezzz@: created/reused Newsletters folder, moved
+    50 msgs — ttbwealth research (researchttbw1/2/3, 38: P.M. Strategy + Daily Research), Samsung/MelaPress/RunningConnect/Apple-dev
+    promos, AliExpress broadcast promos. Inbox 313->264. Gmail tonezzzz@: created Newsletters label (Label_164),
+    moved 37 msgs (AliExpress selections/promotion, SCB survey, Dropbox/Cloudflare em-* streams); transaction@notice.aliexpress
+    kept as order notices. ALSO: 972'
+- at: 2026-12-12 19:55
+  from: idc02
+  text: claimed
+- at: 2026-12-12 19:55
+  from: chaba
+  text: started devin-task-settrade-email-ingestion-extract-tns-tra-d10bbc-17970 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-12 19:56
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-12 19:56
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-12 19:56
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-12 20:56'
+- at: 2026-12-13 08:26
+  from: tony
+  text: retry requested
+- at: 2026-12-13 08:27
+  from: idc02
+  text: claimed
+- at: 2026-12-13 08:27
+  from: chaba
+  text: started devin-task-settrade-email-ingestion-extract-tns-tra-d10bbc-17971 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-13 08:28
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 08:28
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-13 08:28
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 08:58'
+- at: 2026-12-13 08:42
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.56 > 1.5)'
+- at: 2026-12-13 08:58
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 08:58
+  from: idc02
+  text: claimed
+- at: 2026-12-13 08:58
+  from: chaba
+  text: started devin-task-settrade-email-ingestion-extract-tns-tra-d10bbc-17971 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-13 08:59
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-13 08:59
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-13 08:59
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 09:59'
+- at: 2026-12-13 09:24
+  from: tony
+  text: retry requested
+- at: 2026-12-13 09:25
+  from: idc02
+  text: claimed
+- at: 2026-12-13 09:25
+  from: chaba
+  text: started devin-task-settrade-email-ingestion-extract-tns-tra-d10bbc-17971 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-13 09:26
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 09:26
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-13 09:26
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 09:56'
+- at: 2026-12-13 10:37
+  from: idc02
+  text: claimed
+- at: 2026-12-13 10:38
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-13 10:38
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-13 10:38
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 11:38'
+- at: 2026-12-13 12:58
+  from: tony
+  text: retry requested
+- at: 2026-12-13 13:00
+  from: idc02
+  text: claimed
+- at: 2026-12-13 13:00
+  from: chaba
+  text: started devin-task-settrade-email-ingestion-extract-tns-tra-d10bbc-17971 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-13 13:01
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 13:01
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-13 13:01
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 13:31'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'idc02 defers: provider rate-limited (rate limit on devin-task-20261213-133208-goal-rebuild-v-cast-hand-gestu)
+    — claims held ~29m'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'idc02 defers: provider rate-limited (rate limit on devin-task-20261213-133042-evidence-2026-12-13-11023-ada-)
+    — claims held ~29m'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — opencode lane claims held while the cooldown runs; lanes on other
+    providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:02
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:02
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:09
+  from: idc02
+  text: claimed
+- at: 2026-12-13 14:09
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: staged dispatch currently admits only
+    unattended S3 idc02 read-only rep — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-13 14:09
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 15:09'
+- at: 2026-12-13 16:31
+  from: tony
+  text: retry requested
+- at: 2026-12-13 16:40
+  from: idc02
+  text: claimed
+- at: 2026-12-13 16:40
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: staged dispatch currently admits only
+    unattended S3 idc02 read-only rep — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 16:40
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 17:10'
+- at: 2026-12-13 16:42
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 17:10
+  from: idc02
+  text: claimed
+- at: 2026-12-13 17:10
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: staged dispatch currently admits only
+    unattended S3 idc02 read-only rep — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-13 17:10
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 18:10'
+- at: 2026-12-13 17:22
+  from: tony
+  text: retry requested
+- at: 2026-12-13 17:22
+  from: devin
+  text: 'routing edited: executor=devin by devin: staged opencode envelope unexecutable — lane unpromoted at S2;
+    devin is the only lane that can run this'
+- at: 2026-12-13 17:40
+  from: idc02
+  text: claimed
+- at: 2026-12-13 17:41
+  from: chaba
+  text: started devin-task-20261213-174057-tony-request-2026-12-12-settra on idc02 (dispatch executor=devin profile=ops-readonly)
+- at: 2026-12-13 17:41
+  from: chaba
+  text: 'primer injected 8 lesson(s): gold-paper-trade writes ledgers under ~/gold-eval/paper on tony-dell (runtime,
+    n; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ; [settrade-email-ingestion-extract-tns-tra-d10bbc]
+    finished (failed): start faile; [settrade-email-ingestion-extract-tns-tra-d10bbc] finished (failed): start faile;
+    [session-capture-c3-hooks] capture-event.py emitter + spool design: events.jsonl; [idc03-yomi-llama-timeout-90s]
+    [verified 2026-11-30 14:17 +07'
+- at: 2026-12-13 17:41
+  from: devin
+  text: 'VERIFIED COMPLETE 2026-12-13 (executor=devin lane). Prior 12-12 session already delivered: trades.jsonl
+    127 rows/78 unique doc_numbers (gmail85+hotmail42, acct 2039791, all required fields populated), account-events.jsonl
+    555 rows, scripts/lab/settrade_email_ingest.py + settrade_account_events.py on master. Runtime output verified
+    live on tony-dell ~/gold-eval/imports/settrade-email/. Mailbox cleanup + PDF unlock also done per earlier comms.
+    no-op: work verified already complete; only deliverabl'
+- at: 2026-12-13 17:50
+  from: idc02
+  text: 'finished (ok): exit=0 d or noted in comms. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261213-174057-tony-request-20'
+- at: 2026-12-13 17:50
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium profile=ops-readonly
+- at: 2026-12-13 17:50
+  from: chaba
+  text: pushed dispatch/20261213-174057-tony-request-2026-12-12-settra to origin
+- at: 2026-12-13 17:50
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-13 17:50
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-13 17:55
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-174057-tony-request-2026-12-12-settra,
+    branch dispatch/20261213-174057-tony-request-2026-12-12-settra on idc02'
+- at: 2026-12-13 17:55
+  from: chaba
+  text: 'merge-sweep: dispatch/20261213-174057-tony-request-2026-12-12-settra already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261213-174057-tony-request-2026-12-12-settra.md) — auto-closed'
+- at: 2026-12-13 17:55
+  from: local
+  text: 'pub milestone: card verified: settrade-email-ingestion-extract-tns-tra-d10bbc on idc03 — dispatch/20261213-174057-tony-request-2026-12-12-settra
+    already in origin/master — verified — auto-closed — dispatch/20261213-174057-tony-request-2026-12-12-settra
+    already in origin/master — verified — auto-closed [evt-650e5916618a3a63]'
+- at: 2026-12-21 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  agent_profile: ops-readonly
+  task_class: report
+  artifact: evals/opencode-lane/out/settrade-email-ingestion-extract-tns-tra-d10bbc.json
+  target_host: idc02
+  lane_envelope:
+    id: settrade-email-ingestion-extract-tns-tra-d10bbc
+    card: settrade-email-ingestion-extract-tns-tra-d10bbc
+    task_class: report
+    stage: S2
+    target_host: idc02
+    executor: opencode
+    profile: ops-readonly
+    model: litellm/agent-local
+    provider: litellm
+    unattended: true
+    mcp_allowlist: []
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/settrade-email-ingestion-extract-tns-tra-d10bbc.json
+      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-12 19:20
+    zero_commit: 2026-12-12 19:20
+  last_failure: 'start failed: staged profile admission contract: staged dispatch currently admits only unattended
+    S3 idc02 read-only reports (ops-readonly/ssot-research/storage-dryrun) and ops-remote-read remote diagnoses
+    with a declared matching subject_host + mcp_debug allowlist'
+  runner: idc02
+  result: 'exit=0 d or noted in comms. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261213-174057-tony-request-2026-12-12-settra/transcript.json
+    | devin-task-20261213-174057-tony-request-2026-12-12-settra.service: Consumed 12.473s CPU time.'
+  verified: true
+claim:
+  since: 2026-12-13 17:40
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 17:55
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-174057-tony-request-2026-12-12-settra.md

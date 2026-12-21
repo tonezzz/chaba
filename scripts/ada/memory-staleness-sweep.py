@@ -31,8 +31,10 @@ import base64
 import json
 import os
 import re
+import socket
 import subprocess
 import sys
+import urllib.parse
 import urllib.request
 from datetime import date, timedelta
 from pathlib import Path
@@ -45,6 +47,12 @@ SSOT = Path(__file__).resolve().parents[2] / "docs/ssot/apps/ssot.apps.ada-memor
 MDDB_BASE_URL = os.environ.get("MDDB_BASE_URL", "http://100.102.134.91:11023/v1").rstrip("/")
 STATE = Path.home() / ".cache/ada-memory-staleness.json"
 
+# tony-ha moved dell -> tony-omen 2026-10-20 (OPS-0754). This job runs on
+# omen where HA binds loopback, so curl locally when HA_URL answers here;
+# otherwise fall back to an ssh hop (ADA_HA_SSH_HOST, default tony-omen).
+HA_URL = os.environ.get("ADA_HA_URL", "http://127.0.0.1:8123").rstrip("/")
+HA_SSH_HOST = os.environ.get("ADA_HA_SSH_HOST", "tony-omen")
+
 # iPhone confirmations go to Tony's phone — only sweep banks Tony can see
 # (shared banks + tony-scoped; michael-personal docs never push here).
 SWEEP_INSTANCE = "tony"
@@ -52,8 +60,6 @@ MAX_AGE_DAYS = 90
 REASK_DAYS = 30
 HELPER = "input_text.devin_confirmation"
 NOTIFY_SERVICE = "mobile_app_tony_ip"
-HA_HOST = "tony-dell"
-HA_URL = "http://127.0.0.1:8123"
 TAG_PREFIX = "stale-"
 VERDICT_RE = re.compile(r"^(\w+) \[([^\]]+)\]")
 
@@ -91,8 +97,21 @@ def _post(path: str, payload: dict, timeout: int = 20):
         return None
 
 
+def _ha_local() -> bool:
+    """True when HA_URL's host:port already answers on this machine."""
+    u = urllib.parse.urlsplit(HA_URL)
+    host = u.hostname or "127.0.0.1"
+    port = u.port or (443 if u.scheme == "https" else 80)
+    try:
+        with socket.create_connection((host, port), timeout=3):
+            return True
+    except OSError:
+        return False
+
+
 def ha_call(path: str, payload: dict | None = None, timeout: int = 30):
-    """HA REST on tony-ha via ssh tony-dell (HA binds loopback there).
+    """HA REST on tony-ha. Local curl when HA is reachable here (tony-omen),
+    else ssh <ADA_HA_SSH_HOST|tony-omen> -> loopback curl.
     Token: home-assistant-token.env HA_LONG_LIVED_TOKEN, else nodered-ha.env."""
     pre = (
         "set -a; . ~/.config/secrets/home-assistant-token.env 2>/dev/null; "
@@ -108,8 +127,9 @@ def ha_call(path: str, payload: dict | None = None, timeout: int = 30):
             f'-H "Content-Type: application/json" '
             f'-d "$(echo {b64} | base64 -d)" {HA_URL}{path}'
         )
-    r = subprocess.run(["ssh", HA_HOST, pre + cmd],
-                       capture_output=True, text=True, timeout=timeout)
+    argv = (["bash", "-c", pre + cmd] if _ha_local()
+            else ["ssh", HA_SSH_HOST, pre + cmd])
+    r = subprocess.run(argv, capture_output=True, text=True, timeout=timeout)
     if r.returncode != 0:
         print(f"  ha_call {path} failed: {r.stderr.strip()[:200]}",
               file=sys.stderr)

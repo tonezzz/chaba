@@ -1,0 +1,181 @@
+id: ada-memory-search-cms-plane-circuit-breaker
+title: 'ada_memory_search: short timeout + circuit breaker on mddb-cms (:11027) plane'
+column: review
+updated: 2026-12-21 12:27
+priority: high
+spec_verified: '2026-12-21'
+tags:
+- ada
+- memory
+- mddb
+- resilience
+- latency
+spec: 'Root cause verified live 2026-12-21: ada-ha-tony loads 25 memory banks spanning both primary mddb (:11023)
+  and mddb-cms (:11027). When mddb-cms wedges, primary :11023 responds in <500ms, but `ada_memory_search(bank="all")`
+  fans out via asyncio.gather across all banks and blocks on :11027 timeouts, making all Ada memory reads slow.
+  WORK in ada-voice (backend/mddb_client.py, backend/memory_ops.py, and opencode/ada_mcp.py CMS legs if applicable):
+  (1) Add a tighter per-plane read timeout for CMS-plane (:11027) searches (`ADA_CMS_PLANE_TIMEOUT_S`, default 2.5s)
+  separate from primary :11023. (2) Add a lightweight in-process circuit breaker on the CMS plane (e.g. 2 consecutive
+  timeouts/5xx -> open for `ADA_CMS_CIRCUIT_COOLDOWN_S`, default 45s; half-open single probe after cooldown). While
+  open, `memory_search` fast-skips CMS-plane banks and returns primary :11023 hits immediately with `degraded: true`
+  and `cms_plane_skipped: true`. (3) Add unit tests verifying: normal fan-out unchanged when CMS is healthy; fast
+  return of :11023 hits within ~2.5s when CMS hangs; circuit opens after 2 failures and skips CMS in <50ms until
+  cooldown expires, then recovers. DONE-WHEN: pytest passes on new + existing memory tests and PR/branch is merged
+  for staging/prod deploy.'
+action:
+  type: dispatch
+  repo: ada-voice
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797815185
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691221-081213-root-cause-verified-live-2026-
+  sweep:
+    stale_running: 2026-12-21 08:34
+    merge_err: 2026-12-21 08:23
+    close_held: 2026-12-21 08:38
+    spec_cov_carded: ada-memory-search-cms-plane-circuit-breaker-spec-gap
+  result: 'exit=0 s official MCP Server, org.opencontainers.image.licenses=MIT) | devin-task-25691221-081213-root-cause-verified-live-2026-.service:
+    Consumed 2min 19.949s CPU time over 10min 10.040s wall clock time, 1.3G memory peak, 745.6M memory swap peak.'
+  verified: true
+ref: ADA-2900
+comms:
+- at: 2026-12-21 08:06
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares degraded,
+    resilience, respond)'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-rate-limit-governance'' (review/queued shares cooldown,
+    default, hit)'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-chronic-job-failures-triage'' (backlog/idle shares pytest,
+    timeout)'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares healthy, merged)'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares healthy)'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-free-lane-default-model-dead'' (backlog/idle shares default)'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-staged-envelope-stage-awareness'' (review/idle shares staging)'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-tony-omen-chaba-pytest-suite'' (backlog/done shares
+    pytest)'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.11 > 0.7)'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: 'idc03 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-21 08:07
+  from: chaba
+  text: 'mn01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-21 08:07
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-21 08:11
+  from: tony-dell
+  text: claimed
+- at: 2026-12-21 08:13
+  from: chaba
+  text: started devin-task-25691221-081213-root-cause-verified-live-2026- on tony-dell (dispatch executor=devin)
+- at: 2026-12-21 08:13
+  from: chaba
+  text: 'primer injected 8 lesson(s): ada_memory_search returned degraded:true mddb timeout — SAME root cause as
+    the a; [ada-ocb-eval-boardapi-timeout-flake] primer injected 8 lesson(s): idc02 under l; "Prod mddb corpus is
+    split-brain across instances: ada-ha-bank-* on :11023, ada-; mddb-cms :11027 binds the tailscale IP only — TCP
+    connect timeout (not refused) ; "job-runs MDDB plane lives on :11027 (mddb-cms) — the same bank whose wedge
+    bloc; "kanban-act''s job_green reads the MDDB job-runs plane (:11027'
+- at: 2026-12-21 08:21
+  from: devin
+  text: 'implemented: ADA_CMS_PLANE_TIMEOUT_S (2.5s) on CMS-plane reads + in-process circuit breaker (2 failures
+    -> 45s open, single half-open probe) in backend/mddb_client.py; memory_ops fast-skips CMS banks with degraded+cms_plane_skipped.
+    11 new tests green, full suite 2125 passed. committing on dispatch branch next.'
+- at: 2026-12-21 08:22
+  from: devin
+  text: 'done: commit f98aa302 on dispatch/25691221-081213-root-cause-verified-live-2026- (not pushed per dispatch
+    rules). ADA_CMS_PLANE_TIMEOUT_S=2.5s on CMS reads + circuit breaker (2 fails -> 45s open, half-open probe);
+    memory_search skips CMS banks with degraded+cms_plane_skipped. 11 new tests, full suite 2125 passed, tool-lint
+    clean. Trail: docs/ssot/jobs/ada/2026-12-21-memory-search-cms-plane-circuit-breaker.yml + dispatch-outcome doc.'
+- at: 2026-12-21 08:23
+  from: chaba
+  text: 'merge-sweep: devin-task-25691221-081213-root-cause-verified-live-2026- no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-21 08:23
+  from: chaba
+  text: 'merge-sweep: landing devin-task-25691221-081213-root-cause-verified-live-2026- failed: push: fatal: could
+    not read Username for ''https://github.com'': No such device or address — 2 commit(s) not in origin/main: work
+    stranded, not merged'
+- at: 2026-12-21 08:27
+  from: tony-dell
+  text: 'finished (ok): exit=0 s official MCP Server, org.opencontainers.image.licenses=MIT) | devin-task-25691221-081213-root-cause-verified-li'
+- at: 2026-12-21 08:27
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-21 08:27
+  from: chaba
+  text: pushed dispatch/25691221-081213-root-cause-verified-live-2026- to origin
+- at: 2026-12-21 08:27
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests -k 'not slow' -x
+    -q, 255.5s)
+- at: 2026-12-21 08:27
+  from: chaba
+  text: auto-merged a24e72db (dispatch/25691221-081213-root-cause-verified-live-2026-) → origin/main
+- at: 2026-12-21 08:27
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691221-081213-root-cause-verified-live-2026-,
+    branch dispatch/25691221-081213-root-cause-verified-live-2026-'
+- at: 2026-12-21 08:34
+  from: chaba
+  text: 'merge-sweep: devin-task-25691221-081213-root-cause-verified-live-2026- no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-21 08:34
+  from: chaba
+  text: 'merge-sweep: dispatch/25691221-081213-root-cause-verified-live-2026- already in origin/main — marked verified
+    (exit_code=0; outcome doc dispatch-outcome-25691221-081213-root-cause-verified-live-2026-.md) — held in review
+    (spec coverage incomplete — dispatch-outcome-25691221-081213-root-cause-verified-live-2026-.md declares not-done/partial:
+    "DONE-WHEN: PR/branch is merged for staging/prod deploy")'
+- at: 2026-12-21 08:34
+  from: local
+  text: 'pub milestone: card verified: ada-memory-search-cms-plane-circuit-breaker on idc03 — dispatch/25691221-081213-root-cause-verified-live-2026-
+    already in origin/main — verified — held in review (spec coverag — dispatch/25691221-081213-root-cause-verified-live-2026-
+    already in origin/main — verified — held in review (spec coverage incomplete — dispatch-outcome-25691221 [evt-8e82a4c991c10ab6]'
+- at: 2026-12-21 08:38
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-25691221-081213-root-cause-verified-live-2026-.md
+    declares not-done/partial: "DONE-WHEN: PR/branch is merged for staging/prod deploy")'
+- at: 2026-12-21 08:38
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as ada-memory-search-cms-plane-circuit-breaker-spec-gap
+    (1 item(s): DONE-WHEN: PR/branch is merged for staging/prod deploy)'
+- at: 2026-12-21 12:27
+  from: devin
+  text: 'Confirmed live (ops-deploy-ada-ha-tony-20261221): f98aa302/548a0e15 are ancestors of origin/main (525f842)
+    and now running on ada-ha-tony@idc03 after deploy-ada.sh restart — /api/health 200, degraded:false, conversation_memory
+    healthy, 25 banks loaded.'
+claim:
+  since: 2026-12-21 08:11
+review_kind: verify

@@ -1,0 +1,132 @@
+id: 2026-12-21-phone-watchdog-fg-broadcast-experiment
+title: chaba-phone — FLAG_RECEIVER_FOREGROUND broadcast DOES unfreeze its target process ~1s/cycle, but spec'd TermuxOpenReceiver is enqueue-denied and no receiver exists in the node-critical cgroup (v3.8 broadcast replacement rejected)
+date: 2026-12-21
+card: phone-watchdog-foreground-broadcast-experiment
+dispatch: 20261221-113151-controlled-experiment-only-do-
+status: verified-negative for v3.8 broadcast keepalive — mechanism confirmed, vehicle impossible
+
+device: |
+  chaba-phone = HONOR NAA-LX2, tailnet 100.92.65.6, adb endpoint
+  100.92.65.6:5555 via idc03:~/platform-tools/adb. Production watchdog
+  v3.7 live on idc03; stopped+restored by experiment script trap only —
+  ~/.local/bin/phone-watchdog.sh untouched. Experiment driver:
+  2026-12-21-phone-fg-broadcast-exp.sh (deployed idc03 ~/); raw log:
+  2026-12-21-phone-watchdog-fg-broadcast-experiment.log; filtered
+  logcat evidence: ...-logcat.txt (full 1.5MB capture remains at
+  idc03:~/.local/state/phone-fg-broadcast-exp-logcat.txt).
+
+spec_deviation: |
+  Card names com.termux/.app.TermuxOpenReceiver as the broadcast target.
+  Live evidence gathered BEFORE the window (11:34-11:38 +07) proved that
+  component unreachable from shell, so the window probed the only
+  deliverable uid-10218 receiver instead — see finding 1/2. The spec'd
+  command was still sent at window start and end (SPEC_BCAST_START/END
+  in the log) to record its frozen-state behaviour.
+
+window: |
+  Baseline 11:32-11:48 +07: phone Awake+unlocked (Tony active,
+  mFocusedApp=ai.cognition.devin), waited per safety gate; locked
+  11:45:15, Awake+locked (keyguard, screen on) by 11:48:45 — qualified
+  on mDreamingLockscreen=true. phone-watchdog.timer+service stopped
+  11:48:55-56 +07 (both confirmed inactive). Broadcast-only window
+  11:48:57 → 11:51:28 +07: 29 iterations ~5.2s period of
+  `am broadcast --receiver-foreground -a androidx.profileinstaller.action.SKIP_FILE
+   -n com.termux.api/androidx.profileinstaller.ProfileInstallReceiver`
+  (flg=0x10400010/0x10400000 confirmed in dumpsys). Phone went Asleep
+  11:49:02 (~7s in, keyguard 10s screen timeout). Samples every ~6s
+  (29 samples), ssh+phoneapp every ~20-25s (8 probes, all ok/200).
+  No aborts. Service+timer restarted by trap 11:51:28; v3.7 daemon
+  start logged, ssh fail->ok 11:51:36, freeze recovered 0, ssh ok,
+  phoneapp 200 — 4+ min clean production observation after.
+
+findings: |
+  1. SPEC'D COMPONENT IS UNDELIVERABLE (corrects prior evidence). dumpsys
+     package + dumpsys activity broadcasts show com.termux/.app.TermuxOpenReceiver
+     is exported=false with NO intent-filter. `am broadcast` (any flags,
+     incl. --receiver-foreground / -f 0x10000000) from shell uid=2000 is
+     SKIPPED at enqueue: "Permission Denial: broadcasting Intent ... to
+     com.termux/.app.TermuxOpenReceiver is not exported from uid 10218",
+     dispatchClockTime=epoch (never dispatched). `am` still prints
+     "Broadcast completed: result=0" — the prior "accepted from shell"
+     observation was am-level acceptance masking enqueue denial; the
+     broadcast NEVER reaches the app, frozen or not. --receiver-foreground
+     IS supported on this build (am usage lists it; flg shows
+     0x10000000 bit) but cannot bypass export policy.
+  2. ONLY REACHABLE uid-10218 RECEIVER: com.termux.api shares uid 10218
+     (sharedUserId com.termux). Its manifest receivers = only
+     androidx.profileinstaller.ProfileInstallReceiver (exported=true,
+     requiredPermission=android.permission.DUMP — shell holds it).
+     Verified DELIVERED in dumpsys. It runs in the com.termux.api process
+     — cgroup uid_10218/pid_15295 — NOT pid_5347 which hosts sshd,
+     python services, phoneapp (verified via /proc/*/cgroup 0:: paths).
+     com.termux package itself has ZERO receivers with intent-filters
+     (no Receiver Resolver Table) and zero registered (dynamic)
+     receivers for uid 10218 in dumpsys activity broadcasts.
+  3. MECHANISM CONFIRMED — broadcasts DO momentarily unfreeze their
+     target process. Logcat shows a perfect ~5s cycle for all 29
+     broadcasts: ActivityManager Enqueued → PG_ash bc_notify doze
+     transition → HnFreezerController "unfreeze pid=15295 ref=0" ~15ms
+     post-enqueue → BroadcastProcessQueue "set defer ... PGProxyApply"
+     → "nap package" → HnFreezerController "freeze ref=1" ~1.0-1.1s
+     later. 35 unfreeze events in window (29 ours + ~6 termux-api
+     sensor broadcasts — non-fg broadcasts trigger the identical
+     unfreeze, so this is generic broadcast-delivery unfreeze, NOT
+     fg-flag-specific). pid_15295's own logs (TermuxAPI.SensorReaderService
+     at 11:49:51.985 etc., +1-13ms after each unfreeze) prove queued
+     receiver code executes inside each ~1s unfrozen window — onReceive
+     is not merely enqueued. cgroup.freeze sampling (6s cadence) only
+     caught ~half the cycles, consistent with ~1s unfrozen/5s period.
+  4. NODE-CRITICAL CGROUP UNTOUCHED. pid_5347/cgroup.freeze stayed 0
+     all 29 samples — TermuxActivity is frontmost (mFocusedApp +
+     topResumedActivity) so CachedFreezer never engaged on it this
+     window. Even had it frozen, broadcasts to com.termux.api unfreeze
+     ONLY pid_15295's cgroup (HnFreezerController is per-pid); no
+     receiver exists in pid_5347's cgroup, so sshd/python could never
+     be thawed this way. uid_10218 parent cgroup.freeze stayed 0 too.
+  5. BROADCASTS ARE SEMANTICALLY ANTI-KEEPALIVE. Each broadcast makes
+     PG_ash transition com.termux.api doze→hibernation
+     (ash_trans reason:bc_notify_*) then nap the package — broadcast
+     notifies count as activity that feeds the doze machine, then the
+     app is napped anyway. ~20% duty unfrozen per 5s broadcast is
+     progress on queued work, not a keepalive.
+
+safety: |
+  Clean run, zero aborts. ssh :8022 ok 8/8 probes, phoneapp
+  :8000/status.json 200 every probe. Wakefulness Awake(locked)→Asleep
+  at 11:49:02 and stayed Asleep+locked whole window; mDreamingLockscreen
+  true throughout. No TermuxActivity/FileReceiver UI starts (broadcasts
+  produce no activities — mFocusedApp stayed TermuxActivity residual,
+  unchanged). Post-restore: service+timer active, "v3.7 daemon start"
+  11:51:28, ssh fail->ok 11:51:36 (first-probe race, recovered ~8s),
+  all cgroup.freeze=0, ssh ok, phoneapp 200.
+
+interpretation_for_v38: |
+  REJECT broadcast-replacement for FileReceiver pokes. Two independent
+  walls: (a) the spec'd TermuxOpenReceiver can never be delivered to
+  from shell (non-exported, no filter — enqueue denial); (b) the only
+  deliverable receiver in uid 10218 lives in a different process cgroup
+  than the services being kept alive, and Honor's unfreeze-on-delivery
+  is per-process ~1s transient anyway. The hypothesized mechanism
+  (broadcast → unfreeze app process) is REAL but useless here: it
+  unfreezes the receiver's own process briefly, cannot reach pid_5347,
+  and PG_ash dozes/naps the package per notify. If a future probe ever
+  finds an exported broadcast receiver hosted in the com.termux MAIN
+  process (e.g. a Termux:Widget receiver — still not installed), the
+  ~1s/cycle unfreeze might sustain a trickle of work but would still
+  not equal the FileReceiver poke's proven thaw-and-hold. Note also
+  that this experiment accidentally demonstrated WHY pid_5347 stayed
+  alive: frontmost TermuxActivity exempts it from CachedFreezer — the
+  freeze only bites when Termux is STOPped behind keyguard.
+
+verification: |
+  Reproduce: deploy 2026-12-21-phone-fg-broadcast-exp.sh to idc03 ~/, run
+  `bash phone-fg-broadcast-exp.sh 150 <log>` while phone locked/asleep;
+  it self-restores phone-watchdog.service+.timer via trap on any exit.
+  Enqueue-denial proof: `adb shell am broadcast --receiver-foreground
+  -a android.intent.action.VIEW -d file:///nonexistent -n
+  com.termux/.app.TermuxOpenReceiver` then `dumpsys activity broadcasts`
+  → SKIPPED "not exported from uid 10218". Unfreeze proof: logcat
+  HnFreezerController lines in ...-logcat.txt (each broadcast →
+  unfreeze pid=15295 ref=0 ~15ms post-enqueue → freeze ref=1 ~1s later).
+  Evidence: this file + .log + -logcat.txt + .sh siblings; card comms
+  on phone-watchdog-foreground-broadcast-experiment.

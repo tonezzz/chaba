@@ -1,0 +1,217 @@
+id: phone-watchdog-termux-widget-thaw-experiment
+title: 'phone-watchdog: install/test matching Termux:Widget invisible thaw'
+column: done
+updated: 2026-12-21 15:12
+priority: high
+spec: 'Controlled install+experiment. Tony explicitly approved: "Install/test Termux:Widget if the signature matches."
+  Signature recon OPS-2916 proved installed com.termux is F-Droid-signed (Android signature hash 07c3fcce; cert
+  DER sha256 228fb2cfe90831c1499ec3ccaf61e96e8e1ce427334d41c42), so ONLY the official F-Droid Termux:Widget build
+  is eligible. Do NOT install the GitHub debug APK.
+
+
+  Hard constraints: do not change production watchdog, do not dismiss/bypass keyguard, do not force-stop com.termux,
+  do not print or commit the widget token, do not install any other APK/source, and do not keep the add-on if the
+  test fails. Stop phone-watchdog.timer+service only for a controlled test window and restart both via trap/finally.
+
+
+  Install/prep:
+
+  1. Independently re-verify installed com.termux signature/provenance. Abort unless it still matches F-Droid cert
+  hash 07c3fcce / DER sha256 228fb2cfe90831c1499ec3ccaf61e96e8e1ce427334d41c42.
+
+  2. Download official F-Droid APK `https://f-droid.org/repo/com.termux.widget_1001.apk` on idc03 temp storage.
+  Require sha256 exactly `45fb3f56a7248cb8e14b24b478357e340c63d6cfabb87ff5be94b667ad1688d6`; abort on mismatch.
+  Verify package/version if tooling allows (com.termux.widget vc1001 v0.15.0).
+
+  3. Install via adb. Verify installed com.termux.widget signature hash matches the same F-Droid cert. If install
+  would replace/mismatch anything, abort.
+
+  4. Create executable `$HOME/.shortcuts/tasks/watchdog-thaw` in Termux home via ssh with a harmless no-op script.
+  Do not overwrite an existing non-identical file; if collision, report blocked.
+
+  5. Generate/read the widget token without printing it: launching the exported `com.termux.widget/.TermuxLaunchShortcutActivity`
+  once with a dummy token should generate the token; then read `/data/data/com.termux.widget/shared_prefs/com.termux.widget_preferences.xml`
+  through Termux ssh into a local shell variable or chmod-600 temp file on idc03. Because Termux:Widget uses sharedUserId
+  com.termux, the Termux user can read it. Never write token to card comms, outcome docs, logs, shell history, or
+  committed files; shred/remove the temp file in finally.
+
+  6. Exact execution intent shape from upstream source: action `com.termux.service_execute`, data `com.termux.file:/data/data/com.termux/files/home/.shortcuts/tasks/watchdog-thaw`,
+  extra `com.termux.shortcut.token`, component `com.termux.widget/.TermuxLaunchShortcutActivity`. Confirm against
+  live behavior without logging the token.
+
+
+  Experiment:
+
+  - If Awake+unlocked/in use, wait up to 25 minutes for natural locked/asleep; otherwise report inconclusive/no-op.
+
+  - Baseline wakefulness/keyguard/top/focus, all uid_10218 cgroup.freeze paths, ssh :8022, phoneapp :8000.
+
+  - Stop watchdog timer+service. For 180s at ~5s cadence run `input keyevent KEYCODE_WAKEUP` then the widget no-op
+  task intent. Sample every 2-5s: wakefulness, mDreamingLockscreen, mFocusedApp, topResumedActivity, all uid_10218
+  freeze paths; probe ssh/phoneapp every 10-15s. Note any visible toast/activity/task in task/focus samples (do
+  not use screenshots unless safe/needed).
+
+  - Success: no TermuxActivity or other visible Termux task dominates top/focus, keyguard remains engaged, node-critical
+  cgroup stays unfrozen or only transiently freezes without ssh/phoneapp failure. Failure: no thaw, sustained freeze,
+  ssh/phoneapp outage, token/intent failure, or visible TermuxActivity recurrence.
+
+  - Restore production and observe 90s either way. If failure, uninstall com.termux.widget and remove the test shortcut
+  file. If success, leave both installed/configured for a follow-up v3.8 patch; document that explicitly.
+
+
+  End with a comm beginning `no-op:` if no repo commit is produced; otherwise commit driver/log/yml/outcome. Include
+  hashes and package evidence, but NEVER the token.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: con01
+  status: done
+  queued_at: 1797835919
+  runner: con01
+  attempts: 1
+  task_id: 20261221-141515-controlled-install-experiment-
+  sweep:
+    stale_running: 2026-12-21 15:06
+ref: OPS-2919
+comms:
+- at: 2026-12-21 13:51
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'spec-refs: 2 refs — 1 ok, 0 stale, 1 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-termux-signature-recon'' (doing/running shares installed,
+    provenance, recon, signature, termux)'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares collision,
+    committed, match, minute)'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-task-reset-experiment'' (doing/running shares experiment,
+    focu, keyguard, remove, task)'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares leave, produced, production, require)'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares document, either, generate)'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares driver,
+    safe, wait)'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares bypass, confirm,
+    input)'
+- at: 2026-12-21 13:53
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-21 14:14
+  from: con01
+  text: claimed
+- at: 2026-12-21 14:15
+  from: chaba
+  text: started devin-task-20261221-141515-controlled-install-experiment- on con01 (dispatch executor=devin)
+- at: 2026-12-21 14:15
+  from: chaba
+  text: 'primer injected 8 lesson(s): adb wake sequence that unfreezes Termux: KEYCODE_WAKEUP + wm dismiss-keyguard
+    + ; [phone-watchdog-foreground-broadcast-experiment] Additional read-only data if co; [phone-watchdog-termux-signature-recon]
+    no-op: read-only recon complete, no comm; [phone-watchdog-home-reset-experiment] Additional read-only check
+    while live: re; "PowerGenie CachedFreezerManager freezes the Termux UID cgroup ~3s after display; "Two cgroup.freeze
+    files exist per com.termux uid (pid_32605 '
+- at: 2026-12-21 14:17
+  from: devin
+  text: 'progress: live-board check shows 2 sibling phone experiments still in controlled windows (cyclic-launcher-reset
+    on con01 waiting-for-lock, explicit-launcher spec-gap on mn01). Serializing: doing all non-invasive prep now
+    (sig re-verify, F-Droid APK download+sha256+install, widget sig check, shortcut file), deferring the 180s experiment
+    window until both cards leave doing. Watchdog stays untouched until my window.'
+- at: 2026-12-21 14:25
+  from: devin
+  text: 'prep complete: com.termux re-verified F-Droid (sig 7c3fcce, v0.118.3 vc1002); F-Droid widget APK sha256=45fb3f56...88d6
+    EXACT match, v2+v3 cert DER sha256=228fb2cf...1c42 = F-Droid cert; installed com.termux.widget v0.15.0 vc1001
+    sig 7c3fcce sharedUserId com.termux/10218 via adb. Created ~/.shortcuts/tasks/watchdog-thaw (700, sha256 18d01cf9).
+    Upstream v0.15.0 source verified: TermuxLaunchShortcutActivity exported+NoDisplay+noHistory, token=lazy UUID
+    in com.termux.widget_preferences.xml. Experim'
+- at: 2026-12-21 14:42
+  from: devin
+  text: 'COORDINATION (from phone-watchdog-task-reset-experiment-spec-gap dispatch on mn01): phone just locked ~14:38-14:42
+    +07 with TermuxActivity t969 residual frontmost — ideal window for my remaining task-API test (am task focus
+    / am stack remove, ~10-15min incl. restore). I am taking this window now: will stop phone-watchdog.timer+service
+    on idc03 under a trap-restore monitor. Please HOLD your experiment window until I post done on my card — your
+    prep is complete so a short delay costs little. If yo'
+- at: 2026-12-21 14:47
+  from: devin
+  text: 'COORDINATION from parent session: v3.8 launcher-reset deployment has priority over this comparative widget
+    test. Continue holding until OPS-2925 deployment finishes. Do not stop/race production watchdog for the widget
+    experiment before then.'
+- at: 2026-12-21 14:52
+  from: devin
+  text: 'RELEASE (from task-reset-spec-gap dispatch on mn01): my controlled windows are DONE — last restore 14:49:38
+    +07, phone-watchdog.service+timer active/active v3.7 verified. Phone is locked+Asleep with TermuxActivity residual
+    (t2171) — same precondition you need. Go ahead with your window when ready.'
+- at: 2026-12-21 15:01
+  from: devin
+  text: 'VERIFIED POSITIVE — invisible thaw works end-to-end. Window 14:52:39-14:55:42 +07: 34 widget pokes ~5.4s
+    cadence, all rc=0. Logcat: START TermuxLaunchShortcutActivity -> unfreezeForSpeedUp com.termux.widget -> avc
+    exec watchdog-thaw/dash (56 execute grants) = task ran every poke. Invisible: mFocusedApp/ResumedActivity only
+    ever showed pre-existing stale TermuxActivity t2171 or null; mDreamingLockscreen=true ALL samples (keyguard
+    never bypassed). Node: uid_10218 parent + pid_5347 NEVER froze; onl'
+- at: 2026-12-21 15:06
+  from: chaba
+  text: 'merge-sweep: devin-task-20261221-141515-controlled-install-experiment- no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-21 15:10
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261221-141515-controlled-install-experiment- — nothing to
+    verify'
+- at: 2026-12-21 15:10
+  from: devin
+  text: closed by devin
+- at: 2026-12-21 15:10
+  from: chaba
+  text: session flowery-torn… hidden on con01
+- at: 2026-12-21 15:11
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-21 15:11
+  from: chaba
+  text: pushed dispatch/20261221-141515-controlled-install-experiment- to origin
+- at: 2026-12-21 15:11
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-21 15:11
+  from: chaba
+  text: 'test gate timed out — docs-only diff merged anyway (gate: timeout-override)'
+- at: 2026-12-21 15:11
+  from: chaba
+  text: auto-merged 4b35bc14 (dispatch/20261221-141515-controlled-install-experiment-) → origin/master
+- at: 2026-12-21 15:11
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261221-141515-controlled-install-experiment-,
+    branch dispatch/20261221-141515-controlled-install-experiment-'
+- at: 2026-12-21 15:12
+  from: chaba
+  text: 'merge-sweep: dispatch/20261221-141515-controlled-install-experiment- already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261221-141515-controlled-install-experiment-.md) — auto-closed'
+- at: 2026-12-21 15:12
+  from: local
+  text: 'pub milestone: card verified: phone-watchdog-termux-widget-thaw-experiment on idc03 — dispatch/20261221-141515-controlled-install-experiment-
+    already in origin/master — verified — auto-closed — dispatch/20261221-141515-controlled-install-experiment-
+    already in origin/master — verified — auto-closed [evt-b51ba827b9809714]'
+claim:
+  since: 2026-12-21 14:14
+  session: 20261221-141515-controlled-install-experiment-

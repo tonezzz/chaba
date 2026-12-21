@@ -1,0 +1,146 @@
+id: market-news-feeds-collect
+title: Market news feeds -> WP news CPT + market-report news block
+column: done
+updated: 2026-12-21 04:21
+brief: 'Tony 2026-12-13: collect financial news for the trade project (gold lab + SET trading). WP news CPT already
+  reserves finance{gold,markets} categories but no feeds feed them; market-report CMS page has prices + broker research
+  but no news flow. Design agreed in session: one canonical collection (news-feeds.json -> WP news CPT), derived
+  surfaces (CMS market:news block, gold lab sentiment).'
+priority: medium
+tags:
+- finance
+- news
+- trade
+spec: 'Two parts, one card:
+
+
+  A) FEEDS — add finance feeds to scripts/ada/news-feeds.json (hourly wp-news-fetch on idc03 picks them up automatically;
+  slug dedup, no new infra):
+
+  - Google News RSS queries with require-regex + max_items, tagged [google-news, finance, en|th], categories [finance,
+  gold|markets]: gold price OR XAU OR bullion; USD/THB OR Thai baht; SET index OR SET50 OR Thai stock market; DXY
+  OR dollar index OR Fed rate; oil price OR WTI OR Brent; Thai-language query (ราคาทอง OR ค่าเงินบาท OR หุ้นไทย).
+
+  - Optional direct RSS where stable: Bangkok Post business already present; evaluate The Standard / Thansettakij
+  / efin business feeds.
+
+  - Verify: news-fetch.py --dry-run shows items; WP /wp/news/ shows finance-category items; news-digest/situation
+  pick them up unchanged.
+
+
+  B) SURFACE — new scripts/ada/market-news-update.py + market-news-feeds.json modeled on flood-news-update.py: renders
+  a <!-- market:news --> managed block into the ada-cms-pages market-report page (en+th), content_md5-gated, disjoint
+  markers vs market:auto (market-report-update.py) and market:research (market-research-update.py) so jobs never
+  clobber. Register in ssot.jobs.yml after market-report-update timing; render units.
+
+
+  Done-when: finance items land in WP news CPT with finance categories; market-report page renders the news block;
+  job registered + verified live (fetch the page AND check a WP news item by surface, not just producer).'
+ref: OPS-2272
+comms:
+- at: 2026-12-13 10:31
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 10:36
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-13 10:36
+  from: tony
+  text: queued for processing
+- at: 2026-12-13 10:37
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.83 > 0.7)'
+- at: 2026-12-13 10:37
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.80 > 0.75)'
+- at: 2026-12-13 10:38
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 10:39
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-13 10:39
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.64 > 1.5)'
+- at: 2026-12-13 10:42
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 10:42
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-13 10:43
+  from: chaba
+  text: started devin-task-20261213-104318-two-parts-one-card-a-feeds-add on tony-macbook (dispatch executor=claude)
+- at: 2026-12-13 10:43
+  from: chaba
+  text: 'primer injected 8 lesson(s): market-report page can render all-"unavailable" while healthy-looking; verify-by;
+    [ansible-backup-verify-playbook] primer injected 8 lesson(s): editing `ssot.jobs; [job-auto-health-idc03] Failing-set
+    triage complete (2026-12-02 ~17:00): - devin; [paper-trade-new-ideas-gold-strategy-oos-c5cc03] Knowledge hub
+    created: ada-cms-; runbook docs/kb/auto-chaba-1787362945588.md: Session fixes: added fetch_page to ; Attempt
+    3 of a card can still be dispatched after merge-sweep'
+- at: 2026-12-13 10:53
+  from: devin
+  text: 'done (dispatch worktree, commit 5b3a17123f0 on dispatch/20261213-104318-two-parts-one-card-a-feeds-add).
+    A) news-feeds.json +7 finance feeds: gn-fin-{gold,thb,set,dollar,oil}-en + gn-fin-th-th (Google News RSS) +
+    kaohoon-finance direct Thai stock RSS — categories finance{gold,markets}, tags google-news/finance/en|th, require+max_items.
+    The Standard/Thansettakij/efin evaluated: no usable RSS (unreachable/SPA). Dry-run verified per feed; WP landing
+    self-verifies on next hourly wp-news-fetch post-m'
+- at: 2026-12-13 11:03
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-104318-two-parts-one-card-a-feeds-add no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-13 11:03
+  from: chaba
+  text: 'merge-sweep: merged cee63b44 (dispatch/20261213-104318-two-parts-one-card-a-feeds-add from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261213-104318-two-parts-one-card-a-feeds-add.md)
+    — auto-closed'
+- at: 2026-12-13 11:03
+  from: local
+  text: 'pub milestone: card verified: market-news-feeds-collect on idc03 — merged cee63b44 (dispatch/20261213-104318-two-parts-one-card-a-feeds-add
+    from tony-macbook) -> origin/master — verified — merged cee63b44 (dispatch/20261213-104318-two-parts-one-card-a-feeds-add
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-d984941122a3ddcb]'
+- at: 2026-12-13 11:03
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-104318-two-parts-one-card-a-feeds-add,
+    branch dispatch/20261213-104318-two-parts-one-card-a-feeds-add on tony-macbook'
+- at: 2026-12-13 11:07
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 11:07
+  from: chaba
+  text: banked 5 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-13 11:07
+  from: chaba
+  text: pushed dispatch/20261213-104318-two-parts-one-card-a-feeds-add to origin
+- at: 2026-12-13 11:07
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261213-104318-two-parts-one-card-a-feeds-add - not something
+    we can merge — close will block until merged'
+- at: 2026-12-13 16:26
+  from: devin
+  text: 'INSTALL GAP found + fixed 2026-12-13 ~16:20 ICT: the market-news-refresh units were committed to systemd/generated/idc03/
+    but never installed to ~/.config/systemd/user/ — the dispatch rendered but did not install, so the job never
+    ran on schedule (the market:news block on the CMS page was written once by a manual run at 15:56). Fix: ansible
+    playbooks/jobs-units-converge.yml --limit idc03 -e jobs_units_apply=true via scripts/ansible-run.sh (first attempt
+    hit a transient daemon-reload timeout whil'
+- at: 2026-12-21 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-13 11:03
+  verified: true
+claim:
+  since: 2026-12-13 10:42
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 11:03
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-104318-two-parts-one-card-a-feeds-add.md

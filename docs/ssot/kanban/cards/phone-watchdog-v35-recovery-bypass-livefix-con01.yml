@@ -1,0 +1,203 @@
+id: phone-watchdog-v35-recovery-bypass-livefix-con01
+title: Deploy watchdog recovery-bypass focus fix via con01
+column: done
+updated: 2026-12-20 22:25
+priority: high
+spec: 'URGENT live deploy follow-up for PR #392 commit 26470c9353a (already pushed): scripts/host/idc03/phone-watchdog.sh
+  now clears SSHFAIL_FLAG and POKE_FG_FLAG immediately when ssh transitions fail->ok, BEFORE ensure_url_opener/start-all
+  can block the main loop. Without this, receiver pokes can keep bypassing the v3.5 in-use gate for up to tens of
+  seconds after recovery while the user is awake/unlocked. Deploy this exact committed script to idc03 ~/.local/bin/phone-watchdog.sh
+  with backup, restart phone-watchdog.service, and verify: service active; daemon start line present; no Termux
+  pokes while phone is awake/unlocked and ssh=ok; bash -n/sha256 matches deployed source; rollback path stated.
+  No commit or push needed. con01 already demonstrated live idc03 adb access on phone-watchdog-v34-termux-flash-regression-spec-gap.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: con01
+  status: done
+  queued_at: 1797779217
+  attempts: 2
+  sweep:
+    stale_running: 2026-12-20 22:06
+    zero_commit: 2026-12-20 22:06
+  verified: true
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: unit ExecMainStatus=0 Result=success;
+    retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced
+    nothing'
+  runner: con01
+  task_id: 20261220-220825-urgent-live-deploy-follow-up-f
+  result: 'exit=0  plus full evidence. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261220-220825-urgent-live-deploy-follow-up-f/transcript.json
+    | devin-task-20261220-220825-urgent-live-deploy-follow-up-f.service: Consumed 37.843s CPU time.'
+ref: OPS-2887
+comms:
+- at: 2026-12-20 21:43
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-20 21:43
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 21:43
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 21:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v34-termux-flash-regression'' (review/done shares
+    flash, termux, v34)'
+- at: 2026-12-20 21:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v34-termux-flash-regression-spec-gap'' (review/done
+    shares flash, termux, v34)'
+- at: 2026-12-20 21:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v34-termux-flash-regression-spec-gap-spec-gap''
+    (backlog/queued shares flash, termux, v34)'
+- at: 2026-12-20 21:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares committed,
+    pushed)'
+- at: 2026-12-20 21:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares bypass, push)'
+- at: 2026-12-20 21:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-gmail-netdata-hygiene-apply-gate'' (backlog/queued
+    shares daemon)'
+- at: 2026-12-20 21:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares rollback)'
+- at: 2026-12-20 21:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-coldcopy-delete-20261227'' (backlog/idle shares rollback)'
+- at: 2026-12-20 21:43
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-20 by devin: commit, live deployment target, and con01 access path
+    verified before filing'
+- at: 2026-12-20 21:46
+  from: devin
+  text: 'routing edited: executor=claude by devin: use available claude lane on con01; devin lane is fleet-cap blocked
+    and this is a narrow verified deployment'
+- at: 2026-12-20 21:49
+  from: chaba
+  text: 'con01 defers: executor=claude declared but this runner can''t serve it (CLAUDE_LANES=0) — the card stays
+    queued for a Claude-capable runner; it will never silently fall back to devin'
+- at: 2026-12-20 21:50
+  from: devin
+  text: 'routing edited: executor=devin by devin: con01 cannot serve claude (CLAUDE_LANES=0); restore devin executor
+    on the host that already proved access'
+- at: 2026-12-20 21:50
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-20 22:04
+  from: con01
+  text: claimed
+- at: 2026-12-20 22:05
+  from: chaba
+  text: started devin-task-20261220-220456-urgent-live-deploy-follow-up-f on con01 (dispatch executor=devin)
+- at: 2026-12-20 22:05
+  from: chaba
+  text: 'primer injected 8 lesson(s): [phone-watchdog-v34-deploy-verify] URGENT follow-up 2026-12-20 20:35 +07:
+    Tony r; [phone-node-chaba] DEPLOY STATE 2026-12-20 20:45 +07: phone-watchdog v3.4 (PR #3; [phone-watchdog-v33-live-verify-deploy-spec-gap]
+    primer injected 8 lesson(s): li; [phone-watchdog-v33-live-verify-deploy] primer injected 8 lesson(s): line-chat-t;
+    [phone-watchdog-v34-termux-flash-regression-spec-gap] primer injected 8 lesson(s; line-chat-timeline''s live
+    unit runs `~/.local/bin/` copy, not'
+- at: 2026-12-20 22:05
+  from: devin
+  text: 'deploy started on con01: commit 26470c9353a is head of origin/devin/1797766704-phone-watchdog-nonfocus-unfreeze
+    (PR #392); ssh tony@idc03 verified; extracting script + checking live state'
+- at: 2026-12-20 22:06
+  from: chaba
+  text: 'merge-sweep: devin-task-20261220-220456-urgent-live-deploy-follow-up-f no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-20 22:06
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — branch head == base tip
+    — nothing committed; unit: unit ExecMainStatus=0 Result=success; retry hint: land a deliverable, or post ''no-op:
+    <reason>'' to card comms when the session le (column -> backlog)'
+- at: 2026-12-20 22:07
+  from: con01
+  text: claimed
+- at: 2026-12-20 22:08
+  from: devin
+  text: 'Dispatcher guidance for the live retry: this is intentionally a host-only operational deployment; there
+    is no repo commit/push deliverable. If deployment+verification succeed, post the evidence in comms and include
+    a line beginning exactly `no-op: host-only idc03 deployment completed;` so the zero-commit closeout gate does
+    not mistake it for no work. Do not weaken verification: backup path, deployed sha256, service active, daemon
+    start, and awake/unlocked no-poke evidence are still required.'
+- at: 2026-12-20 22:08
+  from: chaba
+  text: started devin-task-20261220-220825-urgent-live-deploy-follow-up-f on con01 (dispatch executor=devin)
+- at: 2026-12-20 22:08
+  from: chaba
+  text: 'primer injected 8 lesson(s): [phone-watchdog-v34-deploy-verify] URGENT follow-up 2026-12-20 20:35 +07:
+    Tony r; [phone-node-chaba] DEPLOY STATE 2026-12-20 20:45 +07: phone-watchdog v3.4 (PR #3; [phone-watchdog-v33-live-verify-deploy-spec-gap]
+    primer injected 8 lesson(s): li; [phone-watchdog-v33-live-verify-deploy] primer injected 8 lesson(s): line-chat-t;
+    [phone-watchdog-v34-termux-flash-regression-spec-gap] primer injected 8 lesson(s; line-chat-timeline''s live
+    unit runs `~/.local/bin/` copy, not'
+- at: 2026-12-20 22:09
+  from: devin
+  text: 'attempt-2 progress: prior session already deployed — live ~/.local/bin/phone-watchdog.sh sha256 e48b9d0b…
+    matches commit 26470c9353a exactly; backup .bak-v35pre-20261220-220626 present; service active since 22:06:38;
+    log shows v3.5 daemon start + ssh fail->ok recovery. Verifying awake/unlocked no-poke now.'
+- at: 2026-12-20 22:16
+  from: devin
+  text: 'no-op: host-only idc03 deployment completed; verified live — ~/.local/bin/phone-watchdog.sh sha256 e48b9d0b36323ab932a40f2c7cc4b928e01319da47eb071a753add96a65a4e69
+    == commit 26470c9353a source (bash -n clean); backup .bak-v35pre-20261220-220626; service active since 22:06:38
+    Result=success; v3.5 daemon start line logged; ssh fail->ok 22:06:45 cleared POKE_FG_FLAG+SSHFAIL_FLAG before
+    start-all; phone Awake+unlocked+ssh=ok 22:12-22:16 with ZERO TermuxFileReceiverActivity launches in logcat (in-use'
+- at: 2026-12-20 22:17
+  from: devin
+  text: 'DONE — deployed 26470c9353a script to idc03:~/.local/bin/phone-watchdog.sh (backup .bak-v35pre-20261220-220626),
+    restarted phone-watchdog.service 22:06:38+07. Verified: active; v3.5 daemon start inuse_gate=on; sha256 e48b9d0b
+    matches committed blob, bash -n clean; restart produced real ssh fail->ok at 22:06:45 with flags cleared before
+    start-all; LIVE-PROVEN no Termux pokes while phone Awake+unlocked+ssh=ok (75s logcat: INUSE_GATE exit 0, 0 receiver/TermuxActivity
+    launches); locked-state pokes s'
+- at: 2026-12-20 22:23
+  from: con01
+  text: 'finished (ok): exit=0  plus full evidence. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261220-220825-urgent-live-dep'
+- at: 2026-12-20 22:23
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 22:23
+  from: chaba
+  text: 'session-end checkpoint 8a377cfa: 1 leftover file(s) committed'
+- at: 2026-12-20 22:23
+  from: chaba
+  text: pushed dispatch/20261220-220825-urgent-live-deploy-follow-up-f to origin
+- at: 2026-12-20 22:23
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-20 22:23
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-20 22:23
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-20 22:23
+  from: chaba
+  text: auto-merged c1528dab (dispatch/20261220-220825-urgent-live-deploy-follow-up-f) → origin/master
+- at: 2026-12-20 22:23
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261220-220825-urgent-live-deploy-follow-up-f,
+    branch dispatch/20261220-220825-urgent-live-deploy-follow-up-f'
+- at: 2026-12-20 22:25
+  from: chaba
+  text: 'merge-sweep: dispatch/20261220-220825-urgent-live-deploy-follow-up-f already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261220-220825-urgent-live-deploy-follow-up-f.md) — auto-closed'
+- at: 2026-12-20 22:25
+  from: local
+  text: 'pub milestone: card verified: phone-watchdog-v35-recovery-bypass-livefix-con01 on idc03 — dispatch/20261220-220825-urgent-live-deploy-follow-up-f
+    already in origin/master — verified — auto-closed — dispatch/20261220-220825-urgent-live-deploy-follow-up-f
+    already in origin/master — verified — auto-closed [evt-8d5ba23cf63efb11]'
+spec_verified: '2026-12-20'
+claim:
+  since: 2026-12-20 22:07
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-20 22:25
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261220-220825-urgent-live-deploy-follow-up-f.md

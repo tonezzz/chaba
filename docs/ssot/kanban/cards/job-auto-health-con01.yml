@@ -1,7 +1,7 @@
 id: job-auto-health-con01
 title: Job health sweep — declared-job failures on con01
 column: review
-updated: 2026-12-20 15:25
+updated: 2026-12-21 20:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -19,64 +19,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: con01.'
 ref: OPS-2002
 comms:
-- at: 2026-12-11 18:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on con01: retry-storm-watch — was failing (timer-no-next-elapse), now green.'
-  req: jhs-con01-retry-storm-watch-rec-e6
-- at: 2026-12-11 22:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on con01: takeout-nest-pack-worker (Takeout-nest pack worker — con01) —
-    timer-no-next-elapse — journal: 4266 attempt(s), 4266 success(es), consec-fail=0'
-  req: jhs-con01-takeout-nest-pack-worker-new-e13
-- at: 2026-12-11 23:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on con01: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-con01-takeout-nest-pack-worker-rec-e14
-- at: 2026-12-12 00:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on con01: retry-storm-watch (Retry-storm / hot-container watch (podman CPU
-    + log sigs)) — timer-no-next-elapse — journal: 479 attempt(s), 479 success(es), consec-fail=0'
-  req: jhs-con01-retry-storm-watch-new-e6
-- at: 2026-12-12 00:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on con01: doc-mirror — was failing (timer-no-next-elapse), now green.'
-  req: jhs-con01-doc-mirror-rec-e10
-- at: 2026-12-12 01:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on con01: doc-mirror (Hourly doc-archive -> HA www mirror (runs on con01
-    since 2026-10-22)) — timer-no-next-elapse — journal: 81 attempt(s), 79 success(es), consec-fail=0'
-  req: jhs-con01-doc-mirror-new-e10
-- at: 2026-12-12 01:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on con01: retry-storm-watch — was failing (timer-no-next-elapse), now green.'
-  req: jhs-con01-retry-storm-watch-rec-e7
-- at: 2026-12-12 05:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on con01: takeout-nest-pack-worker (Takeout-nest pack worker — con01) —
-    timer-no-next-elapse — journal: 4590 attempt(s), 4590 success(es), consec-fail=0'
-  req: jhs-con01-takeout-nest-pack-worker-new-e14
-- at: 2026-12-12 06:23
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on con01: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-con01-takeout-nest-pack-worker-rec-e15
-- at: 2026-12-12 11:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on con01: takeout-nest-pack-worker (Takeout-nest pack worker — con01) —
-    timer-no-next-elapse — journal: 4636 attempt(s), 4636 success(es), consec-fail=0'
-  req: jhs-con01-takeout-nest-pack-worker-new-e15
-- at: 2026-12-12 12:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on con01: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-con01-takeout-nest-pack-worker-rec-e16
-- at: 2026-12-12 17:12
-  from: tony
-  text: closed by tony
-- at: 2026-12-12 17:23
-  from: chaba
-  text: moved done -> review
 - at: 2026-12-12 17:23
   from: chaba
   text: '[job-health-sweep] 9 job(s) failing again on con01 — card reopened.'
@@ -1106,5 +1048,84 @@ comms:
     error: ''{"ok": true, "job": "doc-mirror", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
     "mddb": null, "mddb_error": "U'''
   req: jhs-con01-doc-mirror-new-e28
+- at: 2026-12-21 00:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on con01: ada-flood-news — was failing (consecutive-failures:43), now green.'
+  req: jhs-con01-ada-flood-news-rec-e19
+- at: 2026-12-21 03:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on con01: doc-mirror — was failing (consecutive-failures:13), now green.'
+  req: jhs-con01-doc-mirror-rec-e29
+- at: 2026-12-21 07:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on con01: ada-flood-news (Flood news CMS refresh) — consecutive-failures:4
+    — journal: 673 attempt(s), 298 success(es), consec-fail=4 — last error: ''{"ok": true, "job": "ada-flood-news",
+    "service_result": "exit-code", "rc": 2, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
+    "mddb_error"'''
+  req: jhs-con01-ada-flood-news-new-e19
+- at: 2026-12-21 07:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on con01: mddb-cms-vector-reindex (MDDB cms-plane vector reindex — daily
+    re-embed sweep for :11027) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s),
+    0 success(es), consec-fail=1 — last error: ''{"ok": true, "job": "mddb-cms-vector-reindex", "service_result":
+    "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "md'''
+  req: jhs-con01-mddb-cms-vector-reindex-new-e1
+- at: 2026-12-21 07:26
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on con01 (4 job(s)):
+
+    - ada-flood-news: consecutive-failures:4 (consec=4, failing since 2026-12-21)
+
+    - audit-edge-upstreams: consecutive-failures:61 (consec=61, failing since 2026-12-18)
+
+    - chaba-system-report: consecutive-failures:14 (consec=14, failing since 2026-12-06)
+
+    - mddb-cms-vector-reindex: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since
+    2026-12-21)'
+  req: jhs-con01-summary-2026-12-21
+- at: 2026-12-21 08:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on con01: doc-mirror (Hourly doc-archive -> HA www mirror (runs on con01
+    since 2026-10-22)) — consecutive-failures:3 — journal: 168 attempt(s), 92 success(es), consec-fail=3 — last
+    error: ''{"ok": true, "job": "doc-mirror", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": null, "mddb_error": "U'''
+  req: jhs-con01-doc-mirror-new-e29
+- at: 2026-12-21 08:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on con01: jev-bench (Jev decision bench — daily noul/choice accuracy vs
+    jev-student (runs on con01, targets tony-omen)) — consecutive-failures:3 — journal: 10 attempt(s), 2 success(es),
+    consec-fail=3 — last error: ''{"ok": true, "job": "jev-bench", "service_result": "exit-code", "rc": 1, "jsonl":
+    "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "mddb_error": "UR'''
+  req: jhs-con01-jev-bench-new-e1
+- at: 2026-12-21 15:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on con01: ada-flood-news — was failing (consecutive-failures:32), now green.'
+  req: jhs-con01-ada-flood-news-rec-e20
+- at: 2026-12-21 15:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on con01: doc-mirror — was failing (consecutive-failures:8), now green.'
+  req: jhs-con01-doc-mirror-rec-e30
+- at: 2026-12-21 18:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on con01: ada-flood-news (Flood news CMS refresh) — consecutive-failures:6
+    — journal: 672 attempt(s), 266 success(es), consec-fail=6 — last error: ''{"ok": true, "job": "ada-flood-news",
+    "service_result": "exit-code", "rc": 2, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
+    "mddb_error"'''
+  req: jhs-con01-ada-flood-news-new-e20
+- at: 2026-12-21 19:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on con01: doc-mirror (Hourly doc-archive -> HA www mirror (runs on con01
+    since 2026-10-22)) — consecutive-failures:3 — journal: 168 attempt(s), 85 success(es), consec-fail=3 — last
+    error: ''{"ok": true, "job": "doc-mirror", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": null, "mddb_error": "T'''
+  req: jhs-con01-doc-mirror-new-e30
+- at: 2026-12-21 19:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on con01: ada-flood-news — was failing (consecutive-failures:6), now green.'
+  req: jhs-con01-ada-flood-news-rec-e21
+- at: 2026-12-21 20:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on con01: doc-mirror — was failing (consecutive-failures:3), now green.'
+  req: jhs-con01-doc-mirror-rec-e31
 action:
   status: done

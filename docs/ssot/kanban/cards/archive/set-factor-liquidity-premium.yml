@@ -1,0 +1,116 @@
+id: set-factor-liquidity-premium
+title: SET factor disentangle — is mom6 edge just the liquidity/neglect premium?
+column: done
+updated: 2026-12-21 04:21
+brief: 'OPS-2277 found the mom6 basket edge collapses under a liquidity floor (SET50 +183%->+56%, SET100 +372%->+94%)
+  — momentum picks lean on thin names (JTS 31.8% of months @ ~5M THB/day). Question: is the factor momentum at all,
+  or just an illiquidity/neglect premium? Test turnover (and a size proxy if derivable) as a STANDALONE sorting
+  factor plus momentum-within-liquidity-strata on the same panel. Research-only.'
+priority: medium
+program: set-trading-strategy
+tags:
+- research
+spec: 'On tony-dell exec checkout experiments/gold-thb-usd-causality (data lives there, gitignored): data/set50_stocks/
+  (51 names) + data/set100_stocks/ (100 names) daily OHLCV 2016->2026-12-11; index benches data/set50.csv + data/set100.csv.
+  First check CSV schema (date,open,high,low,close,volume? — turnover = volume*close if no turnover column; document
+  which). Reuse live/set_factor_paper.py machinery (now parameterized: --data/--stocks/--bench/--out) or research/factor_test.py
+  — same conventions: monthly month-end rebalance, top-10 equal weight, 0.15% cost x turnover, window 2016-01-04->2026-12-11.
+  Runs: (a) turnover-ASC basket — bottom-10 by trailing-12m median daily turnover (the neglect premium candidate);
+  (b) turnover-DESC top-10 (liquid names — should be ~index); (c) mom6 top-10 restricted to names above median trailing
+  turnover (momentum-within-liquid); (d) optional size proxy if market cap derivable (shares outstanding not in
+  CSVs — skip if not, turnover is the proxy). Report total ret/CAGR/Sharpe/maxDD per run vs both benches, on BOTH
+  universes where sensible. Deliverable: docs/reports/2026-12-1X-liquidity-premium-disentangle.md + summary JSONs
+  under docs/reports/<slug>/ + comm on card set-trading-strategy (OPS-2222). Verdict needed: does mom6 add anything
+  beyond turnover sorting? Do NOT touch live ledgers/jobs.'
+ref: OPS-2285
+comms:
+- at: 2026-12-13 12:54
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 12:54
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-13 12:54
+  from: devin
+  text: queued for processing
+- at: 2026-12-13 12:54
+  from: tony-dell
+  text: claimed
+- at: 2026-12-13 12:54
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-13 12:55
+  from: chaba
+  text: started devin-task-25691213-125522-on-tony-dell-exec-checkout-exp on tony-dell (dispatch executor=claude)
+- at: 2026-12-13 12:55
+  from: chaba
+  text: 'primer injected 8 lesson(s): [runner-tool-drift-fleet] primer injected 8 lesson(s): [chaba-jobs-dispatcher-de;
+    Drift flags flap transiently: chaba-repo-sync updates the checkout copy, and unt; The card lives in the chaba
+    kanban but the fix target was the ada-voice repo — c; `record --verdict-file <path>` does not rewrite the file
+    (assumes agent wrote it; `reports/*` is gitignored in chaba; report artifacts under reports/ need explici; dispatch-outcome
+    docs live at worktree/repo ROOT, not docs/ss'
+- at: 2026-12-13 12:56
+  from: devin
+  text: 'dispatch started on tony-dell worktree. Data verified: all 163 CSVs share schema date,open,high,low,close,volume
+    (no turnover col -> turnover=volume*close, THB). set50_stocks=51 names, set100_stocks=100 names, benches end
+    2026-12-11, no zero/NaN volume. Writing research/liquidity_premium_test.py reusing set_factor_paper.py conventions
+    (month-end rebalance, top-10 EW, 0.15% x portfolio turnover, 2016-01-04->2026-12-11).'
+- at: 2026-12-13 13:00
+  from: devin
+  text: 'DONE — verdict: mom6 adds NOTHING beyond turnover sorting; the edge IS the neglect premium. research/liquidity_premium_test.py
+    (set_factor_paper.py engine verbatim — mom6 reproduces +183.3%/+371.6% exactly). 2016-01-04->2026-12-11, top10
+    EW, 0.15% cost. SET50: liq_asc(bottom-10 turnover) +267%/sharpe0.77 > mom6 +183%/0.58 > mom6_illiq +146% > mom6_liq
+    +13%(dead) > liq_desc -3%. SET100: liq_asc +650%/1.11 > mom6_illiq +572%/0.94 > mom6 +372%/0.74 > mom6_liq +1%
+    > liq_desc -6%. Momentum dead insid'
+- at: 2026-12-13 13:02
+  from: chaba
+  text: 'merge-sweep: devin-task-25691213-125522-on-tony-dell-exec-checkout-exp no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-13 13:02
+  from: chaba
+  text: 'merge-sweep: merged fd32503f (dispatch/25691213-125522-on-tony-dell-exec-checkout-exp from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691213-125522-on-tony-dell-exec-checkout-exp.md)
+    — auto-closed'
+- at: 2026-12-13 13:02
+  from: local
+  text: 'pub milestone: card verified: set-factor-liquidity-premium on idc03 — merged fd32503f (dispatch/25691213-125522-on-tony-dell-exec-checkout-exp
+    from tony-dell) -> origin/master — verified — a — merged fd32503f (dispatch/25691213-125522-on-tony-dell-exec-checkout-exp
+    from tony-dell) -> origin/master — verified — auto-closed [evt-e1d9d47c23c68f4f]'
+- at: 2026-12-13 13:02
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691213-125522-on-tony-dell-exec-checkout-exp,
+    branch dispatch/25691213-125522-on-tony-dell-exec-checkout-exp on tony-dell'
+- at: 2026-12-13 13:04
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 13:04
+  from: chaba
+  text: banked 3 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-13 13:04
+  from: chaba
+  text: pushed dispatch/25691213-125522-on-tony-dell-exec-checkout-exp to origin
+- at: 2026-12-13 13:04
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/25691213-125522-on-tony-dell-exec-checkout-exp - not something
+    we can merge — close will block until merged'
+- at: 2026-12-21 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-13 13:02
+  verified: true
+claim:
+  since: 2026-12-13 12:54
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 13:02
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691213-125522-on-tony-dell-exec-checkout-exp.md

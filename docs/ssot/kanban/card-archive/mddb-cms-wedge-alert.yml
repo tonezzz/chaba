@@ -1,0 +1,34 @@
+id: mddb-cms-wedge-alert-history
+title: History archive for card mddb-cms-wedge-alert
+kind: card-history-archive
+comms:
+- at: 2026-12-14 09:46
+  from: chaba
+  text: auto-card from cms-wedge-watchdog
+- at: 2026-12-14 09:46
+  from: chaba
+  text: '[2026-12-14 09:46] WEDGE SUSPECTED — mddb-cms.service /health failing 2 consecutive probes (curl rc=7 curl:
+    (7) Failed to connect to 127.0.0.1 port 1 after 0 ms: Couldn''t connect to server, ~4min at 2min cadence). Signature
+    of the 2026-12-14 incident: process alive but TCP accept queue full — every :11027 client times out while systemd
+    shows active(running). Auto-restart armed at 3 consecutive failures (gated: mddb-backup guard, 1200s cooldown,
+    6/day cap). Verify: ssh idc03 ''systemctl --user sta'
+- at: 2026-12-14 09:46
+  from: chaba
+  text: '[2026-12-14 09:46] AUTO-RESTART — 3 consecutive /health failures (curl rc=7 curl: (7) Failed to connect
+    to 127.0.0.1 port 1 after 0 ms: Couldn''t connect to server). Issued ''systemctl --user restart mddb-cms.service''
+    (restart ok; restart #1 today, cap 6). Polling /health for 20s…'
+- at: 2026-12-14 09:46
+  from: chaba
+  text: '[2026-12-14 09:46] POST-RESTART STILL FAILING — /health not back within 20s. Cooldown 1200s + daily cap
+    6 bound further attempts; check journalctl --user -u mddb-cms.service on idc03.'
+- at: 2026-12-14 09:48
+  from: chaba
+  text: '[2026-12-14 09:48] RECOVERED — /health back to 200 after 3 consecutive failure(s); 1 auto-restart(s) this
+    episode.'
+- at: 2026-12-14 21:24
+  from: devin
+  text: 'Root cause investigated 2026-12-14 by SubQ on idc03. Evidence from mddb-cms journal before the wedge: repeated
+    embedding failures, ''ollama API error (status 504): no upstream answered in time'' (collection ada-cms-pages
+    / job-runs, attempts 1-2). Interpretation: embedding calls to the ollama pool hung, requests backed up, the
+    TCP accept queue filled, and /health stopped answering while the process still looked active(running) - the
+    exact wedge the watchdog exists for. At kill: 2.0G memory peak, 1'

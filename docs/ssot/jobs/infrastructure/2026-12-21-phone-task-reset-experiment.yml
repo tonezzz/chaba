@@ -1,0 +1,189 @@
+id: 2026-12-21-phone-task-reset-experiment
+title: "chaba-phone — task-API reset experiment COMPLETE: am stack remove VERIFIED (task gone, launcher top, keyguard intact); am task focus only partial (topResumed moves, mFocusedApp stays Termux)"
+date: 2026-12-21
+card: phone-watchdog-task-reset-experiment (+ spec-gap remainder phone-watchdog-task-reset-experiment-spec-gap)
+dispatch: 20261221-131912-controlled-experiment-only-do- (recon, inconclusive) + 20261221-144119-remainder-of-phone-watchdog-ta (experiment windows, this doc)
+status: |
+  COMPLETED 14:48-14:50 +07 — two controlled windows on natural lock.
+  Window 1 tested `am task focus` (partial effect); window 2 tested
+  `am stack remove` (VERIFIED SUCCESS). Production v3.7 restored after
+  each window via monitor trap; never edited.
+
+device: |
+  chaba-phone = HONOR NAA-LX2, tailnet 100.92.65.6, adb endpoint
+  100.92.65.6:5555 via idc03:~/platform-tools/adb. Production watchdog
+  v3.7 live on idc03 — stopped ONLY inside the two controlled windows
+  below (14:46:35-14:47:13 and 14:48:46-14:49:38 +07), restored by
+  phone-task-monitor.sh trap both times. ~/.local/bin/phone-watchdog.sh
+  never edited. No packages installed, no keyguard interaction, no
+  force-stop of com.termux, no phone files touched.
+
+window1_focus_test: |
+  14:46:35 monitor pre-flight ok (ssh ok, mDreamingLockscreen=true,
+  TermuxActivity t969 top) -> units stopped 14:46:35-37. Phone
+  Awake->Asleep under keyguard; residual already present (no recreate
+  needed). IDs resolved live: termux taskId=rootTaskId=969,
+  launcher taskId=2/rootTaskId=1.
+
+  14:46:52 exact deployed NONFOCUS_THAW poke; 14:46:54
+  `am task focus 2` -> printed "Setting focus to task 2".
+
+  Result over ~19s (driver 8 dense samples + monitor 7s samples,
+  2026-12-21-phone-task-exp{,-driver}.log):
+    - topResumedActivity/ResumedActivity flipped
+      com.termux/.app.TermuxActivity t969 ->
+      com.hihonor.android.launcher/.unihome.UniHomeLauncher t2 at
+      14:47:00 and STAYED launcher through window end (14:47:13 FINAL).
+    - mFocusedApp (window focus) stayed
+      com.termux/.app.TermuxActivity t969 the ENTIRE window.
+    - mDreamingLockscreen=true throughout — keyguard never bypassed.
+    - freeze: uid_10218=0 pid_5347=0 throughout; aux pid_13540=1
+      (benign cached aux, see lessons).
+    - ssh :8022 ok, phoneapp :8000=200 at 14:47:10.
+
+  VERDICT: PARTIAL/INSUFFICIENT — `am task focus` moves the *resumed*
+  activity but NOT window focus. Weaker than the sibling-verified
+  `am start -a MAIN -c HOME` primitive which moved BOTH. On unlock the
+  user may still land on Termux (mFocusedApp never left it).
+
+  Window ended early at 14:47:13: v1 monitor's blanket
+  `cgroup.freeze=1` grep false-aborted on aux pid_13540 (known benign
+  pattern). Harness bug, not a device failure — v2 monitor scopes the
+  abort to uid_10218 aggregate + pid_5347 only.
+
+window2_remove_test: |
+  14:48:45 monitor v2 pre-flight ok -> units stopped 14:48:46-47.
+  Same residual state (TermuxActivity t969 top, locked, freeze clean).
+
+  14:49:04 driver resolved IDs (969/969 termux, 2/1 launcher), skipped
+  cycle A (focus already tested). 14:49:04 poke -> sleep 2 ->
+  14:49:07 `am stack remove 969` -> empty output (success).
+
+  Result over ~27s dense sampling + monitor corroboration
+  (2026-12-21-phone-task-exp2{,-driver}.log):
+    - `am stack list` post-command: termux task GONE (post ids
+      "0 0 2 1" — no com.termux entry; launcher t2/root1 remains).
+    - mFocusedApp=null; ResumedActivity=UniHomeLauncher t2 from first
+      post-remove sample (14:49:08) through FINAL (14:49:38).
+    - mDreamingLockscreen=true throughout — secure keyguard intact.
+    - freeze: uid_10218=0, pid_5347=0 for the ENTIRE window; only aux
+      pid_13540 flickered 0/1 (correctly ignored by monitor v2 — no
+      false abort).
+    - ssh=ok phoneapp=200 at 14:49:34. Only 1 of <=3 cycles needed.
+
+  VERDICT: SUCCESS — meets the card's v3.8 success criteria: after the
+  task command the Termux task disappeared AND top/resumed became
+  launcher/non-Termux while secure keyguard remained, with no sustained
+  freeze or ssh failure.
+
+recreate_path_note: |
+  The spec's "recreate residual with exact NONFOCUS_THAW if needed"
+  was NOT needed — production pokes had already left the residual in
+  place at both window opens (TermuxActivity t969 top). The driver
+  embeds the exact deployed v3.7 NONFOCUS_THAW verbatim
+  (2026-12-21-phone-task-exp.sh) and uses it for every poke.
+
+post_restore: |
+  14:49:38 monitor trap restarted service+timer; v3.7 daemon start
+  logged 14:49:38, adb up, ssh fail->ok 14:49:45, start-all ran.
+  ~60s production observation: units active/active, heartbeats
+  resumed, phone locked. Production NONFOCUS_THAW pokes recreated the
+  residual as a NEW task — TermuxActivity t2171 top by ~14:50:30
+  (t969 was removed by the experiment). Confirms: (a) restore clean,
+  (b) `am stack remove` does not break the poke->recreate path, and
+  (c) taskIds are dynamic — always re-resolve via `am stack list`,
+  never hardcode.
+
+v38_decision_input: |
+  For the v3.8 design card:
+  - `am stack remove <termuxRootTaskId>` is a VERIFIED zero-install
+    primitive that fully clears the residual Termux task behind the
+    secure keyguard (task gone from recents, launcher resumed, no
+    keyguard bypass, no freeze/ssh impact). Arg = ROOT task id.
+  - CAVEAT: it is a RESET, not a prevention — the next FileReceiver
+    poke recreates TermuxActivity (new taskId) via the v3.4
+    receiver->service->activity path. As a steady-state v3.8 mechanism
+    it would churn (remove->poke->recreate every cycle) unless paired
+    with a poke path that does not launch the activity (the sibling
+    Termux:Widget experiment tests exactly that) or with a periodic
+    remove-after-poke ordering.
+  - `am task focus <launcherTaskId>` is NOT sufficient alone: moves
+    topResumedActivity but leaves mFocusedApp on Termux. Arg = TASK id
+    (2), distinct from rootTaskId (1) on this device.
+  - Sibling-verified `am start -f 0x10000000 -a MAIN -c HOME` remains
+    the proven reorder primitive (moves BOTH mFocusedApp and
+    topResumed); stack-remove is the verified task-elimination
+    primitive. They are complementary, not competing.
+
+recon_findings: |
+  All read-only, safe while in use (13:22-13:41 +07, prior dispatch):
+
+  1. `am stack list` WORKS on MagicOS 9/Android 15. Output = "RootTask
+     id=N" blocks each containing "taskId=M: pkg/activity". On this
+     device RootTask id == taskId for standard tasks, EXCEPT the home
+     stack: RootTask id=1 holds taskId=2 (launcher).
+
+  2. Task map (stable across session):
+       - LAUNCHER/HOME: taskId=2, rootTaskId=1,
+         com.hihonor.android.launcher/.unihome.UniHomeLauncher,
+         type=home, isDefault=true (recents Recent #1).
+       - TERMUX residual: taskId=969, rootTaskId=969 (window 1+2),
+         com.termux/com.termux.app.TermuxActivity, type=standard.
+         Post-restore production poke recreated it as t2171 — ids are
+         dynamic.
+       - Others seen: devin t1637, opencode t1951, telegram t1639,
+         chrome t967, youtube t1653, tailscale t1652, bard t1665,
+         settings-wifi t1959, chrome-webapp t1643, freeaRDP t1975,
+         filemanager t1972, webapk t1976.
+
+  3. Verb availability (probed via bare-invocation arg errors, zero
+     side effects):
+       - `am task focus <taskId>` EXISTS -> runTaskFocus ->
+         ActivityTaskManagerInternal.setFocusedTask(taskId). AOSP
+         semantics = recents-card focus switch. Arg = TASK ID.
+       - `am stack remove <rootTaskId>` EXISTS -> runRootTaskRemove —
+         removes the whole root-task card (recents "swipe away"
+         equivalent). VERIFIED LIVE window 2. Arg = ROOT id.
+       - `am stack` also has list/info (info needs 2 args); NO
+         focus/move/resize/get/set subcommands.
+       - `am task` also has lock/resizeable; NO remove/to-front/
+         bring-to-front/suspend/exclusive/profile subcommands.
+
+sibling_context: |
+  phone-watchdog-explicit-launcher-reset-experiment VERIFIED-POSITIVE
+  13:40: generic HOME start reorders tasks behind the secure keyguard.
+  phone-watchdog-termux-widget-thaw-experiment (con01) was still
+  running during this dispatch — coordination comm posted 14:42
+  requesting it hold its window; it never fired during either of our
+  windows (14:46-14:50). cyclic-launcher-reset finished 14:40.
+
+safety: |
+  Two controlled windows, both restored by monitor trap:
+  W1 14:46:35->14:47:13 (aborted early — monitor v1 aux-freeze
+     false-positive), W2 14:48:46->14:49:38 (clean, driver-initiated
+     abort after SUCCESS). Units inactive only inside windows;
+     active/active before and after. ssh :8022 + phoneapp :8000 ok in
+     every probe. Keyguard engaged (mDreamingLockscreen=true) in every
+     sample of both windows — never bypassed/dismissed. No sustained
+     critical freeze (uid_10218/pid_5347 = 0 throughout). No phone
+     files edited, no packages installed, com.termux never
+     force-stopped. Only `am` task verbs + exact production
+     NONFOCUS_THAW poke used.
+
+artifacts: |
+  Monitor v1+v2: docs/ssot/jobs/infrastructure/2026-12-21-phone-task-monitor.sh
+  Driver v1+v2: docs/ssot/jobs/infrastructure/2026-12-21-phone-task-exp.sh
+  Logs (copied from idc03 ~/.local/state/):
+    2026-12-21-phone-task-exp.log          (W1 monitor)
+    2026-12-21-phone-task-exp-driver.log   (W1 driver)
+    2026-12-21-phone-task-exp2.log         (W2 monitor)
+    2026-12-21-phone-task-exp2-driver.log  (W2 driver)
+  Deployed copies remain on idc03:~/phone-task-{monitor,exp}.sh;
+  live logs at ~/.local/state/phone-task-exp*.log.
+
+verification: |
+  Evidence: this file; the four .log files above; card comms on
+  phone-watchdog-task-reset-experiment and
+  phone-watchdog-task-reset-experiment-spec-gap; watchdog log
+  ~/.local/state/phone-watchdog.log on idc03 showing v3.7 daemon
+  start 14:49:38 + ssh recovery 14:49:45.

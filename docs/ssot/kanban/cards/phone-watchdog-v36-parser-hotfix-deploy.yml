@@ -1,0 +1,140 @@
+id: phone-watchdog-v36-parser-hotfix-deploy
+title: Deploy watchdog powergenius parser hotfix
+column: done
+updated: 2026-12-20 23:07
+priority: high
+spec: 'Small follow-up to phone-watchdog-v36-exemption-verify-deploy. PR #392 head 2160ab284e0 contains the final
+  powergenius parser fix: device output uses `mExemptPkgList:` (colon), and the parser now accepts colon or equals
+  plus first/alone/middle list positions. The live idc03 copy was left at 4f6ecf95d01 because the prior dispatch
+  reached closeout before this correction.
+
+
+  Task: deploy exactly commit 2160ab284e0''s scripts/host/idc03/phone-watchdog.sh to idc03 ~/.local/bin/phone-watchdog.sh
+  with a fresh timestamped backup and restart phone-watchdog.service. Verify live sha256 prefix 64232309e055d08e,
+  bash -n, service active, and log line `v3.6 daemon start` with exempt_check=on. Because com.termux is currently
+  absent from mExemptPkgList, expected behavior is no probe-mode flip and no user-visible change. Also re-check
+  the exact mExemptPkgList element once and report present/absent. Rollback: restore the fresh backup and restart.
+
+
+  Host-only operational work: no repo commit/push. After verification post a comm line beginning exactly `no-op:
+  host-only idc03 parser-hotfix deployment completed;` plus evidence so zero-commit closeout does not retry.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: con01
+  status: done
+  queued_at: 1797781627
+  runner: con01
+  attempts: 1
+  task_id: 20261220-224950-small-follow-up-to-phone-watch
+  sweep:
+    stale_running: 2026-12-20 22:51
+    dirty: 1
+ref: OPS-2892
+comms:
+- at: 2026-12-20 22:47
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-20 22:47
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-20 22:47
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-20 22:47
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-20 22:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v36-exemption-verify-deploy'' (doing/running shares
+    exemption, v36)'
+- at: 2026-12-20 22:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares expected, rollback)'
+- at: 2026-12-20 22:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    contain, copy)'
+- at: 2026-12-20 22:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares closeout,
+    reached)'
+- at: 2026-12-20 22:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''jobs-render-freshness-gate'' (review/idle shares output, reached)'
+- at: 2026-12-20 22:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-loop-closure-batch'' (review/done shares exemption, small)'
+- at: 2026-12-20 22:47
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v34-termux-flash-regression'' (review/done shares
+    termux, verification)'
+- at: 2026-12-20 22:47
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-20 by devin: 2160ab284e0 pushed and locally validated; live-copy drift
+    evidenced on prior card'
+- at: 2026-12-20 22:49
+  from: con01
+  text: claimed
+- at: 2026-12-20 22:50
+  from: chaba
+  text: started devin-task-20261220-224950-small-follow-up-to-phone-watch on con01 (dispatch executor=devin)
+- at: 2026-12-20 22:50
+  from: chaba
+  text: 'primer injected 8 lesson(s): [phone-watchdog-v33-live-verify-deploy-spec-gap] primer injected 8 lesson(s):
+    li; [phone-watchdog-v33-live-verify-deploy] primer injected 8 lesson(s): line-chat-t; [phone-node-chaba] DEPLOY
+    STATE 2026-12-20 20:45 +07: phone-watchdog v3.4 (PR #3; phone-watchdog.sh lives ONLY on idc03 (~/.local/bin/,
+    not repo-tracked) — change; [phone-watchdog-v33-live-verify-deploy-spec-gap-spec-gap] DONE — final adjudicat;
+    [phone-watchdog-v33-live-verify-deploy] merge-sweep: zero-com'
+- at: 2026-12-20 22:51
+  from: devin
+  text: 'deploy starting: target = PR392 head 2160ab284e0 script sha256 64232309e055d08e...; live currently 5f00c4e179a5
+    (=4f6ecf95d01) as expected; will backup+install+restart phone-watchdog.service (user unit) on idc03'
+- at: 2026-12-20 22:51
+  from: chaba
+  text: 'merge-sweep: devin-task-20261220-224950-small-follow-up-to-phone-watch no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-20 22:51
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-20261220-224950-small-follow-up-to-phone-watch on con01 still dirty —
+    1 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-20 22:57
+  from: devin
+  text: 'no-op: host-only idc03 parser-hotfix deployment completed; deployed 2160ab284e0 script to idc03 ~/.local/bin/phone-watchdog.sh
+    — live sha256 64232309e055d08eb0d29a7235a943ae1a1de5c8cff0773833caf57e80343189 (prefix 64232309e055d08e), bash
+    -n clean, phone-watchdog.service (user) active after restart 22:51:13, daemon log shows v3.6 daemon start with
+    exempt_check=on, mode stayed guard through a real ssh outage (no probe flip). mExemptPkgList re-check: com.termux
+    ABSENT (40-element colon-format list)'
+- at: 2026-12-20 23:01
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261220-224950-small-follow-up-to-phone-watch — nothing to
+    verify'
+- at: 2026-12-20 23:01
+  from: devin
+  text: closed by devin
+- at: 2026-12-20 23:01
+  from: chaba
+  text: session factual-mack… hidden on con01
+- at: 2026-12-20 23:07
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-20 23:07
+  from: chaba
+  text: 'session-end checkpoint be44999e: 1 leftover file(s) committed'
+- at: 2026-12-20 23:07
+  from: chaba
+  text: pushed dispatch/20261220-224950-small-follow-up-to-phone-watch to origin
+- at: 2026-12-20 23:07
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-20 23:07
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+spec_verified: '2026-12-20'
+claim:
+  since: 2026-12-20 22:49
+  session: 20261220-224950-small-follow-up-to-phone-watch

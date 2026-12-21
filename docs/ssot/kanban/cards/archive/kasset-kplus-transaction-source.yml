@@ -1,0 +1,111 @@
+id: kasset-kplus-transaction-source
+title: 'K PLUS transaction-level source: close residual gap'
+column: done
+updated: 2026-12-21 04:21
+priority: medium
+tags:
+- kasset,research
+spec: 'Recon residuals remain because K PLUS direct orders generate order-acks (amount only, no units/NAV) and NO
+  unit-level confirms — Wealth PLUS platform sends confirms only for WPBALANCED. Known unexplained: K-TREASURY Jan-2025
+  +22,018u (~฿300k inflow, likely K-My Funds app order). Investigate: (1) the 8 ''นำส่งเอกสารกองทุนรวม'' emails
+  in Gmail aorandtuk — may be transaction statements not just position snapshots; (2) K-My Funds app transaction
+  history export/API; (3) K-Cyber Invest era contract notes. Done: either a transaction-level feed joins the recon,
+  or each residual is documented as permanently un-closable with the reason.'
+ref: OPS-2256
+comms:
+- at: 2026-12-13 09:22
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 10:26
+  from: chaba
+  text: classified as devin (jevos conf 0.55)
+- at: 2026-12-13 10:26
+  from: chaba
+  text: queued for processing
+- at: 2026-12-13 10:27
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.99 > 0.7)'
+- at: 2026-12-13 10:27
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.01 > 0.75)'
+- at: 2026-12-13 10:27
+  from: chaba
+  text: '[auto-dispatch] wave 53 (2026-12-13 10:27): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-13 10:27
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.76 > 1.5)'
+- at: 2026-12-13 10:27
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 10:28
+  from: chaba
+  text: started devin-task-20261213-102832-recon-residuals-remain-because on tony-macbook (dispatch)
+- at: 2026-12-13 10:28
+  from: chaba
+  text: 'primer injected 8 lesson(s): `/publish` events never create the MDDB `chaba-lessons` mirror — only `do_lesson;
+    [timer-alert-tony-dell-timer-health-converge] 07:30 run triage: converge complet; "Only en/th supported" was
+    never the MDDB store — verify the store layer first; ; "The render_job writer" is NOT in chaba — writers are
+    ada-voice tools; chaba onl; Before landing a write-door contract change, audit ALL producers of that door in;
+    DRIFT-AUDIT field order is a contract: playbook=/host=/drift='
+- at: 2026-12-13 10:29
+  from: devin
+  text: dispatch started on tony-macbook worktree. Reading recon engine + checking whether tony-dell live bank-harvest/gmail
+    index is reachable for the 8 นำส่งเอกสารกองทุนรวม emails.
+- at: 2026-12-13 10:41
+  from: devin
+  text: 'DONE — done criteria met: the order-ack feed (role=order rows already in kasset_trades*.jsonl: date+fund+amount)
+    is now joined into kasset-recon.py and ALL era-B residuals verify. 3 resid pairs, all settlement straddles:
+    K-TREASURY Dec24↔Jan25 = the known +22,018u (Dec-31 ฿300k K PLUS buy ack, est 22,015u vs mag 22,025u); K-WPBALANCED
+    Dec25↔Jan26 (Dec-23 ฿214.7k sell, bank credit Jan-5); K-FIXED-A Sep↔Oct25 (Sep-29/30 ฿750k sells). 0 no-order-evidence,
+    0 flagged singles; all 20 era-B debits now '
+- at: 2026-12-13 10:47
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-102832-recon-residuals-remain-because no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-13 10:47
+  from: chaba
+  text: 'merge-sweep: merged f62a7384 (dispatch/20261213-102832-recon-residuals-remain-because from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261213-102832-recon-residuals-remain-because.md)
+    — auto-closed'
+- at: 2026-12-13 10:47
+  from: local
+  text: 'pub milestone: card verified: kasset-kplus-transaction-source on idc03 — merged f62a7384 (dispatch/20261213-102832-recon-residuals-remain-because
+    from tony-macbook) -> origin/master — verified — merged f62a7384 (dispatch/20261213-102832-recon-residuals-remain-because
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-308f2b7feb4a1480]'
+- at: 2026-12-13 10:48
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-102832-recon-residuals-remain-because,
+    branch dispatch/20261213-102832-recon-residuals-remain-because on tony-macbook'
+- at: 2026-12-13 10:49
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 10:49
+  from: chaba
+  text: banked 4 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-13 10:49
+  from: chaba
+  text: pushed dispatch/20261213-102832-recon-residuals-remain-because to origin
+- at: 2026-12-13 10:49
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261213-102832-recon-residuals-remain-because - not something
+    we can merge — close will block until merged'
+- at: 2026-12-21 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: jevos
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-13 10:47
+  verified: true
+claim:
+  since: 2026-12-13 10:27
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 10:47
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-102832-recon-residuals-remain-because.md

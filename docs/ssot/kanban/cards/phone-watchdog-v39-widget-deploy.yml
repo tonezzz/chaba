@@ -1,0 +1,181 @@
+id: phone-watchdog-v39-widget-deploy
+title: phone-watchdog v3.9 widget-thaw deploy
+column: review
+updated: 2026-12-21 18:37
+brief: 'Deploy PR #392 v3.9 widget-helper thaw on idc03/chaba-phone with token bootstrap, backup, rollback, and
+  10-minute locked verification.'
+priority: high
+tags:
+- phone
+- watchdog
+- host-only
+spec: 'Operator approved implementation of widget-based v3.9. Deploy exact PR head ae00daeef2d or later: provision
+  chmod-600 widget helper without printing token, install phone-watchdog.sh with timestamped backup, restart service,
+  verify hash/service/log, ssh+phoneapp reachability, keyguard, invisibility/focus, and rollback readiness. no-op:
+  host-only deployment; code commit already exists in PR #392.'
+ref: OPS-2934
+comms:
+- at: 2026-12-21 16:41
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 16:41
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 16:41
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 16:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-widget-thaw-v39-decision'' (backlog/idle shares
+    based, thaw, v39, widget)'
+- at: 2026-12-21 16:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-task-reset-experiment'' (review/done shares focu,
+    keyguard)'
+- at: 2026-12-21 16:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares minute)'
+- at: 2026-12-21 16:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-lanes-panel-single-pane-for-queue-aa9eed'' (backlog/idle
+    shares readiness)'
+- at: 2026-12-21 16:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares rollback)'
+- at: 2026-12-21 16:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares later)'
+- at: 2026-12-21 16:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares minute)'
+- at: 2026-12-21 16:41
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-coldcopy-delete-20261227'' (backlog/idle shares rollback)'
+- at: 2026-12-21 17:13
+  from: devin
+  text: 'Updated deployment basis: use PR head 744c513350c or later. First run `scripts/host/idc03/phone-watchdog-widget-token-bootstrap.sh
+    --test` on idc03. It writes the widget token only on the phone in `/data/local/tmp/.config/secrets/phone-watchdog-widget.env`,
+    writes no host backup, and the helper validates real shortcut execution via stamp; never print/log token.'
+- at: 2026-12-21 17:13
+  from: devin
+  text: Then install exact committed `scripts/host/idc03/phone-watchdog.sh` with fresh timestamped backup, restart
+    phone-watchdog.service, verify hash/service/log `routine_thaw=widget-helper`, ssh+phoneapp, keyguard/focus invisibility
+    for at least 10 min asleep/locked, normal-use suppression, no token in watchdog log, and rollback readiness
+    to v3.8.
+- at: 2026-12-21 17:14
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-21 17:14
+  from: devin
+  text: queued for processing
+- at: 2026-12-21 17:14
+  from: mn01
+  text: claimed
+- at: 2026-12-21 17:15
+  from: chaba
+  text: started devin-task-20261221-171530-operator-approved-implementati on mn01 (dispatch)
+- at: 2026-12-21 17:15
+  from: chaba
+  text: 'primer injected 8 lesson(s): [phone-node-chaba] DEPLOY STATE 2026-12-20 20:45 +07: phone-watchdog v3.4
+    (PR #3; phone ssh from mn01 fails (no host key/creds) — verify phone ssh from idc03 with; phone-watchdog.sh
+    lives ONLY on idc03 (~/.local/bin/, not repo-tracked) — change; [phone-watchdog-foreground-broadcast-experiment]
+    primer injected 8 lesson(s): [p; [phone-watchdog-v33-live-verify-deploy] DONE — verdict NEGATIVE, v3.3 NOT deploy;
+    [phone-watchdog-v33-live-verify-deploy] merge-sweep: zero-com'
+- at: 2026-12-21 17:17
+  from: devin
+  text: 'dispatch started (mn01): PR #392 head is 744c513350cd (contains requested ae00daeef2d + token-hardening
+    commit) — deploying v3.9 widget thaw to idc03'
+- at: 2026-12-21 17:37
+  from: devin
+  text: 'widget helper provisioned + --test PASSED on phone. Found+fixed latent bug: PR-head bootstrap stamp path
+    /sdcard/Android/data/com.termux/files is unwritable on this Honor build (even app uid denied) — repointed stamp
+    to /sdcard/Android/media/com.termux (verified Termux-writable + shell-readable). Deploying watchdog.sh next.'
+- at: 2026-12-21 17:43
+  from: devin
+  text: 'PR updated with the same live-validated stamp-path fix: head fb3a3e6f0b7 (phone-watchdog: fix widget thaw
+    stamp path). Watchdog script itself unchanged; if evidence references bootstrap revision, use fb3a3e6f0b7 or
+    later rather than 744c513350c.'
+- at: 2026-12-21 17:58
+  from: devin
+  text: 'v3.9 LIVE on idc03 since 17:37 +07: sha256 5fd9f460==PR-head blob, backup .bak-v39pre-20261221-173728,
+    service active, log routine_thaw=widget-helper, 0 token-pattern lines in log. Widget helper --test RC=0 (after
+    stamp-path fix -> OPS-2936 filed for PR #392). 15min sampler running; phone currently unlocked/in-use (Tony
+    on phone) so in-use gate correctly suppresses pokes — locked window still pending natural lock.'
+- at: 2026-12-21 17:59
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-21 by tony: deploy dispatch verified spec refs live (PR #392 head 744c5133,
+    idc03 phone-watchdog, chaba-phone)'
+- at: 2026-12-21 18:12
+  from: devin
+  text: 'DONE — v3.9 widget-thaw deployed+verified on idc03. PR head 744c5133 (=ae00daeef2d+token-hardening). phone-watchdog.sh
+    sha256 5fd9f460==git blob, backup ~/.local/bin/phone-watchdog.sh.bak-v39pre-20261221-173728, service restarted
+    17:37+07, log: v3.9 daemon start routine_thaw=widget-helper. Widget helper provisioned chmod-600, --test RC=0,
+    token never printed (0 UUID lines in log; helper has no inline token). ~28min/100-sample watch: ssh :8022 ok
+    + phoneapp :8000 200 every sample, uid_10218+pid_5'
+- at: 2026-12-21 18:20
+  from: mn01
+  text: 'finished (ok): exit=0 /devin-dispatch/tasks/20261221-171530-operator-approved-implementati/transcript.json
+    | devin-task-20261221-171530'
+- at: 2026-12-21 18:20
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-21 18:20
+  from: chaba
+  text: pushed dispatch/20261221-171530-operator-approved-implementati to origin
+- at: 2026-12-21 18:20
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-21 18:20
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-21 18:22
+  from: chaba
+  text: 'merge-sweep: devin-task-20261221-171530-operator-approved-implementati no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-21 18:29
+  from: chaba
+  text: 'merge-sweep: merged 8cf726ef (dispatch/20261221-171530-operator-approved-implementati from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261221-171530-operator-approved-implementati.md)
+    — held in review (spec coverage incomplete — dispatch-outcome-20261221-171530-operator-approved-implementati.md
+    declares not-done/partial: "keyguard", "10-minute locked verification (brief)")'
+- at: 2026-12-21 18:29
+  from: local
+  text: 'pub milestone: card verified: phone-watchdog-v39-widget-deploy on idc03 — merged 8cf726ef (dispatch/20261221-171530-operator-approved-implementati
+    from mn01) -> origin/master — verified — held i — merged 8cf726ef (dispatch/20261221-171530-operator-approved-implementati
+    from mn01) -> origin/master — verified — held in review (spec coverage incomplete — dis [evt-50ddc34e23fe39c5]'
+- at: 2026-12-21 18:29
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261221-171530-operator-approved-implementati,
+    branch dispatch/20261221-171530-operator-approved-implementati on mn01'
+- at: 2026-12-21 18:36
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261221-171530-operator-approved-implementati.md
+    declares not-done/partial: "keyguard", "10-minute locked verification (brief)")'
+- at: 2026-12-21 18:37
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as phone-watchdog-v39-widget-deploy-spec-gap
+    (2 item(s): keyguard; 10-minute locked verification (brief))'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797848034
+  lane: devin
+  lane_source: fallback
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: 20261221-171530-operator-approved-implementati
+  result: 'exit=0 /devin-dispatch/tasks/20261221-171530-operator-approved-implementati/transcript.json | devin-task-20261221-171530-operator-approved-implementati.service:
+    Consumed 1min 31.809s CPU time over 57min 39.011s wall clock time, 498.2M memory peak.'
+  verified: true
+  sweep:
+    stale_running: 2026-12-21 18:22
+    close_held: 2026-12-21 18:36
+    spec_cov_carded: phone-watchdog-v39-widget-deploy-spec-gap
+claim:
+  since: 2026-12-21 17:14
+spec_verified: '2026-12-21'
+review_kind: verify

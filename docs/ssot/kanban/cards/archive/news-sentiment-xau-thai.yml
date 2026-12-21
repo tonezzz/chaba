@@ -1,0 +1,131 @@
+id: news-sentiment-xau-thai
+title: 'News sentiment: Thai-language coverage for xau (gold) asset'
+column: done
+updated: 2026-12-21 04:21
+brief: OPS-2291 fixed thb/set (EN-only blind spot) but xau remains gl=US&ceid=US:en — Thai gold coverage (ราคาทองคำ,
+  สมาคมทองคำ, ร้านทอง) is the dominant local signal and never enters the gold sentiment series. Same dual-feed pattern
+  applies.
+priority: medium
+tags:
+- gold
+- news
+- sentiment
+spec: 'Follow-up to OPS-2291 (news-sentiment-thai-coverage) — SEQUENCE AFTER its branch merges (same file news_sentiment.py,
+  same dual-feed structure; rebasing onto the merged version avoids conflicts).
+
+
+  Gap: ASSETS[''xau''] uses gl=US&ceid=US:en query ''gold price OR XAU OR bullion'' — English-only. Thai gold discourse
+  (ราคาทองคำวันนี้, ทองคำแท่ง/วงแหวน, สมาคมทองคำ, ร้านทอง, ค่าเงินดอลลาร์) is arguably the strongest local gold
+  signal and is invisible to the series. The market:news CMS block already shows Thai gold headlines flowing through
+  gn-fin-th-th — the lab just doesn''t score them.
+
+
+  Work: add a TH:th feed to xau mirroring the OPS-2291 pattern (hl=th&gl=TH&ceid=TH:th, query e.g. ราคาทอง OR ทองคำ
+  OR สมาคมทองคำ), merge into the same asset pool, add bull_th/bear_th Thai gold lexicon — direction terms matter:
+  ทองขึ้น/ทองลง/ทองพุ่ง/ทองร่วง/บาทอ่อน-แข็ง-value context, แบงก์ชาติ, ดอลลาร์. Careful: Thai gold headlines often
+  report SHOP prices (retail), not spot direction — lexicon should weight directional phrases over topic mentions.
+  Same seam discipline: record seam date; eval can split pre/post.
+
+
+  Also consider (optional, document choice): xau lookback is 30h — Thai feeds are thin; may need wider lookback
+  like thb/set got, or accept lower n.
+
+
+  Done-when: xau CSV/JSONL shows Thai-source scored headlines (non-zero scores on Thai titles); --dry-run evidence;
+  seam documented; depends-on OPS-2291 noted.'
+ref: OPS-2323
+comms:
+- at: 2026-12-13 16:38
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 16:39
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-13 16:39
+  from: devin
+  text: queued for processing
+- at: 2026-12-13 16:39
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 16:40
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.02 > 0.75)'
+- at: 2026-12-13 16:40
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.89 > 0.7)'
+- at: 2026-12-13 16:40
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-13 16:40
+  from: idc02
+  text: claimed
+- at: 2026-12-13 16:41
+  from: chaba
+  text: started devin-task-20261213-164132-follow-up-to-ops-2291-news-sen on idc02 (dispatch)
+- at: 2026-12-13 16:41
+  from: chaba
+  text: 'primer injected 8 lesson(s): [news-sentiment-thai-coverage] DONE (commit 2a73e4f116b, rebased onto master
+    inc; Thai news require-filters need Thailand anchors, not just market words — ตลาดหุ้; [news-sentiment-thai-coverage]
+    primer injected 8 lesson(s): [lessons-mddb-mirror; Unmerged dispatch branches still lose evidence if a later
+    attempt doesn''t carry ; [news-sentiment-thai-coverage] auto-merge not done: push rejected after 3 attemp; [news-sentiment-thai-coverage]
+    merge-sweep: no session/worktr'
+- at: 2026-12-13 16:51
+  from: devin
+  text: picked up. OPS-2291 branch was still unmerged — merged origin/dispatch/20261213-131131-... into this worktree
+    first so xau builds on the feeds-list structure (whichever merges last wins cleanly). Prototyped TH:th gold
+    feed + lexicon against live Google News RSS; iterating on direction-phrase precision now.
+- at: 2026-12-13 16:56
+  from: devin
+  text: 'DONE (commit 2bf5493acc5 on dispatch/20261213-164132-follow-up-to-ops-2291-news-sen). NOTE: OPS-2291 was
+    still UNMERGED — merged its branch into this worktree first, so this branch carries its commits; whichever merges
+    last wins cleanly (OPS-2291 card can close once either lands). xau now merges en+th feeds (hl=th&gl=TH&ceid=TH:th,
+    query ราคาทอง OR ทองคำ OR สมาคมทองคำ) + BULL/BEAR_XAU_TH lexicon. Verified on 7-day live sample: bare ขึ้น/ลง
+    excluded (ขึ้น cancelled 4 Fed-hike items live; ลง hits '
+- at: 2026-12-13 17:02
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-164132-follow-up-to-ops-2291-news-sen no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-13 17:02
+  from: chaba
+  text: 'merge-sweep: merged 1d2a55b7 (dispatch/20261213-164132-follow-up-to-ops-2291-news-sen from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261213-164132-follow-up-to-ops-2291-news-sen.md)
+    — auto-closed'
+- at: 2026-12-13 17:02
+  from: local
+  text: 'pub milestone: card verified: news-sentiment-xau-thai on idc03 — merged 1d2a55b7 (dispatch/20261213-164132-follow-up-to-ops-2291-news-sen
+    from idc02) -> origin/master — verified — auto- — merged 1d2a55b7 (dispatch/20261213-164132-follow-up-to-ops-2291-news-sen
+    from idc02) -> origin/master — verified — auto-closed [evt-d3adbc8db723c9d0]'
+- at: 2026-12-13 17:02
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-164132-follow-up-to-ops-2291-news-sen,
+    branch dispatch/20261213-164132-follow-up-to-ops-2291-news-sen on idc02'
+- at: 2026-12-13 17:04
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 17:04
+  from: chaba
+  text: pushed dispatch/20261213-164132-follow-up-to-ops-2291-news-sen to origin
+- at: 2026-12-13 17:04
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261213-164132-follow-up-to-ops-2291-news-sen - not something
+    we can merge — close will block until merged'
+- at: 2026-12-21 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-13 17:02
+  verified: true
+claim:
+  since: 2026-12-13 16:40
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 17:02
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-164132-follow-up-to-ops-2291-news-sen.md

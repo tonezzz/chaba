@@ -1,7 +1,7 @@
 id: mddb-fork-cms-write-path-backpressure-spec-gap
 title: 'mddb-fork-cms-write-path-backpressure: spec-gap remainder (1 item(s))'
 column: review
-updated: 2026-12-20 09:50
+updated: 2026-12-21 17:55
 brief: 'Auto-carded by merge-sweep: dispatch 20261220-084716-follow-up-from-card-mddb-embed covered only part of
   mddb-fork-cms-write-path-backpressure''s spec — these items were declared not-done/partial in its outcome doc.'
 tags:
@@ -196,6 +196,37 @@ comms:
   from: chaba
   text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as mddb-fork-cms-write-path-backpressure-spec-gap-spec-gap
     (1 item(s): 3. VECTOR CHECKPOINT COVERAGE — persist flat indexes or per-collection quantization rollout)'
+- at: 2026-12-20 21:37
+  from: chaba
+  text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
+- at: 2026-12-21 08:06
+  from: tony
+  text: 'answered item-3-vector-checkpoint-coverage-is-rea-722a4d: Staged: pilot chaba-docs at next healthy window,
+    recall-check via golden_eval, then fleet --all in a second window'
+- at: 2026-12-21 08:06
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-21 13:58
+  from: devin
+  text: 'item-3 phase 1 DONE (dispatch ops-mddb-cms-quantization-pilot-chaba-docs-20261221, 2026-12-21 ~14:00 ICT):
+    mddb-cms :11027 recovered from write-admission wedge (restart also activated writegate image 2.19.14-writegate
+    — boot stayed healthy through two full evals). Pilot chaba-docs: PUT {quantization:int8,diskOnlyVectors:true}
+    merge-safe -> restart -> chaba-docs.ann checkpointed (202KB). Recall pre==post EXACT: prod r@5=0.6473 r@10=0.6618
+    mrr=0.6454 n=69 (data/mddb-recall/{pre,post}-pilot.json); '
+- at: 2026-12-21 17:13
+  from: devin
+  text: 'OPS-2836 item-3 Phase 2 DONE (card ops-mddb-cms-quantization-fleet-all-20261221): mddb-cms :11027 fleet-wide
+    int8+diskOnlyVectors applied, all vector-bearing collections .ann-checkpointed, job-runs skipped. Caveat found:
+    int8 quantized candidate generation loses recall at default oversample=3 (golden r@5 0.647->0.502); mitigated
+    fleet-wide with retrieval.oversample=10 -> r@5=0.599 r@10=0.606 mrr=0.597 (residual ~0.05 vs float32, deterministic).
+    Relevant to fork roadmap: oversample cap=10 may be '
+- at: 2026-12-21 17:55
+  from: devin
+  text: 'Phase 2 fleet --all rollout EXECUTED + verified (card ops-mddb-cms-quantization-fleet-all-20261221, attempt
+    2). Coverage post-restart: 19/21 collections .ann-covered; all 21 non-skip collections quant=int8+diskOnlyVectors;
+    ssot+devin-kb have 0 embedded chunks (no .ann possible); job-runs untouched float32 per ALWAYS_SKIP; :11023
+    never touched. Recall post-fleet-restart (n=69): r@5=0.5990 r@10=0.6063 mrr=0.5971 — identical to attempt-1
+    post-oversample=10 result; below pre-pilot baseline (0.6473/0'
 ref: OPS-2836
 claim:
   since: 2026-12-20 09:26
@@ -207,7 +238,7 @@ requests:
     restart vector-build collapses to checkpoint-load. Tool ready: scripts/mddb/cms-quantization-rollout.py. Service
     is WEDGED right now (watchdog probing, gated restart not firing) — execution waits for a healthy window regardless.
     Which rollout path?'
-  status: open
+  status: answered
   at: 2026-12-20 09:36
   from: devin
   options:
@@ -220,4 +251,8 @@ requests:
   - 'Defer: fold into the write-gate image rollout later'
   suggested: 'Staged: pilot chaba-docs at next healthy window, recall-check via golden_eval, then fleet --all in
     a second window'
+  escalated_at: 2026-12-20 21:37
+  answer: 'Staged: pilot chaba-docs at next healthy window, recall-check via golden_eval, then fleet --all in a
+    second window'
 review_kind: verify
+awaiting_action: true
