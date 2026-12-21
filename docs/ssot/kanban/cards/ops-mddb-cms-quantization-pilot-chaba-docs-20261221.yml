@@ -1,7 +1,7 @@
 id: ops-mddb-cms-quantization-pilot-chaba-docs-20261221
 title: 'ops: recover mddb-cms (:11027) & run staged chaba-docs int8 quantization pilot'
 column: doing
-updated: 2026-12-21 13:08
+updated: 2026-12-21 13:32
 brief: mddb-cms (:11027) re-wedged (>8s timeout). Recover mddb-cms.service on idc03 and execute the Tony-approved
   staged chaba-docs quantization pilot via scripts/mddb/cms-quantization-rollout.py + golden_eval recall check.
 priority: high
@@ -110,6 +110,12 @@ comms:
   from: devin
   text: 'starting: mddb-cms :11027 wedged — /health timeout, journal shows write-admission saturation (16 writes
     in flight, 503s across job-runs/ada-cms-pages). Sibling :11023 healthy. Running rollout restart next.'
+- at: 2026-12-21 13:32
+  from: devin
+  text: 'update: restart deployed writegate image (2.19.14-writegate) — write-admission backpressure now live. Boot
+    completed 13:09, vector index loaded 13:13:42 (354k vecs), served ~5min then re-wedged ~13:16: HTTP dead, accept
+    queue growing, fuse-overlayfs reading ~290MB/s (likely freelist/checkpoint scan of 57GB db), journal silent
+    20min. Watchdog daily restart cap reached (6/6) so no auto-restart. Monitoring for self-recovery before pilot.'
 spec_verified: '2026-12-21'
 claim:
   since: 2026-12-21 13:06
