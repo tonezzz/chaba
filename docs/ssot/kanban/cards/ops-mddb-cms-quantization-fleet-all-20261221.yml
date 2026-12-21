@@ -1,7 +1,7 @@
 id: ops-mddb-cms-quantization-fleet-all-20261221
 title: 'ops: mddb-cms (:11027) Phase 2 int8 quantization rollout (run --all, skip job-runs)'
 column: doing
-updated: 2026-12-21 17:23
+updated: 2026-12-21 17:44
 brief: Phase 1 pilot (MEM-2913, chaba-docs) passed with identical recall (r@5=0.6473, r@10=0.6618, mrr=0.6454) and
   :11027 stayed healthy 2h+ on 2.19.14-writegate. Execute Tony-approved Phase 2 (`run --all`, skipping job-runs)
   to checkpoint the remaining 19 CMS collections.
@@ -199,6 +199,13 @@ comms:
     (int8/int4 + diskOnlyVectors) is runtime config via ; ssot.services.yml collection_config quantization=int8+diskOnlyVectors
     on the PRI; "Prod mddb corpus is split-brain across instances: ada-ha-bank-* on :11023, ada-; CMS `timer-timeline-idc02`
     is MDDB collection `ada-cms-pages`'
+- at: 2026-12-21 17:44
+  from: devin
+  text: 'attempt-2 verify: fleet state confirmed on disk — 19 .ann checkpoints present, all 21 non-skip collections
+    quant=int8+diskOnlyVectors, job-runs untouched. FOUND ISSUE: mddb-cms wedged ~17:14-17:39 (health+search dead,
+    watchdog auto-restart capped at 6/day) — root cause appears to be job-runs float32 vector rebuild (354k vectors,
+    no .ann persistence). Manually restarted mddb-cms 17:38; /health 200 at 17:40; vector index rebuilding now (19/20
+    collections done from checkpoints, job-runs ~265k vecto'
 spec_verified: '2026-12-21'
 claim:
   since: 2026-12-21 17:23
