@@ -1,7 +1,7 @@
 id: ops-mddb-cms-quantization-pilot-chaba-docs-20261221
 title: 'ops: recover mddb-cms (:11027) & run staged chaba-docs int8 quantization pilot'
 column: doing
-updated: 2026-12-21 13:07
+updated: 2026-12-21 13:08
 brief: mddb-cms (:11027) re-wedged (>8s timeout). Recover mddb-cms.service on idc03 and execute the Tony-approved
   staged chaba-docs quantization pilot via scripts/mddb/cms-quantization-rollout.py + golden_eval recall check.
 priority: high
@@ -106,6 +106,10 @@ comms:
     503 (not connection-refused) during the ~60-110s post-r; ssot.services.yml collection_config quantization=int8+diskOnlyVectors
     on the PRI; "cannot scan ada-cms-pages: timed out" from idc03 itself proves the failure is m; CMS `timer-timeline-idc02`
     is MDDB collection `ada-cms-pages`'
+- at: 2026-12-21 13:08
+  from: devin
+  text: 'starting: mddb-cms :11027 wedged — /health timeout, journal shows write-admission saturation (16 writes
+    in flight, 503s across job-runs/ada-cms-pages). Sibling :11023 healthy. Running rollout restart next.'
 spec_verified: '2026-12-21'
 claim:
   since: 2026-12-21 13:06
