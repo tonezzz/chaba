@@ -1,0 +1,258 @@
+id: mtf-trend-overlay-gold-strategy
+title: MTF trend overlay for gold strategy (weekly/monthly/quarterly/yearly bias)
+column: done
+updated: 2026-12-22 04:21
+brief: 'Tony 2026-12-12: compare market trend across hour/day/week/month/3-month/year for the trade strategy — use
+  established MTFA techniques, not invented. Lesson: Education:Multi-Timeframe Trend Analysis (MTFA).'
+priority: medium
+tags:
+- gold
+- research
+spec: 'Design (practitioner canon: HTF trend filter + weighted vote, ~4-6x TF discipline):
+
+
+  DATA: resample existing daily xau_thb_bg (xau_usd x usd_thb) in experiments/gold-thb-usd-causality — W-FRI/ME/QE/YE.
+  No new data needed. ~570w/135m/45q/11y bars from 2014+.
+
+
+  TREND STATE per TF (canonical measures): week=close vs 40w SMA + 13w ret sign; month=close vs 10m SMA + 12-1 momentum;
+  quarter=2Q ret sign; year=12m ret sign (regime flag only). dead-band +/-2% around MA (hysteresis lesson from thb_state
+  flapping).
+
+
+  COMBINE: weighted vote {year 3, quarter 2, month 1.5, week 1} -> mtf_score -7.5..+7.5. Simpler alt: HTF filter
+  = BUY only if week+month not both down.
+
+
+  APPLY in live/paper_trade.py behind flags: --mtf-log (observe-only ledger cols mtf_w/m/q/y/score, zero gate change),
+  --mtf-gate N (FLAT->BUY requires score>=N; try 0 and -1.5). Exits unchanged v1.
+
+
+  CORRECTNESS (critical): resampled HTF bar usable only AFTER it closes — shift trend series 1 daily bar before
+  joining (Monday sees last completed W-FRI week). The look-ahead leak inflated a published Sharpe 6x; naive resample+merge
+  is the bug to avoid.
+
+
+  EVAL: in-sample 2015->2026-10 via existing run()/summarize(); compare vs baseline + vol-gated variant (pnl, win
+  rate, n trades vs buy-hold). Live OOS ledger untouched until a gated variant beats baseline; winner becomes v2
+  spec for Tony veto (invented params flagged).
+
+
+  DEFER: 1h TF — XAU/USD leg only, GC=F 1h ~2y history, revisit for entry timing.'
+ref: OPS-2214
+comms:
+- at: 2026-12-12 18:30
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-12 18:37
+  from: devin
+  text: 'In-sample results (2015-06-01 -> 2026-10-31, daily xau_thb_bg, W-FRI/ME/QE/YE resample, HTF bars usable
+    only after close = +1 trading day):
+
+
+    IMPLEMENTED: live/mtf.py (per-TF state = mean of close-vs-SMA + momentum, dead-band; weighted vote w1/m1.5/q2/y3
+    -> mtf_score -7.5..+7.5) + paper_trade.py flags --mtf-log / --mtf-gate N / --mtf-sell-max N / --to. Ledger gains
+    mtf_w/m/q/y/score/voters cols. Sanity: --mtf-log reproduces baseline exactly (47,767.66 THB).
+
+
+    VARIANTS (baseline = 15 roundtrips, +4'
+- at: 2026-12-12 18:45
+  from: devin
+  text: 'DEPLOYED 2026-12-12: code landed on master via worktree branch (commits 7ad7ac21a4a mtf.py+paper_trade.py
+    flags, b67c800f08a jobs.yml --mtf-log + regenerated units/catalogs). tony-dell exec checkout synced; gold-paper-trade.service
+    reinstalled with --mtf-log on both runs; verified end-to-end with --tag oos-mtf-verify — ledger carries mtf_w/m/q/y/score/voters
+    and reproduces live OOS state exactly (1 rt, -4,787.72 THB, LONG +228 MTM). Next daily run 06:45 ICT starts
+    logging MTF columns observe-onl'
+- at: 2026-12-13 10:26
+  from: chaba
+  text: classified as devin (fallback conf 0.18)
+- at: 2026-12-13 10:26
+  from: chaba
+  text: queued for processing
+- at: 2026-12-13 10:26
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.76 > 1.5)'
+- at: 2026-12-13 10:27
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.99 > 0.7)'
+- at: 2026-12-13 10:27
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.01 > 0.75)'
+- at: 2026-12-13 10:27
+  from: chaba
+  text: '[auto-dispatch] wave 53 (2026-12-13 10:27): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-13 10:28
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 10:29
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-13 10:29
+  from: chaba
+  text: started devin-task-20261213-102925-design-practitioner-canon-htf- on tony-macbook (dispatch)
+- at: 2026-12-13 10:29
+  from: chaba
+  text: 'primer injected 8 lesson(s): [paper-trade-new-ideas-gold-strategy-oos-c5cc03] Knowledge hub created: ada-cms-;
+    [paper-trade-new-ideas-gold-strategy-oos-c5cc03] Manual run completed (devin, 20; [gold-step-advisor-morning-brief]
+    Verify pass 2026-12-12: PARTIAL. TG surface li; [macbook-dispatch-push-guard] primer injected 8 lesson(s): ansible-run.sh
+    ledger; [nesttools-fleet-findings-triage-loop] primer injected 8 lesson(s): [job-auto-he; [paper-trade-new-ideas-gold-strategy-oos-c5cc03]
+    Step-ladder '
+- at: 2026-12-13 10:31
+  from: devin
+  text: 'dispatch 2026-12-13: prior implementation already merged (7ad7ac21a4a, b67c800f08a) — running verification
+    pass: recovered full eval table from ~/gold-eval/paper/summary_*.json (card comms truncated), re-running variants
+    in-worktree to confirm reproducibility, then leaving durable results doc.'
+- at: 2026-12-13 10:34
+  from: devin
+  text: 'VERIFIED + DOCS (dispatch 2026-10-13): prior implementation already merged — no reimplementation needed.
+    Recovered full eval table (comms had truncated it) from ~/gold-eval/paper summaries; new eval_mtf.py reproduces
+    all 7 variants to the cent and asserts 0/612 Monday look-ahead mismatches. VERDICT: no gated variant beats baseline
+    (gates -170..-2464 THB; sellmax-2 strangles exits; sellmax-5 less P&L on 3rt) -> live OOS ledger correctly stays
+    --mtf-log observe-only; no winner, no v2 spec, nothing'
+- at: 2026-12-13 10:37
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-102925-design-practitioner-canon-htf- no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-13 10:37
+  from: chaba
+  text: 'merge-sweep: merged ab93faf8 (dispatch/20261213-102925-design-practitioner-canon-htf- from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261213-102925-design-practitioner-canon-htf-.md)
+    — auto-closed'
+- at: 2026-12-13 10:37
+  from: local
+  text: 'pub milestone: card verified: mtf-trend-overlay-gold-strategy on idc03 — merged ab93faf8 (dispatch/20261213-102925-design-practitioner-canon-htf-
+    from tony-macbook) -> origin/master — verified — merged ab93faf8 (dispatch/20261213-102925-design-practitioner-canon-htf-
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-1d7e0827b0ed501e]'
+- at: 2026-12-13 10:37
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-102925-design-practitioner-canon-htf-,
+    branch dispatch/20261213-102925-design-practitioner-canon-htf- on tony-macbook'
+- at: 2026-12-13 10:42
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 10:42
+  from: chaba
+  text: 'session-end checkpoint 6501aa9f: 1 leftover file(s) committed'
+- at: 2026-12-13 10:42
+  from: chaba
+  text: pushed dispatch/20261213-102925-design-practitioner-canon-htf- to origin
+- at: 2026-12-13 10:42
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261213-102925-design-practitioner-canon-htf- - not something
+    we can merge — close will block until merged'
+- at: 2026-12-13 13:16
+  from: devin
+  text: 'PIT next-open fill implemented + measured (2026-12-13, master 176a564ab6e):
+
+
+    live/paper_trade.py --fill next-open: deferred-fill state machine — signal at close d pends, fills at next session''s
+    open (BUY=xau_open*thb_open*BG_OZ, SELL=xau_open, CONVERT=thb_open). pos/mtm show true economic state; trades
+    log carries sig_date+fill date. Data: new data/xau_usd_ohlc.csv (GC=F OHLC, 2011->2026-12-11, collect.py SERIES
+    — daily job maintains it).
+
+
+    eval_mtf.py in-sample 2015-06->2026-10, realized P&L THB'
+- at: 2026-12-13 13:25
+  from: devin
+  text: "DATA REBUILD landed (OPS-2298, master e785efa4242) — xau_usd.csv close column now GC=F-sourced. eval_mtf
+    re-run on clean signals, 2015-06->2026-10 realized THB:\n\n  variant      close-fill    next-open\n  base         +40,023
+    \      +42,628   (rt=14, was rt=15)\n  mtf-g0       +39,407       +42,031\n  mtf-g-1.5    +39,802       +42,512\n
+    \ mtf-g2       +37,390       +40,457\n  sellmax2     +151          -14       (rt=1, mtm +43.4k)\n  sellmax5
+    \    +47,458       +47,211   (rt=5, win=1.0)\n\nvs pre-rebuild: "
+- at: 2026-12-13 14:30
+  from: devin
+  text: 'Giveback-bounded sell-cap grid landed (master 5bfb30c2520). New flags: --trail-pct (exit LONG on >N% giveback
+    from peak close) and --max-hold-days (time stop); bounds OVERRIDE --mtf-sell-max, SELL_GOLD trades carry trigger
+    labels (sig/trail/maxhold combos). eval_mtf.py runs an 8-variant grid under both fills.
+
+
+    In-sample 2015->2026-10, clean xau_usd. Realized P&L / roundtrips / sell triggers:
+
+
+    close-fill:      base +40,023 rt14 {sig:14} | sellmax5 +47,458 rt5 | sm2-t15-mh730 +45,832 rt6 {trail:2,'
+- at: 2026-12-13 15:38
+  from: devin
+  text: 'raised request v2-spec-veto-needed-sell-cap-2-0-trail-1-101941: v2 spec veto needed: sell-cap 2.0 + trail
+    15% + max-hold 730d (sm2-t15-mh730). In-sample keeps ~96% of unbounded sellmax'
+- at: 2026-12-13 16:31
+  from: tony
+  text: 'answered v2-spec-veto-needed-sell-cap-2-0-trail-1-101941: defer-for-oos'
+- at: 2026-12-13 17:07
+  from: devin
+  text: 're-answered v2-spec-veto-needed-sell-cap-2-0-trail-1-101941: APPROVED in chat 2026-12-13 (~17:0x ICT, supersedes
+    earlier board answer defer-for-oos) — deploy as parallel OOS paper ledger oos-sm2t15mh730. Paper-only forward
+    evidence.'
+- at: 2026-12-13 17:10
+  from: devin
+  text: 'v2 APPROVED in chat ~17:0x ICT (supersedes board defer-for-oos — noted for the record). DEPLOYED: ssot.jobs.yml
+    gold-paper-trade now runs 3 ledgers (master 4a2aa1a159d); unit reinstalled on tony-dell, smoke-tested — ledger_oos-sm2t15mh730.csv
+    live from 2026-11-01, currently LONG -3.4k MTM. First daily refresh tomorrow 06:45.
+
+
+    Sensitivity grid around approved point (sm2/t15/mh730), clean data, both fills — plateau check PASSED, not a
+    lucky spike:
+
+    - sellmax {1,2,3,5}: 45.8k/45.8k/49.5k/38.5k close'
+- at: 2026-12-14 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (ed3b3f1) [2026-12-13T10:09]
+    — maps to OPS-2214'
+- at: 2026-12-14 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (4a2aa1a) [2026-12-13T10:09]
+    — maps to OPS-2214'
+- at: 2026-12-14 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (054f2d7) [2026-12-13T08:45]
+    — maps to OPS-2214'
+- at: 2026-12-14 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (ab93faf) [2026-12-13T03:39]
+    — maps to OPS-2214'
+- at: 2026-12-14 09:38
+  from: devin
+  text: 'COST OVERLAY + DATA-HOLE FINDING (2026-12-14, commits 4e27a9e3506 + 7a924077528 on master)
+
+
+    1) cost_overlay.py shipped — post-hoc per-leg cost replay on trades_*.json (gold: net(c)=P(1-c)^2-E(1+c) on
+    CONVERT records; SET: re-gross pnl_pct from baked 15bps/side). eval_mtf.py gained --dump=DIR. Ledgers stay raw
+    — cost is a vehicle property, not a signal property.
+
+
+    2) RESULT: costs AMPLIFY the sell-cap advantage, they don''t erode it. Turnover is the cost driver — sellmax5
+    (5 rt) drags ~0.7k THB at '
+- at: 2026-12-22 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-13 10:37
+  verified: true
+claim:
+  since: 2026-12-13 10:28
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 10:37
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-102925-design-practitioner-canon-htf-.md
+requests:
+- id: v2-spec-veto-needed-sell-cap-2-0-trail-1-101941
+  ask: 'v2 spec veto needed: sell-cap 2.0 + trail 15% + max-hold 730d (sm2-t15-mh730). In-sample keeps ~96% of unbounded
+    sellmax5 upside with a real exit floor. Params invented — approve as v2 paper-ledger variant, tune params, or
+    keep accumulating oos-mtf-g0 evidence first?'
+  status: answered
+  at: 2026-12-13 15:38
+  from: devin
+  options:
+  - approve-as-v2
+  - tune-params
+  - defer-for-oos
+  suggested: defer-for-oos
+  answer: APPROVED in chat 2026-12-13 (~17:0x ICT, supersedes earlier board answer defer-for-oos) — deploy as parallel
+    OOS paper ledger oos-sm2t15mh730. Paper-only forward evidence.

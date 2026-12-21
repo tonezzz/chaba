@@ -1,0 +1,139 @@
+id: set-momentum-survivorship-bound
+title: SET momentum survivorship-bias bound — rerun factor on SET100 universe
+column: done
+updated: 2026-12-22 04:21
+brief: 'The +183% momentum-basket backtest (set_factor_paper.py / factor_test.py) ran on today''s SET50 constituents
+  — winners that survived are overrepresented, so the result is an upper bound. Bound the bias: rerun the same factor
+  on a wider fixed universe (SET100, ~100 names) and report the delta vs the SET50 result. Residual caveat: delisted
+  names are unobservable in our price data — document, don''t pretend to fix.'
+priority: medium
+program: set-trading-strategy
+tags:
+- research
+spec: 'Context: experiments/gold-thb-usd-causality/ on tony-dell exec checkout. factor_test.py / set_stock_paper.py
+  momentum-basket backtest used data/set50_stocks/<T>.csv (51 current constituents, daily OHLCV 2016->2026 from
+  siamchart). Task: (1) extend fetch to SET100 constituents — check how fetch_set50_stocks.py builds its ticker
+  list (probably hardcoded or from a file); SET100 member list needs a source (SET website inductee list, or derive
+  as SET50 + next 50 by mcap — document which). (2) fetch daily OHLCV same window to data/set100_stocks/. (3) rerun
+  the momentum-basket backtest (top-10 by 6m momentum, monthly rebalance — same rules as the SET50 run for comparability)
+  on SET100. (4) Report: SET50-universe result vs SET100-universe result, same window — the delta is the survivorship-bias
+  estimate. Include per-name turnover/liquidity sanity (drop names below liquidity floor if the existing code has
+  one). (5) Write findings to docs/ssot/jobs/<area>/ or a report + comm on card set-trading-strategy (OPS-2222 parent).
+  Do NOT touch live jobs/ledgers — this is research-only; the OOS paper ledgers keep running unchanged.'
+ref: OPS-2277
+comms:
+- at: 2026-12-13 10:41
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 10:41
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-13 10:41
+  from: devin
+  text: queued for processing
+- at: 2026-12-13 10:42
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.25 > 0.7)'
+- at: 2026-12-13 10:42
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-13 10:42
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.93 > 0.75)'
+- at: 2026-12-13 10:42
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.04 > 1.5)'
+- at: 2026-12-13 10:42
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-13 10:44
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 10:44
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-13 10:45
+  from: chaba
+  text: started devin-task-20261213-104457-context-experiments-gold-thb-u on tony-macbook (dispatch executor=claude)
+- at: 2026-12-13 10:45
+  from: chaba
+  text: 'primer injected 8 lesson(s): Job-trail YAML under docs/ssot/jobs/ still needs `title:` + valid structure
+    — `-; [jobrun-regress-ada-tg-webhook-watch-tony-omen] primer injected 8 lesson(s): The; [jobrun-regress-ansible-converge-check-tony-dell]
+    primer injected 8 lesson(s): T; This card was a duplicate capture of a finding fixed hours earlier by a sibling
+    ; This exact false-drift bug was already fixed once on 2026-12-06 for rc files but; idc02 exec checkout is a
+    LIVE write target: jobs re-dirty it '
+- at: 2026-12-13 10:46
+  from: devin
+  text: 'started: SET100 constituents sourced from official SET PDF (media.set.or.th SET50-SET100-H2-2026, 100 names).
+    Extending fetch + rerunning momentum basket on tony-dell exec data; live ledgers untouched.'
+- at: 2026-12-13 10:50
+  from: devin
+  text: 'DONE (commit b0ce58a on dispatch branch). SET100 fetched (official SET H2-2026 review PDF, 100 names) to
+    data/set100_stocks on tony-dell via new live/fetch_set100_stocks.py. Same-rules rerun (top10 mom6 monthly, lookahead-fixed
+    set_factor_paper.py, 2016-01-04..2026-12-11): SET50 +183.3%/sharpe0.58 vs SET100 +371.6%/sharpe0.74 — the delta
+    is NOT survivorship inflation, wider universe does better. BUT liquidity floors collapse both: full-hist >=50M
+    THB/day -> +56%/+94%; recent(2024+) floor -> SET5'
+- at: 2026-12-13 10:51
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-104457-context-experiments-gold-thb-u no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-13 10:52
+  from: chaba
+  text: 'merge-sweep: merged 42efae37 (dispatch/20261213-104457-context-experiments-gold-thb-u from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261213-104457-context-experiments-gold-thb-u.md)
+    — auto-closed'
+- at: 2026-12-13 10:52
+  from: local
+  text: 'pub milestone: card verified: set-momentum-survivorship-bound on idc03 — merged 42efae37 (dispatch/20261213-104457-context-experiments-gold-thb-u
+    from tony-macbook) -> origin/master — verified — merged 42efae37 (dispatch/20261213-104457-context-experiments-gold-thb-u
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-f552794f660bfd97]'
+- at: 2026-12-13 10:52
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-104457-context-experiments-gold-thb-u,
+    branch dispatch/20261213-104457-context-experiments-gold-thb-u on tony-macbook'
+- at: 2026-12-13 10:53
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-13 10:53
+  from: chaba
+  text: banked 1 outcome lesson(s) → devin-handoff bank
+- at: 2026-12-13 10:53
+  from: chaba
+  text: pushed dispatch/20261213-104457-context-experiments-gold-thb-u to origin
+- at: 2026-12-13 10:53
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261213-104457-context-experiments-gold-thb-u - not something
+    we can merge — close will block until merged'
+- at: 2026-12-13 15:44
+  from: devin
+  text: 'Follow-up with true PIT data (OPS-2289 landed same day): your ''delta is not survivorship inflation'' conclusion
+    was itself biased — both universes were current-constituent snapshots. Re-run on set_constituents_pit.csv membership-as-of-date
+    + delisted-name prices: SET50 +28.9%/0.22 (was +183%/0.58), SET100 +38.2%/0.25 (was +371.6%/0.74). The edge
+    WAS survivorship. Full writeup: docs/reports/2026-12-13-set-momentum-pit-universe.md'
+- at: 2026-12-14 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (42efae3) [2026-12-13T03:54]
+    — maps to OPS-2277'
+- at: 2026-12-22 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+  runner: tony-macbook
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-13 10:51
+  verified: true
+claim:
+  since: 2026-12-13 10:44
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 10:52
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-104457-context-experiments-gold-thb-u.md

@@ -1,0 +1,236 @@
+id: idc03-uncarded-failed-units
+title: 'idc03: 3 failed units with no timer-alert card — ada-jobs-verify, board-janitor, jev-lane-probe'
+column: done
+updated: 2026-12-22 04:21
+brief: Timer-failure sweep 2026-12-13 found 3 failed services on idc03 that have NO timer-alert card (alert registry
+  may not cover them). Diagnoses already in hand — triage each.
+priority: medium
+tags:
+- timers
+spec: 'Found in sweep; no existing cards. Diagnoses:
+
+  1) ada-jobs-verify.service — rc=1, ''urllib.error.HTTPError: HTTP Error 502: Bad Gateway'' — upstream dependency
+  down; identify which endpoint and whether it''s retired/moved.
+
+  2) board-janitor.service — rc=1 BUT tick completed 6/7 sweeps ok; only merge-sweep=timeout. merge-sweep itself
+  is timing out (relevant to OPS-2321 merge-reconcile work) — check its runtime growth.
+
+  3) jev-lane-probe.service — rc=1, ''"errors": 84'' — the jev endpoint it probes (idc03:8017) is unhealthy/erroring;
+  check jev service state.
+
+  For each: fix if trivial, else split into per-job cards. Also check why timer-alert didn''t file cards for these
+  (registry gap?).'
+ref: KNB-2343
+comms:
+- at: 2026-12-13 18:04
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 18:04
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-13 18:04
+  from: devin
+  text: queued for processing
+- at: 2026-12-13 18:05
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.86 > 0.75)'
+- at: 2026-12-13 18:05
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-13 18:06
+  from: chaba
+  text: 'kk-mac defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-13 18:06
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 8.45 > 0.7)'
+- at: 2026-12-13 18:06
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-13 18:07
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.91 > 1.6)'
+- at: 2026-12-13 18:11
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-13 18:13
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 18:13
+  from: chaba
+  text: 'idc02 defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged —
+    the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-13 18:15
+  from: con01
+  text: claimed
+- at: 2026-12-13 18:15
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-13 18:15
+  from: chaba
+  text: started devin-task-20261213-181538-found-in-sweep-no-existing-car on con01 (dispatch executor=claude)
+- at: 2026-12-13 18:15
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: board-janitor
+    (; [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: board-janitor (; [job-auto-health-idc03]
+    [job-health-sweep] NEW failure on idc03: board-janitor (; [job-auto-health-idc03] [job-health-sweep] NEW failure
+    on idc03: board-janitor (; [ops-kanban-commit-guard] [antigravity] Live sweep check (2026-12-01 15:47 +07):;
+    [timer-alert-idc03-chaba-bge-education-shadow] ### Card evide'
+- at: 2026-12-13 18:17
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-181538-found-in-sweep-no-existing-car no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-13 18:17
+  from: con01
+  text: 'finished (failed): exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261213-181538-found-in-sweep-no-existing-car.service:
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 18:17
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261213-181538-found-in-sweep-no-existing-car (rate limit)
+    — con01 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-13 18:17
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; auto-retry queued (attempt 2/2)'
+- at: 2026-12-13 18:17
+  from: chaba
+  text: 'con01 retry backoff: fail 1/3 — next claim not before 12-13 18:47'
+- at: 2026-12-13 18:17
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:18
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other
+    providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:18
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 18:18
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:50
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 18:50
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-13 18:50
+  from: chaba
+  text: started devin-task-20261213-185048-found-in-sweep-no-existing-car on tony-macbook (dispatch executor=claude)
+- at: 2026-12-13 18:50
+  from: chaba
+  text: 'primer injected 8 lesson(s): [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: board-janitor
+    (; [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: board-janitor (; [job-auto-health-idc03]
+    [job-health-sweep] NEW failure on idc03: board-janitor (; [job-auto-health-idc03] [job-health-sweep] NEW failure
+    on idc03: board-janitor (; [ops-kanban-commit-guard] [antigravity] Live sweep check (2026-12-01 15:47 +07):;
+    [timer-alert-idc03-chaba-bge-education-shadow] ### Card evide'
+- at: 2026-12-13 18:52
+  from: tony-macbook
+  text: 'finished (failed): exit=1 sk-20261213-185048-found-in-sweep-no-existing-car.service: Failed with result
+    ''exit-code''. | devin-task-20261213- — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-13 18:52
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261213-185048-found-in-sweep-no-existing-car (rate limit)
+    — tony-macbook holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-13 18:52
+  from: chaba
+  text: 'tony-macbook retry backoff: fail 1/3 — next claim not before 12-13 19:22'
+- at: 2026-12-14 09:24
+  from: devin
+  text: queue refused — attempt cap reached (2/2) — /action do=retry re-arms it
+- at: 2026-12-14 09:24
+  from: devin
+  text: retry requested
+- at: 2026-12-14 09:24
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.28 > 0.7)'
+- at: 2026-12-14 09:24
+  from: mn01
+  text: claimed
+- at: 2026-12-14 09:24
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-14 09:25
+  from: chaba
+  text: 'tony-dell defers: lane free_lane resolves to the opencode executor but action.lane_envelope is not staged
+    — the card stays queued for a staged envelope or an executor=devin pin (unstaged dispatch is held, not attempt-burned)'
+- at: 2026-12-14 09:25
+  from: chaba
+  text: started devin-task-20261214-092520-found-in-sweep-no-existing-car on mn01 (dispatch executor=claude)
+- at: 2026-12-14 09:25
+  from: chaba
+  text: 'primer injected 8 lesson(s): [idc03-uncarded-failed-units] finished (failed): exit=1 sk-20261213-185048-found;
+    [idc03-uncarded-failed-units] finished (failed): exit=1 rocess exited, code=exit; [job-auto-health-idc03] [job-health-sweep]
+    NEW failure on idc03: board-janitor (; [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: board-janitor
+    (; [job-auto-health-idc03] [job-health-sweep] NEW failure on idc03: board-janitor (; [job-auto-health-idc03]
+    [job-health-sweep] NEW failure on idc'
+- at: 2026-12-14 09:25
+  from: devin
+  text: attempt 1 started on mn01 — investigating ada-jobs-verify, board-janitor merge-sweep timeout, jev-lane-probe,
+    and timer-alert registry gap
+- at: 2026-12-14 09:30
+  from: devin
+  text: 'done: (1) ada-jobs-verify = transient board-api 502, self-healed. (2) board-janitor merge-sweep timeout
+    = real bug — OPS-2321 per-ref merge-base loop over ~1507 origin dispatch/* refs (>6min vs 180s cap); FIXED on
+    this branch with batched git branch --no-merged (~0.5s), diagnosis posted to timer-alert-idc03-board-janitor.
+    (3) jev-lane-probe = jevos :8017 wedged ~2h on 12-13, recovered (restarted 12-14 04:30); watch persistent fallbacks
+    ~72/84. Timer-alert coverage exists for all 3 — the no-card '
+- at: 2026-12-14 09:33
+  from: chaba
+  text: 'merge-sweep: merged 3a182c30 (dispatch/20261214-092520-found-in-sweep-no-existing-car from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261214-092520-found-in-sweep-no-existing-car.md)
+    — auto-closed'
+- at: 2026-12-14 09:33
+  from: local
+  text: 'pub milestone: card verified: idc03-uncarded-failed-units on idc03 — merged 3a182c30 (dispatch/20261214-092520-found-in-sweep-no-existing-car
+    from mn01) -> origin/master — verified — auto-c — merged 3a182c30 (dispatch/20261214-092520-found-in-sweep-no-existing-car
+    from mn01) -> origin/master — verified — auto-closed [evt-86bb1920bd119367]'
+- at: 2026-12-14 09:33
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-092520-found-in-sweep-no-existing-car,
+    branch dispatch/20261214-092520-found-in-sweep-no-existing-car on mn01'
+- at: 2026-12-14 09:35
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-14 09:35
+  from: chaba
+  text: pushed dispatch/20261214-092520-found-in-sweep-no-existing-car to origin
+- at: 2026-12-14 09:35
+  from: chaba
+  text: 'auto-merge not done: merge: merge: dispatch/20261214-092520-found-in-sweep-no-existing-car - not something
+    we can merge — close will block until merged'
+- at: 2026-12-22 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  repo: chaba
+  attempts: 1
+  sweep:
+    stale_running: 2026-12-13 18:17
+    zero_commit: 2026-12-13 18:17
+  last_failure: 'exit=1 sk-20261213-185048-found-in-sweep-no-existing-car.service: Failed with result ''exit-code''.
+    | devin-task-20261213-185048-found-in-sweep-no-existing-car.service: Consumed 15.703s CPU time over 1min 42.262s
+    wall clock time, 352.5M memory peak.'
+  runner: mn01
+  task_id: 20261214-092520-found-in-sweep-no-existing-car
+  verified: true
+claim:
+  since: 2026-12-14 09:24
+auto_close:
+  by: merge-sweep
+  at: 2026-12-14 09:33
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261214-092520-found-in-sweep-no-existing-car.md

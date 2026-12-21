@@ -1,0 +1,246 @@
+id: conformance-sweep-20261214
+title: 'conformance-sweep 20261214: 5 units vs SSOT (auto-queued)'
+column: done
+updated: 2026-12-22 04:21
+brief: Nightly SSOT-vs-code conformance slice — analyze the listed units against their mapped ssot.*.yml rubrics,
+  record verdicts via conformance-frontier.py, card drift.
+priority: medium
+program: chaba-ci
+tags:
+- ssot
+- conformance
+- audit
+- scheduled
+spec: "SSOT-CONFORMANCE SWEEP — analyze contract (verbatim, do not paraphrase):\nYou are the conformance auditor
+  for the chaba repo. For EACH unit below:\n1. Read the unit's code/files in this worktree.\n2. Load the mapped
+  SSOT rubric file(s) listed for it (paths are\n   repo-relative under docs/ssot/).\n3. VERIFY where applicable:
+  python3 -m py_compile, shellcheck-ish read,\n   run the unit's own tests if cheap, ssot-validate for ssot.*.yml.\n4.
+  Write the verdict JSON (schema in scripts/ops/conformance-frontier.py\n   header) to docs/reports/conformance/verdicts/<slug>.json
+  AND record\n   it: python3 scripts/ops/conformance-frontier.py record <unit>\n   --verdict <conformant|drift|debt|skip>
+  --ref <verdict-file-path>\n   --actor devin [--child <new-unit-path> ...]\n5. drift/debt verdicts MUST file a
+  kanban card via\n   POST https://idc03.taila0626a.ts.net:10000/card (drift findings are real work). Reusable knowledge\n
+  \  -> POST https://idc03.taila0626a.ts.net:10000/lesson or MDDB chaba-lessons.\n6. Budget: ~15 min per unit, max
+  the units listed — quality over\n   coverage; the frontier guarantees eventual full coverage.\nUnits:\n- ansible/playbooks/emergency-watchdog.yml\n
+  \   paths: ansible/playbooks/emergency-watchdog.yml\n    ssot_refs: docs/ssot/infrastructure/ssot.ansible-change-procedure.yml,
+  docs/ssot/infrastructure/ssot.host-roles.yml, docs/ssot/infrastructure/ssot.host-software.yml\n    focus: playbook/role
+  vs ansible change procedure + host roles/software SSOT\n- ansible/playbooks/env-key-set.yml\n    paths: ansible/playbooks/env-key-set.yml\n
+  \   ssot_refs: docs/ssot/infrastructure/ssot.ansible-change-procedure.yml, docs/ssot/infrastructure/ssot.host-roles.yml,
+  docs/ssot/infrastructure/ssot.host-software.yml\n    focus: playbook/role vs ansible change procedure + host roles/software
+  SSOT\n- ansible/playbooks/fleet-health.yml\n    paths: ansible/playbooks/fleet-health.yml\n    ssot_refs: docs/ssot/infrastructure/ssot.ansible-change-procedure.yml,
+  docs/ssot/infrastructure/ssot.host-roles.yml, docs/ssot/infrastructure/ssot.host-software.yml\n    focus: playbook/role
+  vs ansible change procedure + host roles/software SSOT\n- ansible/playbooks/fleet-repo-sync.yml\n    paths: ansible/playbooks/fleet-repo-sync.yml\n
+  \   ssot_refs: docs/ssot/infrastructure/ssot.ansible-change-procedure.yml, docs/ssot/infrastructure/ssot.host-roles.yml,
+  docs/ssot/infrastructure/ssot.host-software.yml\n    focus: playbook/role vs ansible change procedure + host roles/software
+  SSOT\n- ansible/playbooks/fleet-restic.yml\n    paths: ansible/playbooks/fleet-restic.yml\n    ssot_refs: docs/ssot/infrastructure/ssot.ansible-change-procedure.yml,
+  docs/ssot/infrastructure/ssot.host-roles.yml, docs/ssot/infrastructure/ssot.host-software.yml\n    focus: playbook/role
+  vs ansible change procedure + host roles/software SSOT"
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: done
+  attempts: 2
+  result: 'exit=0 al/share/devin-dispatch/tasks/20261214-221609-ssot-conformance-sweep-analyze/transcript.json |
+    devin-task-20261214-221609-ssot-conformance-sweep-analyze.service: Consumed 24.484s CPU time over 3min 40.720s
+    wall clock time, 409M memory peak.'
+  last_failure: 'exit=1 RE | devin-task-20261214-214155-ssot-conformance-sweep-analyze.service: Failed with result
+    ''exit-code''. | devin-task-20261214-214155-ssot-conformance-sweep-analyze.service: Consumed 12.450s CPU time,
+    355.3M memory peak, 0B memory swap peak.'
+  runner: tony-macbook
+  task_id: 20261214-221609-ssot-conformance-sweep-analyze
+  verified: true
+ref: AUD-2489
+comms:
+- at: 2026-12-14 21:34
+  from: chaba
+  text: auto-queued by conformance-sweep job (5 pending of 1989)
+- at: 2026-12-14 21:34
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 3.46 > 0.7)'
+- at: 2026-12-14 21:34
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:40:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:34
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.44 > 0.7)'
+- at: 2026-12-14 21:34
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:40:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:34
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 1.04 > 0.8)'
+- at: 2026-12-14 21:34
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T14:40:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:34
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:40:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:34
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook
+    expires=2026-12-14T14:40:12Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:35
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T14:40:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:35
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T14:40:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:39
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:40:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:39
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:40:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:39
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:40:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:41
+  from: idc02
+  text: claimed
+- at: 2026-12-14 21:42
+  from: chaba
+  text: started devin-task-20261214-214155-ssot-conformance-sweep-analyze on idc02 (dispatch executor=devin)
+- at: 2026-12-14 21:42
+  from: chaba
+  text: 'primer injected 8 lesson(s): [conformance-idc02-web-srv-caddyfile-wear-5997c2] primer injected 8 lesson(s):
+    T; The nightly conformance-sweep card was generated before its engine (conformance-; [conformance-frontier]
+    primer injected 8 lesson(s): conformance-frontier.py reco; [conformance-sweep-20261207] primer injected 8 lesson(s):
+    [ansible-mcp-scripts-c; [conformance-sweep-20261208] primer injected 8 lesson(s): [ansible-mcp-scripts-c; [conformance-sweep-20261209]
+    primer injected 8 lesson(s): [an'
+- at: 2026-12-14 21:42
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-14 21:42
+  from: devin
+  text: 'started: auditing 5 ansible playbooks (emergency-watchdog, env-key-set, fleet-health, fleet-repo-sync,
+    fleet-restic) vs ansible-change-procedure/host-roles/host-software SSOT'
+- at: 2026-12-14 21:44
+  from: idc02
+  text: 'finished (failed): exit=1 RE | devin-task-20261214-214155-ssot-conformance-sweep-analyze.service: Failed
+    with result ''exit-code''. | devin-t — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-14 21:44
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261214-214155-ssot-conformance-sweep-analyze (rate limit)
+    — idc02 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-14 21:44
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-14 22:14'
+- at: 2026-12-14 21:45
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=idc02 expires=2026-12-14T15:14:59Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:45
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-14T15:14:46Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:45
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-14T15:14:08Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:45
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-14T15:14:08Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:45
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=idc02 expires=2026-12-14T15:14:59Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:45
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-14T15:14:59Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:46
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-14T15:14:59Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:46
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-14T15:14:59Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:46
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=idc02 expires=2026-12-14T15:14:59Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:46
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=idc02 expires=2026-12-14T15:14:59Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 22:15
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=idc02 expires=2026-12-14T15:14:59Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 22:15
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.08 > 0.75)'
+- at: 2026-12-14 22:15
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-14 22:16
+  from: chaba
+  text: started devin-task-20261214-221609-ssot-conformance-sweep-analyze on tony-macbook (dispatch executor=devin)
+- at: 2026-12-14 22:16
+  from: chaba
+  text: 'primer injected 8 lesson(s): The nightly conformance-sweep card was generated before its engine (conformance-;
+    [conformance-frontier] primer injected 8 lesson(s): conformance-frontier.py reco; [conformance-idc02-web-srv-caddyfile-wear-5997c2]
+    primer injected 8 lesson(s): T; [conformance-sweep-20261207] primer injected 8 lesson(s): [ansible-mcp-scripts-c;
+    [conformance-sweep-20261208] primer injected 8 lesson(s): [ansible-mcp-scripts-c; [conformance-sweep-20261209]
+    primer injected 8 lesson(s): [an'
+- at: 2026-12-14 22:19
+  from: devin
+  text: 'verdicts recorded: emergency-watchdog=debt (undeclared units -> OPS-2491), env-key-set/fleet-health/fleet-repo-sync/fleet-restic=conformant.
+    Verdict JSONs under docs/reports/conformance/verdicts/.'
+- at: 2026-12-14 22:19
+  from: devin
+  text: 'done: 5 verdicts recorded (4 conformant, 1 debt). Debt -> OPS-2491 (emergency-watchdog units undeclared
+    in jobs/audit/governance SSOT). Verdicts committed in worktree under docs/reports/conformance/verdicts/; outcome
+    doc dispatch-outcome-20261214-221609-ssot-conformance-sweep-analyze.md.'
+- at: 2026-12-14 22:20
+  from: tony-macbook
+  text: 'finished (ok): exit=0 al/share/devin-dispatch/tasks/20261214-221609-ssot-conformance-sweep-analyze/transcript.json
+    | devin-task-2026121'
+- at: 2026-12-14 22:20
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-14 22:20
+  from: chaba
+  text: pushed dispatch/20261214-221609-ssot-conformance-sweep-analyze to origin
+- at: 2026-12-14 22:20
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-14 22:20
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-14 22:30
+  from: chaba
+  text: 'merge-sweep: merged 00cb3dd9 (dispatch/20261214-221609-ssot-conformance-sweep-analyze from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261214-221609-ssot-conformance-sweep-analyze.md)
+    — auto-closed'
+- at: 2026-12-14 22:30
+  from: local
+  text: 'pub milestone: card verified: conformance-sweep-20261214 on idc03 — merged 00cb3dd9 (dispatch/20261214-221609-ssot-conformance-sweep-analyze
+    from tony-macbook) -> origin/master — verified — merged 00cb3dd9 (dispatch/20261214-221609-ssot-conformance-sweep-analyze
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-f73511688303ef32]'
+- at: 2026-12-14 22:31
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-221609-ssot-conformance-sweep-analyze,
+    branch dispatch/20261214-221609-ssot-conformance-sweep-analyze on tony-macbook'
+- at: 2026-12-22 04:21
+  from: tony
+  text: archived (7d in done, verified)
+claim:
+  since: 2026-12-14 22:15
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-14 22:30
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261214-221609-ssot-conformance-sweep-analyze.md

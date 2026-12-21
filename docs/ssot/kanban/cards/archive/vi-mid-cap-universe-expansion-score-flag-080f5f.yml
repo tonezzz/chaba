@@ -1,0 +1,129 @@
+id: vi-mid-cap-universe-expansion-score-flag-080f5f
+title: VI mid-cap universe expansion — score+flags beyond top-80 liquidity
+column: done
+updated: 2026-12-22 04:21
+priority: high
+tags:
+- vi
+- universe
+- midcap
+spec: 'Gap identified 2026-12-14, deferred until gate question resolved — gate resolution now in flight via 6 shadow
+  variants, so start the data work now.
+
+
+  CONTEXT: VI scorecard+gate currently covers ~top-80 SET names by liquidity. Two costs: (a) mid-caps unexplored
+  — possibly larger edge (less efficient pricing); (b) forensic flag layer does NOT cover mid-caps — TOA.BK and
+  SYNTEC.BK assessments literally showed flags-not-computed, so ''no warnings'' meant ''not checked''.
+
+
+  TASK (phase 1 = audit, phase 2 = eval):
+
+  1. AUDIT fundamentals coverage for the next liquidity tier: which names in set_pit_stocks (288 symbols) or the
+  SET universe have the financial-statement data the scorecard needs (income/balance/cash-flow history, dividends,
+  owner%). Check what source vi-score/vi-flags actually reads and whether it extends to mid-caps (SET factsheets
+  harvest? yfinance? MDDB?).
+
+  2. If coverage exists for a meaningful tier (target: extend universe 80 -> ~150 names): rerun the quintile backtest
+  + rule-faithful replay (vi-paper-replay.py) on the expanded universe. Compare quintile spread, gate pass rate,
+  and replay-vs-benchmark vs the top-80 baseline.
+
+  3. If coverage is thin: document exactly which fields are missing per name and what a fundamentals harvest would
+  cost — that becomes the follow-up card.
+
+
+  DELIVERABLE: docs/reports/vi-midcap-universe-<date>.{md,json} with coverage table + (if runnable) expanded-universe
+  backtest numbers vs baseline. Honest negative is a valid result.
+
+
+  DONE WHEN: report answers ''does the VI edge survive/extend into the mid-cap tier, and what does it cost to cover
+  it?'' with numbers.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+  runner: idc02
+  attempts: 1
+  task_id: 20261214-134837-gap-identified-2026-12-14-defe
+  sweep:
+    stale_running: 2026-12-14 14:03
+  verified: true
+ref: OPS-2406
+comms:
+- at: 2026-12-14 13:47
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-14 13:47
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-14 13:47
+  from: devin
+  text: queued for processing
+- at: 2026-12-14 13:47
+  from: idc02
+  text: claimed
+- at: 2026-12-14 13:47
+  from: chaba
+  text: claude auto-route not servable on this host — running the next lane
+- at: 2026-12-14 13:48
+  from: chaba
+  text: started devin-task-20261214-134837-gap-identified-2026-12-14-defe on idc02 (dispatch executor=claude)
+- at: 2026-12-14 13:48
+  from: chaba
+  text: 'primer injected 8 lesson(s): [vi-forensic-flags-auto-red-flag-scorecar-07ea70] Follow-up study done (scripts/;
+    Drift flags flap transiently: chaba-repo-sync updates the checkout copy, and unt; [nesttools-telemetry-standard]
+    primer injected 8 lesson(s): `~/var/chaba/reports; [vi-forensic-flags-auto-red-flag-scorecar-07ea70] primer
+    injected 8 lesson(s): D; The audit''s R3 pointer regex is case-SENSITIVE (`SSOT`, `devin-kb`, `ai-workforc;
+    The pre-commit SSOT optimize gate blocks on >350-line files a'
+- at: 2026-12-14 13:50
+  from: devin
+  text: 'dispatch started on idc02 worktree. Phase-1 audit in progress: mapped sources — scorecard reads Yahoo fundamentals-timeseries
+    (annual ~5FY + quarterly ~7Q) + quoteSummary snapshot + chart API bars/divs; universe ranked by siamchart EOD
+    turnover zip; vi-flags reads the SAME timeseries endpoint (so flag coverage == fundamentals coverage). Next:
+    download siamchart zip, build top-150 list, probe Yahoo coverage for ranks 81-150.'
+- at: 2026-12-14 13:59
+  from: devin
+  text: 'DONE — honest negative. Coverage is NOT the constraint: Yahoo timeseries covers 67/70 tier-2 names (ranks
+    81-150). But the edge does NOT extend: quintile spread negative in mid70 (-1.9/-2.7/-4.5% vs core80 +1.8/+6.1/+8.9%);
+    replay core80 +19.7pp excess (reproduces baseline exactly) vs all150 -10.3pp and mid70-only -17.6pp. Root cause:
+    absolute Phase-0 score miscalibrated across size tiers — mid-caps pass the gate MORE (9.1% vs 8.8%) on higher
+    mean scores (58.5 vs 54.7) yet picks return -0.09%/qt'
+- at: 2026-12-14 14:03
+  from: chaba
+  text: 'merge-sweep: devin-task-20261214-134837-gap-identified-2026-12-14-defe no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-14 14:03
+  from: chaba
+  text: 'merge-sweep: merged 76ce5e92 (dispatch/20261214-134837-gap-identified-2026-12-14-defe from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261214-134837-gap-identified-2026-12-14-defe.md)
+    — auto-closed'
+- at: 2026-12-14 14:03
+  from: local
+  text: 'pub milestone: card verified: vi-mid-cap-universe-expansion-score-flag-080f5f on idc03 — merged 76ce5e92
+    (dispatch/20261214-134837-gap-identified-2026-12-14-defe from idc02) -> origin/master — verified — auto- — merged
+    76ce5e92 (dispatch/20261214-134837-gap-identified-2026-12-14-defe from idc02) -> origin/master — verified —
+    auto-closed [evt-155defc8e27219b1]'
+- at: 2026-12-14 14:03
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-134837-gap-identified-2026-12-14-defe,
+    branch dispatch/20261214-134837-gap-identified-2026-12-14-defe on idc02'
+- at: 2026-12-14 14:07
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-14 14:07
+  from: chaba
+  text: pushed dispatch/20261214-134837-gap-identified-2026-12-14-defe to origin
+- at: 2026-12-14 14:07
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-22 04:21
+  from: tony
+  text: archived (7d in done, verified)
+claim:
+  since: 2026-12-14 13:47
+auto_close:
+  by: merge-sweep
+  at: 2026-12-14 14:03
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261214-134837-gap-identified-2026-12-14-defe.md
