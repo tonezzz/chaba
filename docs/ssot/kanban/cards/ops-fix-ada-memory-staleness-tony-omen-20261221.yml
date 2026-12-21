@@ -1,7 +1,7 @@
 id: ops-fix-ada-memory-staleness-tony-omen-20261221
 title: 'ops: diagnose & fix ada-memory-staleness.service on tony-omen (unblocks ADA-2847)'
 column: doing
-updated: 2026-12-21 16:36
+updated: 2026-12-21 16:44
 brief: ADA-2847 (ada-memory-staleness.service exit-code on tony-omen) is stuck looping in opencode ops-readonly
   without mutating the host. Diagnose via journalctl on tony-omen, fix the failure, verify a manual run passes,
   and check why 71-83d Ada drafts are not expiring.
@@ -101,6 +101,13 @@ comms:
     ROOT CAUSE: exit 1 is the probe findi; [timer-alert-idc03-chaba-host-ready-check] merge-sweep: verified gate
     failed — n; [tony-omen-hard-down-2026-12-19-diagnose-866ee0] primer injected 8 lesson(s): [t; [vi-paper-promotion-review-delta-auto-pro-819572]
     primer inje'
+- at: 2026-12-21 16:44
+  from: devin
+  text: 'ROOT CAUSE: tony-ha moved dell->omen 2026-10-20 (OPS-0754) but memory-staleness-sweep.py still ssh''d to
+    tony-dell for HA REST — nothing listens on dell:8123 (curl HTTP 000) so every ha_call failed -> ask_iphone False
+    -> exit 1. FIX: ha_call now curls locally when HA_URL answers on-host (omen hosts tony-ha), ssh fallback via
+    ADA_HA_SSH_HOST=tony-omen; chaba_event.py fast-path + default HA URL repointed dell->omen (both dead). VERIFIED
+    on omen: systemctl --user start ada-memory-staleness.service -'
 spec_verified: '2026-12-21'
 claim:
   since: 2026-12-21 16:35
