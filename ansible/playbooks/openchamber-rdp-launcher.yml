@@ -256,12 +256,20 @@
         - openchamber_rdp_enabled | bool
         - not ansible_check_mode
 
-    - name: Remove the RDP-safe launcher for rollback
+    - name: Remove the managed RDP-safe desktop launcher for rollback
+      ansible.builtin.file:
+        path: "{{ openchamber_rdp_desktop }}"
+        state: absent
+      when:
+        - openchamber_rdp_apply | bool
+        - not (openchamber_rdp_enabled | bool)
+        - openchamber_rdp_desktop_managed.rc == 0
+
+    - name: Remove the RDP-safe support artifacts for rollback
       ansible.builtin.file:
         path: "{{ item }}"
         state: absent
       loop:
-        - "{{ openchamber_rdp_desktop }}"
         - "{{ openchamber_rdp_wrapper }}"
         - "{{ openchamber_rdp_icon }}"
       when:
