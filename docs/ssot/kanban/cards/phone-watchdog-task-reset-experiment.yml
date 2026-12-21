@@ -1,7 +1,7 @@
 id: phone-watchdog-task-reset-experiment
 title: 'phone-watchdog: test task focus/remove reset behind keyguard'
 column: doing
-updated: 2026-12-21 13:19
+updated: 2026-12-21 13:22
 priority: high
 spec: 'Controlled EXPERIMENT only; do not change production watchdog, install packages, dismiss/bypass keyguard,
   force-stop com.termux, or edit phone files.
@@ -142,6 +142,13 @@ comms:
     active on idc03. NOTE: sibling dispatch phone-watchdog-explicit-launcher-reset-experiment is also running (started
     13:13) and shares the same phone-watchdog units — will hold my window until it finishes or coordinate to avoid
     racing the service/timer stop+restore.'
+- at: 2026-12-21 13:22
+  from: devin
+  text: 'read-only recon while phone in use (13:24 +07): am stack list WORKS on MagicOS9 — RootTask id=969/taskId=969
+    = com.termux TermuxActivity; launcher = taskId=2 rootTaskId=1 (com.hihonor.android.launcher UniHomeLauncher,
+    type=home). am task focus <taskId> EXISTS (runTaskFocus->setFocusedTask); am stack remove <rootTaskId> EXISTS
+    (runRootTaskRemove); am stack info needs 2 args; am stack focus/move/resize absent. Plan: focus taskId=2, else
+    stack remove 969. Waiting for natural lock + sibling dispatch'
 claim:
   since: 2026-12-21 13:18
   session: 20261221-131912-controlled-experiment-only-do-
