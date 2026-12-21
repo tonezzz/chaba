@@ -1,7 +1,7 @@
 id: ops-mddb-cms-stats-walk-db-growth-20261221
 title: 'ops: mddb-cms stats-walk + 61GB DB growth — wedge co-factor remediation'
 column: doing
-updated: 2026-12-21 19:05
+updated: 2026-12-21 19:18
 brief: The hourly database-statistics walk (took=6m37s on 61GB mddb.db) plus post-restart catch-up is the dominant
   wedge co-factor behind the 2026-12-21 job-runs vector-rebuild outages — reduce its frequency/cost and review DB
   growth policy.
@@ -133,6 +133,10 @@ comms:
     (2) document DB growth runway, (3) schedule/evaluate fts-reindex purge for job-runs postings, (4) GOMEMLIMIT
     decision post-VECTOR_SKIP. Live apply (quadlet+restart) is gated — will file request if a restart window is
     needed.'
+- at: 2026-12-21 19:18
+  from: devin
+  text: 'raised request idc03-disk-runway-is-4-days-mddb-cms-mdd-a237ad: idc03 disk runway is ~4 days: mddb-cms
+    mddb.db regrew 10.3GB->60.9GiB in ~80h post-compact (~16GiB/day, job-runs FTS pos'
 spec_verified: '2026-12-21'
 action:
   type: dispatch
@@ -147,3 +151,21 @@ action:
 claim:
   since: 2026-12-21 19:03
   session: 25691221-190437-goal-reduce-the-recurring-full
+requests:
+- id: idc03-disk-runway-is-4-days-mddb-cms-mdd-a237ad
+  ask: 'idc03 disk runway is ~4 days: mddb-cms mddb.db regrew 10.3GB->60.9GiB in ~80h post-compact (~16GiB/day,
+    job-runs FTS postings + churn); df 79% used, 63G free, next scheduled mddb-cms-compact is Mon 12-28 07:00 —
+    disk likely hits 100% ~12-24/25 first (same failure as 12-18). fts-reindex purge (job-runs postings->freelist,
+    stops file growth) needs a quiet window; compact reclaims the file but costs ~1h cms downtime (needs your approval
+    per 12-18 precedent). How to sequence?'
+  status: open
+  at: 2026-12-21 19:18
+  from: devin
+  options:
+  - 'fts-reindex at next quiet window + off-cycle compact this week (recommended): purge postings first, then compact
+    before Monday — needs one approved ~1h cms downtime window'
+  - 'fts-reindex only, rely on Mon 12-28 compact: postings->freelist should stall file growth so disk survives to
+    Monday; compact reclaims then — zero extra downtime now'
+  - 'wait for Mon compact, no fts-reindex yet: simplest but disk may fill ~12-24/25 before it runs'
+  suggested: 'fts-reindex at next quiet window + off-cycle compact this week (recommended): purge postings first,
+    then compact before Monday — needs one approved ~1h cms downtime window'
