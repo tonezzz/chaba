@@ -1,0 +1,72 @@
+title: 'TRL scoreboard — strategy x stage funnel review surface (trl-scoreboard-page)'
+subtitle: >
+  The review half of the TRL actuator pair (OPS-2597 program): a
+  generated scoreboard — markdown report + ada-cms-pages page — showing
+  every strategy's current stage, verdict, gate state, headline metrics,
+  cost/PIT verdicts, paper age and artifact link, sorted by stage desc.
+  Manually regenerable; the weekly trl-sweep-job keeps the underlying
+  stage-map.json feed fresh.
+icon: table
+
+decision:
+  summary: >
+    scripts/trading/trl-scoreboard.py is strategy-centric (the sweep's
+    stage map is card-centric): artifacts under
+    docs/reports/trading-lifecycle/<card>/stage-<n>.json are validated
+    via trl_stage.py and grouped by the artifact's `strategy` field —
+    multiple cards feeding one strategy collapse to the highest stage
+    reached (latest created wins per stage). Per row: frontier stage +
+    name, verdict (with cost-gate marginal downgrade surfaced as
+    pass→marginal), gate state from trl_stage.check_gate, headline
+    sharpe/excess/IC (first numeric hit scanning artifacts
+    highest-stage first over declared dot-path lists — a PAPER stage's
+    tracking metrics never shadow VERDICT evidence), cost-verdict +
+    cost_model_version short tag, pit-verdict (stage-2 artifact),
+    paper-age (paper_oos_days metric preferred, else days since the
+    stage-7 artifact), days-in-stage, owning card + board column +
+    sweep status (stage-map.json join). Sorted by stage desc.
+    Registry strategies with no artifacts get a separate pre-TRL
+    table; board cards in scope with no artifacts split into
+    awaiting-entry vs legacy-done intake counts.
+    Board states come from board-api GET /cards live, degrading to
+    stage-map.json rows when unreachable (--no-board forces the
+    degraded path). --apply POSTs the markdown to board-api /report as
+    the stable slug 'trl-scoreboard' (create-mode upsert — the same
+    CMS page updates in place each run).
+    Drive-by fix: trl_sweep.fetch_cards now paginates /cards (cap
+    1000/page) — the board crossed 1000 cards and the sweep's single
+    page was silently truncating in-scope cards (scoreboard intake
+    read 0 awaiting-entry vs the real 3 before the fix).
+
+usage:
+  - 'python3 scripts/trading/trl-scoreboard.py            # dry-run: writes scoreboard-<date>.{md,json}'
+  - 'python3 scripts/trading/trl-scoreboard.py --apply    # + POST /report -> ada-cms-pages/trl-scoreboard'
+  - 'python3 scripts/trading/trl-scoreboard.py --no-board  # stage-map.json fallback, no board-api'
+  - 'python3 scripts/trading/trl-scoreboard.py --today 2026-12-22 --repo <checkout>'
+
+artifacts:
+  script: scripts/trading/trl-scoreboard.py
+  report: 'docs/reports/trading-lifecycle/scoreboard-<date>.{md,json}'
+  cms_page: ada-cms-pages/trl-scoreboard (board-api POST /report, slug upsert)
+  tests: tests/test_trl_scoreboard.py (13 tests)
+  first_report: docs/reports/trading-lifecycle/scoreboard-2026-12-22.md
+
+verification:
+  - 'python3 -m unittest tests.test_trl_scoreboard tests.test_trl_sweep tests.test_trl_stage  # 67 pass'
+  - 'python3 scripts/trading/trl-scoreboard.py --today 2026-12-22 --apply  # CMS -> /report trl-scoreboard: created report page'
+  - 'MDDB get ada-cms-pages/trl-scoreboard -> contentMd = scoreboard markdown, meta.title set'
+  - 'live funnel 2026-12-22: 3 strategies (sector-mom12 PAPER marginal hold 0.56/+248.5pp; candlestick + stock-mom6 VERDICT dead terminal), 20 registry-only, 3 awaiting-entry, 26 legacy'
+
+notes:
+  - 'No systemd unit — the card asks for a regenerable surface, not a
+    schedule. The sweep (trading-lifecycle-sweep, Sun 08:00) owns the
+    weekly cadence; scoreboard is run on demand or can be chained
+    after the sweep later.'
+  - 'family column reads registry strategies[].family — only the
+    trendline-god family populates it today; most rows show —.'
+  - 'sharpe/excess/IC are best-available headline metrics, not a
+    canonical per-stage contract — the JSON copy records which metric
+    path + stage each cell came from.'
+  - 'board fetch failure degrades to stage-map.json (columns + sweep
+    status survive); with neither, intake shows unavailable — the
+    funnel table still renders (it only needs artifacts + registry).'
