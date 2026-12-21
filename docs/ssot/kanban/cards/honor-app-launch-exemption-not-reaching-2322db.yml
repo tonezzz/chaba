@@ -1,0 +1,86 @@
+id: honor-app-launch-exemption-not-reaching-2322db
+title: Honor App-launch exemption not reaching CachedFreezerManager.mExemptPkgList
+column: backlog
+updated: 2026-12-21 07:51
+priority: high
+tags:
+- phone-node
+- watchdog
+- honor
+- live-verification
+spec: 'Follow-up from phone-watchdog-v36-exemption-final-verify (verified 2026-12-21 07:50 +07, evidence on that
+  card + phone-watchdog-v34-termux-flash-regression).
+
+
+  FACTS (verified twice via idc03 adb 100.92.65.6:5555, dumpsys powergenius -a): Tony has Honor Settings > Battery
+  > App launch > Termux > Manage manually with Auto-launch + Secondary launch + Run in background all ON (re-confirmed
+  ''All 3 are ON''), yet CachedFreezerManager.mExemptPkgList (39 elements) does NOT contain com.termux and mExemptPerceptiblePkgs
+  is empty. com.termux IS present in deviceidle doze whitelists (pkg + uid 10218 in except-idle lists) and powergenius
+  mNeverOptimizeApps / mStandbyUnprotectedApps / mSmartOptimizeApps (api+boot only) - so Honor''s optimization stores
+  see the app, but the CachedFreezer ''App launch'' exemption store never gets it.
+
+
+  TASK (read-only device investigation FIRST - no settings mutation, no reboot/force-stop without Tony approval
+  via board request):
+
+  1. Find where MagicOS 9 persists the per-app ''App launch > Manage manually'' choice: dumpsys hihonor power/powergenius-adjacent
+  services, settings providers (secure/system/global + hihonor namespaces), appops/usage dumps reachable via adb
+  shell. Compare a KNOWN-exempt app already in mExemptPkgList (pick any of the 39) - check whether its stored flag
+  differs from com.termux''s.
+
+  2. Determine what populates mExemptPkgList: does it require reboot, force-stop+relaunch, screen off/on cycle,
+  or does CachedFreezerManager only read the store at boot? Look for timestamps/logcat evidence around when the
+  current 39 entries were added.
+
+  3. If a non-destructive trigger exists, document the exact command. If only reboot/mutation works, STOP and raise
+  a board request with options (reboot phone now / leave in-use gate as durable fix / other).
+
+  4. Outcome feeds phone-watchdog-v34-termux-flash-regression: if the exemption can be made to land, watchdog flips
+  to probe mode; if not, the v3.5 in-use gate stays the durable fix and this card closes with that conclusion documented.
+
+
+  DONE WHEN: the persistence store + required trigger are identified and documented on the card, OR a board request
+  asks Tony for reboot/mutation approval backed by the evidence above.'
+ref: OPS-2897
+comms:
+- at: 2026-12-21 07:51
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 07:51
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 07:51
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 07:51
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''product_launch'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 07:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v36-exemption-final-verify'' (doing/running shares
+    exemption, final, honor, termux, v36)'
+- at: 2026-12-21 07:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v34-termux-flash-regression'' (review/done shares
+    flash, node, termux, v34, verification)'
+- at: 2026-12-21 07:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v34-termux-flash-regression-spec-gap'' (review/done
+    shares flash, termux, v34)'
+- at: 2026-12-21 07:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (backlog/idle shares app, background,
+    honor)'
+- at: 2026-12-21 07:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares app, approval, land)'
+- at: 2026-12-21 07:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares documented, flip,
+    pick)'
+- at: 2026-12-21 07:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares cycle,
+    namespace)'
