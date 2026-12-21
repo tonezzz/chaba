@@ -2,7 +2,7 @@ id: ops-mddb-cms-jobruns-vector-rebuild-wedge-20261221
 title: 'ops: mddb-cms job-runs float32 vector rebuild wedges :11027 for ~25min+ on every restart (watchdog daily
   cap exhausted)'
 column: review
-updated: 2026-12-21 19:06
+updated: 2026-12-21 21:23
 spec: 'Incident 2026-12-21 ~17:14-17:39 +07 on idc03 mddb-cms (:11027, v2.19.14-writegate).
 
 
@@ -162,6 +162,21 @@ comms:
   from: chaba
   text: 'merge-sweep: worktree dispatch-wt-25691221-175604-incident-2026-12-21-17-14-17-3 on tony-dell still dirty
     — 4 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+- at: 2026-12-21 21:22
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-25691221-175604-incident-2026-12-21-17-14-17-3 ended 2h ago
+    still dirty — 4 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/25691221-175604-incident-2026-12-21-17-14-17-3
+    transcript if the work matters.'
+- at: 2026-12-21 21:23
+  from: tony
+  text: 'answered job-runs-vector-strategy-investigation-s-2ddcd9: VECTOR_SKIP fork change (recommended): honor
+    MDDB_EMBEDDING_SKIP_COLLECTIONS at vector load — job-runs vectors never load/index; removes boot scan + ~1.4GB
+    RAM + per-write vector cost permanently; nee'
+- at: 2026-12-21 21:23
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 ref: MEM-2937
 claim:
   since: 2026-12-21 17:55
@@ -171,7 +186,7 @@ requests:
     wedge — the dominant driver is write congestion collapse on the 61GB mddb.db (hourly 6m37s stats walk + post-restart
     catch-up + retry storms). job-runs has ZERO vector-search consumers (all readers are /v1/search meta-filters)
     and its 331,720 embedded docs are dead weight decaying by ~mid-Jan. Which structural fix do you want carded/dispatched?'
-  status: open
+  status: answered
   at: 2026-12-21 18:38
   from: devin
   options:
@@ -186,4 +201,8 @@ requests:
   suggested: 'VECTOR_SKIP fork change (recommended): honor MDDB_EMBEDDING_SKIP_COLLECTIONS at vector load — job-runs
     vectors never load/index; removes boot scan + ~1.4GB RAM + per-write vector cost permanently; needs fork+image
     rebuild'
+  answer: 'VECTOR_SKIP fork change (recommended): honor MDDB_EMBEDDING_SKIP_COLLECTIONS at vector load — job-runs
+    vectors never load/index; removes boot scan + ~1.4GB RAM + per-write vector cost permanently; needs fork+image
+    rebuild'
 review_kind: verify
+awaiting_action: true

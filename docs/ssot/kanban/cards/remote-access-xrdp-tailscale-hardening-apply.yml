@@ -1,0 +1,77 @@
+id: remote-access-xrdp-tailscale-hardening-apply
+title: Apply tailnet-only xrdp hardening on tony-dell
+column: backlog
+updated: 2026-12-21 21:33
+brief: 'Approved firewall/service mutation after PR #395 merged to master as f196a89a8b5; Tony explicitly chose
+  review/merge PR first, then apply hardening. Use master commit f196a89a8b5 or later only; do not use deleted PR
+  branch or earlier branch head.'
+priority: high
+program: chaba-phone
+tags:
+- phone
+- remote-access
+spec: 'Run exactly this gated sequence with no improvisation on tony-dell using playbook ansible/playbooks/remote-access-xrdp-tailscale.yml
+  and card_id phone-remote-access-tailscale-rdp: 1) Probe only: scripts/ansible-run.sh playbooks/remote-access-xrdp-tailscale.yml
+  --limit tony-dell. 2) Plan: same plus --check --diff -e remote_access_apply=true -e card_id=phone-remote-access-tailscale-rdp.
+  3) If and only if probe+plan both succeed with expected changes only, apply: --limit tony-dell -e remote_access_apply=true
+  -e card_id=phone-remote-access-tailscale-rdp. Constraints: sudo through Ansible is approved because UFW/systemd
+  are system-level; no package installs, edge/DNS changes, unrelated service restarts, or improvisation. Stop after
+  any probe/plan failure. Verify producer proof after apply: xrdp+xrdp-sesman enabled/active, tailscale IPv4 present,
+  UFW active deny(incoming), no broad 3389/tcp allow remains, tailscale0-specific 3389 allow present, listener still
+  present. Record exact before/after ufw show added lines and rollback command: same playbook/gate plus -e xrdp_tailnet_only=false.
+  Do not test by disconnecting active user session; report host proof only.'
+ref: OPS-2947
+comms:
+- at: 2026-12-21 21:32
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 21:32
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 21:32
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 21:32
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 21:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares branch, enabled,
+    false, sequence, user)'
+- at: 2026-12-21 21:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-revert-fix-loss-detector'' (review/done shares exactly, later)'
+- at: 2026-12-21 21:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-system-volumes-data-critical-92-3-11403c'' (backlog/idle
+    shares enabled, false, system)'
+- at: 2026-12-21 21:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares expected, rollback)'
+- at: 2026-12-21 21:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares false, later)'
+- at: 2026-12-21 21:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares proof,
+    remain)'
+- at: 2026-12-21 21:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares present)'
+- at: 2026-12-21 21:33
+  from: chaba
+  text: classified as devin (fallback conf 0.11)
+- at: 2026-12-21 21:33
+  from: devin
+  text: queued for processing
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797863583
+  lane: devin
+  lane_source: fallback
+claim: {}
