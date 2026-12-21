@@ -1,7 +1,7 @@
 id: mddb-fork-vector-load-skip-collections-20261221
 title: 'mddb-fork: honor MDDB_EMBEDDING_SKIP_COLLECTIONS at vector load & deploy to idc03 mddb-cms'
 column: doing
-updated: 2026-12-21 21:29
+updated: 2026-12-21 21:36
 brief: 'Tony approved option 1 on MEM-2937: honor MDDB_EMBEDDING_SKIP_COLLECTIONS (job-runs) at vector load/index
   time in mddb-fork, rebuild & deploy the mddb-cms image on idc03, and verify fast restart with 0 job-runs vectors
   loaded.'
@@ -136,6 +136,13 @@ comms:
   text: 'pick-up: code (fork feat/vector-skip-embed-skip-collections @00554d29) + deploy (localhost/mddb:2.19.14-vectorskip
     on idc03, restarted 19:48) already landed via sibling dispatches ~20:00. Verifying live state now, then closing
     MEM-2937 with proof.'
+- at: 2026-12-21 21:36
+  from: devin
+  text: 'DONE — verified-close-out (implementation+deploy pre-landed by sibling dispatches 184400/194344 ~20:00).
+    Live on idc03: mddb-cms on localhost/mddb:2.19.14-vectorskip, MDDB_EMBEDDING_SKIP_COLLECTIONS=job-runs, journal
+    shows collections=[job-runs] excluded + vector load documents=22574/19col/1m43.8s (was 354294/20col/3m29.4s).
+    Re-verified ~21:35: /health 200, vector-stats job-runs embedded=0/chunks=0/index_ready=true, /v1/search ada-cms-pages
+    200, /v1/vector-search chaba-docs 200, RSS 1.43GB. :110'
 spec_verified: '2026-12-21'
 claim:
   since: 2026-12-21 21:26
