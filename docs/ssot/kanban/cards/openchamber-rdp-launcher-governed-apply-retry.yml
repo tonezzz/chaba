@@ -1,0 +1,80 @@
+id: openchamber-rdp-launcher-governed-apply-retry
+title: retry corrected OpenChamber RDP launcher apply on tony-dell
+column: backlog
+updated: 2026-12-21 15:32
+priority: high
+spec: "Retry narrow governed OpenChamber RDP launcher apply on tony-dell after OPS-2928 correctly stopped at the
+  plan gate with zero mutation. Requested by sibling session devin-4e957ff1fd004dd292dbc692adf1f9cf. Use the branch
+  worktree for `devin/1797830183-tailscale-phone-remote-access` at current corrected branch head `643be7e3170` or
+  later — NOT master and NOT any earlier commit. Playbook: `ansible/playbooks/openchamber-rdp-launcher.yml`.\n\nWhat
+  changed in the required head: the playbook treats the untouched `~/.local/share/applications` Chrome-PWA twins
+  as rollback sources and removes only redundant `~/Desktop` copies; wrapper is `/home/tony/.config/openchamber-rdp-launcher.sh`,
+  avoiding parent-directory creation. Owning session validated yaml parse, ansible syntax check, ansible-lint, real
+  simulated `--check --diff` rc=0/failed=0 with no prior artifacts, apply rc=0, second apply changed=0, rollback
+  rc=0.\n\nScope and constraints:\n- User-level reversible launcher repair only.\n- Do not use sudo; do not restart
+  services; do not touch firewall/edge/packages; do not mutate Chrome web-app registrations.\n- Do not launch Chrome
+  windows automatically. Tony will provide click-level consumer proof.\n- If anything fails, stop and report evidence
+  rather than improvising.\n\nRequired sequence exactly:\n1. Prepare a clean branch worktree/checkout of commit
+  `643be7e3170` or a later descendant on branch `devin/1797830183-tailscale-phone-remote-access` and verify `ansible/playbooks/openchamber-rdp-launcher.yml`
+  exists there. Do not use master as a substitute. Worktree use is required because this is branch work.\n2. Probe/read-only
+  from that branch worktree:\n   `scripts/ansible-run.sh playbooks/openchamber-rdp-launcher.yml --limit tony-dell`\n3.
+  Plan:\n   `scripts/ansible-run.sh playbooks/openchamber-rdp-launcher.yml --check --diff --limit tony-dell -e openchamber_rdp_apply=true
+  -e card_id=phone-remote-access-tailscale-rdp`\n4. If and only if probe+plan both have 0 unreachable and 0 failed,
+  apply:\n   `scripts/ansible-run.sh playbooks/openchamber-rdp-launcher.yml --limit tony-dell -e openchamber_rdp_apply=true
+  -e card_id=phone-remote-access-tailscale-rdp`\n5. Producer verification after apply: exact file paths/modes/owners
+  for `/home/tony/.config/openchamber-rdp-launcher.sh`, `/home/tony/Desktop/OpenChamber.desktop`, icon and any changed
+  desktop files; `bash -n` wrapper; `desktop-file-validate` launcher; original `~/.local/share/applications` Chrome-PWA
+  twins unchanged; backend `curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/` is 200.\n6. Record this
+  rollback command in the outcome exactly: same apply command plus `-e openchamber_rdp_enabled=false`.\n\nPrior
+  zero-mutation evidence: OPS-2928 at `54846ddd373` had probe rc=0 but plan failed because the older design copy-archived
+  into a directory that check mode did not create; apply did not run. Host was verified unmutated. Do not re-diagnose
+  unless the corrected playbook fails.\n\nEnd with concise outcome evidence and `no-op:` if no repo commit is produced."
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: queued
+  queued_at: 1797841959
+ref: OPS-2931
+comms:
+- at: 2026-12-21 15:32
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 15:32
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 15:32
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 15:32
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''product_launch'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 15:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares branch, enabled,
+    false, sequence, user)'
+- at: 2026-12-21 15:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''openchamber-rdp-launcher-checkmode-fix'' (backlog/idle shares governed,
+    launcher, openchamber, rdp)'
+- at: 2026-12-21 15:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    copy, sibling, sudo)'
+- at: 2026-12-21 15:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares false, later,
+    unreachable)'
+- at: 2026-12-21 15:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-revert-fix-loss-detector'' (review/done shares exactly, later)'
+- at: 2026-12-21 15:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares mutation, reversible)'
+- at: 2026-12-21 15:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares mode,
+    mutation, yaml)'
