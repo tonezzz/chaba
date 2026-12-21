@@ -1,7 +1,7 @@
 id: openchamber-real-cause-readonly-diagnosis
 title: tony-dell OpenChamber xrdp/Chrome read-only root-cause diagnosis
 column: doing
-updated: 2026-12-21 14:48
+updated: 2026-12-21 14:49
 priority: high
 spec: 'Follow-up requested by sibling Devin session devin-4e957ff1fd004dd292dbc692adf1f9cf. First verify/undo any
   accidental OPS-2921 mutation; then perform a narrow READ-ONLY diagnosis of the real OpenChamber desktop-icon failure.
@@ -130,6 +130,13 @@ comms:
     chrome puts its whole cmdline in argv[0] — /proc cm; wiki-webroot converge is controller-local (hosts: localhost):
     run it on tony-del; [job-chronic-ansible-audit-board-idc02] Root cause + fix (a09559ea056): memory-v; [ops-litellm-reset-ada-sec1286-budget-20261221]
     primer inject'
+- at: 2026-12-21 14:49
+  from: devin
+  text: 'step1 done: OPS-2921 HAD mutated all 4 real Chrome-PWA launchers (Exec→xdg-open http://127.0.0.1:3000,
+    applications twins chmod 600→755, mtime 14:41:24). Restored all 4 byte-for-byte from /home/tony/var/chaba/openchamber-desktop-icon-backup-25691221-144117/
+    via cp -a; cmp IDENTICAL + sha256 match + modes 755/600 + original mtimes verified. Backup dir untouched. 3
+    spec-named files confirmed absent. Residual: gio metadata::trusted=true remains (not file state). Proceeding
+    to read-only diagnosis.'
 claim:
   since: 2026-12-21 14:48
   session: 25691221-144848-follow-up-requested-by-sibling
