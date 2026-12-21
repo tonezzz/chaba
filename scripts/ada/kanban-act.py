@@ -45,8 +45,9 @@ auto-closed, any open request or unanswered ask blocks the close, and
 a fresh answered apply-type ask with no observed execution blocks it
 too (merge-sweep's approved-apply hold, KNB-2689).
 
-Runs from the chaba-tony-dell checkout (single-writer rule) — the
-kanban-commit timer persists the card edits.
+Runs from the chaba-tony-dell checkout (single-writer rule) as the
+independent chaba-kanban-act systemd job — the kanban-commit timer
+persists the card edits.
 
 Env:
     MDDB_BASE_URL    default http://100.102.134.91:11023/v1 (leader)

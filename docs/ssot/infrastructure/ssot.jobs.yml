@@ -399,7 +399,7 @@ jobs:
   note: renders kanban card starboard-windsurf-catalogs + manifest reports/starboard-catalogs/catalogs.yml into
     a managed block on CMS page starboard-catalogs (en+th); interval-gated via ada-cms-automation registry doc
 - id: chaba-kanban-brief
-  name: Kanban Eisenhower brief + T2 auto-close -> CMS kanban-brief
+  name: Kanban Eisenhower brief -> CMS kanban-brief
   host: idc03   # moved 2026-10-16/17 OPS-0725
   dispatch: systemd
   emit_run: true
@@ -413,17 +413,33 @@ jobs:
     KANBAN_BRIEF_LLM_MODEL: chat-local
   exec:
   - /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ada/kanban-brief.py
-  - /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ada/kanban-act.py
   - /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ada/nest-overview.py
-  note: 'three-step ExecStart chain (exec: list renders one ExecStart per line, in order — a failed step skips the
+  note: 'two-step ExecStart chain (exec: list renders one ExecStart per line, in order — a failed step skips the
     rest). kanban-brief.py ranks open cards do-first/delegate/schedule/park by deterministic rules -> managed block
-    on CMS kanban-brief (en+th), 30m registry gate. Then kanban-act.py auto-closes column:review cards carrying
-    autonomy:t2 whose auto_done_when checks all pass (card_done/page_exists/ file_exists/service_active/git_merged/verified_true/job_green
-    — bounded vocabulary, no shell; job_green:<job>@<host>[:N] reads the MDDB job-runs plane, added 2026-12-19 card kanban-review-heap-auto-triage); rk=decide and open-request cards are held; every close emits a kanban_act ops
-    event. Then nest-overview.py. Deployed 2026-10-06; exec/env/cwd captured into this manifest 2026-10-08 (kanban-act-loop)
-    — the rendered unit previously dropped kanban-act + nest-overview. Prose lane moved off tony-omen phi3
-    onto the LiteLLM gateway chat-local alias (qwen2.5:7b on idc02 — card chat-local-free-lane, 2026-10-16);
-    env_file supplies LITELLM_KEY (LITELLM_KEY_CHABA virtual key).'
+    on CMS kanban-brief (en+th), 30m registry gate. Then nest-overview.py. T2 auto-close moved into the separate
+    chaba-kanban-act job 2026-12-21 (card kanban-act-gated-by-kanban-brief-step) so a CMS write wedge here cannot
+    starve auto_done_when closeout. Deployed 2026-10-06; exec/env/cwd captured into this manifest 2026-10-08
+    (kanban-act-loop). Prose lane moved off tony-omen phi3 onto the LiteLLM gateway chat-local alias
+    (qwen2.5:7b on idc02 — card chat-local-free-lane, 2026-10-16); env_file supplies LITELLM_KEY
+    (LITELLM_KEY_CHABA virtual key).'
+- id: chaba-kanban-act
+  name: Kanban T2 auto-close
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* *:17/30:00'
+  persistent: true
+  timeout: 5m
+  cwd: '%h/CascadeProjects/chaba-tony-dell'
+  exec:
+  - /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ada/kanban-act.py
+  note: 'independent failure domain for the T2 auto-close loop (card kanban-act-gated-by-kanban-brief-step).
+    kanban-act.py auto-closes column:review cards carrying autonomy:t2 whose auto_done_when checks all pass
+    (card_done/page_exists/file_exists/service_active/git_merged/verified_true/job_green — bounded vocabulary,
+    no shell; job_green:<job>@<host>[:N] reads the MDDB job-runs plane, added 2026-12-19 card
+    kanban-review-heap-auto-triage); rk=decide and open-request cards are held; every close emits a kanban_act
+    ops event. Runs in the writer checkout because it mutates card files; staggered from chaba-kanban-brief so
+    the prose/CMS lane and auto-close lane fail independently.'
 - id: chaba-unattended-report
   name: Daily unattended-run digest -> reports/ + Telegram milestone
   host: idc03   # writer checkout — sees committed card state

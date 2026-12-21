@@ -11,7 +11,7 @@ The umbrella page for the compound-AI fleet. Managed block renders:
   - kanban-brief headline counts (do-first quadrant size)
   - corpus counters (jev-corpus rows, voice-corpus clips)
 
-Registry-gated like the other updaters; runs as the third ExecStart of
+Registry-gated like the other updaters; runs as the second ExecStart of
 chaba-kanban-brief.service (30 min cadence).
 
 Layered reporting (ssot.reports.yml): this generator owns the

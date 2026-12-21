@@ -1,0 +1,9 @@
+[Unit]
+Description=Kanban T2 auto-close (job:chaba-kanban-act, rendered from ssot.jobs.yml — do not edit)
+
+[Service]
+Type=oneshot
+TimeoutStartSec=300
+ExecStart=/usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ada/kanban-act.py
+ExecStopPost=-/usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/job-emit.py --job chaba-kanban-act --host idc03 --unit %n
+WorkingDirectory=%h/CascadeProjects/chaba-tony-dell
