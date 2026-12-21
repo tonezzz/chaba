@@ -1,0 +1,351 @@
+{
+  "generated": "2026-12-22",
+  "board_source": "board-api",
+  "counts": {
+    "strategies": 3,
+    "registry_only": 20,
+    "by_stage": {
+      "PAPER": 1,
+      "VERDICT": 2
+    },
+    "awaiting_entry": 3,
+    "legacy_done": 26,
+    "warnings": 0
+  },
+  "rows": [
+    {
+      "strategy": "sector-mom12",
+      "family": null,
+      "registry_name": "SET Sector Momentum 12m + Regime Gate",
+      "registry_status": "incubate-paper",
+      "stage": 7,
+      "stage_id": "paper",
+      "stage_name": "PAPER",
+      "verdict": "marginal",
+      "effective_verdict": "marginal",
+      "downgraded": false,
+      "gate": {
+        "advance": false,
+        "terminal": false,
+        "reasons": [
+          "verdict_in_allow: verdict='marginal' not in ['pass']",
+          "metric:paper_excess_vs_bench: missing or null",
+          "min_paper_days: paper_oos_days=1 < 63"
+        ]
+      },
+      "metrics": {
+        "sharpe": {
+          "value": 0.56,
+          "path": "bop_sharpe_pit",
+          "stage": 6
+        },
+        "excess": {
+          "value": 248.5,
+          "path": "excess_vs_bench_pp",
+          "stage": 2
+        },
+        "ic": null
+      },
+      "cost_verdict": "pass",
+      "cost_model_version": "cost-model-v2",
+      "pit_verdict": "pass",
+      "paper_age": {
+        "days": 1,
+        "source": "paper_oos_days"
+      },
+      "days_in_stage": 7,
+      "card": "edge-exhaust-sector-mom12-pit",
+      "cards": [
+        "edge-exhaust-sector-mom12-pit"
+      ],
+      "artifact": "docs/reports/trading-lifecycle/edge-exhaust-sector-mom12-pit/stage-7.json",
+      "card_column": "done",
+      "sweep_status": "in-progress"
+    },
+    {
+      "strategy": "candlestick-pattern-reversals",
+      "family": null,
+      "registry_name": "Candlestick Pattern Reversals (Nison 14-pattern family, SET daily+1h)",
+      "registry_status": "reject",
+      "stage": 6,
+      "stage_id": "verdict",
+      "stage_name": "VERDICT",
+      "verdict": "dead",
+      "effective_verdict": "dead",
+      "downgraded": false,
+      "gate": {
+        "advance": false,
+        "terminal": true,
+        "reasons": [
+          "verdict_in_allow: verdict='dead' not in ['marginal', 'pass']"
+        ]
+      },
+      "metrics": {
+        "sharpe": null,
+        "excess": null,
+        "ic": null
+      },
+      "cost_verdict": null,
+      "cost_model_version": null,
+      "pit_verdict": null,
+      "paper_age": null,
+      "days_in_stage": 7,
+      "card": "edge-exhaust-candlestick-screen",
+      "cards": [
+        "edge-exhaust-candlestick-screen"
+      ],
+      "artifact": "docs/reports/trading-lifecycle/edge-exhaust-candlestick-screen/stage-6.json",
+      "card_column": "done",
+      "sweep_status": "terminal"
+    },
+    {
+      "strategy": "stock-mom6",
+      "family": null,
+      "registry_name": "Stock-Level Momentum Factor (mom6 top-10)",
+      "registry_status": "dead",
+      "stage": 6,
+      "stage_id": "verdict",
+      "stage_name": "VERDICT",
+      "verdict": "dead",
+      "effective_verdict": "dead",
+      "downgraded": false,
+      "gate": {
+        "advance": false,
+        "terminal": true,
+        "reasons": [
+          "verdict_in_allow: verdict='dead' not in ['marginal', 'pass']"
+        ]
+      },
+      "metrics": {
+        "sharpe": {
+          "value": 0.22,
+          "path": "sharpe_canonical",
+          "stage": 5
+        },
+        "excess": {
+          "value": 5.3,
+          "path": "canonical_excess_pp",
+          "stage": 5
+        },
+        "ic": null
+      },
+      "cost_verdict": null,
+      "cost_model_version": null,
+      "pit_verdict": null,
+      "paper_age": null,
+      "days_in_stage": 7,
+      "card": "edge-exhaust-mom6-pit-verify",
+      "cards": [
+        "edge-exhaust-mom6-pit-verify"
+      ],
+      "artifact": "docs/reports/trading-lifecycle/edge-exhaust-mom6-pit-verify/stage-6.json",
+      "card_column": "done",
+      "sweep_status": "terminal"
+    }
+  ],
+  "registry_only": [
+    {
+      "strategy": "mai-dual-momentum-sma200-entry",
+      "name": "MAI Dual-Momentum + SMA200 Entry Gate",
+      "status": "candidate",
+      "status_reason": null,
+      "registered": "2026-12-19",
+      "wave": null,
+      "family": null
+    },
+    {
+      "strategy": "mai-ord100-flat",
+      "name": "MAI Ordinal '100' Flat Overlay -> PIT Small-Cap Basket",
+      "status": "candidate",
+      "status_reason": "edge-exhaust basket eval 2026-12-15: +182.1%/SR 0.80 @1x cost vs +7.6%/0.13 always-long and +18.6%/0.25 dual-mom on the same PIT basket — but in-sample same-regime transfer, not true OOS; forward paper ledger accumulating since 2026-12-19 (set-ord100-paper job). Promote only on forward evidence.",
+      "registered": "2026-12-19",
+      "wave": null,
+      "family": null
+    },
+    {
+      "strategy": "sector-mom12-ls",
+      "name": "SET Sector Momentum 12m Dollar-Neutral LS + Regime Gate",
+      "status": "candidate",
+      "status_reason": "evaluated-insample v1 (OPS-2602) + v2 execution-realistic rerun 2026-12-18 (OPS-2621): rule-complete (cover-on-demotion, real SBL borrow, CA-exclusion) but Sharpe now ~par with LO (0.53 vs 0.55); maxDD still ~16pp better. Forward OOS via new mark-only LS ledger is the arbiter - do not promote on in-sample.",
+      "registered": "2026-12-15",
+      "wave": null,
+      "family": null
+    },
+    {
+      "strategy": "session-intraday",
+      "name": "Session/Intraday God (H0)",
+      "status": "candidate",
+      "status_reason": "eval1 2026-12-15 + gap-fade revival 2026-12-18 both rejected at cost; baseline CAND-1 breadth-conditioned pm tilt remains the only incubate sub-signal",
+      "registered": "2026-12-14",
+      "wave": null,
+      "family": null
+    },
+    {
+      "strategy": "trend-donchian",
+      "name": "Trendline God T1 — Donchian Channel Breakout (indexes + top-liquidity PIT basket)",
+      "status": "candidate",
+      "status_reason": "phase-1 scored 2026-12-19: verdict INCUBATE-FORWARD (weak) — not falsified but no demonstrated excess (all 18 tradeable cells NW-t<0 vs own bench; systematic ~40-60% maxDD reduction; best tradeable Sharpe 0.31 ~= bench; idx-mai legs strong but untradable; basket oracle median episode negative). Phase-2 2026-12-19 sensitivities RESOLVED: decile cohort statistically identical to quintile (best n120-low20 +24.5%/NWt-0.10/DSR0.009); pre-2016 index window confirms mechanism (all 6 idx-mai cells positive, 2 clearing DSR>=0.95 — untradable) while every set50/set100 cell keeps NWt<0. Verdict unchanged. Forward holdout 2026-12-19->2027-06-30 accrues by retrospective re-score; no paper-ledger job justified yet",
+      "registered": "2026-12-19",
+      "wave": 2,
+      "family": "trendline-god-family"
+    },
+    {
+      "strategy": "trend-donchian-index",
+      "name": "Trendline God T4 — Donchian Channel Breakout, index-only variant of T1",
+      "status": "candidate",
+      "status_reason": "phase-1 scored 2026-12-19 via shared T1 index cells (+0 trials): verdict INCUBATE-FORWARD (inherits trend-donchian) — index legs are signal-quality/benchmark expressions, not independently tradable; no separate paper path. Phase-2 2026-12-19: pre-2016 sensitivity resolved on the shared index cells — verdict inherits T1 unchanged",
+      "registered": "2026-12-19",
+      "wave": 2,
+      "family": "trendline-god-family"
+    },
+    {
+      "strategy": "trend-pivot-trendline",
+      "name": "Trendline God T3 — Pivot-Trendline Break/Retest (PHASE-2 GATED)",
+      "status": "candidate",
+      "status_reason": "phase-2 scored 2026-12-19 (gate met: phase-1 T1 INCUBATE-FORWARD not-falsified + OPS-2708 donchian-overlay incubate-forward cells on same frozen T1 machinery): verdict INCUBATE-FORWARD (weak) — not falsified (positive net all 3 index legs, maxDD -7..-11pp vs bench, strongest MAI signal in family: idx-mai +101.8%/Sharpe0.73/NWt+3.25 untradable) but no demonstrated excess on tradeable expressions (idx-set50/100 NWt -0.47/-0.34, Sharpe 0.15-0.16, DSR<=0.003). Forward holdout 2026-12-19->2027-06-30 accrues by retrospective re-score; retest entry remains a declared variant (+3 if ever scored, new registration first)",
+      "registered": "2026-12-19",
+      "wave": 2,
+      "family": "trendline-god-family"
+    },
+    {
+      "strategy": "donchian-overlay",
+      "name": "Donchian Trend Flat-Gate Overlay on Incubate-Paper Books (sector-mom12, mai-dual-momentum)",
+      "status": "incubate-paper",
+      "status_reason": "scored 2026-12-19 (card trading-donchian-overlay-on-incubate-books): 8 cells, verdicts 4 incubate-forward / 4 reject / 0 candidate. Hypothesis PARTIALLY confirmed on the idx-set100 gate only: mark-only + basket-n55 keep 62-81% of return while cutting maxDD 14-17pp and lifting Sharpe +0.05-0.07 (mark-only h2 flips +18.5%/+22.7% vs base -3.7%); n55 dominates n120 throughout. idx-mai gate REJECTED (redundant on self-timing dual-mom, Sharpe down); O3 per-name cohort Donchian reject (degenerate -1.73% incumbent, NW-t insignificant). O3 ran under a broader promise rule than the registered >=90%/10pp trigger — deviation flagged in scorecard JSON o3 block. Evidence: docs/reports/trading-strategy-eval/donchian-overlay-2026-12-19.{md,json}",
+      "registered": "2026-12-19",
+      "wave": 2,
+      "family": "trendline-god-family"
+    },
+    {
+      "strategy": "mai-dual-momentum",
+      "name": "MAI Dual-Momentum God",
+      "status": "incubate-paper",
+      "status_reason": null,
+      "registered": "2026-12-14",
+      "wave": 1,
+      "family": null
+    },
+    {
+      "strategy": "vi-quality-value",
+      "name": "VI Quality-Value God (TH paper book, v1abs selector)",
+      "status": "incubate-paper",
+      "status_reason": "evaluated-insample-PIT; forward OOS accumulating via vi-paper-ledger",
+      "registered": "2026-12-13",
+      "wave": 2,
+      "family": null
+    },
+    {
+      "strategy": "mean-reversion",
+      "name": "Mean-Reversion God (SET100 PIT z-score fade)",
+      "status": "dead",
+      "status_reason": "evaluated-reject",
+      "registered": null,
+      "wave": 2,
+      "family": null
+    },
+    {
+      "strategy": "stock-dualmom",
+      "name": "Stock-Level Dual Momentum Basket",
+      "status": "dead",
+      "status_reason": "p-it-artifact",
+      "registered": null,
+      "wave": null,
+      "family": null
+    },
+    {
+      "strategy": "stock-trend",
+      "name": "Stock-Level Trend Basket",
+      "status": "dead",
+      "status_reason": "p-it-artifact",
+      "registered": null,
+      "wave": null,
+      "family": null
+    },
+    {
+      "strategy": "liquidity-gated-momentum",
+      "name": "Liquidity-Gated Momentum God",
+      "status": "retire",
+      "status_reason": null,
+      "registered": "2026-12-14",
+      "wave": 1,
+      "family": null
+    },
+    {
+      "strategy": "neglect-liquidity",
+      "name": "Neglect/Liquidity God",
+      "status": "retire",
+      "status_reason": null,
+      "registered": "2026-12-14",
+      "wave": 1,
+      "family": null
+    },
+    {
+      "strategy": "donchian-overlay-ext",
+      "name": "Donchian Trend Flat-Gate Overlay — Book Extensions (sector-mom12-ls, vi-quality-value, gold)",
+      "status": "reject",
+      "status_reason": "scored 2026-12-19 (card trading-donchian-overlay-book-extensions): 10 cells, verdicts 0 candidate / 0 incubate-forward / 10 reject. The idx-set100 Donchian gate's edge does NOT generalize beyond the long-only sector-mom12 expression: X1 LS book keeps 66-72% return but DD improves only 5.7pp (n120) or worsens -3.7pp (n55) at 28-34% return cost; X2 VI quarterly flat-skip is degenerate-negative (gated -16.0% vs base -1.3%, 13/18 quarters flat, n120/n55 gate states identical at all 18 decision dates); X3 gold both-directions fail hard — gate-long-only keeps 22-31% of B&H return, gate-as-overlay turns the +28.9k THB base book into -1.0k THB (n120) / +7.9k (n55) and the +40.3k sm2 book into +2.8k/+16.0k — consistent with the mtf regime-map finding that gold edge concentrates counter-trend. No combined-book next experiment warranted. Evidence: docs/reports/trading-strategy-eval/donchian-overlay-ext-2026-12-19.{md,json}",
+      "registered": "2026-12-19",
+      "wave": 2,
+      "family": "trendline-god-family"
+    },
+    {
+      "strategy": "global-overnight-overlay",
+      "name": "Global Overnight Overlay (bovespa/msci_em/ftse composite confirmation on sector-mom12)",
+      "status": "reject",
+      "status_reason": "wave-2 tournament 2026-12-19 (trading-wave2-replacement-god-tournament): rejected as a standalone God candidate — in-sample overlay shows no return edge vs its own base (+206.9%/Sharpe 0.53/maxDD -35.6% vs +358.3%/0.55/-44.1%) and only ~8pp drawdown improvement; the 98 vetoed months averaged +0.93%/month FOR the book. The daily lead-lag edge (bovespa/msci_em/ftse ~26-40bps next-day on SET) does not transfer to the monthly gate. Survives only as a mark-only overlay variant on sector-mom12 under forward paper — never a God slot.",
+      "registered": "2026-12-14",
+      "wave": 2,
+      "family": null
+    },
+    {
+      "strategy": "god-pit-liquidity-premium",
+      "name": "PIT-Native Liquidity Premium God (all listed SET names)",
+      "status": "reject",
+      "status_reason": null,
+      "registered": "2026-12-15",
+      "wave": null,
+      "family": null
+    },
+    {
+      "strategy": "set-daily-gainer-ls",
+      "name": "SET Daily-Gainer Continuation-vs-Deadcat LS + Regime Gate",
+      "status": "reject",
+      "status_reason": "v2 realism tests (OPS-2638): borrow coverage 38.6-46.8% <50% bar; borrow-masked tradeable sim net Sharpe -0.10..+0.33; pooled volume filter destroys the edge; dead-cat cohort = least-borrowable names carries the edge",
+      "registered": "2026-12-15",
+      "wave": 2,
+      "family": null
+    },
+    {
+      "strategy": "trend-regression-channel",
+      "name": "Trendline God T2 — OLS Regression Channel Pullback-to-Mean",
+      "status": "reject",
+      "status_reason": "phase-1 scored 2026-12-19: verdict REJECT — falsified on every tradeable expression (net -38.7%/-29.2% set50, -34.6%/-19.4% set100, -31.7%/+4.3% basket-ew; whipsaw churn 69-87 RT/expression on L20; NW-t -1.71..-0.49; DSR=0). Phase-2 2026-12-19 sensitivities scored for completeness (all-candidates directive): decile basket L60 +42.0%/NWt+0.17/DSR0.023 is the only non-falsified print — single post-hoc cell, noise-level stats, does NOT change reject; pre-2016 index legs remain falsified on tradeable expressions (set100 L60 -33.7%). Economic falsification, not contract failure — do not re-test L{20,60} pullback variants without a new edge hypothesis (new card)",
+      "registered": "2026-12-19",
+      "wave": 2,
+      "family": "trendline-god-family"
+    }
+  ],
+  "intake": {
+    "awaiting_entry": [
+      {
+        "id": "trading-meta-policy-chess-layer",
+        "column": "backlog",
+        "days": 3
+      },
+      {
+        "id": "trading-pairs-hedged-groups-explore",
+        "column": "backlog",
+        "days": 3
+      },
+      {
+        "id": "trading-shared-purged-wf-harness",
+        "column": "backlog",
+        "days": 3
+      }
+    ],
+    "legacy_done": 26,
+    "infra_excluded": 49
+  },
+  "warnings": [],
+  "mode": "apply"
+}
