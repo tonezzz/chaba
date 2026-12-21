@@ -25,6 +25,7 @@ from __future__ import annotations
 import io
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -1935,6 +1936,27 @@ class TaskIdReTest(unittest.TestCase):
         for s in ("devin-task-short-123", "devin-task-abc",
                   "no unit here", "devin-task-123"):
             self.assertIsNone(self._hit(s))
+
+
+class SpecGapChildIdTest(unittest.TestCase):
+    def test_short_parent_keeps_legacy_readable_name(self):
+        self.assertEqual(ms.spec_gap_child_id("phone-node-chaba-spec-gap"),
+                         "phone-node-chaba-spec-gap-spec-gap")
+
+    def test_long_parent_never_collides_with_itself_and_stays_valid(self):
+        cid = "mddb-fork-cms-write-path-backpressure-spec-gap-spec-gap-spec"
+        child = ms.spec_gap_child_id(cid)
+        self.assertNotEqual(child, cid)
+        self.assertLessEqual(len(child), 60)
+        self.assertRegex(child, r"^[a-z0-9][a-z0-9-]{0,59}$")
+        self.assertIn("-gap-", child)
+        self.assertEqual(child, ms.spec_gap_child_id(cid))
+
+    def test_same_prefix_long_parents_get_distinct_hash_suffixes(self):
+        a = "mddb-embed-throughput-idc03-spec-gap-spec-gap-spec-gap-spec-"
+        b = "mddb-embed-throughput-idc03-spec-gap-spec-gap-spec-gap-spec-x"
+        self.assertEqual(a[:47], b[:47])
+        self.assertNotEqual(ms.spec_gap_child_id(a), ms.spec_gap_child_id(b))
 
 
 class ApiPostErrorTest(unittest.TestCase):

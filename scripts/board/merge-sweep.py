@@ -191,6 +191,7 @@ def _ensure_claim(card: dict) -> dict:
     return c
 
 import atexit
+import hashlib
 import os
 import re
 import shutil
@@ -2210,6 +2211,21 @@ def spec_coverage_hold_reason(card: dict) -> str:
             f"{names}")
 
 
+def spec_gap_child_id(cid: str) -> str:
+    """Deterministic spec-gap child id inside board-api's 60-char budget.
+
+    Plain truncation can reproduce the parent id for already-long cards
+    (or collapse distinct generations to the same prefix), which turns the
+    duplicate-create path into silent suppression or retry spam. Keep the
+    readable legacy id whenever it fits; otherwise use a hash suffix.
+    """
+    legacy = f"{cid}-spec-gap"
+    if len(legacy) <= 60:
+        return legacy
+    suffix = "-gap-" + hashlib.sha1(legacy.encode()).hexdigest()[:8]
+    return cid[:60 - len(suffix)] + suffix
+
+
 def _maybe_card_spec_gap(card: dict, gap: dict | None,
                          dry: bool) -> None:
     """Auto-card the uncovered remainder (the done-when's 'gap is
@@ -2225,7 +2241,7 @@ def _maybe_card_spec_gap(card: dict, gap: dict | None,
     sw = (_act(card)).get("sweep") or {}
     if sw.get("spec_cov_carded"):
         return
-    child = f"{cid}-spec-gap"[:60]
+    child = spec_gap_child_id(cid)
     repo_name = dr.canon_repo(str(_act(card).get("repo") or "chaba"))
     uncovered = [str(u) for u in (gap.get("uncovered") or [])][:12]
     child_spec = (
