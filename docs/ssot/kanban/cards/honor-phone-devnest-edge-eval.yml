@@ -259,3 +259,8 @@ comms:
     -L4096:100.123.163.11:4`:
 
     SSHRC:0'
+- at: 2026-12-21 17:01
+  from: devin
+  text: 'phone-cmd: exec echo SSH:$(pgrep -x ssh | tr "\n" ","); curl -sS -o /dev/null -w H:%{http_code} --max-time
+    6 http://127.0.0.1:4096/global/health 2>&1; echo R:$?; curl -sS -o /dev/null -w HH:%{http_code} --max-time 6
+    -H "Host: 100.123.163.11:4096" http://127.0.0.1:4096/global/health 2>&1; echo R2:$?; true'
