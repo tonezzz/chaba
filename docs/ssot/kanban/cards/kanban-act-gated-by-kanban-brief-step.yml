@@ -1,7 +1,7 @@
 id: kanban-act-gated-by-kanban-brief-step
 title: kanban-act auto-close is hostage to kanban-brief.py — ExecStart chain skips it on step-1 failure
 column: review
-updated: 2026-12-21 11:30
+updated: 2026-12-21 21:51
 brief: 'chaba-kanban-brief.service runs a 3-step ExecStart chain (kanban-brief.py -> kanban-act.py -> nest-overview.py);
   systemd skips remaining steps when one fails. kanban-brief.py writes the CMS kanban-brief page on mddb-cms :11027
   — while that bank is wedged the whole unit times out at 5m and kanban-act.py NEVER RUNS, so every autonomy:t2
@@ -109,5 +109,12 @@ comms:
 - at: 2026-12-21 11:30
   from: devin
   text: moved backlog -> review
+- at: 2026-12-21 21:51
+  from: devin
+  text: 'sweep update: PR #393 conflict with current master is resolved and the PR is mergeable again. Local post-merge
+    checks pass: 34/34 targeted tests, refs clean across 10,239 files, render-jobs OK. Tailnet/Netdata pre-merge
+    evidence confirms the current coupling: kanban-act and kanban-brief processes start together/overlap on idc03,
+    so the independent timer cannot exist until merge+converge. Remaining CI red is validate/prose-smell only, reproduced
+    identically on clean origin/master (15 values) and '
 ref: KNB-2838
 review_kind: verify
