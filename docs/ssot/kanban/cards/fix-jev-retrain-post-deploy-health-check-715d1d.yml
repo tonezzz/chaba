@@ -1,7 +1,7 @@
 id: fix-jev-retrain-post-deploy-health-check-715d1d
 title: Fix jev-retrain post-deploy health-check race
 column: doing
-updated: 2026-12-21 22:06
+updated: 2026-12-21 22:08
 priority: high
 tags:
 - jev
@@ -101,6 +101,13 @@ comms:
   from: devin
   text: 'reproduced in worktree: scripts/jev-retrain.sh:59 still has sleep 12 && curl -s $SERVE_URL/health — race
     confirmed. replacing with bounded curl --retry readiness wait (shell-only, no unit changes).'
+- at: 2026-12-21 22:08
+  from: devin
+  text: 'done: scripts/jev-retrain.sh:59 sleep 12 + single curl replaced with bounded readiness wait (curl -fsS
+    --connect-timeout 2 --max-time 5 --retry 15 --retry-delay 2 --retry-connrefused $SERVE_URL/health). bash -n
+    clean; shellcheck absent; curl retry semantics verified live (connrefused retries then 200, bounded exit 7 on
+    persistent failure). Commits cf667f5 + f94c296 on dispatch branch; outcome doc dispatch-outcome-20261221-220502-fix-the-post-deploy-health-che.md.
+    POST-MERGE STEP for operator/mer'
 spec_verified: '2026-12-21'
 claim:
   since: 2026-12-21 22:04
