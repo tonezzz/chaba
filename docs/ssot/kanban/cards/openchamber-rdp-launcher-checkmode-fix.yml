@@ -1,0 +1,70 @@
+id: openchamber-rdp-launcher-checkmode-fix
+title: Fix openchamber-rdp-launcher.yml --check failure, then re-run governed apply
+column: backlog
+updated: 2026-12-21 15:22
+spec: "Context: governed apply of ansible/playbooks/openchamber-rdp-launcher.yml on tony-dell was attempted 2026-12-21
+  (dispatch card openchamber-rdp-launcher-governed-apply-fixed, outcome doc dispatch-outcome-25691221-151658-narrow-governed-openchamber-rd.md).
+  Probe passed clean (0 unreachable/0 failed/0 changed, backend 200). The --check --diff plan FAILED (rc=2, failed=1)
+  so apply was correctly NOT run — zero host mutation occurred.\n\nBug: playbook fails under --check --diff. 'Ensure
+  launcher directories exist' (file state=directory) reports changed in check mode but does not create /home/tony/.local/share/openchamber-physical-pwas;
+  the next task 'Archive generated/legacy desktop copies before rearranging' (copy, remote_src) then fails: \"Destination
+  directory /home/tony/.local/share/openchamber-physical-pwas does not exist\". Check-mode-only failure — a real
+  run creates the dir first, so apply itself would very likely succeed; but the governed gate requires a clean plan.\n\nRepro
+  (needs a worktree containing the playbook — see Where):\n  scripts/ansible-run.sh playbooks/openchamber-rdp-launcher.yml
+  --check --diff --limit tony-dell -e openchamber_rdp_apply=true -e card_id=phone-remote-access-tailscale-rdp\nDone
+  when: probe AND plan both show 0 unreachable / 0 failed, and a subsequent real apply (per openchamber-rdp-launcher-governed-apply-fixed
+  sequence) completes with producer verification.\n\nWhere: the playbook exists ONLY on branch devin/1797830183-tailscale-phone-remote-access
+  (head 54846ddd373, which includes corrected 1895d394b08) — NOT on master. Commit the fix to that branch (or a
+  descendant), do not merge to master. Worktree recipe used by the blocked dispatch: git fetch origin && git worktree
+  add <dir> devin/1797830183-tailscale-phone-remote-access, then run scripts/ansible-run.sh from that worktree.\n\nFix
+  direction (owner's choice, keep it minimal): make the archive copy + desktop file-absent loop check-mode-safe
+  — e.g. gate those mutating tasks with `when: not ansible_check_mode` and emit a debug 'would archive X -> Y' preview
+  during --check, or an equivalent that keeps --check --diff at 0 failed. Do NOT set check_mode:false on the directory
+  task (that mutates during --check). Keep the apply gate asserts (openchamber_rdp_apply + card_id + --limit) and
+  real-run behavior unchanged.\n\nRollback for the eventual apply (recorded per spec): same apply command plus -e
+  openchamber_rdp_enabled=false."
+ref: OPS-2929
+comms:
+- at: 2026-12-21 15:22
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 15:22
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 15:22
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 15:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-deploy-ada-ha-tony-20261221'' (review/done shares 25691221,
+    branch, include, origin, repro)'
+- at: 2026-12-21 15:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares branch, enabled,
+    false, sequence)'
+- at: 2026-12-21 15:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''openchamber-rdp-launcher-governed-apply-fixed'' (doing/running
+    shares governed, launcher, openchamber, rdp)'
+- at: 2026-12-21 15:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-system-volumes-data-critical-92-3-11403c'' (backlog/idle
+    shares enabled, false, physical)'
+- at: 2026-12-21 15:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares git,
+    mode, mutation, safe)'
+- at: 2026-12-21 15:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/failed
+    shares blocked, complete, mode)'
+- at: 2026-12-21 15:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares fetch, require, worktree)'
+- at: 2026-12-21 15:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trl-scoreboard-page'' (backlog/queued shares clean, generated,
+    passed)'
