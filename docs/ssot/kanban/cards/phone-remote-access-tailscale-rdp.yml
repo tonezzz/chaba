@@ -1,7 +1,7 @@
 id: phone-remote-access-tailscale-rdp
 title: "phone remote access: Tailscale + SSH/RDP fleet standard, starting with tony-dell"
 column: backlog
-updated: 2026-12-21 15:42
+updated: 2026-12-21 17:55
 priority: medium
 spec_verified: 2026-12-21
 tags:
@@ -33,7 +33,7 @@ spec: |-
   4. After Tony approval, apply with --limit tony-dell -e remote_access_apply=true -e card_id=phone-remote-access-tailscale-rdp
   5. Verify producer proof: xrdp/xrdp-sesman active, tailscale IPv4 present, UFW active deny(incoming), no broad 3389 allow, tailscale0-specific 3389 allow present.
   6. Verify consumer proof from the phone: Tailscale connected, then aRDP/Windows App connects to 100.68.142.13:3389. Separately verify SSH from the phone — existing Termux first, ConnectBot optional — using key auth.
-  7. Verify desktop usability inside that RDP session: the OpenChamber icon opens the pane. Root cause is now proven by OPS-2923: xrdp used DISPLAY :10 while the only normal Chrome singleton belonged to physical seat0 on DISPLAY :0, so generated PWA clicks handed off and opened invisibly outside RDP. The governed fix is openchamber-rdp-launcher.yml: install a per-display isolated-profile Chrome launcher for the healthy loopback backend, remove the two redundant generated desktop copies while preserving their application-menu twins/registrations as rollback sources, then ask Tony for click-level consumer proof.
+  7. Verify desktop usability inside that RDP session: the OpenChamber icon opens the pane. Root cause is now proven by OPS-2923: xrdp used DISPLAY :10 while the only normal Chrome singleton belonged to physical seat0 on DISPLAY :0, so generated PWA clicks handed off and opened invisibly outside RDP. The governed fix is openchamber-rdp-launcher.yml: install a per-display isolated-profile Chrome launcher for the healthy loopback backend, remove the two redundant generated desktop copies while preserving their application-menu twins/registrations as rollback sources. Tony confirmed the repaired icon opens OpenChamber inside xrdp.
 
   DONE CONDITION: Tony can open the tony-dell desktop from the Honor phone over Tailscale without Chrome Remote Desktop; tony-dell's security SSOT and drain-plan no longer contradict the Tailscale+RDP standard; the setup is reproducible through Ansible for the next host.
 comms:
@@ -58,6 +58,9 @@ comms:
   - at: 2026-12-21 15:42
     from: devin
     text: "OPS-2931 applied the corrected launcher at branch head 643be7e3170 through the exact probe→plan→apply gate. Probe/plan/apply all rc=0; apply changed the expected four items only. Installed /home/tony/.config/openchamber-rdp-launcher.sh and /home/tony/Desktop/OpenChamber.desktop (0755 tony:tony) plus openchamber-rdp.png (0644), removed only the redundant generated Desktop chrome-* copies, preserved the applications twins unchanged, validated bash -n/desktop-file-validate/backend 200, and made no sudo/service/firewall/edge/package/registration changes. Producer proof complete; consumer proof is Tony clicking the OpenChamber icon inside xrdp."
+  - at: 2026-12-21 17:55
+    from: devin
+    text: "Consumer proof complete: Tony clicked the repaired OpenChamber desktop icon inside the working RDP session and answered 'Works'. Producer+consumer proof are now complete for the icon repair. Remaining rollout work is separate: review/merge PR #395 and decide/apply the tailnet-only xrdp firewall hardening."
 requests:
   - id: approve-tony-dell-xrdp-tailnet-apply
     ask: "After reviewing the playbook PR, approve applying the UFW/service convergence on tony-dell? Expected effect: tcp/3389 stops being broadly allowed on LAN and remains reachable only through tailscale0; xrdp/xrdp-sesman are enabled and started if needed. Rollback is the same playbook with xrdp_tailnet_only=false."
