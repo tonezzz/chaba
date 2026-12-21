@@ -1,7 +1,7 @@
 id: install-ada-voice-drop-29-ada-market-quo-b1ee0c
 title: Install ada-voice drop 29 — ada_market_quote source rewrite (ADA-2907)
 column: doing
-updated: 2026-12-21 12:36
+updated: 2026-12-21 12:49
 brief: trade-api retired OPS-2197 killed ada_market_quote; drop 29 rewires it to Frankfurter/chnwt/Yahoo and fixes
   the error='None' stringify bug. Install + deploy + live-verify.
 priority: high
@@ -141,6 +141,13 @@ comms:
     clean, 2134 pytest pass). Live verified on idc02: kind=gold ok:true with thai_gold_bar 59300 THB + gold_spot
     3678 USD/oz as_of 2026-12-21; forced upstream 404 returns real error string, never None. idc03 prod deploy running
     now.'
+- at: 2026-12-21 12:49
+  from: devin
+  text: 'DONE — drop 29 deployed to prod. origin/main at 3f3adcc8 (code dddeebc0 + outcome/job-trail docs). idc02
+    staging verified first (ada-lab), then idc03 deploy-ada.sh: gates green both hosts, all 7 ada units active.
+    Live verified on idc03: kind=gold ok:true with thai_gold_bar 59300 THB/baht-w + gold_spot ~3675 USD/oz, as_of/age_days
+    populated; forced upstream 404 returns real error string, never None. Scenario market_quote.yaml replayed twice
+    on idc03: all tool-covered turns pass; the two honesty t'
 ref: ADA-2910
 claim:
   since: 2026-12-21 12:21
