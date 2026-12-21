@@ -1,7 +1,7 @@
 id: mddb-fork-vector-skip-embed-skip-collections
 title: 'mddb-fork: VECTOR_SKIP for embed-skip collections (job-runs vectors never load)'
 column: doing
-updated: 2026-12-21 18:52
+updated: 2026-12-21 19:26
 brief: job-runs has zero vector-search consumers but 331,720 embedded docs force a ~4min float32 bbolt scan + ~1.4GB
   RAM on every mddb-cms boot — a wedge co-factor (card ops-mddb-cms-jobruns-vector-rebuild-wedge-20261221). Honor
   the embed-skip list at vector load so skipped collections never build/load vector indexes.
@@ -161,6 +161,13 @@ comms:
     (uncommitted WIP: vectorIndexSkipped across load/write/stats/reindex + vector_skip_test.go). Attempt-2 (me)
     will NOT touch that worktree — standing by to verify its commit, run the tests, and land the chaba-side trail/outcome.
     If attempt-1 stalls I will pick up it'
+- at: 2026-12-21 19:26
+  from: devin
+  text: 'DONE (code side): mddb-fork branch feat/vector-skip-embed-skip-collections @00554d29 pushed to github fork
+    tonezzz/mddb AND tony-dell remote. MDDB_EMBEDDING_SKIP_COLLECTIONS=job-runs now excludes job-runs from vector
+    index load + all write paths + stats + reindex; new MDDB_VECTOR_SKIP_COLLECTIONS override. 6 new tests pass;
+    config-allowlist gap fixed (incl. 3 pre-existing writegate knobs). Chaba side committed on dispatch branch (quadlet
+    comment, ssot.services.yml correction, trail doc docs/ssot'
 spec_verified: '2026-12-21'
 action:
   type: dispatch
