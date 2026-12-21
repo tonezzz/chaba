@@ -1,7 +1,7 @@
 id: ops-mddb-cms-stats-walk-db-growth-20261221
 title: 'ops: mddb-cms stats-walk + 61GB DB growth — wedge co-factor remediation'
 column: doing
-updated: 2026-12-21 19:04
+updated: 2026-12-21 19:05
 brief: The hourly database-statistics walk (took=6m37s on 61GB mddb.db) plus post-restart catch-up is the dominant
   wedge co-factor behind the 2026-12-21 job-runs vector-rebuild outages — reduce its frequency/cost and review DB
   growth policy.
@@ -127,6 +127,12 @@ comms:
     primer injected 8 lesson(s): mddb; "Only en/th supported" was never the MDDB store — verify the store layer
     first; ; "The door''s mddb mirror leg fails soft (receipt field only); mddb-cms :11027 was; After any mddb-cms
     restart, poll `/v1/vector-stats` `indexPro'
+- at: 2026-12-21 19:05
+  from: devin
+  text: 'dispatch started (tony-dell worktree). Plan: (1) grep repo for /v1/stats consumers before touching MDDB_STATS_TTL,
+    (2) document DB growth runway, (3) schedule/evaluate fts-reindex purge for job-runs postings, (4) GOMEMLIMIT
+    decision post-VECTOR_SKIP. Live apply (quadlet+restart) is gated — will file request if a restart window is
+    needed.'
 spec_verified: '2026-12-21'
 action:
   type: dispatch
