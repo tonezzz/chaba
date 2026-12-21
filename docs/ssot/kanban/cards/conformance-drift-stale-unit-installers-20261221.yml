@@ -1,0 +1,73 @@
+id: conformance-drift-stale-unit-installers-20261221
+title: 'Conformance drift: stale ansible unit installers vs ssot.jobs.yml rendered manifests'
+column: backlog
+updated: 2026-12-21 21:36
+tags:
+- conformance
+- ansible
+- drift
+spec: 'Conformance sweep 2026-12-21 (card conformance-sweep-20261221) found 3 ansible playbooks that diverge from
+  the ssot.jobs.yml render path or skip declare-verify symmetry. Verdicts: docs/reports/conformance/verdicts/ansible-playbooks-{idc03-publish-outbox-drain,immich-converge,install-runner-tools-converge}-yml.json
+
+
+  1. ansible/playbooks/idc03-publish-outbox-drain.yml — writes inline chaba-pub-outbox-drain.{timer,service} that
+  diverge from systemd/generated/idc03 rendered manifest (OnBootSec 2min vs 1min; missing ExecStopPost job-emit).
+  Re-running regresses the rendered unit. Fix: retire unit-file tasks (keep script install) or delete playbook —
+  ssot.jobs.yml + jobs-units-converge own the unit.
+
+  2. ansible/playbooks/install-runner-tools-converge.yml — installs ansible/systemd/runner-tools-converge.{service,timer}
+  which are stale vs all 7 rendered manifests (missing RandomizedDelaySec, job-emit ExecStopPost, TimeoutStartSec=900).
+  ssot.jobs.yml note says unit ownership moved to render path. Fix: reduce playbook to script-copy-only or retire;
+  sync/remove stale ansible/systemd copies; drop ignore_errors:true on enable; add apply gate.
+
+  3. ansible/playbooks/immich-converge.yml — immich-library.service, immich-import.service + immich-server.service.d
+  drop-in are installed but declared nowhere (not in ssot.jobs.yml, not in ssot.audit.hosts.yml expected_services)
+  — invisible to drift audits. Fix: add expected_services entries for con01 (or ssot.jobs.yml jobs), fix enable
+  task changed_when:true (always reports changed), consider *_approved + card_id gate.
+
+
+  Note: ssot.host-roles.yml does not declare con01/idc02/idc03/mn01 at all — separate rubric coverage gap worth
+  a look.'
+ref: OPS-2948
+comms:
+- at: 2026-12-21 21:36
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 21:36
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 21:36
+  from: chaba
+  text: 'spec-refs: 7 refs — 7 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 21:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''jobs-render-freshness-gate'' (review/idle shares generated, installed,
+    manifest, render, rendered, systemd)'
+- at: 2026-12-21 21:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''declare-emergency-watchdog-user-units-in-a3363d'' (backlog/idle
+    shares declare, expected, symmetry, systemd)'
+- at: 2026-12-21 21:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-jobs-stale-dupe-render'' (backlog/idle shares copy, manifest,
+    render)'
+- at: 2026-12-21 21:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-models-sync-route-truth-idc02'' (backlog/idle shares copy,
+    moved)'
+- at: 2026-12-21 21:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-task-reset-experiment'' (review/done shares remove,
+    task)'
+- at: 2026-12-21 21:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-find-a-non-foreground-keepal-8426bb'' (backlog/idle
+    shares ignore)'
+- at: 2026-12-21 21:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''efficient-queue-planning-standard'' (backlog/queued shares inline)'
+- at: 2026-12-21 21:36
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hw-auto-tony-dell-sdb'' (review/done shares moved)'
