@@ -1,6 +1,6 @@
 id: phone-watchdog-explicit-launcher-reset-experiment
 title: 'phone-watchdog: test explicit launcher reset behind keyguard'
-column: doing
+column: review
 updated: 2026-12-21 13:40
 priority: high
 spec: 'Controlled EXPERIMENT only; do not change production watchdog, install packages, dismiss the keyguard, or
@@ -68,13 +68,17 @@ action:
   repo: chaba
   executor: devin
   target_host: con01
-  status: running
+  status: done
   queued_at: 1797833501
   runner: con01
   attempts: 1
   task_id: 20261221-131301-controlled-experiment-only-do-
   sweep:
     stale_running: 2026-12-21 13:40
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261221-131301-controlled-experiment-only-do-/transcript.json
+    | devin-task-20261221-131301-controlled-experiment-only-do-.service: Consumed 35.917s CPU time, 172.4M memory
+    peak, 0B memory swap peak.'
+  verified: true
 ref: OPS-2914
 comms:
 - at: 2026-12-21 13:11
@@ -147,6 +151,30 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261221-131301-controlled-experiment-only-do- no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-21 13:40
+  from: con01
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261221-131301-controlled-experiment-only-do-/transcript.json
+    | devin-t'
+- at: 2026-12-21 13:40
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-21 13:40
+  from: chaba
+  text: pushed dispatch/20261221-131301-controlled-experiment-only-do- to origin
+- at: 2026-12-21 13:40
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-21 13:40
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-21 13:40
+  from: chaba
+  text: auto-merged 9f39ea53 (dispatch/20261221-131301-controlled-experiment-only-do-) → origin/master
+- at: 2026-12-21 13:40
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261221-131301-controlled-experiment-only-do-,
+    branch dispatch/20261221-131301-controlled-experiment-only-do-'
 claim:
   since: 2026-12-21 13:12
-  session: 20261221-131301-controlled-experiment-only-do-
+review_kind: verify
