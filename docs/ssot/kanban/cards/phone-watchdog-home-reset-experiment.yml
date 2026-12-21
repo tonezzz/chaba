@@ -1,7 +1,7 @@
 id: phone-watchdog-home-reset-experiment
 title: 'phone-watchdog: test KEYCODE_HOME reset after thaw poke'
 column: doing
-updated: 2026-12-21 10:58
+updated: 2026-12-21 11:12
 brief: Controlled live experiment for the residual once-per-sleep Termux landing; no production script change.
 priority: high
 spec_verified: '2026-12-21'
@@ -137,6 +137,13 @@ comms:
   text: 'baseline ok: phone Awake+unlocked (focused=ai.cognition.devin), cgroup.freeze=0, ssh:8022 ok, phoneapp:8000
     200. Per safety gate waiting for natural locked/asleep (<=20min). watchdog.timer is OnUnitActiveSec backstop
     — will stop timer+service together for the window.'
+- at: 2026-12-21 11:12
+  from: devin
+  text: 'RESULT: NEGATIVE for home-reset candidate. Window 11:05:01-11:08:00 +07 (watchdog timer+service stopped
+    11:04:57, restored 11:08:00 via trap): 24 pokes of wakeup+NONFOCUS_THAW+sleep2+KEYCODE_HOME @~7.2s while locked
+    (mDreamingLockscreen=true 29/29 samples). topResumedActivity=com.termux/.app.TermuxActivity in 28/29 samples,
+    mFocusedApp agreed — ZERO non-Termux readings; HOME behind secure keyguard produced no observable task switch.
+    Safety clean: no sustained freeze (9 isolated pid_26096 freeze='
 claim:
   since: 2026-12-21 10:54
   session: 20261221-105611-controlled-experiment-only-do-
