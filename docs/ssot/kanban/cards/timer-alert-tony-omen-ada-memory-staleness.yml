@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-ada-memory-staleness
 title: Timer ada-memory-staleness on tony-omen failing
-column: review
-updated: 2026-12-21 16:31
+column: backlog
+updated: 2026-12-21 16:34
 priority: high
 auto_done_when:
 - job_green:ada-memory-staleness@tony_omen
@@ -86,6 +86,9 @@ comms:
 - at: 2026-12-21 16:31
   from: chaba
   text: 'staged profile closeout held: metric differs from the frozen executor identity'
+- at: 2026-12-21 16:34
+  from: tony
+  text: retry requested
 spec: Investigate the failure of `ada-memory-staleness.service` on host `tony-omen`, which failed with a non-zero
   exit code during its last run on 2026-12-20 at 10:03. Run `journalctl --user -u ada-memory-staleness.service`
   on `tony-omen` to inspect the logs, review CMS `timer-timeline-tony-omen`, and identify the root cause of the
@@ -95,8 +98,8 @@ spec: Investigate the failure of `ada-memory-staleness.service` on host `tony-om
 spec_verified: '2026-12-21'
 action:
   type: dispatch
-  status: done
-  queued_at: 1797845409
+  status: queued
+  queued_at: 1797845655
   lane: free_lane
   lane_source: timer-alert
   executor: opencode
@@ -136,18 +139,12 @@ action:
       stale_s: 300
     timeout_s: 420
   repo: chaba
-  attempts: 2
-  result: 'exit=0 mer-alert-tony-omen-ada-memory-staleness-1797845419.service - runner timer-alert-tony-omen-ada-memory-staleness
-    staged read-only profile. | devin-task-timer-alert-tony-omen-ada-memory-staleness-1797845419.service: Consumed
-    10.790s CPU time.'
-  verified: false
+  attempts: 0
   last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=0; retry hint:
     land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   sweep:
     zero_commit: 2026-12-21 16:30
     zero_commit_streak: 1
-  runner: idc02
-  task_id: timer-alert-tony-omen-ada-memory-staleness-1797845419
 claim:
   since: 2026-12-21 16:30
 review_kind: verify
