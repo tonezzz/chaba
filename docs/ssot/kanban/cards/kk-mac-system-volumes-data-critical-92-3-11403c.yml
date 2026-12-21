@@ -1,7 +1,7 @@
 id: kk-mac-system-volumes-data-critical-92-3-11403c
 title: kk-mac /System/Volumes/Data critical (92%, 36.2G free) — needs Tony physical cleanup
 column: backlog
-updated: 2026-12-20 10:37
+updated: 2026-12-21 20:57
 brief: 'disk-auto-kk-mac-System-Volumes-Data sits in review unowned: kk-mac /System/Volumes/Data at 92% (36.2 GiB
   free). kk-mac is a member device — ssh_enabled:false, agents cannot reach the disk. Only Tony at the machine (or
   KK) can reclaim space.'
@@ -52,12 +52,19 @@ comms:
 - at: 2026-12-20 10:37
   from: chaba
   text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
+- at: 2026-12-21 20:57
+  from: tony
+  text: 'answered kk-mac-system-volumes-data-is-at-92-36-2-5333cc: I will clean it up at the machine and comment
+    the top-3 dirs'
+- at: 2026-12-21 20:57
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 spec_verified: '2026-12-19'
 requests:
 - id: kk-mac-system-volumes-data-is-at-92-36-2-5333cc
   ask: kk-mac /System/Volumes/Data is at 92% (36.2G free) and agents cannot reach the disk (member device, ssh disabled).
     Can you do a cleanup pass at the machine?
-  status: open
+  status: answered
   at: 2026-12-19 22:25
   from: devin
   options:
@@ -67,3 +74,5 @@ requests:
   - Other
   suggested: I will clean it up at the machine and comment the top-3 dirs
   escalated_at: 2026-12-20 10:37
+  answer: I will clean it up at the machine and comment the top-3 dirs
+awaiting_action: true
