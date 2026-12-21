@@ -1,0 +1,88 @@
+id: ops-mddb-cms-stats-walk-db-growth-20261221
+title: 'ops: mddb-cms stats-walk + 61GB DB growth — wedge co-factor remediation'
+column: backlog
+updated: 2026-12-21 18:39
+brief: The hourly database-statistics walk (took=6m37s on 61GB mddb.db) plus post-restart catch-up is the dominant
+  wedge co-factor behind the 2026-12-21 job-runs vector-rebuild outages — reduce its frequency/cost and review DB
+  growth policy.
+priority: high
+tags:
+- mddb
+- mddb-cms
+- ops
+- performance
+- disk
+spec: 'Goal: reduce the recurring full-DB statistics walk that saturates idc03 disk (~300MB/s via fuse-overlayfs)
+  and contributes to write-admission congestion collapse on mddb-cms :11027.
+
+
+  Evidence (2026-12-21, card ops-mddb-cms-jobruns-vector-rebuild-wedge-20261221): journal shows "database statistics
+  computed took=6m37s nextAfter=1h0m0s" — an hourly full scan of the 61GB mddb.db; pilot doc 2026-12-21-mddb-cms-quantization-pilot-chaba-docs.yml
+  already flagged it as "a prime wedge co-factor". mddb.db is 61GB and never shrinks (bbolt); GOMEMLIMIT=1500MiB
+  vs ~1.5GB+ vector working set was also flagged.
+
+
+  Steps:
+
+  1. Decide stats cadence: MDDB_STATS_TTL=3600 -> 21600 (6h) or 86400 (24h) in stacks/idc03/mddb-cms/mddb-cms.container
+  — check what consumes /v1/stats freshness first (grep repo for stats consumers; CMS pages may show doc counts).
+  Apply via quadlet env change + daemon-reload + restart in a quiet window; verify next "database statistics computed"
+  log shows the new nextAfter.
+
+  2. Review whether stats can run during low-traffic hours only (fork scheduling) — file a mddb-fork card if TTL
+  alone is insufficient.
+
+  3. DB growth: document current mddb.db size trend (61GB on 2026-12-21), project runway vs idc03 disk (290G, 79%
+  used), and evaluate docs/STORAGE-LAYOUT.md per-collection layout or a compaction/retention pass for job-runs FTS
+  postings (583k docs; fts.enabled=false applied 2026-12-21 so postings are dead weight — an fts-reindex in a quiet
+  window purges them).
+
+  4. GOMEMLIMIT review: 1500MiB vs vector working set — measure post-VECTOR_SKIP (card mddb-fork-vector-skip-embed-skip-collections)
+  before changing.
+
+
+  Done-when: stats walk cadence reduced or rescheduled with consumer check documented; DB growth runway documented;
+  fts-reindex purge scheduled or executed; GOMEMLIMIT decision recorded.'
+ref: MEM-2940
+comms:
+- at: 2026-12-21 18:39
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 18:39
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 18:39
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 18:39
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_fomc'' (verdict/NULL owned by lab-event-calendar-analysis)'
+- at: 2026-12-21 18:39
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_bot'' (verdict/NULL owned by lab-event-calendar-analysis,
+    ops-scheduled-events-alpha)'
+- at: 2026-12-21 18:39
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 18:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares documented, enabled,
+    false, trend)'
+- at: 2026-12-21 18:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-intraday-periodicity-and-coherence-c00dbe'' (review/idle
+    shares frequency, hour, hourly)'
+- at: 2026-12-21 18:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares daemon, during, purge)'
+- at: 2026-12-21 18:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-vector-skip-embed-skip-collections'' (backlog/idle shares
+    20261221, bbolt, consumer, factor, fork, rebuild)'
+- at: 2026-12-21 18:39
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-collection-embed-policy-scalab-45de73'' (backlog/idle
+    shares fork, performance, policy, stat, walk)'
