@@ -2267,6 +2267,17 @@ def do_action(card: dict, verb: str, frm: str) -> str:
                 card, frm, verb, queue_wait_reason(card))
             if refused:
                 return refused
+            # queued is only meaningful when the card is claimable, and
+            # runners only claim from backlog. A dispatch finish/manual
+            # triage can move the card to review without clearing the old
+            # queued status; "already queued" must repair that invariant
+            # instead of leaving it visible-but-unclaimable forever.
+            if card.get("column") in ("done", "review", "doing"):
+                old = card.get("column")
+                card["column"] = "backlog"
+                comms_add(card, frm,
+                          f"queue repaired — moved {old} -> backlog")
+                return "already queued — moved to backlog"
             return "already queued"
         if st == "running":
             return "already running"

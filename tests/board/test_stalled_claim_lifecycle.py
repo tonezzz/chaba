@@ -344,6 +344,28 @@ class BoardApiLifecycleTest(unittest.TestCase):
         self.assertEqual(c["action"]["status"], "queued")
         self.assertEqual(c["column"], "backlog")
 
+    def test_already_queued_in_review_repairs_to_backlog(self):
+        # Regression for the 2026-12-21 queue stall: dispatch close-out
+        # moved cards to review while action.status stayed queued. Every
+        # runner then refused them as "column review — off the claim
+        # queue", while /action queue returned "already queued" without
+        # repairing the invariant.
+        c = {"id": "lc-q-review", "column": "review", "comms": [],
+             "action": {"type": "dispatch", "status": "queued"}}
+        msg = self.api.do_action(c, "queue", "tony")
+        self.assertEqual(msg, "already queued — moved to backlog")
+        self.assertEqual(c["action"]["status"], "queued")
+        self.assertEqual(c["column"], "backlog")
+        self.assertTrue(any("queue repaired" in m["text"]
+                            for m in c["comms"]))
+
+    def test_already_queued_in_backlog_stays_idempotent(self):
+        c = {"id": "lc-q-backlog", "column": "backlog", "comms": [],
+             "action": {"type": "dispatch", "status": "queued"}}
+        msg = self.api.do_action(c, "queue", "tony")
+        self.assertEqual(msg, "already queued")
+        self.assertEqual(c["column"], "backlog")
+
     def test_queue_at_cap_parks_instead_of_requeuing(self):
         # do=queue keeps attempts (unlike do=retry) — at cap it must park
         # the card, otherwise it is immediately claimable-but-unclaimable.
