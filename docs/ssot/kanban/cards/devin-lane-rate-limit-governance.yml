@@ -1,7 +1,7 @@
 id: devin-lane-rate-limit-governance
 title: Devin API rate-limited — make dispatch routing usage-aware (opencode-first, devin opt-in)
-column: review
-updated: 2026-12-21 21:57
+column: backlog
+updated: 2026-12-21 21:58
 brief: First Devin provider rate limit hit 2026-12-13 ~13:39 (+07) — fleet runners auto-cooldown 29min but every
   executor-unset card still auto-routes to the PAID devin lane. Usage flow needs a free-first default.
 priority: high
@@ -175,12 +175,17 @@ comms:
     action.status=queued was stranded in review, so every runner rejected it as “column review — off the claim queue”.
     Re-arming through /action retry moves it back to backlog with a fresh claimable state; this is not a blind retry
     of a failed attempt.'
+- at: 2026-12-21 21:58
+  from: devin
+  text: retry requested
 action:
   type: dispatch
   status: queued
   lane: free_lane
   lane_source: jevos
   executor: opencode
+  queued_at: 1797865080
+  attempts: 0
 claim: {}
 review_kind: verify
 spec_verified: '2026-12-19'
