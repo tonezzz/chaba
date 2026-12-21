@@ -1,7 +1,7 @@
 id: phone-watchdog-foreground-broadcast-experiment
 title: 'phone-watchdog: test foreground broadcast invisible thaw'
 column: doing
-updated: 2026-12-21 11:41
+updated: 2026-12-21 11:46
 priority: high
 spec: 'Controlled EXPERIMENT only; do not change the production watchdog script, install packages, or edit phone
   files.
@@ -153,6 +153,13 @@ comms:
     Denial: not exported from uid 10218), flg=0x10400010 confirms --receiver-foreground applied but irrelevant.
     Prior "accepted from shell" evidence was am rc=0 masking enqueue denial. Only shell-reachable receiver in uid
     10218: com.termux.api/androidx.profileinstaller.ProfileInst'
+- at: 2026-12-21 11:46
+  from: devin
+  text: 'Decision guidance: since the target TermuxOpenReceiver broadcast is denied at enqueue even with foreground
+    priority, the primary experiment is already negative — no need to burn the 20-minute natural-lock wait. Please
+    close out with the enqueue-denial evidence plus the requested package inventory/installer data. If you already
+    started additional ProfileInstallerReceiver probing, finish only if cheap; do not treat com.termux.api wakeups
+    as proof because prior evidence says its separate pid cgroup'
 claim:
   since: 2026-12-21 11:30
   session: 20261221-113151-controlled-experiment-only-do-
