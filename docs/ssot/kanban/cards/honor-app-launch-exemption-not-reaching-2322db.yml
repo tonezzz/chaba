@@ -1,7 +1,7 @@
 id: honor-app-launch-exemption-not-reaching-2322db
 title: Honor App-launch exemption not reaching CachedFreezerManager.mExemptPkgList
 column: doing
-updated: 2026-12-21 08:10
+updated: 2026-12-21 08:14
 priority: high
 tags:
 - phone-node
@@ -159,6 +159,13 @@ comms:
     (HwAppStartupSetting); authoritative store = HSM com.hihonor.systemmanager, cache re-syncs when persist.sys.appstart.sync=true.
     powergenie reads it via AppAwareAdapter.retrieveAppStartupPackages -> ApplistMgr. VERIFIED LIVE: com.termux
     IS in mNeverOptimizeApps + mStandbyUnprot'
+- at: 2026-12-21 08:14
+  from: devin
+  text: 'DONE — investigation complete, no board request needed. The ''App launch > Manage manually'' choice DOES
+    land: it persists via multi_task/IMultiTaskManagerService -> /data/system/appstart/appstart_cached_setting.list
+    (HSM-authoritative) and reaches powergenie as ApplistMgr.mNeverOptimizeApps — com.termux verified PRESENT (also
+    mStandbyUnprotectedApps). CachedFreezerManager.mExemptPkgList is a SEPARATE store fed only by LIST_APP_EXEMPT_GOOGLE_FRZ_WHITELIST
+    in pg_config_list.xml (Honor-curated local'
 action:
   type: dispatch
   status: running
