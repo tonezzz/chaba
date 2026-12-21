@@ -1,7 +1,7 @@
 id: mddb-cms-job-runs-fts-reindex-purge-off-92c07f
 title: 'mddb-cms: job-runs fts-reindex purge + off-cycle compact (approved 12-21)'
 column: doing
-updated: 2026-12-21 22:06
+updated: 2026-12-21 22:59
 brief: 'Tony approved 2026-12-21 20:57 (board request on ops-mddb-cms-stats-walk-db-growth-20261221): purge dead
   job-runs FTS postings via /v1/fts-reindex, then run the off-cycle cms compact — one ~1h approved downtime window,
   before next Monday''s scheduled compact. Disk runway was ~4 days at 16GiB/day regrowth; file stable 2h post-fts-off
@@ -131,6 +131,11 @@ comms:
   from: chaba
   text: 'stagnation gate: replan (noul p=0.39970472443059724 choice=replan backends={''noul'': ''jevos'', ''choice'':
     ''jevos''}) — job still running, watching'
+- at: 2026-12-21 22:59
+  from: devin
+  text: STEP0 gate PASS 23:00 ICT — load5 2.99/2.91/3.03 (<4.0 sustained), /health+/v1/stats 200 fast, journal clean
+    (0 writeAdmission/15min), no running-ish mddb units, kill-switch absent. Firing STEP1 fts-reindex job-runs now;
+    compact follows in same window.
 ref: MEM-2944
 claim:
   since: 2026-12-21 21:20
