@@ -1,7 +1,7 @@
 id: phone-watchdog-termux-signature-recon
 title: 'phone-watchdog: inspect installed Termux signature/provenance'
 column: doing
-updated: 2026-12-21 13:45
+updated: 2026-12-21 13:51
 priority: high
 spec: "Read-only recon only; do not change production watchdog, do not stop/start services, do not install/remove
   packages, do not edit phone files, and do not interfere with the two currently running controlled experiments.\n\nGoal:
@@ -27,6 +27,8 @@ action:
   runner: con01
   attempts: 1
   task_id: 20261221-134109-read-only-recon-only-do-not-ch
+  sweep:
+    stale_running: 2026-12-21 13:51
 ref: OPS-2916
 comms:
 - at: 2026-12-21 13:28
@@ -97,6 +99,10 @@ comms:
     (v2+v3, byte-identical to known F-Droid cert). GitHub-debug cert b6da0148… ABSENT — do NOT install that APK.
     Installed via adb shell (installerPackageName=null, initiatingPackageName=com.android.shell) on 2026-12-15.
     Add-o'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'merge-sweep: devin-task-20261221-134109-read-only-recon-only-do-not-ch no longer active on con01 but card
+    still says running — sweeping its branch'
 claim:
   since: 2026-12-21 13:40
   session: 20261221-134109-read-only-recon-only-do-not-ch
