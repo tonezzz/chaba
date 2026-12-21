@@ -1,7 +1,7 @@
 id: honor-phone-devnest-edge-eval
 title: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
 column: backlog
-updated: 2026-12-21 16:48
+updated: 2026-12-21 16:53
 spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone as (1) pilot DevNest supplying processing/AI
   to a companion app on iPhone, (2) edge-computing node on the Honor itself, (3) communication device interface
   with Ada/Chaba/Kaewta where a novice can grab the phone and ask questions immediately.
@@ -197,3 +197,10 @@ comms:
     tony@100.72.146.39 2>&1; rc=$?; sleep 2; echo TUNNEL_RC:$rc; pgrep -af "4096:100.123.163.11:4096"; curl -sS
     -o /dev/null -w "HEALTH:%{http_code}\n" --max-time 8 http://127.0.0.1:4096/global/health'' returned non-zero
     exit status 56.'
+- at: 2026-12-21 16:53
+  from: devin
+  text: 'phone-cmd: exec rm -f $HOME/opencode-ssh.log $HOME/opencode-curl.log; ssh -N -o ExitOnForwardFailure=yes
+    -o BatchMode=yes -o ConnectTimeout=8 -o StrictHostKeyChecking=accept-new -L 4096:100.123.163.11:4096 tony@100.72.146.39
+    >$HOME/opencode-ssh.log 2>&1 & echo $! >$HOME/opencode-ssh.pid; sleep 4; pid=$(cat $HOME/opencode-ssh.pid 2>/dev/null);
+    echo PID:$pid; kill -0 $pid 2>/dev/null; echo SSH_ALIVE:$?; echo SSH_LOG; tail -20 $HOME/opencode-ssh.log 2>&1;
+    echo PGREP; pgrep -af "4096:100.123.163.11:'
