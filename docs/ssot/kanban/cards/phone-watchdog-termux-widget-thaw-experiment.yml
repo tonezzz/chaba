@@ -1,0 +1,114 @@
+id: phone-watchdog-termux-widget-thaw-experiment
+title: 'phone-watchdog: install/test matching Termux:Widget invisible thaw'
+column: backlog
+updated: 2026-12-21 13:51
+priority: high
+spec: 'Controlled install+experiment. Tony explicitly approved: "Install/test Termux:Widget if the signature matches."
+  Signature recon OPS-2916 proved installed com.termux is F-Droid-signed (Android signature hash 07c3fcce; cert
+  DER sha256 228fb2cfe90831c1499ec3ccaf61e96e8e1ce427334d41c42), so ONLY the official F-Droid Termux:Widget build
+  is eligible. Do NOT install the GitHub debug APK.
+
+
+  Hard constraints: do not change production watchdog, do not dismiss/bypass keyguard, do not force-stop com.termux,
+  do not print or commit the widget token, do not install any other APK/source, and do not keep the add-on if the
+  test fails. Stop phone-watchdog.timer+service only for a controlled test window and restart both via trap/finally.
+
+
+  Install/prep:
+
+  1. Independently re-verify installed com.termux signature/provenance. Abort unless it still matches F-Droid cert
+  hash 07c3fcce / DER sha256 228fb2cfe90831c1499ec3ccaf61e96e8e1ce427334d41c42.
+
+  2. Download official F-Droid APK `https://f-droid.org/repo/com.termux.widget_1001.apk` on idc03 temp storage.
+  Require sha256 exactly `45fb3f56a7248cb8e14b24b478357e340c63d6cfabb87ff5be94b667ad1688d6`; abort on mismatch.
+  Verify package/version if tooling allows (com.termux.widget vc1001 v0.15.0).
+
+  3. Install via adb. Verify installed com.termux.widget signature hash matches the same F-Droid cert. If install
+  would replace/mismatch anything, abort.
+
+  4. Create executable `$HOME/.shortcuts/tasks/watchdog-thaw` in Termux home via ssh with a harmless no-op script.
+  Do not overwrite an existing non-identical file; if collision, report blocked.
+
+  5. Generate/read the widget token without printing it: launching the exported `com.termux.widget/.TermuxLaunchShortcutActivity`
+  once with a dummy token should generate the token; then read `/data/data/com.termux.widget/shared_prefs/com.termux.widget_preferences.xml`
+  through Termux ssh into a local shell variable or chmod-600 temp file on idc03. Because Termux:Widget uses sharedUserId
+  com.termux, the Termux user can read it. Never write token to card comms, outcome docs, logs, shell history, or
+  committed files; shred/remove the temp file in finally.
+
+  6. Exact execution intent shape from upstream source: action `com.termux.service_execute`, data `com.termux.file:/data/data/com.termux/files/home/.shortcuts/tasks/watchdog-thaw`,
+  extra `com.termux.shortcut.token`, component `com.termux.widget/.TermuxLaunchShortcutActivity`. Confirm against
+  live behavior without logging the token.
+
+
+  Experiment:
+
+  - If Awake+unlocked/in use, wait up to 25 minutes for natural locked/asleep; otherwise report inconclusive/no-op.
+
+  - Baseline wakefulness/keyguard/top/focus, all uid_10218 cgroup.freeze paths, ssh :8022, phoneapp :8000.
+
+  - Stop watchdog timer+service. For 180s at ~5s cadence run `input keyevent KEYCODE_WAKEUP` then the widget no-op
+  task intent. Sample every 2-5s: wakefulness, mDreamingLockscreen, mFocusedApp, topResumedActivity, all uid_10218
+  freeze paths; probe ssh/phoneapp every 10-15s. Note any visible toast/activity/task in task/focus samples (do
+  not use screenshots unless safe/needed).
+
+  - Success: no TermuxActivity or other visible Termux task dominates top/focus, keyguard remains engaged, node-critical
+  cgroup stays unfrozen or only transiently freezes without ssh/phoneapp failure. Failure: no thaw, sustained freeze,
+  ssh/phoneapp outage, token/intent failure, or visible TermuxActivity recurrence.
+
+  - Restore production and observe 90s either way. If failure, uninstall com.termux.widget and remove the test shortcut
+  file. If success, leave both installed/configured for a follow-up v3.8 patch; document that explicitly.
+
+
+  End with a comm beginning `no-op:` if no repo commit is produced; otherwise commit driver/log/yml/outcome. Include
+  hashes and package evidence, but NEVER the token.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: con01
+  status: queued
+  queued_at: 1797835919
+ref: OPS-2919
+comms:
+- at: 2026-12-21 13:51
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'spec-refs: 2 refs — 1 ok, 0 stale, 1 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-termux-signature-recon'' (doing/running shares installed,
+    provenance, recon, signature, termux)'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares collision,
+    committed, match, minute)'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-task-reset-experiment'' (doing/running shares experiment,
+    focu, keyguard, remove, task)'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares leave, produced, production, require)'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares document, either, generate)'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares driver,
+    safe, wait)'
+- at: 2026-12-21 13:51
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares bypass, confirm,
+    input)'
