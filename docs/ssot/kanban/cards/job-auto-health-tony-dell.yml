@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-21 18:24
+updated: 2026-12-21 19:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,30 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-18 18:23
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: nest-queue-health — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-tony_dell-nest-queue-health-rec-e52
-- at: 2026-12-18 18:23
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: tmp-reaper — was failing (consecutive-failures:7), now green.'
-  req: jhs-tony_dell-tmp-reaper-rec-e2
-- at: 2026-12-18 19:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: nest-queue-health (Nest queue health snapshot — ada-nest +
-    kk-llm + video + KK worker) — timer-no-next-elapse — journal: 2720 attempt(s), 2719 success(es), consec-fail=0'
-  req: jhs-tony_dell-nest-queue-health-new-e52
-- at: 2026-12-18 19:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: takeout-nest-pack-worker (Takeout-nest pack worker — tony-dell)
-    — timer-no-next-elapse — journal: 5432 attempt(s), 5432 success(es), consec-fail=0'
-  req: jhs-tony_dell-takeout-nest-pack-worker-new-e37
-- at: 2026-12-18 19:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: tony-dell-monitor (Tony Dell 24/7 cross-host monitor (every
-    2min, observe-only)) — timer-no-next-elapse — journal: 2720 attempt(s), 2720 success(es), consec-fail=0'
-  req: jhs-tony_dell-tony-dell-monitor-new-e44
 - at: 2026-12-18 19:24
   from: chaba
   text: '[job-health-sweep] RECOVERED on tony_dell: flood-alert — was failing (consecutive-failures:30), now green.'
@@ -1047,5 +1023,40 @@ comms:
   text: '[job-health-sweep] RECOVERED on tony_dell: opencode-models-verify — was failing (timer-no-next-elapse),
     now green.'
   req: jhs-tony_dell-opencode-models-verify-rec-e38
+- at: 2026-12-21 19:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: set50-factsheet-collect (SET50 factsheet collector — daily
+    live-API refresh + filing sync + dated panel archive) — timer-no-next-elapse — journal: 3 attempt(s), 1 success(es),
+    consec-fail=2 — last error: ''{"ok": true, "job": "set50-factsheet-collect", "service_result": "timeout", "rc":
+    null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "m'''
+  req: jhs-tony_dell-set50-factsheet-collect-new-e2
+- at: 2026-12-21 19:26
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on tony_dell (12 job(s)):
+
+    - chaba-services-regen: consecutive-failures:3 (consec=3, failing since 2026-12-20)
+
+    - contract-intel-collect: consecutive-failures:3 (consec=3, failing since 2026-12-16)
+
+    - contract-intel-setnews: consecutive-failures:3 (consec=3, failing since 2026-12-16)
+
+    - data-census: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since 2026-12-21)
+
+    - db-freshness-watchdog: consecutive-failures:97 (consec=97, fai'
+  req: jhs-tony_dell-summary-2026-12-21
+- at: 2026-12-21 19:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: aihub-devin-usage-freshness — was failing (timer-no-next-elapse),
+    now green.'
+  req: jhs-tony_dell-aihub-devin-usage-freshness-rec-e3
+- at: 2026-12-21 19:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: check-serve-config — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-tony_dell-check-serve-config-rec-e10
+- at: 2026-12-21 19:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: flood-alert — was failing (consecutive-failures:3), now green.'
+  req: jhs-tony_dell-flood-alert-rec-e21
 action:
   status: done
