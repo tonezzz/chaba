@@ -11,12 +11,6 @@ note: 'Last run (11-29 05:20) of `jev-retrain.service` on `idc02` result=exit-co
   --user -u jev-retrain.service` on the host. See CMS `timer-timeline-idc02`.'
 ref: OPS-1526
 comms:
-- at: 2026-12-18 14:12
-  from: idc02
-  text: claimed
-- at: 2026-12-18 14:12
-  from: chaba
-  text: started devin-task-timer-alert-idc02-jev-retrain-1797577946 on idc02 (dispatch executor=opencode profile=ops-readonly)
 - at: 2026-12-18 14:13
   from: idc02
   text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 aged read-only
@@ -769,6 +763,16 @@ comms:
 - at: 2026-12-21 21:58
   from: idc02
   text: claimed
+- at: 2026-12-21 21:58
+  from: chaba
+  text: started devin-task-20261221-215852-investigate-the-failure-of-jev on idc02 (dispatch executor=devin)
+- at: 2026-12-21 21:58
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-idc03-chaba-lessons-audit] [still suspicious] Last run (12-18
+    07:44; [timer-alert-idc02-jev-retrain] DIAGNOSED 2026-12-19: jev-retrain.service is sti; [timer-alert-idc02-embed-lane-banks]
+    [batch A 18:55 +07] Root cause identified (; [timer-alert-idc02-jev-retrain] primer injected 8 lesson(s): [timer-alert-idc03-;
+    [timer-alert-idc03-prune-old-docs] finished (failed): exit=1 ate-the-failure-of-; [lab-job-output-csvs-vs-repo-sync-recover]
+    finished (failed):'
 spec: Investigate the failure of `jev-retrain.service` on host `idc02` which exited with an error code on 2026-11-29
   at 05:20. Access the host `idc02` and run `journalctl --user -u jev-retrain.service` to diagnose the root cause
   of the failure. Cross-reference the timeline using CMS `timer-timeline-idc02` as noted in the card. The done-condition
@@ -793,8 +797,10 @@ action:
     qts: 1797653022
     fb_at: 1797655760
   runner: idc02
+  task_id: 20261221-215852-investigate-the-failure-of-jev
 claim:
   since: 2026-12-21 21:58
+  session: 20261221-215852-investigate-the-failure-of-jev
 requests:
 - id: jev-retrain-root-cause-is-confirmed-depl-a0f0bf
   ask: 'jev-retrain root cause is confirmed: deployed script still targets retired idc01; retarget exists as open
