@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-21 16:28
+updated: 2026-12-21 17:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,16 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-19 19:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: data-quality-audit — was failing (units-missing:data-quality-audit.service,data-quality-audit.timer),
-    now green.'
-  req: jhs-idc03-data-quality-audit-rec-e1
-- at: 2026-12-19 19:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: opencode-models-sync — was failing (consecutive-failures:23), now
-    green.'
-  req: jhs-idc03-opencode-models-sync-rec-e1
 - at: 2026-12-19 19:25
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: wp-news-digest — was failing (timer-no-next-elapse), now green.'
@@ -1055,5 +1045,13 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: fleet-jobs-report — was failing (consecutive-failures:14), now green.'
   req: jhs-idc03-fleet-jobs-report-rec-e3
+- at: 2026-12-21 17:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: deploy-preflight — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-deploy-preflight-rec-e22
+- at: 2026-12-21 17:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: jev-lane-probe — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-jev-lane-probe-rec-e24
 action:
   status: done
