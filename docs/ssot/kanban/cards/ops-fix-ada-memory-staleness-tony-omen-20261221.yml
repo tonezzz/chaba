@@ -1,6 +1,6 @@
 id: ops-fix-ada-memory-staleness-tony-omen-20261221
 title: 'ops: diagnose & fix ada-memory-staleness.service on tony-omen (unblocks ADA-2847)'
-column: doing
+column: review
 updated: 2026-12-21 16:51
 brief: ADA-2847 (ada-memory-staleness.service exit-code on tony-omen) is stuck looping in opencode ops-readonly
   without mutating the host. Diagnose via journalctl on tony-omen, fix the failure, verify a manual run passes,
@@ -34,13 +34,17 @@ action:
   repo: chaba
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1797845696
   runner: idc02
   attempts: 1
   task_id: 20261221-163607-goal-diagnose-and-fix-ada-memo
   sweep:
     stale_running: 2026-12-21 16:51
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261221-163607-goal-diagnose-and-fix-ada-memo/transcript.json
+    | devin-task-20261221-163607-goal-diagnose-and-fix-ada-memo.service: Consumed 50.314s CPU time, 341.9M memory
+    peak, 0B memory swap peak.'
+  verified: true
 ref: ADA-2933
 comms:
 - at: 2026-12-21 16:34
@@ -114,7 +118,34 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261221-163607-goal-diagnose-and-fix-ada-memo no longer active on idc02 but card
     still says running — sweeping its branch'
+- at: 2026-12-21 16:51
+  from: idc02
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261221-163607-goal-diagnose-and-fix-ada-memo/transcript.json
+    | devin-t'
+- at: 2026-12-21 16:51
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-21 16:51
+  from: chaba
+  text: pushed dispatch/20261221-163607-goal-diagnose-and-fix-ada-memo to origin
+- at: 2026-12-21 16:51
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-21 16:51
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-21 16:51
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-21 16:51
+  from: chaba
+  text: auto-merged c63c09a5 (dispatch/20261221-163607-goal-diagnose-and-fix-ada-memo) → origin/master
+- at: 2026-12-21 16:51
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261221-163607-goal-diagnose-and-fix-ada-memo,
+    branch dispatch/20261221-163607-goal-diagnose-and-fix-ada-memo'
 spec_verified: '2026-12-21'
 claim:
   since: 2026-12-21 16:35
-  session: 20261221-163607-goal-diagnose-and-fix-ada-memo
+review_kind: verify
