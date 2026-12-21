@@ -21,28 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-16 00:27
-  from: chaba
-  text: '[job-health-sweep] still-failing summary on idc02 (6 job(s)):
-
-    - ansible-audit-board: zero-successes:2 attempt(s), 0 success(es) in journal window (consec=2, failing since
-    2026-12-08)
-
-    - cam-wall-pull-vps: timer-no-next-elapse (consec=0, failing since 2026-12-16)
-
-    - job-health-sweep: timer-no-next-elapse (consec=0, failing since 2026-12-07)
-
-    - kk-mac-model-status: timer-no-next-elapse (consec=0, failing since 2026-12-16)
-
-    - log-shipper: timer-no-next-elapse (consec=0, failing since 2026-12-16)
-
-    - take'
-  req: jhs-idc02-summary-2026-12-16
-- at: 2026-12-16 01:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: litellm-budget-watch (LiteLLM budget watch — near-cap warn/alert
-    per virtual key) — timer-no-next-elapse — journal: 51 attempt(s), 51 success(es), consec-fail=0'
-  req: jhs-idc02-litellm-budget-watch-new-e4
 - at: 2026-12-16 01:24
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
@@ -1049,5 +1027,14 @@ comms:
   text: '[job-health-sweep] NEW failure on idc02: ada-ocb-eval (Ada OpenCode bridge answer-quality eval (6-hourly))
     — timer-no-next-elapse — journal: 13 attempt(s), 11 success(es), consec-fail=0'
   req: jhs-idc02-ada-ocb-eval-new-e5
+- at: 2026-12-22 00:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-log-shipper-rec-e32
+- at: 2026-12-22 00:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e39
 action:
   status: done
