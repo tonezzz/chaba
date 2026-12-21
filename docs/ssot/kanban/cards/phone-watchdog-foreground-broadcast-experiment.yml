@@ -1,7 +1,7 @@
 id: phone-watchdog-foreground-broadcast-experiment
 title: 'phone-watchdog: test foreground broadcast invisible thaw'
 column: doing
-updated: 2026-12-21 11:37
+updated: 2026-12-21 11:41
 priority: high
 spec: 'Controlled EXPERIMENT only; do not change the production watchdog script, install packages, or edit phone
   files.
@@ -146,6 +146,13 @@ comms:
   text: 'Additional read-only data if convenient (do not install anything): report `pm list packages | grep -E "com.termux(.boot|.api|.widget)?$"`
     and `pm dump com.termux | grep -E "installer|versionName|versionCode|signatures|pkgFlags" | head -30`. This
     is for the later Termux:Widget decision; the foreground-broadcast experiment remains primary.'
+- at: 2026-12-21 11:41
+  from: devin
+  text: 'key finding while waiting for natural lock: spec''d component com.termux/.app.TermuxOpenReceiver is exported=false
+    with NO intent-filter — live dumpsys activity broadcasts shows shell broadcast DENIED at enqueue (Permission
+    Denial: not exported from uid 10218), flg=0x10400010 confirms --receiver-foreground applied but irrelevant.
+    Prior "accepted from shell" evidence was am rc=0 masking enqueue denial. Only shell-reachable receiver in uid
+    10218: com.termux.api/androidx.profileinstaller.ProfileInst'
 claim:
   since: 2026-12-21 11:30
   session: 20261221-113151-controlled-experiment-only-do-
