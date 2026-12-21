@@ -1,0 +1,246 @@
+---
+# openchamber-desktop-launcher.yml — governed desktop shortcut for the local
+# OpenChamber fallback pane on tony-dell.
+#
+# Context (2026-12-21): Tony connected to tony-dell over Tailscale+xrdp from
+# the Honor phone and reported the desktop OpenChamber icon did not open. Live
+# read-only diagnosis found three manually-created duplicate launchers:
+# open-chamber.desktop, openchamber-2.desktop and openchamber.desktop. They were
+# untrusted/non-executable and their target service was inactive. The immediate
+# scoped host repair normalized them to the loopback pane; this playbook keeps
+# that state converged instead of depending on hand-edited desktop files.
+#
+# Safety model:
+#   - Probe-only by default: reports launcher files, trust metadata, service
+#     state and local HTTP status.
+#   - Mutation requires -e openchamber_launcher_apply=true,
+#     -e card_id=<card>, and an explicit --limit.
+#   - Backups are copied under ~/var/chaba before any launcher is overwritten.
+#   - The launcher intentionally targets http://127.0.0.1:3000 because it runs
+#     on tony-dell itself. That avoids Cloudflare Access and tailscale-serve
+#     dependencies for the local desktop path. The canonical remote edge remains
+#     https://ada-ocb.surf-thailand.com/ and is owned by the ada-ocb playbooks.
+#   - Rollback: restore the timestamped backup copies and, if needed,
+#     systemctl --user stop openchamber.service.
+#
+# Usage from the Ansible controller (normally tony-dell):
+#   scripts/ansible-run.sh playbooks/openchamber-desktop-launcher.yml --limit tony-dell
+#   scripts/ansible-run.sh playbooks/openchamber-desktop-launcher.yml --check --diff --limit tony-dell \
+#     -e openchamber_launcher_apply=true -e card_id=phone-remote-access-tailscale-rdp
+#   scripts/ansible-run.sh playbooks/openchamber-desktop-launcher.yml --limit tony-dell \
+#     -e openchamber_launcher_apply=true -e card_id=phone-remote-access-tailscale-rdp
+
+- name: Govern OpenChamber desktop launcher
+  hosts: "{{ openchamber_launcher_hosts | default('tony-dell') }}"
+  gather_facts: false
+  become: false
+  serial: 1
+  any_errors_fatal: true
+
+  vars:
+    openchamber_launcher_apply: false
+    openchamber_launcher_start_service: true
+    openchamber_launcher_url: "http://127.0.0.1:3000"
+    openchamber_launcher_desktop_dir: "/home/tony/Desktop"
+    openchamber_launcher_backup_root: "/home/tony/var/chaba/openchamber-desktop-launcher-backups"
+    openchamber_launcher_src: "{{ playbook_dir }}/../files/tony-dell/OpenChamber.desktop"
+    openchamber_launcher_names:
+      - open-chamber.desktop
+      - openchamber-2.desktop
+      - openchamber.desktop
+
+  tasks:
+    - name: Stat desktop directory
+      ansible.builtin.stat:
+        path: "{{ openchamber_launcher_desktop_dir }}"
+      register: openchamber_desktop_stat
+      check_mode: false
+
+    - name: Stat existing launcher files
+      ansible.builtin.stat:
+        path: "{{ openchamber_launcher_desktop_dir }}/{{ item }}"
+        get_checksum: true
+      loop: "{{ openchamber_launcher_names }}"
+      loop_control:
+        label: "{{ item }}"
+      register: openchamber_launcher_stat
+      check_mode: false
+
+    - name: Probe trusted metadata
+      ansible.builtin.command: >-
+        gio info --attributes metadata::trusted
+        {{ openchamber_launcher_desktop_dir }}/{{ item }}
+      loop: "{{ openchamber_launcher_names }}"
+      loop_control:
+        label: "{{ item }}"
+      register: openchamber_launcher_trust_probe
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Probe OpenChamber user service
+      ansible.builtin.command: systemctl --user is-active openchamber.service
+      register: openchamber_service_active_probe
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Probe OpenChamber user service enablement
+      ansible.builtin.command: systemctl --user is-enabled openchamber.service
+      register: openchamber_service_enabled_probe
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Probe local OpenChamber HTTP
+      ansible.builtin.command: >-
+        curl -sS -o /dev/null -w '%{http_code}' {{ openchamber_launcher_url }}/
+      register: openchamber_http_probe
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Report current launcher posture
+      ansible.builtin.debug:
+        msg:
+          - "desktop_dir_exists={{ openchamber_desktop_stat.stat.exists | default(false) }}"
+          - "launchers={{ openchamber_launcher_stat.results | map(attribute='item') | list }}"
+          - "modes={{ openchamber_launcher_stat.results | map(attribute='stat.mode') | list }}"
+          - >-
+            service active={{ openchamber_service_active_probe.stdout | default('unknown') }}
+            enabled={{ openchamber_service_enabled_probe.stdout | default('unknown') }}
+          - "local_http={{ openchamber_http_probe.stdout | default('probe-failed') }} apply={{ openchamber_launcher_apply | bool }}"
+
+    - name: Apply gate — approval var + card_id + explicit --limit
+      ansible.builtin.assert:
+        that:
+          - ansible_limit | default('') | length > 0
+          - card_id is defined and (card_id | length) > 0
+        fail_msg: >-
+          openchamber-desktop-launcher apply requires
+          -e openchamber_launcher_apply=true, -e card_id=<CARD>, and an
+          explicit --limit <host>.
+      when: openchamber_launcher_apply | bool
+
+    - name: Compute timestamped backup directory
+      ansible.builtin.set_fact:
+        openchamber_launcher_backup_dir: >-
+          {{ openchamber_launcher_backup_root }}/{{ lookup('pipe', 'date +%Y%m%dT%H%M%S') }}
+      when: openchamber_launcher_apply | bool
+
+    - name: Create backup directory
+      ansible.builtin.file:
+        path: "{{ openchamber_launcher_backup_dir }}"
+        state: directory
+        mode: '0700'
+      when: openchamber_launcher_apply | bool
+
+    - name: Ensure desktop directory exists
+      ansible.builtin.file:
+        path: "{{ openchamber_launcher_desktop_dir }}"
+        state: directory
+        mode: '0755'
+      when: openchamber_launcher_apply | bool
+
+    - name: Back up existing launcher files
+      ansible.builtin.copy:
+        src: "{{ openchamber_launcher_desktop_dir }}/{{ item.item }}"
+        dest: "{{ openchamber_launcher_backup_dir }}/{{ item.item }}"
+        remote_src: true
+        mode: preserve
+      loop: "{{ openchamber_launcher_stat.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+      when:
+        - openchamber_launcher_apply | bool
+        - item.stat.exists
+
+    - name: Install canonical OpenChamber desktop launchers
+      ansible.builtin.copy:
+        src: "{{ openchamber_launcher_src }}"
+        dest: "{{ openchamber_launcher_desktop_dir }}/{{ item }}"
+        mode: '0755'
+      loop: "{{ openchamber_launcher_names }}"
+      loop_control:
+        label: "{{ item }}"
+      when: openchamber_launcher_apply | bool
+
+    - name: Mark launchers trusted
+      ansible.builtin.command: >-
+        gio set {{ openchamber_launcher_desktop_dir }}/{{ item }}
+        metadata::trusted true
+      loop: "{{ openchamber_launcher_names }}"
+      loop_control:
+        label: "{{ item }}"
+      register: openchamber_launcher_trust_apply
+      changed_when: false
+      failed_when: false
+      when: openchamber_launcher_apply | bool
+
+    - name: Start and enable the declared local OpenChamber service
+      ansible.builtin.systemd_service:
+        name: openchamber.service
+        state: started
+        enabled: true
+        scope: user
+      when:
+        - openchamber_launcher_apply | bool
+        - openchamber_launcher_start_service | bool
+
+    - name: Verify installed launcher shape
+      ansible.builtin.shell: |
+        set -eu
+        for name in {{ openchamber_launcher_names | join(' ') }}; do
+          path="{{ openchamber_launcher_desktop_dir }}/$name"
+          test -f "$path"
+          test -x "$path"
+          grep -q '^Exec=xdg-open {{ openchamber_launcher_url }}$' "$path"
+        done
+      args:
+        executable: /bin/bash
+      register: openchamber_launcher_verify
+      changed_when: false
+      when:
+        - openchamber_launcher_apply | bool
+        - not ansible_check_mode
+
+    - name: Verify service is active after apply
+      ansible.builtin.command: systemctl --user is-active --quiet openchamber.service
+      changed_when: false
+      when:
+        - openchamber_launcher_apply | bool
+        - openchamber_launcher_start_service | bool
+        - not ansible_check_mode
+
+    - name: Verify local pane responds after apply
+      ansible.builtin.command: >-
+        curl -fsS -o /dev/null -w '%{http_code}' {{ openchamber_launcher_url }}/
+      register: openchamber_http_after
+      changed_when: false
+      when:
+        - openchamber_launcher_apply | bool
+        - openchamber_launcher_start_service | bool
+        - not ansible_check_mode
+
+    - name: Assert local pane producer proof
+      ansible.builtin.assert:
+        that:
+          - openchamber_http_after.stdout == '200'
+        fail_msg: >-
+          OpenChamber local pane did not return HTTP 200 after apply:
+          rc={{ openchamber_http_after.rc }} stdout={{ openchamber_http_after.stdout }}
+          stderr={{ openchamber_http_after.stderr }}
+      when:
+        - openchamber_launcher_apply | bool
+        - openchamber_launcher_start_service | bool
+        - not ansible_check_mode
+
+    - name: Report trust metadata results
+      ansible.builtin.debug:
+        msg: >-
+          trust apply rc={{ item.rc | default('n/a') }} for {{ item.item }}:
+          {{ item.stderr | default('') | trim }}
+      loop: "{{ openchamber_launcher_trust_apply.results | default([]) }}"
+      loop_control:
+        label: "{{ item.item | default('launcher') }}"
+      when: openchamber_launcher_apply | bool

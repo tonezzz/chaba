@@ -32,6 +32,9 @@ playbooks/ada-ocb-upgrade.yml # approval-gated write path (starts the host's upd
 playbooks/vars/ada-ocb-upgrade.yml  # safety defaults: ocb_change_approved=false
 playbooks/opencode-upgrade.yml     # upgrade ~/.opencode/bin/opencode on opencode_hosts
 playbooks/openchamber-update.yml   # npm @openchamber/web + @opencode/cli + patch + restart on openchamber_hosts
+playbooks/openchamber-desktop-launcher.yml # governed tony-dell desktop launcher for the
+                               # loopback OpenChamber fallback; probe by default,
+                               # apply needs openchamber_launcher_apply+card_id+--limit
 playbooks/verify-host-software.yml # read-only R7 capability audit vs ssot.host-software.yml
 playbooks/unit-lifecycle.yml   # gated start/stop/restart/enable/disable/mask/unmask of one
                                # systemd unit (user|system); probe by default,
