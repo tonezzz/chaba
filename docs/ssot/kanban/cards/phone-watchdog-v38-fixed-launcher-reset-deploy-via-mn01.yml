@@ -1,7 +1,7 @@
 id: phone-watchdog-v38-fixed-launcher-reset-deploy-via-mn01
 title: deploy fixed phone-watchdog v3.8 to idc03 via mn01 ssh
 column: doing
-updated: 2026-12-21 14:59
+updated: 2026-12-21 15:00
 priority: high
 spec: 'Deploy phone-watchdog v3.8 FIXED revision to idc03, executing this dispatch FROM mn01 and administering idc03
   over ssh. This supersedes closed unclaimed OPS-2925, which idc03 could not claim because of host load. Narrow
@@ -64,6 +64,7 @@ action:
   queued_at: 1797839876
   runner: mn01
   attempts: 1
+  task_id: 20261221-150040-deploy-phone-watchdog-v3-8-fix
 ref: OPS-2926
 comms:
 - at: 2026-12-21 14:57
@@ -110,5 +111,16 @@ comms:
 - at: 2026-12-21 14:59
   from: mn01
   text: claimed
+- at: 2026-12-21 15:00
+  from: chaba
+  text: started devin-task-20261221-150040-deploy-phone-watchdog-v3-8-fix on mn01 (dispatch executor=devin)
+- at: 2026-12-21 15:00
+  from: chaba
+  text: 'primer injected 8 lesson(s): condition_path on the job unit is the clean pre-merge gate: service skips
+    (not f; `condition_path` + render-jobs --install on the job host is the clean pre-merge ; condition_path on
+    a LIST of ExecStart scripts skips the whole oneshot cleanly (R; render-jobs.py --install installs LOCALLY only
+    — for remote hosts scp systemd/ge; A swept zero-commit dispatch can still have completed a host-side deploy
+    — alway; Live systemd units drift from stacks/ unit files — idc03 ada-'
 claim:
   since: 2026-12-21 14:59
+  session: 20261221-150040-deploy-phone-watchdog-v3-8-fix
