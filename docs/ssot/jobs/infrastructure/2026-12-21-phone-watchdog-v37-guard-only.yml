@@ -3,7 +3,7 @@ title: chaba-phone — v3.7 guard-only correction after probe/exemption evidence
 card: phone-watchdog-v34-termux-flash-regression (OPS-2874)
 parent_cards: honor-app-launch-exemption-not-reaching-2322db, phone-watchdog-v36-exemption-final-verify
 date: 2026-12-21
-status: patch-ready — deployment pending
+status: deployed — live-verified
 code: PR #392 branch devin/1797766704-phone-watchdog-nonfocus-unfreeze
 
 evidence: |
@@ -51,3 +51,15 @@ verification_plan: |
     line v3.7 daemon start includes probe_default=off immunity_test=off
   - verify no immunity test starts after the first startup window and ssh
     plus phoneapp remain reachable
+
+deployment_evidence: |
+  OPS-2902 live deployment on 2026-12-21 08:37-08:44 installed the exact
+  fdc4495cbd0 blob on idc03. Deployed ~/.local/bin/phone-watchdog.sh
+  sha256 is 80f20a6c0175e45deefc2300ed9e02bc04cdaa3e57b9fe22ec276f6467d41c36,
+  matching the committed blob; bash -n passed; phone-watchdog.service has
+  been active since 08:37:43+07. The daemon log shows v3.7 daemon start
+  with probe_default=off immunity_test=off. More than 300 seconds were
+  observed with zero immunity-test or mode=test lines. Phone ssh :8022
+  and phoneapp http://100.92.65.6:8000/status.json remained reachable.
+  Backup before install: ~/.local/bin/phone-watchdog.sh.bak-v36-20261221-083729
+  (v3.6 sha256 prefix 64232309).
