@@ -1,7 +1,7 @@
 id: ops-mddb-cms-quantization-pilot-chaba-docs-20261221
 title: 'ops: recover mddb-cms (:11027) & run staged chaba-docs int8 quantization pilot'
 column: doing
-updated: 2026-12-21 13:59
+updated: 2026-12-21 14:06
 brief: mddb-cms (:11027) re-wedged (>8s timeout). Recover mddb-cms.service on idc03 and execute the Tony-approved
   staged chaba-docs quantization pilot via scripts/mddb/cms-quantization-rollout.py + golden_eval recall check.
 priority: high
@@ -43,6 +43,8 @@ action:
   runner: con01
   attempts: 1
   task_id: 20261221-130724-goal-recover-wedged-mddb-cms-1
+  sweep:
+    stale_running: 2026-12-21 14:06
 ref: MEM-2913
 comms:
 - at: 2026-12-21 13:06
@@ -133,6 +135,10 @@ comms:
     chaba-docs.ann checkpointed; coverage 2/21; job-runs skipped; ada-cms-pages search 200. Deliverables: commits
     aca4ae5e (golden_eval --skip-doccos div-zero fix + job trail docs/ssot/jobs/mddb/2026-12-21-mddb-cms-quantization-pilot-chaba-docs.yml)
     + outcome doc. Fleet --all remains for sec'
+- at: 2026-12-21 14:06
+  from: chaba
+  text: 'merge-sweep: devin-task-20261221-130724-goal-recover-wedged-mddb-cms-1 no longer active on con01 but card
+    still says running — sweeping its branch'
 spec_verified: '2026-12-21'
 claim:
   since: 2026-12-21 13:06
