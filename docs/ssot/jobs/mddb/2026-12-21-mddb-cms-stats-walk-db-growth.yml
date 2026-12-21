@@ -109,6 +109,25 @@ fts_reindex: |
   only by next compact. Escalated to Tony via board request (compact
   needs approval per 12-18 precedent; ~1h cms downtime).
 
+storage_layout_eval: |
+  docs/STORAGE-LAYOUT.md (mddb-fork) per-collection layout
+  (MDDB_STORAGE_LAYOUT=per-collection, mddb.db.d/<collection>.db)
+  evaluated as the structural answer to single-file bloat:
+    - job-runs would live in its own file: churn + dead FTS postings
+      stop inflating the shared mddb.db; collection delete/compact
+      becomes file-level (space back at once, per-file freelist
+      walks don't block small collections).
+    - Costs: offline migration (mddbd -split-collections, server
+      stopped), backup/restore + leader-follower replication must run
+      matching layouts, checkpoint paths move — a planned-maintenance
+      project, not a quiet-window op. Stats walk total work is
+      unchanged (still O(all collections)) but failure isolation and
+      per-file compact improve.
+  Verdict: right long-term shape for a plane where one telemetry
+  collection dominates churn — card as follow-up ONLY after the
+  immediate runway is safe (fts-reindex + compact); do not migrate a
+  61GB live DB under disk pressure.
+
 gomemlimit: |
   Measured live 19:10: go_memstats_heap_inuse=2.12GB, alloc=2.09GB,
   sys=2.72GB vs GOMEMLIMIT=1500MiB — heap runs ~35% over the soft
@@ -123,6 +142,8 @@ gomemlimit: |
   expect ~0.7-1.0GiB, at which point 1500MiB is comfortable headroom.
 
 followups:
+  - "Per-collection storage layout (STORAGE-LAYOUT.md eval above):
+    card only after runway is safe — offline migration, not now."
   - "mddb-fork card filed: stats-walk scheduling — post-boot warmup
     delay / low-traffic window / incremental walk. TTL alone cannot
     gate the first-demand post-restart walk, which lands inside the
