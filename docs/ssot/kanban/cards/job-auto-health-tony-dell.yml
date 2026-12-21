@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-21 06:27
+updated: 2026-12-21 07:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,31 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-18 11:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: log-shipper — was failing (timer-no-next-elapse; consecutive-failures:28),
-    now green.'
-  req: jhs-tony_dell-log-shipper-rec-e3
-- at: 2026-12-18 11:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: log-shipper-severe — was failing (timer-no-next-elapse; consecutive-failures:28),
-    now green.'
-  req: jhs-tony_dell-log-shipper-severe-rec-e3
-- at: 2026-12-18 12:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: flood-alert (Flood situation alert push (severity watchdog
-    -> HA/ntfy)) — consecutive-failures:6 — journal: 365 attempt(s), 238 success(es), consec-fail=6 — last error:
-    ''ValueError: too many values to unpack (expected 2, got 14)'''
-  req: jhs-tony_dell-flood-alert-new-e12
-- at: 2026-12-18 12:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: cms-h3-publish — was failing (timer-no-next-elapse), now green.'
-  req: jhs-tony_dell-cms-h3-publish-rec-e10
-- at: 2026-12-18 12:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: network-scan-tony — was failing (consecutive-failures:3), now
-    green.'
-  req: jhs-tony_dell-network-scan-tony-rec-e12
 - at: 2026-12-18 13:23
   from: chaba
   text: '[job-health-sweep] NEW failure on tony_dell: nest-queue-health (Nest queue health snapshot — ada-nest +
@@ -1041,5 +1016,34 @@ comms:
   text: '[job-health-sweep] RECOVERED on tony_dell: opencode-models-verify — was failing (timer-no-next-elapse),
     now green.'
   req: jhs-tony_dell-opencode-models-verify-rec-e35
+- at: 2026-12-21 07:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: ansible-converge-check (Ansible converge-check digest (--check
+    --diff per host -> per-host board cards, whitelisted auto-apply, advisory consultant lane)) — timer-no-next-elapse
+    — journal: 3 attempt(s), 3 success(es), consec-fail=0'
+  req: jhs-tony_dell-ansible-converge-check-new-e8
+- at: 2026-12-21 07:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: data-census (Data census — snapshot estate shape for catalog
+    (OPS-1989)) — zero-successes:1 attempt(s), 0 success(es) in journal window — journal: 1 attempt(s), 0 success(es),
+    consec-fail=1 — last error: ''{"ok": true, "job": "data-census", "service_result": "exit-code", "rc": 1, "jsonl":
+    "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "mddb_error": "'''
+  req: jhs-tony_dell-data-census-new-e1
+- at: 2026-12-21 07:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: global-index-bars (Global index/macro bars — SPX/DJI/IXIC/RUT/VIX/DXY/US10Y
+    daily refresh) — consecutive-failures:3 — journal: 4 attempt(s), 1 success(es), consec-fail=3 — last error:
+    ''{"ok": true, "job": "global-index-bars", "service_result": "timeout", "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": null, "mddb_er'''
+  req: jhs-tony_dell-global-index-bars-new-e1
+- at: 2026-12-21 07:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: flood-alert — was failing (consecutive-failures:19), now green.'
+  req: jhs-tony_dell-flood-alert-rec-e20
+- at: 2026-12-21 07:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: portfolio-pulse — was failing (consecutive-failures:3), now
+    green.'
+  req: jhs-tony_dell-portfolio-pulse-rec-e1
 action:
   status: done
