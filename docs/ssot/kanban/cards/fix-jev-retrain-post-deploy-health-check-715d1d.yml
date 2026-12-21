@@ -1,7 +1,7 @@
 id: fix-jev-retrain-post-deploy-health-check-715d1d
 title: Fix jev-retrain post-deploy health-check race
 column: doing
-updated: 2026-12-21 22:05
+updated: 2026-12-21 22:06
 priority: high
 tags:
 - jev
@@ -97,6 +97,10 @@ comms:
     DIAGNOSED 2026-12-19: jev-retrain.service is sti; [timer-alert-idc02-jev-retrain] finished (failed): profile
     admission refused — r; [timer-alert-idc02-jev-retrain] merge-sweep: verified gate failed — no delivered; [timer-alert-idc02-jev-retrain]
     no-op: fix already landed — r'
+- at: 2026-12-21 22:06
+  from: devin
+  text: 'reproduced in worktree: scripts/jev-retrain.sh:59 still has sleep 12 && curl -s $SERVE_URL/health — race
+    confirmed. replacing with bounded curl --retry readiness wait (shell-only, no unit changes).'
 spec_verified: '2026-12-21'
 claim:
   since: 2026-12-21 22:04
