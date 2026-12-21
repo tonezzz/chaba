@@ -602,3 +602,8 @@ comms:
     \$HOME/.local/state/phone-watchdog.adb-endpoint); \$HOME/platform-tools/adb -s \$EP shell \"dumpsys power |
     grep mWakefulness=; dumpsys window | grep mCurrentFocus | head -1; cat /sdcard/Android/media/com.termux/watchdog-thaw.stamp
     2>/dev/null | tail -1\"''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 17:58
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''grep
+    -E \"routine_thaw|watchdog starting|watchdog stopping|widget\" \$HOME/.local/state/phone-watchdog.log 2>/dev/null
+    | tail -8 | cut -c1-120''" 2>&1; echo RC:$?; true'
