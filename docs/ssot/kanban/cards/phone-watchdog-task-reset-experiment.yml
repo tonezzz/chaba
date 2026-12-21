@@ -1,7 +1,7 @@
 id: phone-watchdog-task-reset-experiment
 title: 'phone-watchdog: test task focus/remove reset behind keyguard'
 column: doing
-updated: 2026-12-21 13:22
+updated: 2026-12-21 13:55
 priority: high
 spec: 'Controlled EXPERIMENT only; do not change production watchdog, install packages, dismiss/bypass keyguard,
   force-stop com.termux, or edit phone files.
@@ -149,6 +149,13 @@ comms:
     type=home). am task focus <taskId> EXISTS (runTaskFocus->setFocusedTask); am stack remove <rootTaskId> EXISTS
     (runRootTaskRemove); am stack info needs 2 args; am stack focus/move/resize absent. Plan: focus taskId=2, else
     stack remove 969. Waiting for natural lock + sibling dispatch'
+- at: 2026-12-21 13:55
+  from: devin
+  text: 'DONE — INCONCLUSIVE window, recon complete. Phone never naturally locked in ~35min wait (Tony active 13:20-13:55;
+    sole 60s lock blip 13:31:50 consumed by sibling launcher-reset dispatch which finished VERIFIED-POSITIVE 13:40).
+    ZERO pokes/task commands fired; production v3.7 never stopped (heartbeats verified through 13:52). Deliverables
+    committed on dispatch branch: docs/ssot/jobs/infrastructure/2026-12-21-phone-task-reset-experiment.yml (evidence+retry
+    recipe), 2026-12-21-phone-task-monitor.sh '
 claim:
   since: 2026-12-21 13:18
   session: 20261221-131912-controlled-experiment-only-do-
