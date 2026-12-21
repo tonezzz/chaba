@@ -12,7 +12,7 @@ icon: database-check
 date: 2026-12-21
 card: mddb-fork-vector-skip-embed-skip-collections
 ref: MEM-2939
-status: code-merged-awaiting-image-build-and-restart
+status: deployed-verified
 owner: devin
 
 summary: |
@@ -82,6 +82,22 @@ verification_done_this_dispatch:
   - "full go test . GREEN at 00554d29: 'ok mddb 471.092s' in golang:1.27.4 container (earlier 10m timeout was the command cap, not a hung test; the unclassified-env failure it surfaced is fixed by the two allowlist commits)"
   - "branch pushed: github.com/tonezzz/mddb feat/vector-skip-embed-skip-collections @00554d29 AND tony-dell remote (canonical host for image builds)"
 
+deploy_executed_20261221_1948:
+  dispatch: "20261221-194344-remainder-of-mddb-fork-vector- (mn01) — spec-gap deploy item"
+  built: "tony-dell ~/CascadeProjects/mddb-fork-wt-vectorskip @00554d29: CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build -trimpath -ldflags='-s -w' -> services/mddbd/mddbd-linux-amd64 (38MB, strings-verified MDDB_VECTOR_SKIP_COLLECTIONS) + podman build -t localhost/mddb:2.19.14-vectorskip --build-arg TARGETARCH=amd64 -f services/mddbd/Dockerfile.release (image ad72a781e1e0, 86MB, `mddbd version 2.19.14` verified)"
+  shipped: "podman save | ssh idc03 podman load — loaded on idc03"
+  repinned: "live ~/.config/containers/systemd/mddb-cms.container Image= (backup /tmp/mddb-cms.container.bak-20261221) + canonical stacks/idc03/mddb-cms/mddb-cms.container; daemon-reload; restart 19:48:51+07"
+  verified:
+    - "journal 19:51:45: 'collections excluded from the vector index by the skip list; stored vectors untouched' collections=[job-runs]"
+    - "journal 19:52:10: 'vector index loaded' documents=22574 collections=19 elapsed=1m43.8s (was documents=354294 collections=20 elapsed=3m29.4s at the 18:47 boot) — zero job-runs vector-load work"
+    - "no 'vector indexes are built from the stored vectors' line for job-runs (job-runs absent from load entirely)"
+    - "GET /health 200 (16ms); POST /v1/search job-runs query='' + filter{ts:gte} meta-filtered listing 200 in ~10s (consumer pattern per scripts/lib/jobruns.py)"
+    - "/v1/vector-stats index_ready=true; after stats walk: job-runs embedded_documents=0 total_chunks=0 total_documents=586770 (22 collections) — stored docs kept, vector counts zeroed"
+  notes:
+    - "deployed while :11027 was already write-wedged (watchdog /v1/add canary timing out since ~19:10, health+writes failing 19:46) — restart is the documented wedge recovery; rollback = repin 2.19.14-writegate (image retained on idc03) + restart"
+    - "live quadlet MDDB_STATS_TTL=86400 vs canonical 3600 drift predates this deploy — left live value untouched, flagged on card"
+    - "embedding provider (ollama :11436) returning 504s during catch-up — pre-existing, unrelated to image"
+
 followups:
-  - "deploy dispatch: image build + quadlet repin + restart per deploy_handoff (needs Tony/quiet window)"
   - "job-runs stored vectors (~331k) still occupy bbolt — a future collection-offload/compaction card could reclaim the disk; out of scope here"
+  - "live-vs-canonical MDDB_STATS_TTL drift on mddb-cms.container (86400 live / 3600 canonical since 2026-12-18) — reconcile or card"
