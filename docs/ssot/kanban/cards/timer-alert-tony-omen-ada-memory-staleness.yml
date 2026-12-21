@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-ada-memory-staleness
 title: Timer ada-memory-staleness on tony-omen failing
-column: doing
-updated: 2026-12-21 16:24
+column: review
+updated: 2026-12-21 16:25
 priority: high
 auto_done_when:
 - job_green:ada-memory-staleness@tony_omen
@@ -56,6 +56,13 @@ comms:
   from: chaba
   text: started devin-task-timer-alert-tony-omen-ada-memory-staleness-1797845058 on idc02 (dispatch executor=opencode
     profile=ops-readonly)
+- at: 2026-12-21 16:25
+  from: idc02
+  text: 'finished (ok): exit=0 mer-alert-tony-omen-ada-memory-staleness-1797845058.service - runner timer-alert-tony-omen-ada-memory-staleness
+    s'
+- at: 2026-12-21 16:25
+  from: chaba
+  text: 'staged profile closeout held: metric differs from the frozen executor identity'
 spec: Investigate the failure of `ada-memory-staleness.service` on host `tony-omen`, which failed with a non-zero
   exit code during its last run on 2026-12-20 at 10:03. Run `journalctl --user -u ada-memory-staleness.service`
   on `tony-omen` to inspect the logs, review CMS `timer-timeline-tony-omen`, and identify the root cause of the
@@ -65,7 +72,7 @@ spec: Investigate the failure of `ada-memory-staleness.service` on host `tony-om
 spec_verified: '2026-12-21'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797845005
   lane: free_lane
   lane_source: timer-alert
@@ -109,6 +116,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: timer-alert-tony-omen-ada-memory-staleness-1797845058
+  result: 'exit=0 mer-alert-tony-omen-ada-memory-staleness-1797845058.service - runner timer-alert-tony-omen-ada-memory-staleness
+    staged read-only profile. | devin-task-timer-alert-tony-omen-ada-memory-staleness-1797845058.service: Consumed
+    13.329s CPU time.'
+  verified: false
 claim:
   since: 2026-12-21 16:24
-  session: timer-alert-tony-omen-ada-memory-staleness-1797845058
+review_kind: verify
