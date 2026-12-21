@@ -3223,8 +3223,8 @@ hosts:
       - name: wp-backup-pull.service
         reason: "WP plugin-dump pull gets HTTP 404 from Plesk host — endpoint drift, not host drift; tracked by timer-alert-idc02-wp-backup-pull (OPS-1344)"
       - name: jev-retrain.service
-        reason: "Jev student retrain exited 255/EXCEPTION on 2026-11-29 05:20 at step [4/5] deploy to idc01. The script (~/CascadeProjects/ada-bridge/scripts/jev-retrain.sh) sets IDC01=idc01 and scp/ssh to it; idc01 is retired with dead SSH. This is an obsolete deploy target, not a host drift issue. Needs an owner decision to retire or retarget the pipeline; do not clear yet."
-        action: owner-decision-retire-or-retarget-idc01
+        reason: "Jev student retrain exited 7/NOTRUNNING on 2026-12-20 06:48 after a successful deploy: tony-omen jev-student restarted at 06:47:59 but finished Uvicorn startup at 06:48:14, while jev-retrain.sh's fixed `sleep 12` health check ran at ~06:48:11 and curl could not connect yet. Original 2026-11-29 05:20 failure was the retired idc01 deploy target; PR #29 retarget landed 2026-12-19. Fix is queued as OPS-2951; do not clear until the next green weekly run."
+        action: fix-health-check-race-then-next-green-run
   con01:
     tailscale_ip: 100.72.146.39
     description: "Public VPS — Contabo Cloud VPS 8, EU region (8 vCPU/23G/290G,
