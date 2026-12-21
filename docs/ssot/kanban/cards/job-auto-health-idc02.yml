@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-21 18:27
+updated: 2026-12-21 19:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,14 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-15 23:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: kk-mac-model-status — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc02-kk-mac-model-status-rec-e23
-- at: 2026-12-15 23:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc02-log-shipper-rec-e21
 - at: 2026-12-15 23:26
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
@@ -1039,5 +1031,23 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc02-cam-wall-pull-vps-rec-e48
+- at: 2026-12-21 19:25
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc02 (5 job(s)):
+
+    - ansible-audit-board: consecutive-failures:3 (consec=3, failing since 2026-12-08)
+
+    - fs-catalog: zero-successes:2 attempt(s), 0 success(es) in journal window (consec=2, failing since 2026-12-20)
+
+    - home-catalog: zero-successes:2 attempt(s), 0 success(es) in journal window (consec=2, failing since 2026-12-20)
+
+    - litellm-ledger: consecutive-failures:4 (consec=4, failing since 2026-12-21)
+
+    - local-bin-census: zero-successes:2 attempt(s), 0'
+  req: jhs-idc02-summary-2026-12-21
+- at: 2026-12-21 19:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-log-shipper-rec-e31
 action:
   status: done
