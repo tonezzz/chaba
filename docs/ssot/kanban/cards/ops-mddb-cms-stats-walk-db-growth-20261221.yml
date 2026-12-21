@@ -1,7 +1,7 @@
 id: ops-mddb-cms-stats-walk-db-growth-20261221
 title: 'ops: mddb-cms stats-walk + 61GB DB growth — wedge co-factor remediation'
 column: review
-updated: 2026-12-21 19:37
+updated: 2026-12-21 20:57
 brief: The hourly database-statistics walk (took=6m37s on 61GB mddb.db) plus post-restart catch-up is the dominant
   wedge co-factor behind the 2026-12-21 job-runs vector-rebuild outages — reduce its frequency/cost and review DB
   growth policy.
@@ -183,6 +183,14 @@ comms:
   from: chaba
   text: 'raised request merge-conflict: merge-sweep can''t land dispatch/25691221-190437-goal-reduce-the-recurring-full:
     4 commit(s) conflict with origin/master '
+- at: 2026-12-21 20:57
+  from: tony
+  text: 'answered idc03-disk-runway-is-4-days-mddb-cms-mdd-a237ad: fts-reindex at next quiet window + off-cycle
+    compact this week (recommended): purge postings first, then compact before Monday — needs one approved ~1h cms
+    downtime window'
+- at: 2026-12-21 20:57
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 spec_verified: '2026-12-21'
 action:
   type: dispatch
@@ -210,7 +218,7 @@ requests:
     disk likely hits 100% ~12-24/25 first (same failure as 12-18). fts-reindex purge (job-runs postings->freelist,
     stops file growth) needs a quiet window; compact reclaims the file but costs ~1h cms downtime (needs your approval
     per 12-18 precedent). How to sequence?'
-  status: open
+  status: answered
   at: 2026-12-21 19:18
   from: devin
   options:
@@ -221,6 +229,8 @@ requests:
   - 'wait for Mon compact, no fts-reindex yet: simplest but disk may fill ~12-24/25 before it runs'
   suggested: 'fts-reindex at next quiet window + off-cycle compact this week (recommended): purge postings first,
     then compact before Monday — needs one approved ~1h cms downtime window'
+  answer: 'fts-reindex at next quiet window + off-cycle compact this week (recommended): purge postings first, then
+    compact before Monday — needs one approved ~1h cms downtime window'
 - id: merge-conflict
   ask: 'merge-sweep can''t land dispatch/25691221-190437-goal-reduce-the-recurring-full: 4 commit(s) conflict with
     origin/master in chaba — conflicted paths: stacks/idc03/mddb-cms/mddb-cms.container. Merge tony-dell:/home/tony/CascadeProjects/dispatch-wt-25691221-190437-goal-reduce-the-recurring-full
@@ -240,3 +250,4 @@ requests:
     label: hold the card
   suggested: resolve — let devin resolve the conflict and land it ★
 review_kind: verify
+awaiting_action: true
