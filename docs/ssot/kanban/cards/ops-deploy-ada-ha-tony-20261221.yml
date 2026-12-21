@@ -1,7 +1,7 @@
 id: ops-deploy-ada-ha-tony-20261221
 title: 'ops: merge DEV-2906 & deploy ada-voice main (ADA-2900 + DEV-2906) to ada-ha-tony on idc03'
 column: doing
-updated: 2026-12-21 12:20
+updated: 2026-12-21 12:27
 brief: Merge pushed DEV-2906 branch (dispatch/25691221-111731-repro-evidence-mddb-ops-11025-, held by 300s test-gate
   timeout despite 2130 tests passing) to origin/main, then pull/deploy ada-voice main to ada-ha-tony on idc03 (includes
   ADA-2900 :11027 circuit breaker + DEV-2906 revoice fix).
@@ -108,6 +108,13 @@ comms:
   text: 'DEV-2906 landed: ff-merged 525f842 onto origin/main and pushed (010c155e + outcome doc). Suite clean: 2130
     passed/8 skipped, tool-lint clean. ADA-2900 f98aa302+548a0e15 confirmed ancestors. Now running canonical deploy-ada.sh
     on idc03 scoped to ada-ha-tony.'
+- at: 2026-12-21 12:27
+  from: devin
+  text: 'DONE: DEV-2906 (010c155e) ff-landed on origin/main @525f842 and pushed; ADA-2900 (f98aa302/548a0e15) confirmed
+    ancestor. Deployed to idc03 via deploy-ada.sh ADA_SERVICES=ada-ha-tony — checkout f7bc3bb->525f842, on-host
+    gates clean (2138 passed), service active, /api/health 200 (conversation_memory ok, 25 banks, degraded:false),
+    journal clean. Comments posted on DEV-2906 + ADA-2900 source cards. Outcome doc: dispatch-outcome-20261221-121308-goal-land-dev-2906-and-deploy-.md
+    (branch dispatch/20261'
 spec_verified: '2026-12-21'
 claim:
   since: 2026-12-21 12:12
