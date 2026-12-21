@@ -1,0 +1,44 @@
+id: ops-mddb-cms-jobruns-prune-bbolt-compact-20261222
+title: Prune >21d job-runs docs & offline-compact mddb-cms bbolt (~57 GB) on idc03
+column: backlog
+updated: 2026-12-22 06:59
+priority: high
+spec_verified: '2026-12-22'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: paid_frontier
+  status: queued
+  queued_at: 1797897542
+note: 'Context: MEM-2945 (VECTOR_SKIP) stopped job-runs from loading/indexing vectors on boot, cutting startup vector
+  load from 354k to 22.5k docs, but 601,319 job-runs docs and legacy float32 vector bytes still occupy ~57 GB in
+  mddb-cms mddb.db on 4-core idc03 (boot still ~1m44s; page-cache pressure). Also check why timer prune-old-docs.service
+  (OPS-1679) failed.
+
+  Done conditions:
+
+  1. Run scripts/ada/prune-old-docs.py --dry-run against :11027 job-runs per docs/ssot/infrastructure/ssot.mddb-retention.yml'
+ref: MEM-2964
+comms:
+- at: 2026-12-22 06:59
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 06:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-stale-draft-backlog-triage-20261222'' (backlog/queued
+    shares 20261222)'
+- at: 2026-12-22 06:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-breadth-momentum-nb10'' (backlog/idle shares 21d)'
+- at: 2026-12-22 06:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-mddb-cms-vector-search-latency-recall-20261222'' (backlog/queued
+    shares 20261222)'
+- at: 2026-12-22 06:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-idc03-prune-old-docs'' (backlog/done shares prune)'
+- at: 2026-12-22 06:59
+  from: tony
+  text: queued for processing
+claim: {}
