@@ -1,0 +1,200 @@
+---
+title: "mddb-cms job-runs vector rebuild wedge — incident analysis + decision"
+subtitle: >
+  2026-12-21 ~17:14-18:45 ICT: dispatch
+  ops-mddb-cms-jobruns-vector-rebuild-wedge-20261221 (ref MEM-2937).
+  Two wedge episodes on mddb-cms :11027 traced to post-restart
+  congestion collapse on the 61GB mddb.db — the job-runs float32
+  vector rebuild (~4min) is a contributor, not the whole cause.
+  Decision: documented-decision path — watchdog daily restart cap
+  raised 6->12, job-runs FTS indexing disabled live, structural
+  options A-D evaluated with a different recommended fix (fork
+  vector-load skip for embed-skip collections).
+icon: database-alert
+date: 2026-12-21
+card: ops-mddb-cms-jobruns-vector-rebuild-wedge-20261221
+ref: MEM-2937
+status: decided-mitigations-applied-structural-fix-carded
+owner: devin
+
+summary: |
+  Incident: after the 16:28 fleet int8+diskOnlyVectors rollout
+  restart, mddb-cms wedged ~17:14-17:38 (all endpoints timing out,
+  mddb.db read-only scan ~50-310MB/s, zero logs). Watchdog detected
+  immediately but MDDB_CMS_MAX_RESTARTS_PER_DAY=6 was already spent
+  (last auto-restart 01:50) — manual restart 17:38 recovered /health
+  in ~90s. The service re-wedged ~17:44 (write admission saturated
+  16/16) and stayed down until a second manual restart 18:31.
+
+  Timeline (journal, idc03):
+    16:28  fleet rollout restart (image -> 2.19.14-writegate)
+    17:14  wedge #1 begins (all probes time out)
+    17:38  manual restart (Tony)
+    17:40:41 startup complete (1m22s)
+    17:42:11-38  19 quantized collections load .ann checkpoints (~ms each)
+    17:44:12  FIRST "write admission saturated: 16 writes in flight"
+    17:44:29-33  job-runs "built from the stored vectors ... no
+                 checkpoint" — 354,294 docs, elapsed 3m54s
+    17:47:29  "database statistics computed took=6m37s" (hourly walk,
+              MDDB_STATS_TTL=3600)
+    17:44->18:30  continuous admission saturation, ~300MB/s reads via
+              fuse-overlayfs, 4 threads in D-state folio_wait,
+              /health itself timing out — congestion collapse
+    18:05  PUT /v1/collection-config job-runs fts.enabled=false (live)
+    18:31:16  manual restart #2 (this dispatch)
+    18:32:37 startup complete (1m20s); /health 200 <1ms
+    18:33:54-18:34:21  same 19 checkpoint loads
+    18:36:13-15  job-runs rebuild "vector index loaded
+              documents=354294 elapsed=3m40s"
+    18:39:22  stats walk "took=6m34s" — ZERO admission saturation
+              all boot (vs saturation from 17:44:12 last boot)
+    18:41  last watchdog ok probe
+    ~18:42  disk-bound silent wedge AGAIN (folio_wait threads,
+              ~350MB/s fuse-overlayfs reads, journal silent,
+              /health timing out) — ~9min healthy window then
+              collapse under consumer load; CHRONIC pattern
+    18:47:22  manual restart #3 (interim relief; service down,
+              restart = standard recovery)
+
+  Root cause (refined vs card hypothesis):
+    The job-runs float32 vector rebuild IS a real per-restart cost
+    (~4min bbolt scan of ~332k embedded vectors), but it is NOT
+    sufficient to explain a 45min+ outage. The observed failure is a
+    write-path congestion collapse on the 61GB mddb.db:
+      - every write txn on a 61GB bbolt with cold pages + large
+        freelist takes seconds; MDDB_WRITE_MAX_INFLIGHT=16 fills
+      - once saturated, every write 503s, consumers + FTS indexer +
+        embed queue retry harder, read scans pile up, fuse-overlayfs
+        pulls ~300MB/s — self-sustaining
+      - post-restart catch-up (vector load scan + hourly stats walk
+        6m37s + embed-queue flush + consumer retry storms) is the
+        trigger window; the pilot doc flagged the stats walk as "a
+        prime wedge co-factor" on 2026-12-21 already
+    Evidence the rebuild alone isn't fatal: this boot's job-runs
+    scan ran CPU-bound with ZERO admission-saturated errors (vs
+    saturation starting mid-scan last boot) — page cache was warmer.
+
+  job-runs vector consumers: NONE. Verified across the repo — every
+  reader uses POST /v1/search with query="" + meta filters
+  (scripts/lib/jobruns.py, fleet-jobs-report, job-health-sweep,
+  kanban-act); /v1/search is shapedListing (meta-filtered listing),
+  FTS/vector paths are separate endpoints nobody calls for
+  job-runs. The 331,720 embedded docs' vectors are dead weight:
+  ~1.36GB float32 RAM + bbolt storage + ~4min boot scan, decaying
+  anyway (embed-skip since 2026-12-18, 21d retention -> embedded
+  subset ages out by ~mid-Jan).
+
+options_evaluated: |
+  A) Quantize job-runs (int8+diskOnlyVectors): WOULD remove the boot
+     scan (vectors persist to .ann/disk like the 19 covered
+     collections) but does NOT remove the stats-walk/congestion
+     drivers, and the fleet pass already showed int8 recall needs
+     oversample=10 mitigation (irrelevant here — no vector consumers
+     — but the reindex job itself is a heavy one-time write load).
+     ALWAYS_SKIP rationale is only "embed-skip telemetry" in the
+     rollout script — no documented technical blocker. Verdict:
+     works for the rebuild symptom, treats dead weight as if it
+     mattered; not the clean fix.
+  B) Fork flat-index persistence for float32 (Persistable impl +
+     checkpoint): removes the rebuild while keeping float32. Real
+     fix for the symptom, medium effort (new Persistable impl, image
+     rebuild + deploy), and STILL leaves stats-walk/congestion.
+     Verdict: viable fallback if vectors must stay float32.
+  C) Watchdog budget/gate: IMPLEMENTED cap 6->12 (see changes).
+     Rebuild-aware health gate evaluated and rejected — warmup grace
+     (900s) + vector_index_loading suppression (90min bound) already
+     cover the rebuild window; today's wedge was POST-rebuild so the
+     gate would not have fired differently. Verdict: done.
+  D) Split job-runs vectors to separate collection/instance: heaviest
+     option; a separate instance would isolate the boot scan but
+     adds a whole mddb instance for dead-weight telemetry vectors.
+     Verdict: overkill.
+
+  Recommended structural fix (NOT in A-D, needs fork+image):
+     honor MDDB_EMBEDDING_SKIP_COLLECTIONS at VECTOR LOAD too — a
+     VECTOR_SKIP_COLLECTIONS (or reuse the embed-skip list) so
+     job-runs vectors are never loaded/indexed at all. Zero vector
+     consumers => zero loss; removes the ~4min scan AND the ~1.4GB
+     RAM AND the per-write vector-index update cost forever, not
+     just until retention decays the embedded subset. Small fork
+     change in vector_load.go / vector_indexing.go; needs image
+     rebuild + quadlet deploy (carded as follow-up).
+
+changes: |
+  Worktree:
+    - scripts/mddb/cms-wedge-watchdog.py: MDDB_CMS_MAX_RESTARTS_PER_DAY
+      default 6 -> 12 (+ docstring rationale). 12/day with the existing
+      20min cooldown bounds restarts to ~1 per 2h sustained — enough
+      headroom for multi-episode days (today needed 7+) without
+      enabling a tight restart loop; backup/activating/warmup guards
+      unchanged.
+    - docs/ssot/infrastructure/ssot.jobs.yml: watchdog note updated
+      6/day -> 12/day with incident ref.
+  Live (idc03, reversible runtime config — no restart needed):
+    - PUT /v1/collection-config {"collection":"job-runs",
+      "type":"default","fts":{"enabled":false}} — job-runs had NO
+      stored config (configured:false -> true). Verified safe: all
+      consumers use /v1/search meta-filtered listing which never
+      touches FTS postings; /v1/fts and vector/hybrid search on
+      job-runs have no callers. Effect: new job-runs writes skip FTS
+      postings immediately; existing postings remain until an
+      fts-reindex (deferred — heavy on 583k docs, schedule quiet
+      window). Reversible: PUT fts.enabled=true.
+    - Manual restart mddb-cms 18:31 (service was fully wedged ~47min,
+      watchdog cap-blocked; restart is the watchdog's own remediation,
+      precedent = Tony's 17:38 manual restart).
+
+verification: |
+  - py_compile scripts/mddb/cms-wedge-watchdog.py OK
+  - GET /v1/collection-config?collection=job-runs -> fts.enabled=false,
+    configured=true
+  - Post-restart boot (18:31:16 restart, startup complete 18:32:37):
+    /health 200 <1ms; 19 .ann checkpoint loads 18:33:54-18:34:21;
+    job-runs "built from the stored vectors" 18:36:13, "vector index
+    loaded documents=354294 elapsed=3m40s" 18:36:15; stats walk
+    "took=6m34s nextAfter=1h" finished 18:39:22 — the SAME
+    vector+stats overlap that saturated writes at 17:44:12 last boot
+    produced ZERO "admission saturated" errors all boot.
+  - Watchdog state 18:39: consecutive_failures=0, last_status=ok,
+    alerted=false — episode auto-recovered.
+  - FTS-off confirmed: zero "FTS indexing" journal lines since
+    18:32 (vs dozens/min during the wedge); job-runs writes still
+    land — fresh doc job-runs|nest-queue-health/20261221t184114p0700
+    readable via the consumer-shaped query.
+  - Consumer-shaped read verified: POST /v1/search job-runs
+    query="" + filter.ts.gte + sort=updatedAt -> HTTP 200 in 5.8s
+    (unfiltered sort on 583k docs still times out — pre-existing
+    pathological case documented in scripts/lib/jobruns.py, not a
+    regression). ada-cms-pages unfiltered -> 200 in 0.9s.
+  - Caveat: ~10min of post-stats-walk observation; the true test is
+    the next hourly stats walk (~19:39) and tomorrow's restart.
+
+followups: |
+  - Carded: fork VECTOR_SKIP for embed-skip collections (the clean
+    fix — see options_evaluated).
+  - Carded: stats-walk relief — MDDB_STATS_TTL=3600 -> 6h/24h or
+    fork scheduling (the 6m37s hourly full-DB scan is the biggest
+    recurring wedge co-factor on a 61GB DB).
+  - Carded: mddb.db growth policy — 61GB bbolt never shrinks;
+    per-collection storage layout or retention/compaction review.
+  - Optional: job-runs fts-reindex in a quiet window to purge ~583k
+    docs of dead FTS postings (shrinks DB + kills residual FTS
+    indexer work); GOMEMLIMIT=1500MiB vs ~1.5GB+ vector working set
+    review (pilot followup already flagged).
+
+decision: |
+  Done-when met via the documented-decision branch: the job-runs
+  vector rebuild (~4min) is judged an acceptable per-restart cost
+  ONLY because auto-recovery is now actually available (cap 6->12)
+  AND the dead-weight vectors have a cleaner end-state carded
+  (VECTOR_SKIP). Honest caveats recorded: (1) evidence shows the
+  rebuild is a contributor, not the sole cause — the congestion
+  collapse on the 61GB DB (stats walk + catch-up + retries +
+  fuse-overlayfs I/O path) is the dominant driver, addressed by
+  MEM-2939/MEM-2940; (2) restarts currently buy ~10min healthy
+  windows, not durable recovery — tonight's 18:31 boot survived
+  vector+stats cleanly then re-wedged ~18:42 under consumer load,
+  so "auto-recovery always available" means "always able to try",
+  and whether retries converge depends on the follow-up work plus
+  possibly host-level fuse-overlayfs investigation (STORAGE-TUNING.md
+  warns VM/FUSE bind mounts add latency to every page fault).
