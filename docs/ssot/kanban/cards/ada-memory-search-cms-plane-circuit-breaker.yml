@@ -1,7 +1,7 @@
 id: ada-memory-search-cms-plane-circuit-breaker
 title: 'ada_memory_search: short timeout + circuit breaker on mddb-cms (:11027) plane'
 column: doing
-updated: 2026-12-21 08:21
+updated: 2026-12-21 08:22
 priority: high
 spec_verified: '2026-12-21'
 tags:
@@ -105,6 +105,12 @@ comms:
   text: 'implemented: ADA_CMS_PLANE_TIMEOUT_S (2.5s) on CMS-plane reads + in-process circuit breaker (2 failures
     -> 45s open, single half-open probe) in backend/mddb_client.py; memory_ops fast-skips CMS banks with degraded+cms_plane_skipped.
     11 new tests green, full suite 2125 passed. committing on dispatch branch next.'
+- at: 2026-12-21 08:22
+  from: devin
+  text: 'done: commit f98aa302 on dispatch/25691221-081213-root-cause-verified-live-2026- (not pushed per dispatch
+    rules). ADA_CMS_PLANE_TIMEOUT_S=2.5s on CMS reads + circuit breaker (2 fails -> 45s open, half-open probe);
+    memory_search skips CMS banks with degraded+cms_plane_skipped. 11 new tests, full suite 2125 passed, tool-lint
+    clean. Trail: docs/ssot/jobs/ada/2026-12-21-memory-search-cms-plane-circuit-breaker.yml + dispatch-outcome doc.'
 claim:
   since: 2026-12-21 08:11
   session: 25691221-081213-root-cause-verified-live-2026-
