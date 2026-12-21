@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-22 01:25
+updated: 2026-12-22 03:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,13 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-20 01:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: chaba-standard-drift (Standard-drift digest -> CMS standard-drift)
-    — consecutive-failures:4 — journal: 41 attempt(s), 33 success(es), consec-fail=4 — last error: ''{"ok": true,
-    "job": "chaba-standard-drift", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "mddb_'''
-  req: jhs-idc03-chaba-standard-drift-new-e8
 - at: 2026-12-20 01:25
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: news-flood (Hourly flood-news refresh) — consecutive-failures:4
@@ -1069,5 +1062,10 @@ comms:
   text: '[job-health-sweep] RECOVERED on idc03: media-inbox-update-kk — was failing (consecutive-failures:5), now
     green.'
   req: jhs-idc03-media-inbox-update-kk-rec-e14
+- at: 2026-12-22 03:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: focus-dispatcher-overnight — was failing (zero-successes:2 attempt(s),
+    0 success(es) in journal window), now green.'
+  req: jhs-idc03-focus-dispatcher-overnight-rec-e3
 action:
   status: done
