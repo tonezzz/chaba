@@ -1,0 +1,62 @@
+---
+title: "mddb-cms :11027 wedge recovery + chaba-docs quantization pilot (item 3 phase 1)"
+subtitle: >
+  2026-12-21 ~13:05-14:00 ICT: dispatch
+  ops-mddb-cms-quantization-pilot-chaba-docs-20261221. Recovered the
+  wedged cms plane (write-admission saturation -> accept-queue wedge),
+  then executed the Tony-approved staged rollout: pilot chaba-docs
+  int8+diskOnlyVectors, recall-verified flat. Fleet --all remains a
+  second-window item per the approval.
+icon: database-check
+date: 2026-12-21
+card: ops-mddb-cms-quantization-pilot-chaba-docs-20261221
+parent_card: mddb-fork-cms-write-path-backpressure-spec-gap
+ref: OPS-2836
+status: pilot-verified-fleet-pending-second-window
+owner: devin
+
+summary: |
+  mddb-cms :11027 was wedged (health timeout, journal full of
+  "write admission saturated: 16 writes in flight" 503s across
+  job-runs/ada-cms-* collections; sibling primary :11023 healthy).
+  `cms-quantization-rollout.py restart` recovered /health BUT the
+  first post-restart boot re-wedged ~6min after "ready to serve" —
+  silent journal, accept backlog grew to ~2600, fuse-overlayfs pulled
+  ~320MB/s (57GB bbolt scans; "database statistics computed" took
+  6m17s this boot — the stats walk is a prime wedge co-factor).
+  The restart also flipped the live image to
+  localhost/mddb:2.19.14-writegate (write-admission backpressure,
+  fork feat/write-admission-backpressure @38e1a9d0) — the second boot
+  stayed healthy through two full 69-query golden evals.
+  Watchdog could not auto-restart: daily budget 6/6 spent.
+
+  Pilot executed per approval ("pilot chaba-docs at next healthy
+  window, recall-check via golden_eval, then fleet --all in a second
+  window"):
+    - pre-pilot: plan + coverage captured; recall --label pre-pilot
+      prod arm r@5=0.6473 r@10=0.6618 mrr=0.6454 (n=69) ->
+      data/mddb-recall/pre-pilot.json
+    - run --collection chaba-docs --yes: merge-PUT
+      {quantization:int8, diskOnlyVectors:true} -> restart ->
+      /health 200 -> chaba-docs.ann PRESENT (202KB, first annLoop tick
+      after quantized index populate; vector load total 3m41s)
+    - post-pilot: recall --label post-pilot IDENTICAL numbers
+      (r@5=0.6473 r@10=0.6618 mrr=0.6454) — diskOnly float32 rescore
+      held recall exactly; coverage 2/21 (chaba-docs + chaba-glossary
+      COVERED); /v1/search ada-cms-pages HTTP 200.
+    - job-runs untouched (ALWAYS_SKIP) — confirmed still quant=none.
+
+  Bug fixed en route: golden_eval.py finish() divided by zero on
+  --skip-doccos runs (gemini/bge arms absent) — the recall subcommand
+  could never complete; now skips empty arms.
+
+verification:
+  - "chaba-docs.ann in /home/tony/.config/containers/mddb-cms/data/mddb.db.ann/ (202242B @13:54:05)"
+  - "coverage: chaba-docs quant=int8 diskOnly ann=yes COVERED; job-runs SKIP"
+  - "data/mddb-recall/pre-pilot.json == post-pilot.json on all prod metrics"
+  - "GET /health 200 at 13:58 post-pilot; /v1/search ada-cms-pages 200"
+
+followups:
+  - "Fleet pass remains: run --all --yes in a second healthy window (Tony's staged approval). job-runs stays skipped."
+  - "Wedge recurrence: first writegate boot still re-wedged ~6min post-ready — likely stats-walk (6m17s) + vector-load IO on a memory-tight 4-core host, not the write path (writegate sheds writes correctly). Watch whether boot #2+ stays up; if wedges persist, next lever is GOMEMLIMIT=1500MiB vs ~1.5GB vector working set or stats-walk scheduling."
+  - "Embed requeues seen post-boot (nest-* docs, attempts climbing) — embed upstream (:11436 shim chain) flaky independent of this work; embed-pool has its own cards."
