@@ -1,7 +1,7 @@
 id: ops-mddb-cms-quantization-fleet-all-20261221
 title: 'ops: mddb-cms (:11027) Phase 2 int8 quantization rollout (run --all, skip job-runs)'
 column: doing
-updated: 2026-12-21 16:50
+updated: 2026-12-21 17:10
 brief: Phase 1 pilot (MEM-2913, chaba-docs) passed with identical recall (r@5=0.6473, r@10=0.6618, mrr=0.6454) and
   :11027 stayed healthy 2h+ on 2.19.14-writegate. Execute Tony-approved Phase 2 (`run --all`, skipping job-runs)
   to checkpoint the remaining 19 CMS collections.
@@ -121,6 +121,13 @@ comms:
     post-restart. .ann checkpoints present for all 19 vector-bearing collections; ssot+devin-kb have 0 embedded
     chunks (embedded_documents=0) so no .ann is possible — not a straggler. job-runs untouched (float32, 331k docs).
     post-fleet recall eval running now'
+- at: 2026-12-21 17:10
+  from: devin
+  text: 'fleet rollout applied + verified: 21/21 non-skip collections quant=int8+diskOnlyVectors, all vector-bearing
+    .ann checkpoints written, job-runs untouched (float32). BUT recall regressed at default oversample (r@5 0.647->0.502)
+    — int8 candidate generation misses relevant docs beyond the default 3x window (confirmed: true match rank ~40-60
+    in quantized order, recovered at oversample>=5). Applied retrieval.oversample=10 per-collection via collection-config
+    (live, no restart): recall recovered to r@5'
 spec_verified: '2026-12-21'
 claim:
   since: 2026-12-21 16:20
