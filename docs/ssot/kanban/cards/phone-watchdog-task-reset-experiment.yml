@@ -1,0 +1,122 @@
+id: phone-watchdog-task-reset-experiment
+title: 'phone-watchdog: test task focus/remove reset behind keyguard'
+column: backlog
+updated: 2026-12-21 13:17
+priority: high
+spec: 'Controlled EXPERIMENT only; do not change production watchdog, install packages, dismiss/bypass keyguard,
+  force-stop com.termux, or edit phone files.
+
+
+  Goal: test shell-level task manipulation as a zero-install way to remove the residual TermuxActivity frontmost
+  task behind secure keyguard. The KEYCODE_HOME experiment failed and the explicit launcher-start experiment is
+  running separately; this card specifically tests Android shell task APIs that may bypass the keyguard-input limitation.
+
+
+  Candidates, in order:
+
+  1. `am stack list` / dumpsys task info to identify launcher and com.termux task IDs.
+
+  2. `am task focus <launcherTaskId>` after a FileReceiver thaw poke, to see whether the launcher task can regain
+  focus/top-resume while keyguard remains.
+
+  3. If focus fails: `am stack remove <termuxTaskId>` after a FileReceiver thaw poke, to remove only the Termux
+  activity task. Do NOT remove launcher/system/keyguard tasks and do NOT force-stop com.termux.
+
+
+  Context: chaba-phone HONOR NAA-LX2 tailnet 100.92.65.6; production watchdog v3.7 live on idc03. Evidence: per-poke
+  KEYCODE_HOME failed (2026-12-21-phone-watchdog-home-reset-experiment.yml); foreground broadcast is denied/wrong-cgroup
+  (2026-12-21-phone-watchdog-fg-broadcast-experiment.yml); FileReceiver currently works because frontmost TermuxActivity
+  exempts pid_5347 from HnFreezerController.
+
+
+  Safety gates:
+
+  - Do NOT use `wm dismiss-keyguard`, do not force sleep while Tony is actively using the phone, and do not force-stop/kill
+  com.termux.
+
+  - If Awake+unlocked/in use, wait up to 20 minutes for natural locked/asleep; otherwise report inconclusive/no-op.
+
+  - Stop phone-watchdog.timer and service only for a short controlled window and restart both via trap/finally.
+  Do not edit ~/.local/bin/phone-watchdog.sh.
+
+  - If ssh already fails before control, restore production and report.
+
+  - Abort if keyguard appears dismissed/bypassed, if freeze=1 persists across 3 consecutive samples, or ssh fails
+  twice; restore production immediately.
+
+  - If task IDs cannot be identified confidently, do not guess/remove tasks; report blocked.
+
+
+  Method:
+
+  1. Baseline wakefulness/keyguard/top task/focus, all uid_10218 cgroup.freeze paths, ssh :8022, phoneapp :8000.
+
+  2. When naturally locked/asleep, stop timer+service. If needed recreate the production residual once with exact
+  deployed NONFOCUS_THAW and confirm TermuxActivity task/top.
+
+  3. Capture `am stack list` and enough `dumpsys activity` task info to map task IDs. Try `am task focus <launcher/home
+  task>` once after a poke. Sample every 1-2s for at least 15s: topResumedActivity/mFocusedApp, keyguard, all freeze
+  values; ssh/phoneapp every ~10-15s.
+
+  4. If task focus does not move top/focus off Termux, run another FileReceiver poke then `am stack remove <the
+  specific com.termux taskId>` once. Sample the same 15s window. Repeat up to 3 cycles only if needed/safe.
+
+  5. Restart service+timer, confirm active/v3.7 log, observe 60s production operation.
+
+
+  Success criteria for later v3.8: after the task command, post-poke top/focused activity becomes launcher/non-Termux
+  or Termux task disappears while secure keyguard remains and without sustained freeze/ssh failure. Failure: task
+  command unsupported/ignored, keyguard bypassed, wrong task required, or sustained freeze/ssh failure.
+
+
+  End with a comm beginning `no-op:` if no repo commit is produced. Include exact commands/IDs, timestamps, and
+  transcript evidence for deciding task-reset vs Termux:Widget.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: con01
+  status: queued
+  queued_at: 1797833864
+ref: OPS-2915
+comms:
+- at: 2026-12-21 13:17
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 13:17
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 13:17
+  from: chaba
+  text: 'spec-refs: 2 refs — 1 ok, 0 stale, 1 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 13:17
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 13:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-explicit-launcher-reset-experiment'' (doing/running
+    shares behind, experiment, explicit, keyguard, launcher, reset)'
+- at: 2026-12-21 13:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares bypass, confirm,
+    input)'
+- at: 2026-12-21 13:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares later, move)'
+- at: 2026-12-21 13:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-revert-fix-loss-detector'' (review/done shares later, specifically)'
+- at: 2026-12-21 13:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares cannot, edit,
+    order)'
+- at: 2026-12-21 13:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares cycle,
+    minute, wrong)'
+- at: 2026-12-21 13:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares edit,
+    safe, wait)'
