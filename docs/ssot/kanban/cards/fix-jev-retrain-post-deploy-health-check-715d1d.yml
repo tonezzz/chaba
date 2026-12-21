@@ -1,7 +1,7 @@
 id: fix-jev-retrain-post-deploy-health-check-715d1d
 title: Fix jev-retrain post-deploy health-check race
-column: doing
-updated: 2026-12-21 22:11
+column: review
+updated: 2026-12-21 22:12
 priority: high
 tags:
 - jev
@@ -21,7 +21,7 @@ spec: Fix the post-deploy health-check race in ada-voice scripts/jev-retrain.sh 
 action:
   type: dispatch
   repo: ada-voice
-  status: running
+  status: done
   queued_at: 1797865439
   lane: devin
   lane_source: fallback
@@ -31,6 +31,9 @@ action:
   sweep:
     stale_running: 2026-12-21 22:11
     merge_err: 2026-12-21 22:11
+  result: 'exit=0 ess are out of scope. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261221-220502-fix-the-post-deploy-health-che/transcript.json
+    | devin-task-20261221-220502-fix-the-post-deploy-health-che.service: Consumed 9.485s CPU time.'
+  verified: true
 note: Follow-up from timer-alert-idc02-jev-retrain investigation on 2026-12-21.
 ref: OPS-2951
 comms:
@@ -120,7 +123,27 @@ comms:
   text: 'merge-sweep: landing devin-task-20261221-220502-fix-the-post-deploy-health-che failed: push: fatal: could
     not read Username for ''https://github.com'': No such device or address — 2 commit(s) not in origin/main: work
     stranded, not merged'
+- at: 2026-12-21 22:12
+  from: idc02
+  text: 'finished (ok): exit=0 ess are out of scope. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261221-220502-fix-the-post-d'
+- at: 2026-12-21 22:12
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-21 22:12
+  from: chaba
+  text: pushed dispatch/20261221-220502-fix-the-post-deploy-health-che to origin
+- at: 2026-12-21 22:12
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests -k 'not slow' -x
+    -q, 231.8s)
+- at: 2026-12-21 22:12
+  from: chaba
+  text: auto-merged 5019808a (dispatch/20261221-220502-fix-the-post-deploy-health-che) → origin/main
+- at: 2026-12-21 22:12
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261221-220502-fix-the-post-deploy-health-che,
+    branch dispatch/20261221-220502-fix-the-post-deploy-health-che'
 spec_verified: '2026-12-21'
 claim:
   since: 2026-12-21 22:04
-  session: 20261221-220502-fix-the-post-deploy-health-che
+review_kind: verify
