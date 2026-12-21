@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-21 17:24
+updated: 2026-12-21 18:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,41 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-19 19:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: wp-news-digest — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-wp-news-digest-rec-e9
-- at: 2026-12-19 20:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: chaba-cached-videos (yt-live media cache -> CMS cached-videos-report)
-    — consecutive-failures:4 — journal: 81 attempt(s), 62 success(es), consec-fail=4 — last error: ''{"ok": true,
-    "job": "chaba-cached-videos", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "mddb_e'''
-  req: jhs-idc03-chaba-cached-videos-new-e3
-- at: 2026-12-19 20:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: chaba-starboard-tracker (Starboard catalogs tracker -> CMS page)
-    — consecutive-failures:4 — journal: 82 attempt(s), 62 success(es), consec-fail=4 — last error: ''{"ok": true,
-    "job": "chaba-starboard-tracker", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "md'''
-  req: jhs-idc03-chaba-starboard-tracker-new-e4
-- at: 2026-12-19 20:26
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: wiki-talk-watch (Wiki talk-page watch — classify + signed Ada
-    auto-reply) — timer-no-next-elapse — journal: 162 attempt(s), 162 success(es), consec-fail=0'
-  req: jhs-idc03-wiki-talk-watch-new-e5
-- at: 2026-12-19 20:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-cam-wall-pull-vps-rec-e29
-- at: 2026-12-19 20:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: chaba-kanban-brief — was failing (consecutive-failures:3), now green.'
-  req: jhs-idc03-chaba-kanban-brief-rec-e10
-- at: 2026-12-19 20:26
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: chaba-tony-ideas — was failing (consecutive-failures:3), now green.'
-  req: jhs-idc03-chaba-tony-ideas-rec-e11
 - at: 2026-12-19 20:26
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: jev-lane-probe — was failing (timer-no-next-elapse), now green.'
@@ -1053,5 +1018,49 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: jev-lane-probe — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc03-jev-lane-probe-rec-e24
+- at: 2026-12-21 18:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
+    30s)) — timer-no-next-elapse — journal: 1192 attempt(s), 1191 success(es), consec-fail=0'
+  req: jhs-idc03-cam-wall-pull-vps-new-e38
+- at: 2026-12-21 18:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-education-report (Education consolidated maintenance report
+    (audit+drift+due+trend)) — zero-successes:2 attempt(s), 0 success(es) in journal window — journal: 2 attempt(s),
+    0 success(es), consec-fail=2 — last error: ''{"ok": true, "job": "chaba-education-report", "service_result":
+    "timeout", "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "md'''
+  req: jhs-idc03-chaba-education-report-new-e3
+- at: 2026-12-21 18:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: chaba-tony-ideas (Tony ideas/decisions harvest -> CMS tony-ideas)
+    — consecutive-failures:3 — journal: 113 attempt(s), 25 success(es), consec-fail=3 — last error: ''{"ok": true,
+    "job": "chaba-tony-ideas", "service_result": "timeout", "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": null, "mddb_err'''
+  req: jhs-idc03-chaba-tony-ideas-new-e17
+- at: 2026-12-21 18:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: jev-lane-probe (Jev lane-classify probe — hourly jevos accuracy/drift
+    vs labeled corpus (runs on idc03, targets idc03:8017)) — timer-no-next-elapse — journal: 56 attempt(s), 56 success(es),
+    consec-fail=0'
+  req: jhs-idc03-jev-lane-probe-new-e24
+- at: 2026-12-21 18:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: job-run-distill (Job-run regression distill -> auto-cards on slowdown/rc-streak)
+    — zero-successes:2 attempt(s), 0 success(es) in journal window — journal: 2 attempt(s), 0 success(es), consec-fail=2
+    — last error: ''{"ok": true, "job": "job-run-distill", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": null, "mddb_error'''
+  req: jhs-idc03-job-run-distill-new-e10
+- at: 2026-12-21 18:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: report-ledger-nightly (Report ledger regen + delivery digest (nightly))
+    — zero-successes:2 attempt(s), 0 success(es) in journal window — journal: 2 attempt(s), 0 success(es), consec-fail=2
+    — last error: ''{"ok": true, "job": "report-ledger-nightly", "service_result": "exit-code", "rc": 1, "jsonl":
+    "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "mddb'''
+  req: jhs-idc03-report-ledger-nightly-new-e1
+- at: 2026-12-21 18:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-cached-videos — was failing (consecutive-failures:31), now
+    green.'
+  req: jhs-idc03-chaba-cached-videos-rec-e7
 action:
   status: done
