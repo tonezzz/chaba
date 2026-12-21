@@ -1,7 +1,7 @@
 id: phone-watchdog-task-reset-experiment
 title: 'phone-watchdog: test task focus/remove reset behind keyguard'
-column: doing
-updated: 2026-12-21 13:55
+column: review
+updated: 2026-12-21 14:03
 priority: high
 spec: 'Controlled EXPERIMENT only; do not change production watchdog, install packages, dismiss/bypass keyguard,
   force-stop com.termux, or edit phone files.
@@ -76,11 +76,15 @@ action:
   repo: chaba
   executor: devin
   target_host: con01
-  status: running
+  status: done
   queued_at: 1797833864
   runner: con01
   attempts: 1
   task_id: 20261221-131912-controlled-experiment-only-do-
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261221-131912-controlled-experiment-only-do-/transcript.json
+    | devin-task-20261221-131912-controlled-experiment-only-do-.service: Consumed 56.016s CPU time, 194.3M memory
+    peak, 0B memory swap peak.'
+  verified: false
 ref: OPS-2915
 comms:
 - at: 2026-12-21 13:17
@@ -156,6 +160,22 @@ comms:
     ZERO pokes/task commands fired; production v3.7 never stopped (heartbeats verified through 13:52). Deliverables
     committed on dispatch branch: docs/ssot/jobs/infrastructure/2026-12-21-phone-task-reset-experiment.yml (evidence+retry
     recipe), 2026-12-21-phone-task-monitor.sh '
+- at: 2026-12-21 14:03
+  from: con01
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261221-131912-controlled-experiment-only-do-/transcript.json
+    | devin-t'
+- at: 2026-12-21 14:03
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-21 14:03
+  from: chaba
+  text: pushed dispatch/20261221-131912-controlled-experiment-only-do- to origin
+- at: 2026-12-21 14:03
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-21 14:03
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 claim:
   since: 2026-12-21 13:18
-  session: 20261221-131912-controlled-experiment-only-do-
+review_kind: verify
