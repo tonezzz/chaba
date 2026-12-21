@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-ada-memory-staleness
 title: Timer ada-memory-staleness on tony-omen failing
-column: backlog
-updated: 2026-12-21 16:23
+column: doing
+updated: 2026-12-21 16:24
 priority: high
 auto_done_when:
 - job_green:ada-memory-staleness@tony_omen
@@ -44,6 +44,9 @@ comms:
   from: chaba
   text: 'idc03 defers: executor=opencode declared but this runner can''t serve it (OPENCODE_LANES=0) — the card
     stays queued for an OpenCode-capable runner; it will never silently fall back to devin'
+- at: 2026-12-21 16:24
+  from: idc02
+  text: claimed
 spec: Investigate the failure of `ada-memory-staleness.service` on host `tony-omen`, which failed with a non-zero
   exit code during its last run on 2026-12-20 at 10:03. Run `journalctl --user -u ada-memory-staleness.service`
   on `tony-omen` to inspect the logs, review CMS `timer-timeline-tony-omen`, and identify the root cause of the
@@ -53,7 +56,7 @@ spec: Investigate the failure of `ada-memory-staleness.service` on host `tony-om
 spec_verified: '2026-12-21'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797845005
   lane: free_lane
   lane_source: timer-alert
@@ -93,4 +96,8 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-claim: {}
+  runner: idc02
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-21 16:24
