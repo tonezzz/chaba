@@ -236,7 +236,7 @@ FG_THAW='am start -n com.termux/.app.TermuxActivity >/dev/null 2>&1 || true'
 # the phone is visibly in unlocked use; this leaves the launcher, not Termux,
 # underneath the keyguard before the user wakes/unlocks it.
 LAUNCHER_RESET='am start -f 0x10000000 -a android.intent.action.MAIN -c android.intent.category.HOME >/dev/null 2>&1 || true'
-SAFE_LAUNCHER_RESET='A=$(dumpsys power | grep -m1 -o "mWakefulness=[A-Za-z]*" | cut -d= -f2); L=$(dumpsys window | grep -m1 -o "mDreamingLockscreen=[a-z]*" | cut -d= -f2); if [ "$A" = Awake ] && [ "$L" = false ]; then :; else sleep 2; '"$LAUNCHER_RESET"'; fi'
+SAFE_LAUNCHER_RESET='A=$(dumpsys power | grep -m1 -o "mWakefulness=[A-Za-z]*" | cut -d= -f2); L=$(dumpsys window | grep -m1 -o "mDreamingLockscreen=[a-z]*" | cut -d= -f2); if [ "$A" != Awake ] || [ "$L" != false ]; then sleep 2; A=$(dumpsys power | grep -m1 -o "mWakefulness=[A-Za-z]*" | cut -d= -f2); L=$(dumpsys window | grep -m1 -o "mDreamingLockscreen=[a-z]*" | cut -d= -f2); if [ "$A" != Awake ] || [ "$L" != false ]; then '"$LAUNCHER_RESET"'; fi; fi'
 NONFOCUS_THAW_RESET="$NONFOCUS_THAW; $SAFE_LAUNCHER_RESET"
 
 # v3.5 in-use gate, evaluated ON the phone inside the same adb shell call
