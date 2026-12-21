@@ -1,0 +1,77 @@
+id: openchamber-rdp-launcher-governed-apply
+title: apply governed OpenChamber RDP launcher on tony-dell
+column: backlog
+updated: 2026-12-21 15:15
+priority: high
+spec: "Narrow governed OpenChamber RDP launcher apply on tony-dell, requested by sibling session devin-4e957ff1fd004dd292dbc692adf1f9cf
+  after OPS-2923 root-caused the icon failure. Use the branch worktree for `devin/1797830183-tailscale-phone-remote-access`
+  at commit `0011cd631d1` — NOT master. Playbook: `ansible/playbooks/openchamber-rdp-launcher.yml`.\n\nScope and
+  constraints:\n- User-level reversible launcher repair only.\n- Do not use sudo; do not restart services; do not
+  touch firewall/edge/packages; do not mutate Chrome web-app registrations.\n- Do not launch Chrome windows automatically.
+  Tony will provide click-level consumer proof.\n- If anything fails, stop and report evidence rather than improvising.\n\nRequired
+  sequence exactly:\n1. Prepare a clean branch worktree/checkout of commit `0011cd631d1` on branch `devin/1797830183-tailscale-phone-remote-access`
+  and verify `ansible/playbooks/openchamber-rdp-launcher.yml` exists there. Do not use master as a substitute. Worktree
+  use is required because this is branch work.\n2. Probe/read-only from that branch worktree:\n   `scripts/ansible-run.sh
+  playbooks/openchamber-rdp-launcher.yml --limit tony-dell`\n3. Plan:\n   `scripts/ansible-run.sh playbooks/openchamber-rdp-launcher.yml
+  --check --diff --limit tony-dell -e openchamber_rdp_apply=true -e card_id=phone-remote-access-tailscale-rdp`\n4.
+  If and only if probe+plan both have 0 unreachable and 0 failed, apply:\n   `scripts/ansible-run.sh playbooks/openchamber-rdp-launcher.yml
+  --limit tony-dell -e openchamber_rdp_apply=true -e card_id=phone-remote-access-tailscale-rdp`\n5. Producer verification
+  after apply: exact file paths/modes/owners for `/home/tony/.local/bin/openchamber-rdp`, `/home/tony/Desktop/OpenChamber.desktop`,
+  icon and archive files; `bash -n` wrapper; `desktop-file-validate` launcher; archive contents; original `~/.local/share/applications`
+  Chrome-PWA twins unchanged; backend `curl -sS -o /dev/null -w '%{http_code}' http://127.0.0.1:3000/` is 200.\n6.
+  Record this rollback command in the outcome exactly: same apply command plus `-e openchamber_rdp_enabled=false`.\n\nContext
+  evidence already established: OPS-2923 restored the generated PWA launchers byte-for-byte and proved xrdp is a
+  separate DISPLAY :10 while the existing Chrome singleton belongs to physical DISPLAY :0; clicking generated launchers
+  on :10 hands off invisibly to :0. This playbook installs a per-display isolated-profile wrapper and archives the
+  generated desktop copies outside ~/Desktop. Do not re-diagnose unless the playbook fails.\n\nEnd with concise
+  outcome evidence and `no-op:` if no repo commit is produced."
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: queued
+  queued_at: 1797840928
+ref: OPS-2927
+comms:
+- at: 2026-12-21 15:15
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 15:15
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 15:15
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 15:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''product_launch'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 15:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares branch, enabled,
+    false, sequence, user)'
+- at: 2026-12-21 15:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    copy, sibling, sudo)'
+- at: 2026-12-21 15:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-system-volumes-data-critical-92-3-11403c'' (backlog/idle
+    shares enabled, false, physical)'
+- at: 2026-12-21 15:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares 200, restart,
+    restored)'
+- at: 2026-12-21 15:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares display, reversible)'
+- at: 2026-12-21 15:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares display,
+    hand, share)'
+- at: 2026-12-21 15:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares hand, outside, scope)'
