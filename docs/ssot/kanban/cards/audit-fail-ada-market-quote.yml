@@ -1,7 +1,7 @@
 id: audit-fail-ada-market-quote
 title: 'Ada session audit: ada_market_quote kind=gold fails with error ''None'''
 column: doing
-updated: 2026-12-21 12:12
+updated: 2026-12-21 12:23
 brief: 'Recurring session-audit signature ''fail:ada_market_quote'': ada_market_quote -> fail — 3x on 2026-12-20,
   seen on 1 day(s). Every observed failure is kind=''gold'' returning {''ok'': False, ''error'': ''None''} with
   no actionable reason.'
@@ -109,6 +109,13 @@ comms:
 - at: 2026-12-21 12:12
   from: devin
   text: investigating ada_market_quote kind=gold error=None — locating tool impl in worktree
+- at: 2026-12-21 12:23
+  from: devin
+  text: 'DIAGNOSED + FIX STAGED (drop 29, commit eb84a73). Two-layer cause: (1) upstream gap — trade-api retired
+    2026-12-12 OPS-2197, /apps/trade/api/* now bare-Caddy-404s for EVERY kind (verified live); (2) tool bug — _get()
+    HTTP>=400 path did str(msg) or fallback with msg=None -> literal ''None'' (str(None) is truthy). Fix: integrations/ada-voice
+    drop 29 rewrites the tool onto the live feeds market-report-update.py uses (Frankfurter FX + api.chnwt.dev thai
+    gold + Yahoo GC=F/DX-Y.NYB/CL=F/BZ=F/SI=F/HG=F/N'
 spec_verified: '2026-12-21'
 action:
   type: dispatch
