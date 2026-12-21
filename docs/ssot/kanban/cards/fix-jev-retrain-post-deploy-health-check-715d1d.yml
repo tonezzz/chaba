@@ -1,6 +1,6 @@
 id: fix-jev-retrain-post-deploy-health-check-715d1d
 title: Fix jev-retrain post-deploy health-check race
-column: backlog
+column: doing
 updated: 2026-12-21 22:04
 priority: high
 tags:
@@ -21,10 +21,12 @@ spec: Fix the post-deploy health-check race in ada-voice scripts/jev-retrain.sh 
 action:
   type: dispatch
   repo: ada-voice
-  status: queued
+  status: running
   queued_at: 1797865439
   lane: devin
   lane_source: fallback
+  runner: idc02
+  attempts: 1
 note: Follow-up from timer-alert-idc02-jev-retrain investigation on 2026-12-21.
 ref: OPS-2951
 comms:
@@ -77,5 +79,9 @@ comms:
 - at: 2026-12-21 22:04
   from: devin
   text: queued for processing
+- at: 2026-12-21 22:04
+  from: idc02
+  text: claimed
 spec_verified: '2026-12-21'
-claim: {}
+claim:
+  since: 2026-12-21 22:04
