@@ -1,7 +1,7 @@
 id: phone-watchdog-foreground-broadcast-experiment
 title: 'phone-watchdog: test foreground broadcast invisible thaw'
 column: doing
-updated: 2026-12-21 11:46
+updated: 2026-12-21 11:56
 priority: high
 spec: 'Controlled EXPERIMENT only; do not change the production watchdog script, install packages, or edit phone
   files.
@@ -160,6 +160,13 @@ comms:
     close out with the enqueue-denial evidence plus the requested package inventory/installer data. If you already
     started additional ProfileInstallerReceiver probing, finish only if cheap; do not treat com.termux.api wakeups
     as proof because prior evidence says its separate pid cgroup'
+- at: 2026-12-21 11:56
+  from: devin
+  text: 'DONE — verified-NEGATIVE for v3.8 broadcast keepalive. Window 11:48:55-11:51:28 +07 clean (29 fg broadcasts
+    ~5s, phone Asleep+locked, 0 aborts, ssh ok 8/8, phoneapp 200, watchdog v3.7 restored via trap + verified). FINDINGS:
+    (1) spec''d com.termux/.app.TermuxOpenReceiver is exported=false w/ no intent-filter — shell broadcasts SKIPPED
+    at enqueue (Permission Denial, never dispatched); prior accepted-from-shell was am rc=0 masking denial. --receiver-foreground
+    supported but irrelevant. (2) Only rea'
 claim:
   since: 2026-12-21 11:30
   session: 20261221-113151-controlled-experiment-only-do-
