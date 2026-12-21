@@ -1,7 +1,7 @@
 id: mddb-fork-vector-skip-embed-skip-collections
 title: 'mddb-fork: VECTOR_SKIP for embed-skip collections (job-runs vectors never load)'
 column: doing
-updated: 2026-12-21 19:26
+updated: 2026-12-21 19:34
 brief: job-runs has zero vector-search consumers but 331,720 embedded docs force a ~4min float32 bbolt scan + ~1.4GB
   RAM on every mddb-cms boot — a wedge co-factor (card ops-mddb-cms-jobruns-vector-rebuild-wedge-20261221). Honor
   the embed-skip list at vector load so skipped collections never build/load vector indexes.
@@ -168,6 +168,19 @@ comms:
     index load + all write paths + stats + reindex; new MDDB_VECTOR_SKIP_COLLECTIONS override. 6 new tests pass;
     config-allowlist gap fixed (incl. 3 pre-existing writegate knobs). Chaba side committed on dispatch branch (quadlet
     comment, ssot.services.yml correction, trail doc docs/ssot'
+- at: 2026-12-21 19:33
+  from: devin
+  text: 'Test verification complete: full `go test .` suite in services/mddbd is GREEN — ok mddb 471s (-timeout
+    25m, golang:1.27.4-alpine). The only failure found during the run was TestEveryConfigKeyIsClassified (unclassified
+    MDDB_* env vars); fixed in fork commits 9cf3b79b + 00554d29, now pushed to github fork + tony-dell. Branch HEAD:
+    feat/vector-skip-embed-skip-collections @00554d29.'
+- at: 2026-12-21 19:34
+  from: devin
+  text: 'FINAL (attempt 2): feature landed on mddb fork branch feat/vector-skip-embed-skip-collections @00554d29
+    — eb84aad3 vectorIndexSkipped() union of MDDB_EMBEDDING_SKIP_COLLECTIONS + new MDDB_VECTOR_SKIP_COLLECTIONS;
+    guards at loadVectorIndex/loadCollectionVectors/handleVectorReindex/indexChunkWhere/summaryIndex.add(+image)/flatIndexer/reindexVectors/addVectorCounts;
+    stored vectors + .ann untouched so lifting env restores. Pushed to github fork + tony-dell remote. 3 commits:
+    feature+tests+docs, allo'
 spec_verified: '2026-12-21'
 action:
   type: dispatch
