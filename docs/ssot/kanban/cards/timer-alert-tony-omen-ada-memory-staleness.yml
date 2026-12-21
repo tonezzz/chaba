@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-ada-memory-staleness
 title: Timer ada-memory-staleness on tony-omen failing
 column: backlog
-updated: 2026-12-21 16:37
+updated: 2026-12-21 16:44
 priority: high
 auto_done_when:
 - job_green:ada-memory-staleness@tony_omen
@@ -113,6 +113,13 @@ comms:
     unit: exit_code=0; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when; likely provider/session
     error, needs investigation — auto-retry stopped; fleet vitals @2026-12-21T07:40: 7 host(s) reported, stressed:
     con01, tony-dell (column -> backlog)'
+- at: 2026-12-21 16:44
+  from: devin
+  text: 'ROOT CAUSE + FIX (dispatch ops-fix-ada-memory-staleness-tony-omen-20261221): tony-ha evacuated dell->omen
+    2026-10-20 (OPS-0754); sweep still ssh''d tony-dell for HA REST where :8123 is dead -> ha_call None -> exit
+    1. Fixed in commit 70e9fc0 (dispatch branch): local curl when HA reachable on-host + ssh fallback ADA_HA_SSH_HOST=tony-omen;
+    chaba_event repointed to omen. VERIFIED live on omen 16:40 +07: ada-memory-staleness.service Result=success
+    rc=0 (20 stale docs, iPhone prompt stale-b57d28dc sent'
 spec: Investigate the failure of `ada-memory-staleness.service` on host `tony-omen`, which failed with a non-zero
   exit code during its last run on 2026-12-20 at 10:03. Run `journalctl --user -u ada-memory-staleness.service`
   on `tony-omen` to inspect the logs, review CMS `timer-timeline-tony-omen`, and identify the root cause of the
