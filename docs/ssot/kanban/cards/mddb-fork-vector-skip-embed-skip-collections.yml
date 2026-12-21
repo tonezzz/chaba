@@ -1,7 +1,7 @@
 id: mddb-fork-vector-skip-embed-skip-collections
 title: 'mddb-fork: VECTOR_SKIP for embed-skip collections (job-runs vectors never load)'
 column: review
-updated: 2026-12-21 19:36
+updated: 2026-12-21 19:42
 brief: job-runs has zero vector-search consumers but 331,720 embedded docs force a ~4min float32 bbolt scan + ~1.4GB
   RAM on every mddb-cms boot — a wedge co-factor (card ops-mddb-cms-jobruns-vector-rebuild-wedge-20261221). Honor
   the embed-skip list at vector load so skipped collections never build/load vector indexes.
@@ -202,6 +202,10 @@ comms:
   from: chaba
   text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261221-184400-goal-in-the-mddb-fork-checkout,
     branch dispatch/20261221-184400-goal-in-the-mddb-fork-checkout on con01'
+- at: 2026-12-21 19:42
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261221-184400-goal-in-the-mddb-fork-checkout.md
+    declares not-done/partial: "deploy: build image, repin quadlet, restart mddb-cms, verify")'
 spec_verified: '2026-12-21'
 action:
   type: dispatch
@@ -214,6 +218,7 @@ action:
   sweep:
     stale_running: 2026-12-21 18:42
     zero_commit: 2026-12-21 18:42
+    close_held: 2026-12-21 19:42
   verified: true
   last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: unit ExecMainStatus=0 Result=success;
     retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced
