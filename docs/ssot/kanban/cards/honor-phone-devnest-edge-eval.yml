@@ -297,3 +297,7 @@ comms:
   from: devin
   text: 'phone-cmd: exec kill $(pgrep -x ssh) 2>/dev/null; sleep 1; ssh -f -N -oExitOnForwardFailure=yes -oBatchMode=yes
     -oStrictHostKeyChecking=accept-new -L4096:100.123.163.11:4096 tony@100.123.163.11; echo SSHRC:$?; true'
+- at: 2026-12-21 17:06
+  from: devin
+  text: 'phone-cmd: exec echo SSH:$(pgrep -x ssh | tr "\n" ","); curl -sS -o /dev/null -w HEALTH:%{http_code} --max-time
+    6 http://127.0.0.1:4096/global/health 2>&1; echo RC:$?; true'
