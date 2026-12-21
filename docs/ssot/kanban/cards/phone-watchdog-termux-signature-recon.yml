@@ -1,0 +1,69 @@
+id: phone-watchdog-termux-signature-recon
+title: 'phone-watchdog: inspect installed Termux signature/provenance'
+column: backlog
+updated: 2026-12-21 13:28
+priority: high
+spec: "Read-only recon only; do not change production watchdog, do not stop/start services, do not install/remove
+  packages, do not edit phone files, and do not interfere with the two currently running controlled experiments.\n\nGoal:
+  determine the exact signing/installer provenance of installed com.termux on chaba-phone so a matching official
+  Termux:Widget APK can be selected later. Tony approved installing/testing Termux:Widget ONLY if the signature
+  matches.\n\nCollect through idc03 adb over ssh (read-only commands only):\n1. `pm dump com.termux` / `dumpsys
+  package com.termux` excerpts: versionCode/versionName, firstInstallTime,lastUpdateTime, installer/installerPackageName/initiatingPackageName
+  if present, codePath, and `signatures:` / `signing` lines exactly.\n2. `pm path com.termux`; if shell-readable,
+  sha256 of the base APK; do not copy the APK anywhere.\n3. `pm list packages -f | grep com.termux` and list any
+  com.termux.* add-ons installed.\n4. Report whether the observed Android signature hash matches either known official
+  Termux:Widget APK signing cert hash:\n   - GitHub debug APK cert DER sha256 b6da01480eefd5fbf2cd3771b8d1021ec791304bdd6c4bf41d3faabad48ee5e1;
+  calculated Android Signature.hashCode/db86cf3c.\n   - F-Droid APK cert DER sha256 228fb2cfe90831c1499ec3ccaf61e96e8e1ce70766b9474672ce427334d41c42;
+  calculated Android Signature.hashCode 07c3fcce.\n   If output format differs, extract enough cert digest evidence
+  to decide without guessing.\n\nDo not print private keys or secrets; there should be none in package metadata.
+  End with a comm beginning `no-op:` because no repo commit is expected. Keep the transcript concise but exact."
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: con01
+  status: queued
+  queued_at: 1797834486
+ref: OPS-2916
+comms:
+- at: 2026-12-21 13:28
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 13:28
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 13:28
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 13:28
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 13:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''audit-fail-ada-market-quote'' (review/done shares none, observed,
+    signature)'
+- at: 2026-12-21 13:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares none, present)'
+- at: 2026-12-21 13:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-revert-fix-loss-detector'' (review/done shares exactly, later)'
+- at: 2026-12-21 13:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-pilot-candidates-strategy-registry-dsr-7c05e3'' (backlog/idle
+    shares experiment, provenance, testing)'
+- at: 2026-12-21 13:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''jobs-render-freshness-gate'' (review/idle shares edit, installed,
+    output)'
+- at: 2026-12-21 13:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/failed
+    shares base, private)'
+- at: 2026-12-21 13:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-task-reset-experiment'' (doing/running shares experiment,
+    remove)'
