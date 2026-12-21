@@ -2,7 +2,7 @@ id: ops-mddb-cms-jobruns-vector-rebuild-wedge-20261221
 title: 'ops: mddb-cms job-runs float32 vector rebuild wedges :11027 for ~25min+ on every restart (watchdog daily
   cap exhausted)'
 column: doing
-updated: 2026-12-21 17:56
+updated: 2026-12-21 18:31
 spec: 'Incident 2026-12-21 ~17:14-17:39 +07 on idc03 mddb-cms (:11027, v2.19.14-writegate).
 
 
@@ -108,6 +108,13 @@ comms:
     (int8/int4 + diskOnlyVectors) is runtime config via ; [idc03-disk-full-mddb-growth] progress: mddb-ops was FAILED
     since ~04:34 (daily-; "Prod mddb corpus is split-brain across instances: ada-ha-bank-* on :11023, ada-; MDDB_VECTOR_ALGORITHMS=flat,quantized
     gets zero .ann checkpoi'
+- at: 2026-12-21 18:31
+  from: devin
+  text: 'Investigation update: second wedge has been ACTIVE since ~17:44 (write-admission saturated 16/16, all endpoints
+    timing out, fuse-overlayfs ~310MB/s reads on the 61GB mddb.db). Watchdog cap-blocked (restarts_today=6). Root
+    cause is broader than the vector rebuild: pilot doc already flagged the hourly stats-walk (6m37s full-DB scan)
+    + write congestion collapse as co-factors; job-runs has 331,720 embedded docs whose float32 vectors force a
+    ~4min bbolt scan every boot. Actions so far: (1) applied ft'
 ref: MEM-2937
 claim:
   since: 2026-12-21 17:55
