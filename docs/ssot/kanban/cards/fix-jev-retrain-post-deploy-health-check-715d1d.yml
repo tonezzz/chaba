@@ -1,7 +1,7 @@
 id: fix-jev-retrain-post-deploy-health-check-715d1d
 title: Fix jev-retrain post-deploy health-check race
 column: doing
-updated: 2026-12-21 22:08
+updated: 2026-12-21 22:11
 priority: high
 tags:
 - jev
@@ -28,6 +28,8 @@ action:
   runner: idc02
   attempts: 1
   task_id: 20261221-220502-fix-the-post-deploy-health-che
+  sweep:
+    stale_running: 2026-12-21 22:11
 note: Follow-up from timer-alert-idc02-jev-retrain investigation on 2026-12-21.
 ref: OPS-2951
 comms:
@@ -108,6 +110,10 @@ comms:
     clean; shellcheck absent; curl retry semantics verified live (connrefused retries then 200, bounded exit 7 on
     persistent failure). Commits cf667f5 + f94c296 on dispatch branch; outcome doc dispatch-outcome-20261221-220502-fix-the-post-deploy-health-che.md.
     POST-MERGE STEP for operator/mer'
+- at: 2026-12-21 22:11
+  from: chaba
+  text: 'merge-sweep: devin-task-20261221-220502-fix-the-post-deploy-health-che no longer active on idc02 but card
+    still says running — sweeping its branch'
 spec_verified: '2026-12-21'
 claim:
   since: 2026-12-21 22:04
