@@ -1,10 +1,10 @@
 # Portfolio equity curve
 
-latest **2026-12-20**: total ~**฿4,058,156** (gold ฿3,030,471 · funds ฿661,739 · cash ฿365,946 · SET — [tns-statement+settlement-sync] · paper VI-TH ฿998,498 · VI-US $102,192)
+latest **2026-12-21**: total ~**฿4,075,802** (gold ฿3,048,117 · funds ฿661,739 · cash ฿365,946 · SET — [tns-statement+settlement-sync] · paper VI-TH ฿998,498 · VI-US $102,192)
 
 | window | Δ total | Δ% |
 |---|---|---|
-| 1d | ฿0 | +0.00% |
+| 1d | ฿17,646 | +0.43% |
 | 7d | — | — |
 | 30d | — | — |
 
@@ -16,5 +16,6 @@ latest **2026-12-20**: total ~**฿4,058,156** (gold ฿3,030,471 · funds ฿66
 | 2026-12-18 | ฿4,074,323 | ฿3,046,638 | ฿661,739 | ฿365,946 | — | tns-statement+settlement-sync | ฿998,498 | $100000 |
 | 2026-12-19 | ฿4,058,156 | ฿3,030,471 | ฿661,739 | ฿365,946 | — | tns-statement+settlement-sync | ฿998,498 | $100000 |
 | 2026-12-20 | ฿4,058,156 | ฿3,030,471 | ฿661,739 | ฿365,946 | — | tns-statement+settlement-sync | ฿998,498 | $102192 |
+| 2026-12-21 | ฿4,075,802 | ฿3,048,117 | ฿661,739 | ฿365,946 | — | tns-statement+settlement-sync | ฿998,498 | $102192 |
 
 _rebuilt daily by portfolio_equity_curve.py from docs/reports/portfolio-pulse-*.json — real money only in `total_thb`; VI-US kept in USD (no FX conversion)._
