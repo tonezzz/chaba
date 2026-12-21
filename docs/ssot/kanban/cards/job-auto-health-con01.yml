@@ -1,7 +1,7 @@
 id: job-auto-health-con01
 title: Job health sweep — declared-job failures on con01
 column: review
-updated: 2026-12-21 20:27
+updated: 2026-12-22 03:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -19,9 +19,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: con01.'
 ref: OPS-2002
 comms:
-- at: 2026-12-12 17:23
-  from: chaba
-  text: '[job-health-sweep] 9 job(s) failing again on con01 — card reopened.'
 - at: 2026-12-12 19:24
   from: chaba
   text: '[job-health-sweep] NEW failure on con01: fleet-restic-backup (Daily fleet restic backup to gdrive rclone
@@ -1127,5 +1124,18 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on con01: doc-mirror — was failing (consecutive-failures:3), now green.'
   req: jhs-con01-doc-mirror-rec-e31
+- at: 2026-12-22 03:26
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on con01 (4 job(s)):
+
+    - audit-edge-upstreams: consecutive-failures:81 (consec=81, failing since 2026-12-18)
+
+    - chaba-system-report: consecutive-failures:14 (consec=14, failing since 2026-12-06)
+
+    - jev-bench: consecutive-failures:3 (consec=3, failing since 2026-12-21)
+
+    - mddb-cms-vector-reindex: zero-successes:2 attempt(s), 0 success(es) in journal window (consec=2, failing since
+    2026-12-21)'
+  req: jhs-con01-summary-2026-12-22
 action:
   status: done
