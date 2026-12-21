@@ -1,0 +1,77 @@
+id: phone-watchdog-widget-thaw-v39-decision
+title: decide whether to implement widget-based phone-watchdog v3.9
+column: doing
+updated: 2026-12-21 17:52
+priority: medium
+spec: 'Follow-up design/implementation candidate after v3.8 production deployment. Do NOT start automatically: v3.8
+  is already deployed and verified, so this is an optimization decision for Tony, not an urgent repair.
+
+
+  Evidence:
+
+  - OPS-2919 verified Termux:Widget invisible thaw end-to-end: 34 widget pokes over 180s, keyguard engaged in every
+  sample, no visible widget/Termux focus dominance, node-critical pid_5347 never froze, ssh 33/33, phoneapp 32/32.
+  F-Droid signature matched installed Termux exactly. Widget and `~/.shortcuts/tasks/watchdog-thaw` remain installed/configured.
+
+  - OPS-2922 verified `am stack remove <termuxRootTaskId>` can clear the residual Termux task behind secure keyguard,
+  but only one cycle and task ids are dynamic. `am task focus` is insufficient because it does not move mFocusedApp.
+
+  - OPS-2926 deployed launcher-reset v3.8: stress-tested zero-install path; steady post-poke focus is Honor launcher
+  while locked. It still uses visible FileReceiver lifecycle internally and can have a short transient during wake
+  mid-poke.
+
+
+  Candidate v3.9 design: replace routine FileReceiver pokes with KEYCODE_WAKEUP + Termux:Widget NoDisplay shortcut
+  intent, storing/using the widget token as device-local secret material without logging/committing it. Evaluate
+  whether this is worth the added app/token dependency versus keeping zero-install v3.8. Requirements before implementation:
+  exact token storage design compliant with host secret hygiene, rollback to v3.8 file, uninstall/removal decision
+  if widget path fails, production stress window at least 10 minutes asleep/locked, and explicit PR/SSOT update.
+  Do not print token in logs/comms/code. Do not weaken ssh recovery or foreground escalation.
+
+
+  Decision needed from Tony: implement widget-based v3.9, or stop at v3.8 because it is sufficient.'
+action:
+  type: manual
+ref: OPS-2930
+comms:
+- at: 2026-12-21 15:22
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 15:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-task-reset-experiment'' (review/done shares behind,
+    focu, keyguard, remove, reset, task)'
+- at: 2026-12-21 15:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-explicit-launcher-reset-experiment'' (review/done
+    shares behind, explicit, keyguard, launcher, reset)'
+- at: 2026-12-21 15:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares removal, rollback)'
+- at: 2026-12-21 15:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene'' (backlog/idle shares hygiene,
+    logging)'
+- at: 2026-12-21 15:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares cycle,
+    minute)'
+- at: 2026-12-21 15:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-intraday-periodicity-and-coherence-c00dbe'' (review/idle
+    shares matched, tested)'
+- at: 2026-12-21 15:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares during, pid)'
+- at: 2026-12-21 15:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''audit-fail-ada-market-quote'' (review/done shares signature)'
+- at: 2026-12-21 17:52
+  from: devin
+  text: 'Decision recorded 2026-12-21 16:19 +07: Tony chose implementation (option 2). v3.9 implementation is in
+    PR #392 and deployment is running under OPS-2934; this decision card can close after deployment evidence lands.'
+- at: 2026-12-21 17:52
+  from: devin
+  text: moved backlog -> doing

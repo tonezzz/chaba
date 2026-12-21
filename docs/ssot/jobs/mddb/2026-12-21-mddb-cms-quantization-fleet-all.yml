@@ -1,0 +1,84 @@
+---
+title: "mddb-cms :11027 fleet int8+diskOnlyVectors rollout (item 3 phase 2)"
+subtitle: >
+  2026-12-21 ~16:22-17:20 ICT: dispatch
+  ops-mddb-cms-quantization-fleet-all-20261221. Executed the
+  Tony-approved Phase 2 (`run --all`) of the vector-checkpoint
+  rollout: all 21 non-skip collections on mddb-cms now carry
+  quantization=int8 + diskOnlyVectors, every vector-bearing
+  collection has a persisted .ann checkpoint, job-runs untouched.
+  Recall regressed at default oversample and was mitigated with
+  per-collection retrieval.oversample=10.
+icon: database-check
+date: 2026-12-21
+card: ops-mddb-cms-quantization-fleet-all-20261221
+parent_card: mddb-fork-cms-write-path-backpressure-spec-gap
+ref: OPS-2836 / MEM-2932
+status: fleet-applied-recall-mitigated
+owner: devin
+
+summary: |
+  Phase 2 of the staged quantization rollout (approval on OPS-2836,
+  pilot verified same-day on chaba-docs). Pre-checks: /health 200,
+  coverage 2/21 (chaba-docs + chaba-glossary already covered).
+
+  `cms-quantization-rollout.py run --all --yes`:
+    - merge-PUT quantization=int8 + diskOnlyVectors=true to all 21
+      collections returned by /v1/stats minus ALWAYS_SKIP={job-runs}
+    - systemctl --user restart mddb-cms on idc03 -> /health 200
+    - .ann checkpoints appeared for all 19 vector-bearing
+      collections within ~15min of boot (annLoop first tick after
+      each collection's quantized index reports ready)
+    - ssot + devin-kb never produce .ann: /v1/vector-stats shows
+      embedded_documents=0 / total_chunks=0 — no vectors, nothing to
+      checkpoint. Script's 1200s wait timed out on exactly these two
+      (rc=1) — expected, not a straggler.
+    - job-runs confirmed still quant=float32 (331,720 embedded docs)
+      — skip honored; :11023 primary never touched.
+
+  Recall finding (important — pilot did NOT predict this):
+    - post-fleet at default oversample (3.0): r@5=0.5024
+      r@10=0.5097 mrr=0.544 (n=69) vs pre-pilot baseline
+      r@5=0.6473 r@10=0.6618 mrr=0.6454 — a real ~14pt r@5 drop.
+    - Root cause verified live: int8 quantized candidate generation
+      ranks true matches far down (e.g. infrastructure-ssot query
+      "kanban sync idc03 fetch ref-lock race" — relevant doc at
+      quantized rank ~40-60, exact float32 score 0.708 but absent
+      from default topK=12 window; present at topK>=50). The
+      diskOnly float32 rescore can only rerank candidates the
+      quantized scan returned — it cannot recover docs never
+      generated. Matches the 2026-10-08 bench verdict
+      (int8+diskOnly recall@10 .62-.94 vs flat, FAIL vs .95).
+    - Mitigation applied live (no restart): PUT
+      /v1/collection-config retrieval.oversample=10 on all 21
+      non-skip collections (max allowed by ValidateOversample).
+      Candidate window topK12 -> 120. Verified per-collection hot
+      (infrastructure-ssot query returns correct top1 immediately).
+    - post-fleet-oversample10 recall (deterministic — repeat run
+      byte-identical): r@5=0.5990 r@10=0.6063 mrr=0.5971.
+      Residual gap vs float32 baseline ~0.05 is irreducible int8
+      candidate-generation loss at the oversample=10 cap.
+    - Artifacts: data/mddb-recall/post-fleet.json,
+      post-fleet-oversample10.json, post-fleet-os10-repeat.json
+      (worktree-local, gitignored).
+
+  Consumer surfaces post-rollout: /v1/vector-search and /v1/search
+  on ada-cms-pages HTTP 200 (~3s incl. query embed + disk rescore).
+
+  Open tradeoff for Tony: residual ~5pt recall loss buys .ann
+  checkpoint persistence (restart no longer rebuilds ~350k vectors).
+  Reverting any collection = PUT quantization=float32 + restart —
+  one command via cms-quantization-rollout.py apply with a float32
+  override (script currently hardcodes int8; would need a flag or
+  manual PUT).
+
+verification:
+  - "coverage post-fleet: 19/21 COVERED (all vector-bearing); ssot+devin-kb quant=int8 diskOnly ann=NO but embedded_documents=0 — expected; job-runs SKIP float32"
+  - "19 *.ann files in mddb.db.ann on idc03 incl. infrastructure-ssot.ann (76k chunks) and ada-cms-pages.ann"
+  - "recall post-fleet-oversample10 == post-fleet-os10-repeat (deterministic)"
+  - "oversample proof: same query topK=12 misses target at default, hits #1 at oversample>=5"
+
+followups:
+  - "Decision needed (non-blocking): accept ~0.05 residual recall loss fleet-wide, or float32-revert selected collections (loses their checkpoint persistence)."
+  - "Consider fork change: oversample cap is 10 (ValidateOversample); diskOnly collections may want a higher candidate floor or quantized-index recall fix (int8 scalar quantization distortion on 1024-dim bge-m3)."
+  - "Embed-pool transient: first recall run died on 'no upstream answered in time' from :11436 — retried clean; watch embed-upstream-watch."

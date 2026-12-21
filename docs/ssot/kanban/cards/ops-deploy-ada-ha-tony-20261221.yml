@@ -1,0 +1,153 @@
+id: ops-deploy-ada-ha-tony-20261221
+title: 'ops: merge DEV-2906 & deploy ada-voice main (ADA-2900 + DEV-2906) to ada-ha-tony on idc03'
+column: review
+updated: 2026-12-21 12:37
+brief: Merge pushed DEV-2906 branch (dispatch/25691221-111731-repro-evidence-mddb-ops-11025-, held by 300s test-gate
+  timeout despite 2130 tests passing) to origin/main, then pull/deploy ada-voice main to ada-ha-tony on idc03 (includes
+  ADA-2900 :11027 circuit breaker + DEV-2906 revoice fix).
+priority: high
+tags:
+- ada-voice
+- deploy
+- ops
+spec: 'Goal: Land DEV-2906 and deploy ada-voice main to production ada-ha-tony on idc03.
+
+  Steps:
+
+  1. Verify origin/dispatch/25691221-111731-repro-evidence-mddb-ops-11025- (DEV-2906, commit 010c155e), run the
+  phantom-claim/revoice regression tests and full suite cleanly, and merge into ada-voice main (fast-forward or
+  rebase+merge).
+
+  2. Confirm ADA-2900 (commit f98aa302 / 548a0e15, :11027 timeout + circuit breaker) and DEV-2906 (010c155e, phantom_claim_revoice
+  fix) are both present on origin/main.
+
+  3. On idc03, pull ada-voice main in the ada-ha-tony checkout, restart ada-ha-tony.service (`systemctl --user restart
+  ada-ha-tony.service`), and verify `https://idc03.taila0626a.ts.net/api/health` returns HTTP 200 with healthy conversation_memory
+  and 25 banks loaded.
+
+  4. Check journalctl --user -u ada-ha-tony for clean startup (no import/startup errors), comment on DEV-2906 and
+  ADA-2900, and close.'
+action:
+  type: dispatch
+  repo: ada-voice
+  executor: devin
+  lane: free_lane
+  status: done
+  queued_at: 1797829942
+  runner: idc02
+  attempts: 1
+  task_id: 20261221-121308-goal-land-dev-2906-and-deploy-
+  sweep:
+    stale_running: 2026-12-21 12:36
+    merge_err: 2026-12-21 12:36
+  result: 'exit=0 : ~/.local/share/devin-dispatch/tasks/20261221-121308-goal-land-dev-2906-and-deploy-/transcript.json
+    | devin-task-20261221-121308-goal-land-dev-2906-and-deploy-.service: Consumed 2min 28.152s CPU time, 1.3G memory
+    peak, 0B memory swap peak.'
+  verified: false
+ref: OPS-2909
+comms:
+- at: 2026-12-21 12:12
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 12:12
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 12:12
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 12:12
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-21 12:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-phantom-write-claim-thai-dispatch-20261221'' (review/done
+    shares 20261221, phantom, revoice)'
+- at: 2026-12-21 12:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares healthy, import, production)'
+- at: 2026-12-21 12:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-search-cms-plane-circuit-breaker'' (review/done shares
+    11027, breaker, circuit, memory)'
+- at: 2026-12-21 12:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares branch,
+    origin, pushed)'
+- at: 2026-12-21 12:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares 200, memory,
+    restart)'
+- at: 2026-12-21 12:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares clean, confirm)'
+- at: 2026-12-21 12:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares pull)'
+- at: 2026-12-21 12:12
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-21 by tony: Verified origin/dispatch/25691221-111731-repro-evidence-mddb-ops-11025-,
+    ADA-2900/OPS-2903 merged to main, and live ada-ha-tony on idc03'
+- at: 2026-12-21 12:12
+  from: tony
+  text: queued for processing
+- at: 2026-12-21 12:12
+  from: idc02
+  text: claimed
+- at: 2026-12-21 12:13
+  from: chaba
+  text: started devin-task-20261221-121308-goal-land-dev-2906-and-deploy- on idc02 (dispatch executor=devin)
+- at: 2026-12-21 12:13
+  from: chaba
+  text: 'primer injected 8 lesson(s): A dispatch "no committed deliverable" verify can be wrong when the branch
+    was pu; "merge-sweep can false-positive a live dispatch as inactive and auto-retry the s; Card spec named tony-dell
+    as ada-voice edit point, but dispatch ran on tony-macb; Dispatch auto-merge can strand a completed worktree
+    commit when master moves mid; Dispatch branches for blocked sessions stay LOCAL-ONLY (never pushed); a later
+    a; Dispatch branches go stale fast (kanban-commit every ~15min +'
+- at: 2026-12-21 12:13
+  from: devin
+  text: 'starting: DEV-2906 branch 525f842 verified on origin, based on current main 548a0e1 — merging + running
+    regression/full suite next'
+- at: 2026-12-21 12:20
+  from: devin
+  text: 'DEV-2906 landed: ff-merged 525f842 onto origin/main and pushed (010c155e + outcome doc). Suite clean: 2130
+    passed/8 skipped, tool-lint clean. ADA-2900 f98aa302+548a0e15 confirmed ancestors. Now running canonical deploy-ada.sh
+    on idc03 scoped to ada-ha-tony.'
+- at: 2026-12-21 12:27
+  from: devin
+  text: 'DONE: DEV-2906 (010c155e) ff-landed on origin/main @525f842 and pushed; ADA-2900 (f98aa302/548a0e15) confirmed
+    ancestor. Deployed to idc03 via deploy-ada.sh ADA_SERVICES=ada-ha-tony — checkout f7bc3bb->525f842, on-host
+    gates clean (2138 passed), service active, /api/health 200 (conversation_memory ok, 25 banks, degraded:false),
+    journal clean. Comments posted on DEV-2906 + ADA-2900 source cards. Outcome doc: dispatch-outcome-20261221-121308-goal-land-dev-2906-and-deploy-.md
+    (branch dispatch/20261'
+- at: 2026-12-21 12:36
+  from: chaba
+  text: 'merge-sweep: devin-task-20261221-121308-goal-land-dev-2906-and-deploy- no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-21 12:36
+  from: chaba
+  text: 'merge-sweep: landing devin-task-20261221-121308-goal-land-dev-2906-and-deploy- failed: push: fatal: could
+    not read Username for ''https://github.com'': No such device or address — 1 commit(s) not in origin/main: work
+    stranded, not merged'
+- at: 2026-12-21 12:37
+  from: idc02
+  text: 'finished (ok): exit=0 : ~/.local/share/devin-dispatch/tasks/20261221-121308-goal-land-dev-2906-and-deploy-/transcript.json
+    | devin-task'
+- at: 2026-12-21 12:37
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-21 12:37
+  from: chaba
+  text: pushed dispatch/20261221-121308-goal-land-dev-2906-and-deploy- to origin
+- at: 2026-12-21 12:37
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (300s)'
+- at: 2026-12-21 12:37
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/main'
+spec_verified: '2026-12-21'
+claim:
+  since: 2026-12-21 12:12
+review_kind: verify

@@ -1,0 +1,76 @@
+id: 2026-12-21-phone-watchdog-v39-widget-deploy
+title: chaba-phone — phone-watchdog v3.9 widget-thaw DEPLOYED on idc03 (PR #392 head 744c5133) with stamp-path fix
+card: phone-watchdog-v39-widget-deploy
+parent_cards: phone-watchdog-widget-thaw-v39-decision (OPS-2930), phone-watchdog-termux-widget-thaw-experiment (OPS-2919)
+date: 2026-12-21
+dispatch: 20261221-171530-operator-approved-implementati
+status: deployed — v3.9 daemon live, routine_thaw=widget-helper, helper --test PASS
+
+source: |
+  PR #392 head at deploy time = 744c513350cd42f57d612546cbf7755383cf0332
+  ("phone-watchdog: harden v3.9 widget token handling"), which contains the
+  card-required minimum ae00daeef2d283fa5d99b2821d7c87c1671c4340 plus one
+  token-hardening commit — satisfies "ae00daeef2d or later".
+  scripts/host/idc03/phone-watchdog.sh deployed sha256
+  5fd9f460a38dd1bf1c358b94a02ccb1c504aa16d80d82a7d702c64c0f12ded0f
+  (byte-identical to git blob 23ffe27a35bb).
+
+deploy: |
+  Executed from mn01 over `ssh idc03` per OPS-2926 precedent (cat-stream,
+  no scp). Staged both PR-head scripts to idc03:~/phone-watchdog-v39-staging/.
+  Widget helper provisioned FIRST via phone-watchdog-widget-token-bootstrap.sh
+  --test on idc03 (never prints token; secret+helper adb-pushed chmod 600 to
+  /data/local/tmp; token stays only in phone-local
+  /data/local/tmp/.config/secrets/phone-watchdog-widget.env).
+  Live ~/.local/bin/phone-watchdog.sh (v3.8, sha256 ec1681f2...) backed up to
+  ~/.local/bin/phone-watchdog.sh.bak-v39pre-20261221-173728, atomic mv of the
+  verified file, chmod 755, `systemctl --user restart phone-watchdog.service`.
+  Log confirmed: "v3.9 daemon start ... routine_thaw=widget-helper".
+  Unit file unchanged (identical on master, PR head, and live install).
+
+stamp_path_fix: |
+  DEVIATION FROM PR HEAD — required, found during deploy verification:
+  the PR-head bootstrap writes the widget execution stamp to
+  /storage/emulated/0/Android/data/com.termux/files/watchdog-thaw.stamp.
+  On this Honor MagicOS build that path is UNWRITABLE even for the com.termux
+  app uid itself (verified via Termux ssh: ls/mkdir both "Permission denied";
+  Android/data/<pkg> self-create is denied). The task ran (widget->TermuxService
+  APP_SHELL path worked — "Executing task" toast observed in logcat) but could
+  never write the stamp, so the helper would have timed out and silently
+  fallen back to FileReceiver on EVERY poke — v3.9 widget path dead on arrival.
+
+  Fix applied to the DEPLOYED bootstrap copy only (sha256
+  38fc3151e93e64bd5a40ece04dfdb43368a21e8efc6902cd70f491e9ca564565):
+  stamp repointed to /storage/emulated/0/Android/media/com.termux/
+  watchdog-thaw.stamp — verified Termux-writable (MEDIA_MKDIR_OK,
+  STAMP_WRITE_OK) AND adb-shell-readable. Re-ran bootstrap --test: RC=0,
+  helper executed the real widget shortcut and observed the stamp change.
+  phone-watchdog.sh itself is UNCHANGED from PR head (it never references the
+  stamp path — only the on-phone helper/task do).
+
+  ACTION NEEDED UPSTREAM: PR #392's phone-watchdog-widget-token-bootstrap.sh
+  still carries the broken /Android/data/ stamp path — patch before merge or
+  the next bootstrap run regresses the phone-side helper/task.
+
+rollback: |
+  Two layers, both verified present:
+  1. Env: PHONE_WATCHDOG_WIDGET=off in the service environment restores the
+     exact v3.8 FileReceiver+launcher-reset routine path (no file restore).
+  2. File: cp -a ~/.local/bin/phone-watchdog.sh.bak-v39pre-20261221-173728
+     ~/.local/bin/phone-watchdog.sh && systemctl --user restart
+     phone-watchdog.service. Older known-good .bak-v38pre-20261221-150123 also
+     retained. Phone-side secret/helper/task can stay installed harmlessly.
+
+verification: |
+  - bootstrap --test RC=0 (secret 65B + helper 860B, modes 600, sizes match)
+  - deployed sha256 == PR-head blob sha256 (5fd9f460...)
+  - service active; journal clean stop/start; log "v3.9 daemon start
+    routine_thaw=widget-helper"
+  - zero UUID-pattern lines in phone-watchdog.log (no token leakage)
+  - ssh tony@100.92.65.6:8022 ok + phoneapp :8000/status.json 200 throughout
+  - uid_10218 + pid_5347 cgroup.freeze stayed 0 during window
+  - ~28min live samplers /tmp/v39-monitor{,2}.csv on idc03 (~100 samples,
+    wake/keyguard/focus/freeze/stamp-age/ssh/phoneapp/flags every ~15s):
+    phone stayed Awake+unlocked (operator active) — in-use gate suppressed
+    all pokes, focus stayed on user apps, freeze stayed 0, ssh ok +
+    phoneapp 200 in 100/100 clean samples

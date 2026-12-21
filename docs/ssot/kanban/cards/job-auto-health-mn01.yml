@@ -1,7 +1,7 @@
 id: job-auto-health-mn01
 title: Job health sweep — declared-job failures on mn01
 column: review
-updated: 2026-12-21 06:24
+updated: 2026-12-21 19:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,21 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: mn01.'
 ref: OPS-1688
 comms:
-- at: 2026-12-03 12:23
-  from: chaba
-  text: auto-card from job-health-sweep
-- at: 2026-12-03 12:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on mn01: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
-    consecutive-failures:4 — journal: 310 attempt(s), 278 success(es), consec-fail=4 — last error: ''mn01: 0 shipped
-    (161 lines matched, 348 dups capped, 1 failed)'''
-  req: jhs-mn01-log-shipper-new-e0
-- at: 2026-12-03 12:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on mn01: log-shipper-severe (Log shipper — severe kinds fast lane) — consecutive-failures:11
-    — journal: 310 attempt(s), 284 success(es), consec-fail=11 — last error: ''mn01: 10 shipped (191 lines matched,
-    101 dups capped, 1 failed)'''
-  req: jhs-mn01-log-shipper-severe-new-e0
 - at: 2026-12-03 12:23
   from: chaba
   text: '[job-health-sweep] NEW failure on mn01: unit:devin-taskdir-prune (undeclared unit devin-taskdir-prune)
@@ -873,5 +858,77 @@ comms:
   text: '[job-health-sweep] NEW failure on mn01: devin-dispatch-watch (Poll devin-dispatch task registry for finished
     sessions) — timer-no-next-elapse — journal: 1390 attempt(s), 1390 success(es), consec-fail=0'
   req: jhs-mn01-devin-dispatch-watch-new-e36
+- at: 2026-12-21 08:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on mn01: devin-dispatch-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-mn01-devin-dispatch-watch-rec-e37
+- at: 2026-12-21 08:23
+  from: chaba
+  text: closed by chaba
+- at: 2026-12-21 09:24
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-21 09:24
+  from: chaba
+  text: '[job-health-sweep] 1 job(s) failing again on mn01 — card reopened.'
+- at: 2026-12-21 09:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on mn01: devin-dispatch-watch (Poll devin-dispatch task registry for finished
+    sessions) — timer-no-next-elapse — journal: 1426 attempt(s), 1426 success(es), consec-fail=0'
+  req: jhs-mn01-devin-dispatch-watch-new-e37
+- at: 2026-12-21 10:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on mn01: devin-dispatch-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-mn01-devin-dispatch-watch-rec-e38
+- at: 2026-12-21 10:27
+  from: chaba
+  text: closed by chaba
+- at: 2026-12-21 12:25
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-21 12:25
+  from: chaba
+  text: '[job-health-sweep] 1 job(s) failing again on mn01 — card reopened.'
+- at: 2026-12-21 12:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on mn01: devin-dispatch-watch (Poll devin-dispatch task registry for finished
+    sessions) — timer-no-next-elapse — journal: 1462 attempt(s), 1462 success(es), consec-fail=0'
+  req: jhs-mn01-devin-dispatch-watch-new-e38
+- at: 2026-12-21 13:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on mn01: devin-dispatch-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-mn01-devin-dispatch-watch-rec-e39
+- at: 2026-12-21 13:26
+  from: chaba
+  text: closed by chaba
+- at: 2026-12-21 16:23
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-21 16:23
+  from: chaba
+  text: '[job-health-sweep] 1 job(s) failing again on mn01 — card reopened.'
+- at: 2026-12-21 16:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on mn01: devin-dispatch-watch (Poll devin-dispatch task registry for finished
+    sessions) — timer-no-next-elapse — journal: 1510 attempt(s), 1510 success(es), consec-fail=0'
+  req: jhs-mn01-devin-dispatch-watch-new-e39
+- at: 2026-12-21 17:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on mn01: devin-dispatch-watch — was failing (timer-no-next-elapse), now green.'
+  req: jhs-mn01-devin-dispatch-watch-rec-e40
+- at: 2026-12-21 17:26
+  from: chaba
+  text: closed by chaba
+- at: 2026-12-21 19:23
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-21 19:23
+  from: chaba
+  text: '[job-health-sweep] 1 job(s) failing again on mn01 — card reopened.'
+- at: 2026-12-21 19:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on mn01: devin-dispatch-watch (Poll devin-dispatch task registry for finished
+    sessions) — timer-no-next-elapse — journal: 1546 attempt(s), 1546 success(es), consec-fail=0'
+  req: jhs-mn01-devin-dispatch-watch-new-e40
 action:
   status: done

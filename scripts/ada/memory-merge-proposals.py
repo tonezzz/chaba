@@ -464,24 +464,59 @@ def report_block(proposals: list[dict], stats: dict, acc: dict,
     return "\n".join(L)
 
 
+CMS_RETRYABLE_HTTP = {408, 425, 429, 500, 502, 503, 504}
+CMS_MAX_ATTEMPTS = 10
+
+
+def _cms_retry_after(exc: urllib.error.HTTPError) -> float | None:
+    """Seconds the server asked us to wait — mddb 503 bodies carry
+    retryAfterSeconds; Retry-After is the HTTP-standard form."""
+    try:
+        body = json.loads(exc.read() or b"{}")
+        if isinstance(body, dict):
+            for k in ("retryAfterSeconds", "retry_after", "retryAfter"):
+                v = body.get(k)
+                if isinstance(v, (int, float)) and v > 0:
+                    return float(v)
+    except Exception:
+        pass
+    hdr = exc.headers.get("Retry-After") if exc.headers else None
+    try:
+        return float(hdr) if hdr else None
+    except (TypeError, ValueError):
+        return None
+
+
 def _post_cms(path: str, payload: dict, timeout: int = 60):
     """CMS mddb POST with bounded retry — same commit-but-drop quirk as
     the banks store under embed stress; /add is key+lang idempotent so
-    a replay is safe."""
-    for attempt in range(3):
+    a replay is safe. Retryable HTTP statuses (503 write-admission
+    saturation etc.) are replayed honoring the server's retry hint —
+    a single saturated window must not fail the whole publish;
+    deterministic 4xx still raise immediately."""
+    for attempt in range(CMS_MAX_ATTEMPTS):
         req = urllib.request.Request(
             f"{MDDB_CMS}{path}", data=json.dumps(payload).encode(),
             headers={"Content-Type": "application/json"})
         try:
             return json.load(urllib.request.urlopen(req, timeout=timeout))
-        except urllib.error.HTTPError:
-            raise  # deterministic — don't replay 4xx/5xx bodies
+        except urllib.error.HTTPError as exc:
+            if (exc.code not in CMS_RETRYABLE_HTTP
+                    or attempt == CMS_MAX_ATTEMPTS - 1):
+                raise
+            delay = _cms_retry_after(exc)
+            if delay is None:
+                delay = min(15 * (attempt + 1), 60)
+            delay = min(delay, 60)
+            print(f"  cms{path} HTTP {exc.code} — retrying in "
+                  f"{delay:.0f}s", file=sys.stderr)
+            time.sleep(delay)
         except Exception as exc:
-            if attempt == 2:
+            if attempt == CMS_MAX_ATTEMPTS - 1:
                 raise
             print(f"  cms{path} failed ({exc}) — retrying",
                   file=sys.stderr)
-            time.sleep(15 * (attempt + 1))
+            time.sleep(min(15 * (attempt + 1), 60))
 
 
 def publish_report(body: str, now: datetime, dry: bool) -> None:

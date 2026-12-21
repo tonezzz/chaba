@@ -1,0 +1,189 @@
+id: ops-mddb-cms-jobruns-vector-rebuild-wedge-20261221
+title: 'ops: mddb-cms job-runs float32 vector rebuild wedges :11027 for ~25min+ on every restart (watchdog daily
+  cap exhausted)'
+column: review
+updated: 2026-12-21 19:06
+spec: 'Incident 2026-12-21 ~17:14-17:39 +07 on idc03 mddb-cms (:11027, v2.19.14-writegate).
+
+
+  What happened: after the fleet int8+diskOnlyVectors rollout restart (16:28), all 19 quantized collections loaded
+  vectors from .ann checkpoints quickly, but job-runs (331k docs, deliberately float32 / ALWAYS_SKIP in scripts/mddb/cms-quantization-rollout.py,
+  no .ann persistence) triggered a full vector-index rebuild — ~354k vectors total, job-runs dominating. From ~17:14
+  every endpoint (/health, /v1/search, write canary) timed out; mddb.db went read-only-scan at ~50MB/s, 7 threads
+  ~18% CPU each, zero log output. The mddb-cms-wedge-watchdog detected it immediately but its auto-restart is gated
+  by MDDB_CMS_MAX_RESTARTS_PER_DAY=6 — the budget was already exhausted earlier that day (last auto-restart 01:50),
+  so nothing recovered the service. Manual `systemctl --user restart mddb-cms` at 17:38 recovered /health in ~90s;
+  index_ready=true ~7min later (job-runs rebuild is the long pole every restart).
+
+
+  Impact: ~25min full outage of :11027 (CMS pages, kanban idx mirrors, board-api consumers) + all job-runs writes
+  dropped/rejected during the window.
+
+
+  Why it matters beyond today: EVERY mddb-cms restart now pays this job-runs rebuild cost — the quantization rollout
+  made restarts cheap for 20 collections but job-runs remains the long pole, and the watchdog cannot auto-recover
+  once its daily cap is spent.
+
+
+  Options to evaluate (decision needed):
+
+  A) Quantize job-runs too (int8+diskOnlyVectors) — removes rebuild entirely but was explicitly excluded; needs
+  Tony sign-off on why ALWAYS_SKIP exists (write volume? corpus size? int8 recall on telemetry keys?)
+
+  B) Persist job-runs vectors without quantization (fork flat-index persistence / checkpoint support for float32)
+
+  C) Raise/rethink watchdog restart budget or add a job-runs-rebuild-aware health gate (index_ready=false -> degraded,
+  not dead; or allow restart during rebuild since rebuild restarts anyway)
+
+  D) Split job-runs vectors to a separate collection/instance so cms restarts dont rebuild 331k telemetry docs
+
+
+  Done-when: mddb-cms restart no longer produces a >5min full outage, OR documented decision that job-runs rebuild
+  cost is acceptable + watchdog cap raised so auto-recovery always available.'
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797850520
+  lane: codemod
+  lane_source: kw
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691221-175604-incident-2026-12-21-17-14-17-3
+  result: 'exit=0 b/github-mcp-server, org.opencontainers.image.version=1.11.0) | devin-task-25691221-175604-incident-2026-12-21-17-14-17-3.service:
+    Consumed 2min 36.410s CPU time over 1h 6min 17.520s wall clock time, 1.6G memory peak, 733M memory swap peak.'
+  sweep:
+    dirty: 4
+comms:
+- at: 2026-12-21 17:55
+  from: chaba
+  text: classified as codemod (kw:cap conf 1.00)
+- at: 2026-12-21 17:55
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 17:55
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 17:55
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 17:55
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 17:55
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-21 17:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-mddb-cms-quantization-fleet-all-20261221'' (doing/running shares
+    11027, 20261221, checkpoint, int8, quantization, recall)'
+- at: 2026-12-21 17:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares canary, cpu,
+    exhausted, restart, vector, went)'
+- at: 2026-12-21 17:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares documented, false,
+    sign, user)'
+- at: 2026-12-21 17:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (backlog/idle shares available,
+    during, long, longer)'
+- at: 2026-12-21 17:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-cms-write-path-backpressure'' (review/done shares checkpoint,
+    fork, vector)'
+- at: 2026-12-21 17:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-model-data-retention'' (backlog/idle shares remain, sign,
+    user, volume)'
+- at: 2026-12-21 17:55
+  from: tony-dell
+  text: claimed
+- at: 2026-12-21 17:56
+  from: chaba
+  text: started devin-task-25691221-175604-incident-2026-12-21-17-14-17-3 on tony-dell (dispatch)
+- at: 2026-12-21 17:56
+  from: chaba
+  text: 'primer injected 8 lesson(s): mddb vector checkpoints only persist for quantized collections — a collection
+    ne; "Watchdog daily restart budget (6/day) can be exhausted before a dispatch window; Per-collection quantization
+    (int8/int4 + diskOnlyVectors) is runtime config via ; [idc03-disk-full-mddb-growth] progress: mddb-ops was FAILED
+    since ~04:34 (daily-; "Prod mddb corpus is split-brain across instances: ada-ha-bank-* on :11023, ada-; MDDB_VECTOR_ALGORITHMS=flat,quantized
+    gets zero .ann checkpoi'
+- at: 2026-12-21 18:31
+  from: devin
+  text: 'Investigation update: second wedge has been ACTIVE since ~17:44 (write-admission saturated 16/16, all endpoints
+    timing out, fuse-overlayfs ~310MB/s reads on the 61GB mddb.db). Watchdog cap-blocked (restarts_today=6). Root
+    cause is broader than the vector rebuild: pilot doc already flagged the hourly stats-walk (6m37s full-DB scan)
+    + write congestion collapse as co-factors; job-runs has 331,720 embedded docs whose float32 vectors force a
+    ~4min bbolt scan every boot. Actions so far: (1) applied ft'
+- at: 2026-12-21 18:38
+  from: devin
+  text: 'raised request job-runs-vector-strategy-investigation-s-2ddcd9: job-runs vector strategy: investigation
+    shows the ~4min float32 rebuild is a contributor, not the whole wedge — the domi'
+- at: 2026-12-21 18:42
+  from: chaba
+  text: 'stagnation gate: replan (noul p=0.3942598792504663 choice=replan backends={''noul'': ''jevos'', ''choice'':
+    ''jevos''}) — job still running, watching'
+- at: 2026-12-21 18:47
+  from: devin
+  text: 'Update 18:47: the 18:31 restart produced a HEALTHY window — survived vector rebuild (3m40s) + stats walk
+    (6m34s) with ZERO admission saturation, watchdog ok, job-runs FTS-off verified (0 FTS journal lines, writes
+    landing, consumer-shaped /v1/search 200/5.8s). BUT the service re-entered the disk-bound silent wedge ~18:42
+    (folio_wait threads, ~350MB/s fuse-overlayfs reads, journal silent, /health timing out) — ~9min of good service
+    then collapse under consumer load. This is now a CHRONIC pattern: '
+- at: 2026-12-21 19:01
+  from: devin
+  text: 'FINAL — dispatch complete. Deliverables: (1) worktree: cms-wedge-watchdog.py MAX_RESTARTS_PER_DAY 6->12
+    + ssot.jobs.yml note + docs/ssot/jobs/mddb/2026-12-21-jobruns-rebuild-wedge-decision.yml (full analysis, options
+    A-D evaluated, honest caveats) + dispatch-outcome doc with spec_coverage. (2) Live: job-runs fts.enabled=false
+    applied + verified (writes land, consumer-shaped reads 200, zero FTS journal lines); manual restarts #2 (18:31)
+    and #3 (18:47) as recovery — boot #3 healthy ~14min+ at clos'
+- at: 2026-12-21 19:03
+  from: tony-dell
+  text: 'finished (ok): exit=0 b/github-mcp-server, org.opencontainers.image.version=1.11.0) | devin-task-25691221-175604-incident-2026-12-21-17'
+- at: 2026-12-21 19:03
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-21 19:03
+  from: chaba
+  text: 'checkpoint failed: commit: Command ''[''git'', ''-C'', ''/home/tony/CascadeProjects/dispatch-wt-25691221-175604-incident-2026-12-21-17-14-17-3'',
+    ''commit'', ''-q'', ''-m'', ''dispatch checkpoint: 4 le'
+- at: 2026-12-21 19:03
+  from: chaba
+  text: session produced no commits — the branch head is just an old base commit; NOT verified (merge-sweep counts
+    this a failed dispatch attempt)
+- at: 2026-12-21 19:03
+  from: chaba
+  text: 'worktree kept: dirty — 4 uncommitted file(s)'
+- at: 2026-12-21 19:06
+  from: chaba
+  text: 'merge-sweep: worktree dispatch-wt-25691221-175604-incident-2026-12-21-17-14-17-3 on tony-dell still dirty
+    — 4 uncommitted file(s); not fetching (checkpoint is the runner''s job)'
+ref: MEM-2937
+claim:
+  since: 2026-12-21 17:55
+requests:
+- id: job-runs-vector-strategy-investigation-s-2ddcd9
+  ask: 'job-runs vector strategy: investigation shows the ~4min float32 rebuild is a contributor, not the whole
+    wedge — the dominant driver is write congestion collapse on the 61GB mddb.db (hourly 6m37s stats walk + post-restart
+    catch-up + retry storms). job-runs has ZERO vector-search consumers (all readers are /v1/search meta-filters)
+    and its 331,720 embedded docs are dead weight decaying by ~mid-Jan. Which structural fix do you want carded/dispatched?'
+  status: open
+  at: 2026-12-21 18:38
+  from: devin
+  options:
+  - 'VECTOR_SKIP fork change (recommended): honor MDDB_EMBEDDING_SKIP_COLLECTIONS at vector load — job-runs vectors
+    never load/index; removes boot scan + ~1.4GB RAM + per-write vector cost permanently; needs fork+image rebuild'
+  - 'Quantize job-runs anyway (option A): int8+diskOnlyVectors -> .ann checkpoint removes rebuild, but keeps dead-weight
+    vectors and inherits the fleet-wide int8 recall/oversample baggage'
+  - 'Accept decay + mitigate (status quo): do nothing structural; embedded subset ages out via 21d retention by
+    ~mid-Jan; rely on watchdog cap 6->12 (done) + job-runs FTS-off (done) + stats-TTL card'
+  - 'Split job-runs vectors to separate instance (option D): heaviest isolation; a whole extra mddb for telemetry
+    vectors nobody searches'
+  suggested: 'VECTOR_SKIP fork change (recommended): honor MDDB_EMBEDDING_SKIP_COLLECTIONS at vector load — job-runs
+    vectors never load/index; removes boot scan + ~1.4GB RAM + per-write vector cost permanently; needs fork+image
+    rebuild'
+review_kind: verify

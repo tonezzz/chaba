@@ -5,7 +5,7 @@ After=network-online.target
 
 [Container]
 Environment=MDDB_FREELIST_SYNC=true
-Image=localhost/mddb:2.19.14-writegate
+Image=localhost/mddb:2.19.14-vectorskip
 ContainerName=mddb-cms
 Network=host
 Volume=/home/tony/.config/containers/mddb-cms/data:/app/data:U
@@ -32,7 +32,11 @@ Environment=MDDB_EMBEDDING_QUEUE_SIZE=4000
 Environment=MDDB_EMBEDDING_QUEUE_WAIT=2s
 Environment=MDDB_SEARCH_MAX_CONCURRENT=4
 Environment=MDDB_VERIFY_TIMEOUT=6h
-Environment=MDDB_STATS_TTL=3600
+Environment=MDDB_STATS_TTL=86400
+# job-runs is embed-skipped AND vector-index-skipped (fork MEM-2939): the
+# skip list is honored at vector load too, so its ~330k legacy vectors no
+# longer cost a bbolt scan on every boot. Requires the image built from
+# feat/vector-skip-embed-skip-collections or later.
 Environment=MDDB_EMBEDDING_SKIP_COLLECTIONS=job-runs
 Environment=GOMEMLIMIT=1500MiB
 Environment=GOGC=150

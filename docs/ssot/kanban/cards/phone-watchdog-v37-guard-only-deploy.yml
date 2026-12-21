@@ -1,0 +1,178 @@
+id: phone-watchdog-v37-guard-only-deploy
+title: Deploy watchdog v3.7 guard-only correction
+column: done
+updated: 2026-12-21 08:54
+priority: high
+spec: 'Deploy PR #392 head fdc4495cbd02c8d55ed1a56ed3bac752a8675065 to the live idc03 phone watchdog. This is the
+  v3.7 guard-only correction.
+
+
+  Why: read-only investigation proved the v3.6 exemption model wrong. Honor App-launch correctly lands com.termux
+  in mNeverOptimizeApps, but HnFreezerController can still freeze uid 10218; mExemptPkgList is a Honor-curated dead
+  end. Overnight probe mode flipped on 120s false-positive immunity tests and self-corrected only after flaps plus
+  one ~3h07m outage. v3.7 removes automatic probe/exempt flipping; test/probe is experiment-only behind PHONE_WATCHDOG_IMMUNITY_TEST=on.
+  The v3.5 awake/unlocked in-use gate is unchanged.
+
+
+  Task:
+
+  1. Install exactly scripts/host/idc03/phone-watchdog.sh from commit fdc4495cbd02c8d55ed1a56ed3bac752a8675065 to
+  idc03 ~/.local/bin/phone-watchdog.sh. Expected sha256 prefix 80f20a6c0175e45d.
+
+  2. First make a fresh timestamped backup of the currently deployed file. Restart phone-watchdog.service (user
+  unit).
+
+  3. Verify bash -n, live sha256 matches the committed blob, service active, and log line `v3.7 daemon start` includes
+  `probe_default=off immunity_test=off`.
+
+  4. Verify no automatic immunity test starts after the initial 300s window would have fired; because wait time
+  is bounded, at minimum inspect the script logic and log startup mode. Verify ssh and phoneapp http://100.92.65.6:8000/status.json
+  remain reachable. Do not force sleep/wake or foreground anything.
+
+  5. Rollback path if needed: restore the fresh backup and restart the same user service.
+
+  6. Host-only operational work: no repo commit/push. After verification post a comm line beginning exactly `no-op:
+  host-only idc03 v3.7 deployment completed;` plus evidence so zero-commit closeout does not retry.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: con01
+  status: done
+  queued_at: 1797816385
+  runner: con01
+  attempts: 1
+  task_id: 20261221-083632-deploy-pr-392-head-fdc4495cbd0
+ref: OPS-2902
+comms:
+- at: 2026-12-21 08:26
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 08:26
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 08:26
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 08:26
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''product_launch'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 08:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares committed,
+    match, wrong)'
+- at: 2026-12-21 08:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares closeout,
+    committed, local)'
+- at: 2026-12-21 08:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares mode,
+    push, wait)'
+- at: 2026-12-21 08:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares mode, restore)'
+- at: 2026-12-21 08:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares expected, rollback)'
+- at: 2026-12-21 08:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares bounded, positive)'
+- at: 2026-12-21 08:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-revert-fix-loss-detector'' (review/done shares exactly, land)'
+- at: 2026-12-21 08:26
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-21 by devin: fdc4495cbd0 committed/pushed after bash syntax and SSOT
+    validation; live identifiers verified by OPS-2897/2898 evidence'
+- at: 2026-12-21 08:27
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-21 08:35
+  from: con01
+  text: claimed
+- at: 2026-12-21 08:36
+  from: chaba
+  text: started devin-task-20261221-083632-deploy-pr-392-head-fdc4495cbd0 on con01 (dispatch executor=devin)
+- at: 2026-12-21 08:36
+  from: chaba
+  text: 'primer injected 8 lesson(s): [phone-watchdog-v35-recovery-bypass-livefix-con01] Dispatcher guidance for
+    the l; A swept zero-commit dispatch can still have completed a host-side deploy — alway; [phone-watchdog-v33-live-verify-deploy]
+    merge-sweep: zero-commit retry 2/2 — ver; "The watchdog''s 120s immunity test pauses pokes on schedule (first
+    ~5min after d; [phone-watchdog-v33-live-verify-deploy-spec-gap] primer injected 8 lesson(s): li; [phone-watchdog-v33-live-verify-deploy]
+    primer injected 8 les'
+- at: 2026-12-21 08:37
+  from: devin
+  text: 'deploy started: extracted fdc4495c blob, sha256=80f20a6c0175e45d… matches expected; script verified guard-only
+    (MODE=guard, immunity_test gated on PHONE_WATCHDOG_IMMUNITY_TEST=on). Proceeding to idc03 install+restart.'
+- at: 2026-12-21 08:37
+  from: devin
+  text: 'v3.7 installed+restarted on idc03: live sha256=80f20a6c0175e45deefc2300ed9e02bc04cdaa3e57b9fe22ec276f6467d41c36
+    (= committed blob), bash -n OK, service active. Log: v3.7 daemon start ... probe_default=off immunity_test=off.
+    Backup: ~/.local/bin/phone-watchdog.sh.bak-v36-20261221-083729 (sha 64232309...). Waiting out 300s window to
+    confirm no immunity test fires.'
+- at: 2026-12-21 08:44
+  from: devin
+  text: 'no-op: host-only idc03 v3.7 deployment completed; evidence: live ~/.local/bin/phone-watchdog.sh sha256=80f20a6c0175e45deefc2300ed9e02bc04cdaa3e57b9fe22ec276f6467d41c36
+    == blob at fdc4495cbd0; bash -n OK; phone-watchdog.service active since 08:37:43+07; log `v3.7 daemon start
+    ... probe_default=off immunity_test=off`; >300s observed, zero immunity-test/mode=test lines (guard->test gated
+    on IMMUNITY_TEST=on, unit has no env override); phone ssh :8022 OK + http://100.92.65.6:8000/status.json HTTP
+    20'
+- at: 2026-12-21 08:50
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261221-083632-deploy-pr-392-head-fdc4495cbd0 — nothing to
+    verify'
+- at: 2026-12-21 08:50
+  from: devin
+  text: closed by devin
+- at: 2026-12-21 08:50
+  from: chaba
+  text: session fortunate-be… hidden on con01
+- at: 2026-12-21 08:51
+  from: chaba
+  text: 'merge-sweep: devin-task-20261221-083632-deploy-pr-392-head-fdc4495cbd0 no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-21 08:52
+  from: chaba
+  text: 'merge-sweep: merged fe6bacd1 (dispatch/20261221-083632-deploy-pr-392-head-fdc4495cbd0 from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261221-083632-deploy-pr-392-head-fdc4495cbd0.md)
+    — auto-closed'
+- at: 2026-12-21 08:52
+  from: local
+  text: 'pub milestone: card verified: phone-watchdog-v37-guard-only-deploy on idc03 — merged fe6bacd1 (dispatch/20261221-083632-deploy-pr-392-head-fdc4495cbd0
+    from con01) -> origin/master — verified — auto- — merged fe6bacd1 (dispatch/20261221-083632-deploy-pr-392-head-fdc4495cbd0
+    from con01) -> origin/master — verified — auto-closed [evt-9b832663bf773fbd]'
+- at: 2026-12-21 08:54
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-21 08:54
+  from: chaba
+  text: 'session-end checkpoint 3978bfee: 1 leftover file(s) committed'
+- at: 2026-12-21 08:54
+  from: chaba
+  text: pushed dispatch/20261221-083632-deploy-pr-392-head-fdc4495cbd0 to origin
+- at: 2026-12-21 08:54
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-21 08:54
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-21 08:54
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-21 08:54
+  from: chaba
+  text: auto-merged fe6bacd1 (dispatch/20261221-083632-deploy-pr-392-head-fdc4495cbd0) → origin/master
+- at: 2026-12-21 08:54
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261221-083632-deploy-pr-392-head-fdc4495cbd0,
+    branch dispatch/20261221-083632-deploy-pr-392-head-fdc4495cbd0'
+spec_verified: '2026-12-21'
+claim:
+  since: 2026-12-21 08:35
+  session: 20261221-083632-deploy-pr-392-head-fdc4495cbd0
