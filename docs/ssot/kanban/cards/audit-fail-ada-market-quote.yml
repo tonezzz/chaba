@@ -1,0 +1,82 @@
+id: audit-fail-ada-market-quote
+title: 'Ada session audit: ada_market_quote kind=gold fails with error ''None'''
+column: backlog
+updated: 2026-12-21 11:22
+brief: 'Recurring session-audit signature ''fail:ada_market_quote'': ada_market_quote -> fail — 3x on 2026-12-20,
+  seen on 1 day(s). Every observed failure is kind=''gold'' returning {''ok'': False, ''error'': ''None''} with
+  no actionable reason.'
+priority: high
+program: chaba-ci
+review_kind: verify
+tags:
+- session-audit
+- ada
+- fail
+- market-data
+spec: 'Investigate Ada session-audit signature `fail:ada_market_quote`.
+
+
+  Evidence (idc03 journal, ada-ha-tony):
+
+  - 2026-12-20 21:45:18 session=1829fda323 ada_market_quote args={''kind'':''gold''} -> {''ok'': False, ''error'':
+  ''None'', ''usage'': ...}
+
+  - 2026-12-20 21:45:26 same session, same args -> same result
+
+  - 2026-12-20 22:59:16 session=b3c1d4258b ada_market_quote args={''kind'':''gold''} -> same result; fallback web_search
+  was degraded and Ada still spoke a gold price, so verify grounding too.
+
+
+  Expected: kind=''gold'' should return thai_gold_bar (GTA fixing, THB per baht-weight) + gold_spot (USD/oz) with
+  as_of/age_days/stale, or a real error string — never error=''None''. Likely the trade-api/gold path is erroring
+  and the handler stringifies a None exception/message.
+
+
+  Decide: tool bug / upstream data gap / schema-description issue; fix or document and close. Add a regression test
+  for kind=''gold'' success and for upstream failure producing a non-''None'' error.
+
+
+  Report: this card + CMS page ''ada-session-audit'' if the daily audit publishes it.'
+note: Auto-filed by manual ada-transcript-audit dispatch (marker was stale back to 2026-12-06); dedup on card id
+  audit-fail-ada-market-quote. Audit findings are triage, not auto-work.
+ref: ADA-2907
+comms:
+- at: 2026-12-21 11:22
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 11:22
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 11:22
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 11:22
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2026-12-21 11:22
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2026-12-21 11:22
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-21 11:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-stock-jobs-pit-review'' (review/idle shares decide, expected,
+    producing)'
+- at: 2026-12-21 11:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-search-propagate-rerank-flags'' (backlog/idle shares
+    age, search)'
+- at: 2026-12-21 11:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares degraded,
+    publish)'
+- at: 2026-12-21 11:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''forecast-report-cms-timeout'' (backlog/idle shares bug, investigate)'
+- at: 2026-12-21 11:22
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares false, spot)'
