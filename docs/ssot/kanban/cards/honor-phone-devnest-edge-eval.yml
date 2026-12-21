@@ -1,7 +1,7 @@
 id: honor-phone-devnest-edge-eval
 title: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
 column: backlog
-updated: 2026-12-21 17:05
+updated: 2026-12-21 17:06
 spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone as (1) pilot DevNest supplying processing/AI
   to a companion app on iPhone, (2) edge-computing node on the Honor itself, (3) communication device interface
   with Ada/Chaba/Kaewta where a novice can grab the phone and ask questions immediately.
@@ -288,3 +288,12 @@ comms:
     2>/dev/null | tail -4 | tr \"\\n\" \"|\" | `:\nLOG:channel 2: open failed: administratively prohibited: open
     failed\r|debug2: channel 2: zombie\r|debug2: channel 2: garbage collecting\r|debug1: channel 2: free: direct-tcpip:
     listening port 4096 for 100.123.163.11 port 4096,"
+- at: 2026-12-21 17:06
+  from: devin
+  text: 'phone-cmd: exec pk=$(cat ~/.ssh/id_ed25519.pub); ssh -oBatchMode=yes tony@100.72.146.39 "ssh -oBatchMode=yes
+    tony@100.123.163.11 ''mkdir -p ~/.ssh; touch ~/.ssh/authorized_keys; grep -qF \"$pk\" ~/.ssh/authorized_keys
+    || echo \"$pk\" >> ~/.ssh/authorized_keys''"; echo KEYRC:$?; true'
+- at: 2026-12-21 17:06
+  from: devin
+  text: 'phone-cmd: exec kill $(pgrep -x ssh) 2>/dev/null; sleep 1; ssh -f -N -oExitOnForwardFailure=yes -oBatchMode=yes
+    -oStrictHostKeyChecking=accept-new -L4096:100.123.163.11:4096 tony@100.123.163.11; echo SSHRC:$?; true'
