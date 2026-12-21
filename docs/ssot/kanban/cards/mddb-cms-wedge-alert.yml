@@ -1,7 +1,7 @@
 id: mddb-cms-wedge-alert
 title: mddb-cms wedge watchdog — :11027 health alert log
-column: review
-updated: 2026-12-21 21:20
+column: done
+updated: 2026-12-21 21:22
 brief: 'Auto card from scripts/mddb/cms-wedge-watchdog.py (card mddb-cms-wedge-healthcheck, incident 2026-12-14
   MEM-2364: mddb-cms.service active(running) ~28h with a full TCP accept queue — every :11027 client timed out;
   manual restart recovered <1min). Each comment is one wedge episode: probe failures, auto-restart attempts (cooldown
@@ -20,18 +20,6 @@ help: 'Manual check: curl -m8 http://100.102.134.91:11027/health. Remediate: ssh
   mddb-cms.service'' (bbolt replay + vector rebuild ~1-3min).'
 ref: OPS-2368
 comms:
-- at: 2026-12-15 21:28
-  from: chaba
-  text: '[2026-12-15 21:28] WEDGE SUSPECTED — mddb-cms.service /health failing 2 consecutive probes (curl rc=28
-    curl: (28) Operation timed out after 8001 milliseconds with 0 bytes received, ~4min at 2min cadence). Signature
-    of the 2026-12-14 incident: process alive but TCP accept queue full — every :11027 client times out while systemd
-    shows active(running). Auto-restart armed at 3 consecutive failures (gated: mddb-backup guard, 1200s cooldown,
-    6/day cap). Verify: ssh idc03 ''systemctl --user status mddb-'
-- at: 2026-12-15 21:30
-  from: chaba
-  text: '[2026-12-15 21:30] AUTO-RESTART — 3 consecutive /health failures (curl rc=28 curl: (28) Operation timed
-    out after 8005 milliseconds with 0 bytes received). Issued ''systemctl --user restart mddb-cms.service'' (restart
-    ok; restart #1 today, cap 6). Polling /health for 120s…'
 - at: 2026-12-15 21:32
   from: chaba
   text: '[2026-12-15 21:32] POST-RESTART OK — /health back to 200 within 120s of the restart. bbolt replay + vector
@@ -981,6 +969,13 @@ comms:
     | cms embed queue depth=2/4000 dropped=0. Signature of the 2026-12-14 incident: process alive but TCP accept
     queue full — every :11027 client times out while systemd shows active(running). The 2026-12-15 variant (MEM-2549):
     /health 200 while /v1/add wedged — the write canary e'
+- at: 2026-12-21 21:22
+  from: chaba
+  text: '[2026-12-21 21:22] RECOVERED — /health + write canary back to ok after 2 consecutive failure(s) (no restart
+    needed). | cms embed queue depth=13/4000 dropped=0'
+- at: 2026-12-21 21:22
+  from: chaba
+  text: closed by chaba
 action:
   status: done
 spec_verified: '2026-12-19'
