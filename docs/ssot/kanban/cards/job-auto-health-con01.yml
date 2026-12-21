@@ -19,10 +19,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: con01.'
 ref: OPS-2002
 comms:
-- at: 2026-12-12 00:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on con01: doc-mirror — was failing (timer-no-next-elapse), now green.'
-  req: jhs-con01-doc-mirror-rec-e10
 - at: 2026-12-12 01:25
   from: chaba
   text: '[job-health-sweep] NEW failure on con01: doc-mirror (Hourly doc-archive -> HA www mirror (runs on con01
@@ -1109,5 +1105,18 @@ comms:
     0 success(es), consec-fail=1 — last error: ''{"ok": true, "job": "mddb-cms-vector-reindex", "service_result":
     "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "md'''
   req: jhs-con01-mddb-cms-vector-reindex-new-e1
+- at: 2026-12-21 07:26
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on con01 (4 job(s)):
+
+    - ada-flood-news: consecutive-failures:4 (consec=4, failing since 2026-12-21)
+
+    - audit-edge-upstreams: consecutive-failures:61 (consec=61, failing since 2026-12-18)
+
+    - chaba-system-report: consecutive-failures:14 (consec=14, failing since 2026-12-06)
+
+    - mddb-cms-vector-reindex: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since
+    2026-12-21)'
+  req: jhs-con01-summary-2026-12-21
 action:
   status: done
