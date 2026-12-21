@@ -1,7 +1,7 @@
 id: phone-watchdog-cyclic-launcher-reset-experiment
 title: 'phone-watchdog: stress-test cyclic launcher reset behind keyguard'
 column: doing
-updated: 2026-12-21 14:07
+updated: 2026-12-21 14:26
 priority: high
 spec: 'Controlled EXPERIMENT only; do not change production watchdog, install packages, dismiss/bypass keyguard,
   force-stop com.termux, or edit phone files.
@@ -129,6 +129,13 @@ comms:
   text: 'progress: baseline verified on idc03 — watchdog v3.7 active, phone Awake+unlocked (TermuxActivity focused,
     likely in use), all uid_10218 freeze=0, ssh:8022 ok, phoneapp 200. Entering up-to-25min wait for natural lock/asleep
     per safety gate; will run 180s(+120s) cyclic poke→HOME-reset loop once locked.'
+- at: 2026-12-21 14:26
+  from: devin
+  text: 'DONE — VERIFIED-POSITIVE. Controlled window 14:19:11-14:22:44 +07: 44 cycles of KEYCODE_WAKEUP+NONFOCUS_THAW(exact
+    v3.7) -> +2s -> generic HOME reset at ~4.8s cadence, all behind engaged keyguard (mDreamingLockscreen=true 78/79
+    samples). Launcher/launcher focus pairs dominant (41 vs 33 termux — termux only ~2s blip per poke); uid_10218
+    root + pid_5347 cgroup.freeze=0 ALL 79 samples; aux pid_10271 transient max-2. ssh :8022 16/16 ok, phoneapp
+    :8000 200 x16 — zero outages. Spec abort fired correct'
 claim:
   since: 2026-12-21 14:04
   session: 20261221-140502-controlled-experiment-only-do-
