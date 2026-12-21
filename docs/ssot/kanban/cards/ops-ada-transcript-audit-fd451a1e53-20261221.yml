@@ -1,0 +1,79 @@
+id: ops-ada-transcript-audit-fd451a1e53-20261221
+title: 'ops: run ada-transcript-audit for session fd451a1e53 (2026-12-21 10:48 ICT)'
+column: backlog
+updated: 2026-12-21 11:15
+brief: Tony asked to check errors in his last Ada voice session (fd451a1e53, 10:48-10:49 ICT), which logged two
+  phantom_write_claim + phantom_claim_revoice events in mddb-ops.
+priority: high
+tags:
+- ada
+- transcript-audit
+- ops
+spec: 'Goal: Run the full ada-transcript-audit skill (.devin/skills/ada-transcript-audit/SKILL.md) for session fd451a1e53
+  (2026-12-21 ~10:45-10:55 ICT) and any transcripts newer than ~/.local/share/devin/ada-audit-marker.
+
+  Steps:
+
+  1. SSH to idc01, list ~/.local/share/ada/transcripts/2026-*.md newer than marker (include fd451a1e53).
+
+  2. Read the full transcript(s) — every user->Ada turn.
+
+  3. Pull every function_call (received|result) for session=fd451a1e53 from `journalctl --user -u ada-ha-tony --since
+  "2026-12-21 10:30:00" --no-pager`.
+
+  4. Flag every ok:False, top-level error, err payload, needs_confirm round-trip, arg-shape anomaly, delivered:0,
+  and turn latency >8s.
+
+  5. Explain why both 10:48:58 and 10:49:42 phantom_write_claim / phantom_claim_revoice events fired (whether preceded
+  by a failed tool call, timeout, or pure model omission).
+
+  6. Extract the exact ssot.jobs.yml / idc02 path fix Tony asked Ada to make and file+queue a follow-up card via
+  board-api if not already carded.
+
+  7. Update ~/.local/share/devin/ada-audit-marker and post the structured per-session audit report in card comms.
+  If no repo commit is needed, close with `no-op: ada-transcript-audit completed for fd451a1e53`.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+ref: ADA-2905
+comms:
+- at: 2026-12-21 11:15
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 11:15
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 11:15
+  from: chaba
+  text: 'spec-refs: 2 refs — 1 ok, 1 stale, 0 missing (declared-truth corpus) [STALE] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 11:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares call, pull,
+    share)'
+- at: 2026-12-21 11:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-omen-home-hit-100-was-516m-free-cac-298323'' (backlog/queued
+    shares his, ict)'
+- at: 2026-12-21 11:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-search-cms-plane-circuit-breaker'' (review/done shares
+    latency)'
+- at: 2026-12-21 11:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-icon-chaba-phone-spec-gap'' (review/done shares asked)'
+- at: 2026-12-21 11:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares pull)'
+- at: 2026-12-21 11:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares confirm)'
+- at: 2026-12-21 11:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares asked)'
+- at: 2026-12-21 11:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03-spec-gap'' (review/done shares goal)'
