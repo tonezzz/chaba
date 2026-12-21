@@ -1,7 +1,7 @@
 id: timer-alert-idc03-ada-memory-merge-proposals
 title: Timer ada-memory-merge-proposals on idc03 failing
 column: doing
-updated: 2026-12-21 17:10
+updated: 2026-12-21 17:14
 priority: high
 auto_done_when:
 - job_green:ada-memory-merge-proposals@idc03
@@ -72,6 +72,10 @@ comms:
     see jobs/mddb/2026-12-19 doc) and _post_cms treated any HTTPError as fatal. Fix 7b987432290: retry retryable
     HTTP honoring retryAfterSeconds (10 attempts). Verified: patched --emit run on idc03 published ada-cms-pages/memory-merge-proposals
     + card comment, rc=0 after 5x503 retries. Unit picks up fix after merge + repo-sync. Trail: docs/ssot/jobs/monitoring/2026-12-21-timer-alert-ada-memor'
+- at: 2026-12-21 17:14
+  from: chaba
+  text: 'merge-sweep: devin-task-20261221-162552-goal-investigate-and-resolve-t no longer active on tony-omen but
+    card still says running — sweeping its branch'
 spec: 'Goal: Investigate and resolve the failure of the `ada-memory-merge-proposals.service` systemd user timer
   on `idc03` which failed with result=exit-code on 12-20 10:47. Host: idc03. Repo: chaba (since this card involves
   fleet ops, systemd, timer alerts, and host services). Constraints: Inspect the logs using `journalctl --user -u
@@ -91,6 +95,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261221-162552-goal-investigate-and-resolve-t
+  sweep:
+    stale_running: 2026-12-21 17:14
 claim:
   since: 2026-12-21 16:24
   session: 20261221-162552-goal-investigate-and-resolve-t
