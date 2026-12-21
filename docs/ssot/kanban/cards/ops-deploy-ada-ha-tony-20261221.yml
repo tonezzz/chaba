@@ -1,0 +1,81 @@
+id: ops-deploy-ada-ha-tony-20261221
+title: 'ops: merge DEV-2906 & deploy ada-voice main (ADA-2900 + DEV-2906) to ada-ha-tony on idc03'
+column: backlog
+updated: 2026-12-21 12:12
+brief: Merge pushed DEV-2906 branch (dispatch/25691221-111731-repro-evidence-mddb-ops-11025-, held by 300s test-gate
+  timeout despite 2130 tests passing) to origin/main, then pull/deploy ada-voice main to ada-ha-tony on idc03 (includes
+  ADA-2900 :11027 circuit breaker + DEV-2906 revoice fix).
+priority: high
+tags:
+- ada-voice
+- deploy
+- ops
+spec: 'Goal: Land DEV-2906 and deploy ada-voice main to production ada-ha-tony on idc03.
+
+  Steps:
+
+  1. Verify origin/dispatch/25691221-111731-repro-evidence-mddb-ops-11025- (DEV-2906, commit 010c155e), run the
+  phantom-claim/revoice regression tests and full suite cleanly, and merge into ada-voice main (fast-forward or
+  rebase+merge).
+
+  2. Confirm ADA-2900 (commit f98aa302 / 548a0e15, :11027 timeout + circuit breaker) and DEV-2906 (010c155e, phantom_claim_revoice
+  fix) are both present on origin/main.
+
+  3. On idc03, pull ada-voice main in the ada-ha-tony checkout, restart ada-ha-tony.service (`systemctl --user restart
+  ada-ha-tony.service`), and verify `https://idc03.taila0626a.ts.net/api/health` returns HTTP 200 with healthy conversation_memory
+  and 25 banks loaded.
+
+  4. Check journalctl --user -u ada-ha-tony for clean startup (no import/startup errors), comment on DEV-2906 and
+  ADA-2900, and close.'
+action:
+  type: dispatch
+  repo: ada-voice
+  executor: devin
+  lane: free_lane
+ref: OPS-2909
+comms:
+- at: 2026-12-21 12:12
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 12:12
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 12:12
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 12:12
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-21 12:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-phantom-write-claim-thai-dispatch-20261221'' (review/done
+    shares 20261221, phantom, revoice)'
+- at: 2026-12-21 12:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares healthy, import, production)'
+- at: 2026-12-21 12:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-search-cms-plane-circuit-breaker'' (review/done shares
+    11027, breaker, circuit, memory)'
+- at: 2026-12-21 12:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares branch,
+    origin, pushed)'
+- at: 2026-12-21 12:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares 200, memory,
+    restart)'
+- at: 2026-12-21 12:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares clean, confirm)'
+- at: 2026-12-21 12:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares pull)'
+- at: 2026-12-21 12:12
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-21 by tony: Verified origin/dispatch/25691221-111731-repro-evidence-mddb-ops-11025-,
+    ADA-2900/OPS-2903 merged to main, and live ada-ha-tony on idc03'
+spec_verified: '2026-12-21'
