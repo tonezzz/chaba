@@ -1,7 +1,7 @@
 id: phone-remote-access-tailscale-rdp
 title: "phone remote access: Tailscale + SSH/RDP fleet standard, starting with tony-dell"
 column: backlog
-updated: 2026-12-21 15:30
+updated: 2026-12-21 15:42
 priority: medium
 spec_verified: 2026-12-21
 tags:
@@ -55,6 +55,9 @@ comms:
   - at: 2026-12-21 15:30
     from: devin
     text: "OPS-2928 correctly stopped at the governed plan gate with zero host mutation: the first launcher playbook had a check-mode ordering bug because the backup archive directory did not exist under --check. The playbook has now been simplified and revalidated: no new archive directory is needed because the untouched ~/.local/share/applications Chrome-PWA twins are already the rollback source; the wrapper lives directly in ~/.config to avoid creating a parent directory. A real simulated --check --diff now completes with rc=0, apply completes, second apply is idempotent changed=0, and rollback restores the generated desktop copies from the application twins."
+  - at: 2026-12-21 15:42
+    from: devin
+    text: "OPS-2931 applied the corrected launcher at branch head 643be7e3170 through the exact probe→plan→apply gate. Probe/plan/apply all rc=0; apply changed the expected four items only. Installed /home/tony/.config/openchamber-rdp-launcher.sh and /home/tony/Desktop/OpenChamber.desktop (0755 tony:tony) plus openchamber-rdp.png (0644), removed only the redundant generated Desktop chrome-* copies, preserved the applications twins unchanged, validated bash -n/desktop-file-validate/backend 200, and made no sudo/service/firewall/edge/package/registration changes. Producer proof complete; consumer proof is Tony clicking the OpenChamber icon inside xrdp."
 requests:
   - id: approve-tony-dell-xrdp-tailnet-apply
     ask: "After reviewing the playbook PR, approve applying the UFW/service convergence on tony-dell? Expected effect: tcp/3389 stops being broadly allowed on LAN and remains reachable only through tailscale0; xrdp/xrdp-sesman are enabled and started if needed. Rollback is the same playbook with xrdp_tailnet_only=false."
