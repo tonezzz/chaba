@@ -1,7 +1,7 @@
 id: phone-watchdog-v37-guard-only-deploy
 title: Deploy watchdog v3.7 guard-only correction
 column: doing
-updated: 2026-12-21 08:37
+updated: 2026-12-21 08:44
 priority: high
 spec: 'Deploy PR #392 head fdc4495cbd02c8d55ed1a56ed3bac752a8675065 to the live idc03 phone watchdog. This is the
   v3.7 guard-only correction.
@@ -115,6 +115,13 @@ comms:
     (= committed blob), bash -n OK, service active. Log: v3.7 daemon start ... probe_default=off immunity_test=off.
     Backup: ~/.local/bin/phone-watchdog.sh.bak-v36-20261221-083729 (sha 64232309...). Waiting out 300s window to
     confirm no immunity test fires.'
+- at: 2026-12-21 08:44
+  from: devin
+  text: 'no-op: host-only idc03 v3.7 deployment completed; evidence: live ~/.local/bin/phone-watchdog.sh sha256=80f20a6c0175e45deefc2300ed9e02bc04cdaa3e57b9fe22ec276f6467d41c36
+    == blob at fdc4495cbd0; bash -n OK; phone-watchdog.service active since 08:37:43+07; log `v3.7 daemon start
+    ... probe_default=off immunity_test=off`; >300s observed, zero immunity-test/mode=test lines (guard->test gated
+    on IMMUNITY_TEST=on, unit has no env override); phone ssh :8022 OK + http://100.92.65.6:8000/status.json HTTP
+    20'
 spec_verified: '2026-12-21'
 claim:
   since: 2026-12-21 08:35
