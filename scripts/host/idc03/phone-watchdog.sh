@@ -77,21 +77,20 @@
 # the gate: a degraded node pokes regardless of use state. Residual: after
 # pokes run while the phone sits asleep, TermuxActivity is left frontmost
 # — on unlock the user may land on Termux once per sleep cycle (same as
-# every prior thaw path; the durable fix remains the Honor "App launch:
-# manage manually" exemption for com.termux, which moves the node to
-# probe mode with no pokes at all).
+# every prior thaw path; the residual is accepted because reachability is
+# the watchdog's first priority).
 #
-# v3.6 (2026-12-20): the Honor "App launch: manage manually" exemption is
-# the designed end-state. Once com.termux lands in powergenius
-# mExemptPkgList, CachedFreezer cannot freeze uid_10218, so pokes are
-# pure downside (the TermuxActivity side-effect, the v3.4/v3.5 residual)
-# and probe mode is correct. The immunity test reaches probe mode only
-# slowly — it needs an observed Asleep+locked window — so v3.6 checks the
-# exemption DB directly every EXEMPT_EVERY s and flips to probe mode the
-# moment com.termux appears. probe mode self-corrects (any ssh fail drops
-# back to guard), so a revoked exemption re-engages pokes automatically.
-# exempt_now failing (adb down, dumpsys error, list absent) keeps guard —
-# fail-safe toward reachability, same philosophy as INUSE_GATE.
+# v3.6/v3.7 probe-mode lesson (2026-12-21): the original exemption theory was
+# wrong. Honor's user-facing App-launch setting does reach powergenie as
+# mNeverOptimizeApps, but not CachedFreezerManager.mExemptPkgList; the latter
+# is a Honor-curated config whitelist for the disabled Google freezer. Even
+# with com.termux correctly present in mNeverOptimizeApps, HnFreezerController
+# can still freeze uid_10218. Overnight v3.6 evidence also showed 120s
+# immunity-test false positives: probe mode flipped 3x, then self-corrected
+# on ssh flaps and one ~3h outage. Probe mode removes the very pokes that
+# keep adb/network/Termux recoverable, so v3.7 makes guard the normal
+# permanent mode. The test/probe machinery remains only as an explicit
+# experiment opt-in (PHONE_WATCHDOG_IMMUNITY_TEST=on), not production policy.
 #
 # Pokes run in a DEDICATED background loop (poke_daemon) gated by a flag
 # file — idc03 runs at load ~20/4cores, and main-loop stalls (adb/ssh
@@ -102,8 +101,10 @@
 #   test   — every TEST_EVERY s in guard, stop poking for TEST_SECS and
 #            watch. If ssh survives an observed Asleep+locked window, the
 #            freezer is no longer a threat -> probe mode.
-#   probe  — no pokes; ssh check every PROBE_EVERY s. Any failure drops
-#            back to guard. Self-corrects if the fix is ever reverted.
+#   probe  — EXPERIMENT ONLY when PHONE_WATCHDOG_IMMUNITY_TEST=on: no
+#            pokes; ssh check every PROBE_EVERY s. Production default is
+#            guard-only because 2026-12-21 live evidence showed short
+#            immunity-test false positives and a long outage.
 #
 # ssh probes run ASYNC (background subshell -> result file) so a hung ssh
 # can never stall the poke loop — poke cadence stays ~TICK s even during
@@ -119,7 +120,7 @@
 #
 # Env overrides: PHONE_WATCHDOG_TICK(6) SSH_EVERY(60) PROBE_EVERY(20)
 #   TEST_EVERY(1800) TEST_SECS(120) SCAN_EVERY(600) FG_AFTER(120)
-#   EXEMPT_EVERY(300)
+#   IMMUNITY_TEST(off)
 # Manual single-shot recovery: phone-watchdog.sh --once
 set -u
 
@@ -150,9 +151,8 @@ FG_AFTER=${PHONE_WATCHDOG_FG_AFTER:-120}
 [[ "$TEST_SECS" =~ ^[0-9]+$ ]] || TEST_SECS=120
 [[ "$SCAN_EVERY" =~ ^[0-9]+$ ]] || SCAN_EVERY=600
 [[ "$FG_AFTER" =~ ^[0-9]+$ ]] || FG_AFTER=120
-EXEMPT_EVERY=${PHONE_WATCHDOG_EXEMPT_EVERY:-300}
-[[ "$EXEMPT_EVERY" =~ ^[0-9]+$ ]] || EXEMPT_EVERY=300
-LAST_EXEMPT=0
+IMMUNITY_TEST=${PHONE_WATCHDOG_IMMUNITY_TEST:-off}
+[ "$IMMUNITY_TEST" = on ] || IMMUNITY_TEST=off
 SSHOPT="-i $KEY -p 8022 -o BatchMode=yes -o ConnectTimeout=4 -o StrictHostKeyChecking=accept-new"
 
 log(){ echo "$(date -Is) $*" >> "$LOG"; }
@@ -222,17 +222,6 @@ discover(){
 }
 
 adb_ok(){ timeout 8 "$ADB" -s "$EP" shell true >/dev/null 2>&1; }
-
-exempt_now(){ # rc 0 = com.termux is in powergenius mExemptPkgList (the
-  # Honor "App launch: manage manually" DB CachedFreezerManager consults).
-  # Element-exact on purpose: com.termux.api/.boot must NOT match; adb
-  # shell emits CRLF so \r is stripped before matching. Any dump/parse
-  # failure returns nonzero -> caller keeps guard (fail-safe).
-  timeout 15 "$ADB" -s "$EP" shell 'dumpsys powergenius -a' \
-    2>/dev/null | tr -d '\r' | grep -m1 'mExemptPkgList' \
-    | sed 's/^.*mExemptPkgList *[:=] *//' | tr -d '[]' | tr ',' '\n' \
-    | sed 's/^ *//; s/ *$//' | grep -qx 'com.termux'
-}
 
 # Termux 0.118.3 exposes the receiver at .filepicker.TermuxFileReceiverActivity;
 # current upstream master renamed the alias to .app.api.file.FileShareReceiverActivity.
@@ -417,7 +406,7 @@ rm -f "$RESFILE" "$POKE_FLAG" "$NONFOCUS_FLAG" "$POKE_FG_FLAG" "$SSHFAIL_FLAG"
 poke_daemon &
 POKE_PID=$!
 NEXT_TEST=$(( $(epoch) + 300 ))
-log "v3.6 daemon start (tick=${TICK}s poke_sleep=${POKE_SLEEP}s ssh_every=${SSH_EVERY}s probe_every=${PROBE_EVERY}s test_every=${TEST_EVERY}s test_secs=${TEST_SECS}s fg_after=${FG_AFTER}s inuse_gate=on exempt_check=on)"
+log "v3.7 daemon start (tick=${TICK}s poke_sleep=${POKE_SLEEP}s ssh_every=${SSH_EVERY}s probe_every=${PROBE_EVERY}s test_every=${TEST_EVERY}s test_secs=${TEST_SECS}s fg_after=${FG_AFTER}s inuse_gate=on probe_default=off immunity_test=${IMMUNITY_TEST})"
 
 while :; do
   TICKN=$((TICKN+1)); NOW=$(epoch)
@@ -458,20 +447,6 @@ while :; do
     rm -f "$POKE_FLAG"
   fi
 
-  # v3.6: once the Honor App-launch exemption lands, CachedFreezer cannot
-  # freeze com.termux and pokes are pure downside — flip to probe mode
-  # directly instead of waiting for the immunity test's slow path.
-  # probe self-corrects on any ssh fail, so a revoked exemption re-engages
-  # pokes on the next real outage.
-  if [ "$MODE" != probe ] && [ "$LAST_SSH" != fail ] && [ -n "$EP" ] \
-     && [ $((NOW - LAST_EXEMPT)) -ge "$EXEMPT_EVERY" ]; then
-    LAST_EXEMPT=$NOW
-    if exempt_now; then
-      MODE=probe
-      log "exempt: com.termux in mExemptPkgList - probe mode, pokes stopped"
-    fi
-  fi
-
   # heartbeat every ~5min
   if [ $((TICKN % 50)) -eq 0 ]; then
     log "heartbeat tick=${TICKN} mode=${MODE} locked=${LOCKED} ssh=${LAST_SSH} ep=${EP:-none}"
@@ -509,7 +484,7 @@ while :; do
     fi
     case "$MODE" in
       guard)
-        if [ $((NOW - NEXT_TEST)) -ge 0 ]; then
+        if [ "$IMMUNITY_TEST" = on ] && [ $((NOW - NEXT_TEST)) -ge 0 ]; then
           if [ "$LAST_SSH" = ok ]; then
             # Receiver pokes are transient rather than a persistent exemption,
             # but still drain one in-flight adb connect+shell call (4s + 6s,

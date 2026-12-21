@@ -1,0 +1,53 @@
+id: 2026-12-21-phone-watchdog-v37-guard-only
+title: chaba-phone — v3.7 guard-only correction after probe/exemption evidence
+card: phone-watchdog-v34-termux-flash-regression (OPS-2874)
+parent_cards: honor-app-launch-exemption-not-reaching-2322db, phone-watchdog-v36-exemption-final-verify
+date: 2026-12-21
+status: patch-ready — deployment pending
+code: PR #392 branch devin/1797766704-phone-watchdog-nonfocus-unfreeze
+
+evidence: |
+  2026-12-21 read-only device investigation (origin/master
+  docs/ssot/jobs/infrastructure/2026-12-21-honor-app-launch-exemption-store.yml)
+  disproved the v3.6 exemption model:
+  - Honor App launch / Manage manually does persist and reaches powergenie
+    as ApplistMgr.mNeverOptimizeApps; com.termux is present.
+  - CachedFreezerManager.mExemptPkgList is a separate Honor/cloud-curated
+    config whitelist with no user/adb-writable path. It feeds only the
+    Google CachedAppOptimizer path, which is disabled on this device
+    (use_freezer=false).
+  - Despite the correct user setting, HnFreezerController can still freeze
+    uid 10218, so simply retargeting the probe gate to mNeverOptimizeApps
+    would disable protection while the freeze remains possible.
+
+  Watchdog log inspection after the v3.6 restart found four immunity tests:
+  one inconclusive while awake and three IMMUNE transitions. Probe mode then
+  self-corrected to guard on two ~56s ssh flaps and one real outage lasting
+  about 3h07m. The 120s immunity test is therefore not sufficient evidence
+  that production pokes can stop. Probe mode is risky because it removes
+  the same adb/network/Termux activity that keeps the node recoverable.
+
+v37_change: |
+  scripts/host/idc03/phone-watchdog.sh makes guard-only the production
+  policy. The automatic powergenius exemption check is removed rather than
+  retargeted, because the correct user exemption store is already populated
+  yet does not prove freeze immunity. test/probe logic remains only as an
+  explicit experiment opt-in via PHONE_WATCHDOG_IMMUNITY_TEST=on; default
+  operation never pauses pokes for immunity tests and never enters probe.
+  The v3.5 in-use gate is unchanged: while Awake+unlocked routine pokes are
+  skipped, so normal phone use does not visibly switch into Termux.
+
+decision_record: |
+  Jev code-decision chose guard-only over retargeted-list probe,
+  long-behavioral probe, and guard-plus-home-reset. Noul gates were OOD
+  degraded, so the human verification evidence above is authoritative.
+  Verdict recorded in evals/results/jev/code-decision-live.jsonl.
+
+verification_plan: |
+  - bash -n scripts/host/idc03/phone-watchdog.sh (done before commit)
+  - deploy exact PR head to idc03 ~/.local/bin/phone-watchdog.sh with a
+    fresh timestamped backup and restart phone-watchdog.service
+  - verify live sha256 matches the committed blob, service active, and log
+    line v3.7 daemon start includes probe_default=off immunity_test=off
+  - verify no immunity test starts after the first startup window and ssh
+    plus phoneapp remain reachable
