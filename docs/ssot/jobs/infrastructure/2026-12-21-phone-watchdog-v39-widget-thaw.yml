@@ -3,7 +3,7 @@ title: chaba-phone — v3.9 invisible Termux:Widget thaw
 card: phone-watchdog-widget-thaw-v39-decision (OPS-2930)
 parent_cards: phone-watchdog-v34-termux-flash-regression (OPS-2874), phone-widget-thaw-experiment (OPS-2919)
 date: 2026-12-21
-status: implemented pending deployment
+status: deployed + natural-lock verified
 code: PR #392 branch devin/1797766704-phone-watchdog-nonfocus-unfreeze
 
 decision_record: |
@@ -86,4 +86,12 @@ verification_plan: |
   - confirm raw watchdog log contains no token material
 
 deployment_evidence: |
-  Pending controlled deployment.
+  Deployed on idc03 as exact committed watchdog sha256
+  5fd9f460a38dd1bf1c358b94a02ccb1c504aa16d80d82a7d702c64c0f12ded0f;
+  service active with routine_thaw=widget-helper. The bootstrap helper test
+  passed without printing or backing up token material. Natural-lock
+  verification 21:42:35-21:55:31 +07 produced 48/48 clean samples: keyguard
+  true, NotificationShade focus, ssh ok, phoneapp HTTP 200, uid cgroup
+  unfrozen, zero Termux/Widget focus, maximum widget stamp age 8s, with 14
+  Asleep samples. Full aggregate:
+  2026-12-21-phone-watchdog-v39-natural-lock-verify.yml.

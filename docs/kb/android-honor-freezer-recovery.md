@@ -299,6 +299,14 @@ automatically falls back to the v3.8 FileReceiver+launcher-reset path.
 runtime rollback; sustained ssh failure still escalates to
 `TermuxActivity` regardless.
 
+Production verification passed during a natural lock window on 2026-12-21
+21:42:35-21:55:31 +07: 48/48 samples kept the keyguard engaged, focus on
+NotificationShade, ssh and phoneapp healthy, and uid_10218 unfrozen; 14
+samples were Asleep, the widget stamp was never older than 8s, and neither
+Termux nor Termux:Widget took focus. Earlier same-evening transport loss
+coincided with the phone being on the external `TONY-IP` network rather
+than home wifi and is not attributed to the widget thaw path.
+
 ## Durable fix (Tony-only, UI)
 
 Honor Settings → Battery → App launch → com.termux → **Manage manually** with
