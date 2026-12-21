@@ -1,7 +1,7 @@
 id: honor-app-launch-exemption-not-reaching-2322db
 title: Honor App-launch exemption not reaching CachedFreezerManager.mExemptPkgList
 column: doing
-updated: 2026-12-21 08:00
+updated: 2026-12-21 08:10
 priority: high
 tags:
 - phone-node
@@ -152,6 +152,13 @@ comms:
     DONE — verdict NEGATIVE, v3.3 NOT deploy; Honor MagicOS freezes the whole Termux UID cgroup on lock+sleep regardless
     of FG; [phone-node-chaba] reboot test 2026-12-19: phone rebooted - Termux:Boot did NOT ; [phone-watchdog-nonfocus-thaw-probes]
     primer injected 8 lesso'
+- at: 2026-12-21 08:10
+  from: devin
+  text: 'INVESTIGATION DONE (read-only, idc03 adb). KEY FINDINGS: (1) App-launch setting persists via multi_task
+    svc (IMultiTaskManagerService) -> AppStartupDataMgr/HsmDataCache -> /data/system/appstart/appstart_cached_setting.list
+    (HwAppStartupSetting); authoritative store = HSM com.hihonor.systemmanager, cache re-syncs when persist.sys.appstart.sync=true.
+    powergenie reads it via AppAwareAdapter.retrieveAppStartupPackages -> ApplistMgr. VERIFIED LIVE: com.termux
+    IS in mNeverOptimizeApps + mStandbyUnprot'
 action:
   type: dispatch
   status: running
