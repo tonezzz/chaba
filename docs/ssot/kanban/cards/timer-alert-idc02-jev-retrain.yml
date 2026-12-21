@@ -1,6 +1,6 @@
 id: timer-alert-idc02-jev-retrain
 title: Timer jev-retrain on idc02 failing
-column: review
+column: backlog
 updated: 2026-12-21 21:58
 priority: high
 tags:
@@ -11,9 +11,6 @@ note: 'Last run (11-29 05:20) of `jev-retrain.service` on `idc02` result=exit-co
   --user -u jev-retrain.service` on the host. See CMS `timer-timeline-idc02`.'
 ref: OPS-1526
 comms:
-- at: 2026-12-18 13:59
-  from: chaba
-  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-18 14:59'
 - at: 2026-12-18 14:12
   from: tony
   text: retry requested
@@ -769,6 +766,9 @@ comms:
   text: 'queue repair: Tony already answered the root-cause request with “Fix PR #29 CI, merge, pull idc02”, but
     the follow-up action was stranded as queued-in-review and no runner could claim it. Re-arming through /action
     retry restores the approved dispatch path; verification remains required after the fix lands.'
+- at: 2026-12-21 21:58
+  from: devin
+  text: retry requested
 spec: Investigate the failure of `jev-retrain.service` on host `idc02` which exited with an error code on 2026-11-29
   at 05:20. Access the host `idc02` and run `journalctl --user -u jev-retrain.service` to diagnose the root cause
   of the failure. Cross-reference the timeline using CMS `timer-timeline-idc02` as noted in the card. The done-condition
@@ -788,13 +788,10 @@ action:
   sweep:
     stale_running: 2026-12-13 17:55
     zero_commit: 2026-12-19 10:25
-  queued_at: 1797683886
+  queued_at: 1797865083
   lane_stall:
     qts: 1797653022
     fb_at: 1797655760
-  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261219-191505-investigate-the-failure-of-jev/transcript.json
-    | devin-task-20261219-191505-investigate-the-failure-of-jev.service: Consumed 1min 45.386s CPU time, 449.9M
-    memory peak, 0B memory swap peak.'
 claim:
   since: 2026-12-19 19:14
 requests:
@@ -817,4 +814,3 @@ auto_close:
   at: 2026-12-19 12:04
   note: verified — evidence checks green, closing itself
 spec_verified: '2026-12-19'
-awaiting_action: true
