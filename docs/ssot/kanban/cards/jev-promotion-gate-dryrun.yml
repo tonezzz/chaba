@@ -1,7 +1,7 @@
 id: jev-promotion-gate-dryrun
 title: 'Jev promotion-gate dry run: backtest /v1/systemone promote/kill judgments against known trading verdicts'
-column: backlog
-updated: 2026-12-21 20:40
+column: doing
+updated: 2026-12-21 20:43
 brief: 'Before Jev ever gates a real strategy promotion, validate it: feed /v1/systemone the evidence dossiers of
   KNOWN outcomes — sector-mom12 (survivor), mom6 (retire), candlestick (negative), MAI dual-mom (demote), VI-US
   rank (artifact), gold-regime (regime-conditional), dividend-owner (lead). Score its promote/hold/kill + confidence
@@ -25,7 +25,9 @@ action:
   repo: chaba
   executor: devin
   target_host: idc03
-  status: queued
+  status: running
+  runner: idc03
+  attempts: 1
 ref: OPS-2582
 comms:
 - at: 2026-12-15 17:27
@@ -202,5 +204,9 @@ comms:
 - at: 2026-12-21 20:40
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 0.84 > 0.7)'
-claim: {}
+- at: 2026-12-21 20:43
+  from: idc03
+  text: claimed
+claim:
+  since: 2026-12-21 20:43
 spec_verified: '2026-12-19'
