@@ -25,7 +25,10 @@ v38_change: |
   HOME reset to routine FileReceiver pokes. The reset is skipped only when
   the phone is actively Awake+unlocked; while asleep/dozing/locked it
   leaves the launcher rather than TermuxActivity under the keyguard before
-  the user wakes or unlocks the phone.
+  the user wakes or unlocks the phone. Wakefulness and keyguard state are
+  queried again after the intentional two-second delay immediately before
+  HOME is sent, so an unlock during that delay suppresses the reset instead
+  of stealing focus from the user's resumed app.
 
   POKE_SLEEP is now treated as total poke cadence rather than additional
   idle time. This prevents the intentional two-second reset delay inside
