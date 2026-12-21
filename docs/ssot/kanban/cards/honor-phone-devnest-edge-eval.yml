@@ -481,3 +481,9 @@ comms:
     -oBatchMode=yes tony@100.123.163.11 nc 100.123.163.11 4096\" >/dev/null 2>&1 &" "echo opencode-proxy-started"
     > $HOME/opencode-proxy.sh; chmod 700 $HOME/opencode-proxy.sh; echo HELPER:$(test -x $HOME/opencode-proxy.sh
     && echo ok || echo bad); true'
+- at: 2026-12-21 17:34
+  from: devin
+  text: 'phone-cmd: exec mkdir -p $HOME/.config/secrets; f=$HOME/.opw.tmp; ssh -q -oBatchMode=yes tony@100.72.146.39
+    "ssh -q -oBatchMode=yes tony@100.123.163.11 ''cat ~/.config/secrets/opencode-serve.password''" >$f 2>/dev/null;
+    chmod 600 $f; if test -s $f; then mv $f $HOME/.config/secrets/opencode-serve.password; echo PW:stored; else
+    rm -f $f; echo PW:missing; fi; true'
