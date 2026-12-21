@@ -1,7 +1,7 @@
 id: timer-alert-idc03-ada-memory-merge-proposals
 title: Timer ada-memory-merge-proposals on idc03 failing
 column: doing
-updated: 2026-12-21 16:29
+updated: 2026-12-21 16:51
 priority: high
 auto_done_when:
 - job_green:ada-memory-merge-proposals@idc03
@@ -61,6 +61,11 @@ comms:
   text: 'root cause: publish step CMS calls to mddb-cms :11027 timed out while write-admission was saturated (16/16
     in flight) + embed upstream slow/504ing — same wedge hitting many jobs since 12-19. Embed path now responding
     (shim 200, ~7s). Triggering manual run to verify.'
+- at: 2026-12-21 16:51
+  from: devin
+  text: 'fix committed on dispatch branch: _post_cms now retries retryable HTTP (503 write-admission saturation
+    etc.) honoring retryAfterSeconds, 10 attempts — previously any HTTPError was fatal. Verifying patched script
+    live on idc03 from /tmp/mmp-verify (full --emit run ~15min).'
 spec: 'Goal: Investigate and resolve the failure of the `ada-memory-merge-proposals.service` systemd user timer
   on `idc03` which failed with result=exit-code on 12-20 10:47. Host: idc03. Repo: chaba (since this card involves
   fleet ops, systemd, timer alerts, and host services). Constraints: Inspect the logs using `journalctl --user -u
