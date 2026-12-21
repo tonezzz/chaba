@@ -1,7 +1,7 @@
 id: timer-alert-tony-omen-ada-memory-staleness
 title: Timer ada-memory-staleness on tony-omen failing
 column: backlog
-updated: 2026-12-20 10:32
+updated: 2026-12-21 16:23
 priority: high
 auto_done_when:
 - job_green:ada-memory-staleness@tony_omen
@@ -10,8 +10,8 @@ tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-20 10:03) of `ada-memory-staleness.service` on `tony-omen` result=exit-code — investigate
-  journal: `journalctl --user -u ada-memory-staleness.service` on the host. See CMS `timer-timeline-tony-omen`.'
+note: 'Last run (12-20 10:03) of `ada-memory-staleness.service` on `tony-omen` result=exit-code — investigate journal:
+  `journalctl --user -u ada-memory-staleness.service` on the host. See CMS `timer-timeline-tony-omen`.'
 ref: ADA-2847
 comms:
 - at: 2026-12-20 10:22
@@ -24,9 +24,66 @@ comms:
 - at: 2026-12-20 13:25
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
-spec: Investigate the failure of `ada-memory-staleness.service` on host `tony-omen`, which failed with
-  a non-zero exit code during its last run on 2026-12-20 at 10:03. Run `journalctl --user -u ada-memory-staleness.service`
-  on `tony-omen` to inspect the logs, review CMS `timer-timeline-tony-omen`, and identify the root cause
-  of the failure. The target host is `tony-omen` and the matching repository for fleet ops, systemd timers,
-  and host services is `chaba`. The done-condition is verified when the root cause of the systemd timer
-  failure is identified from the journal logs and documented or resolved.
+- at: 2026-12-21 16:23
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-21 by tony: Verified systemd units in systemd/generated/ and live memory-standard
+    violations; queueing per Tony Continue'
+- at: 2026-12-21 16:23
+  from: chaba
+  text: classified as free_lane (timer-alert conf 1.00)
+- at: 2026-12-21 16:23
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S1 lane_pool=con01/idc02 executor=opencode)
+- at: 2026-12-21 16:23
+  from: tony
+  text: queued for processing
+spec: Investigate the failure of `ada-memory-staleness.service` on host `tony-omen`, which failed with a non-zero
+  exit code during its last run on 2026-12-20 at 10:03. Run `journalctl --user -u ada-memory-staleness.service`
+  on `tony-omen` to inspect the logs, review CMS `timer-timeline-tony-omen`, and identify the root cause of the
+  failure. The target host is `tony-omen` and the matching repository for fleet ops, systemd timers, and host services
+  is `chaba`. The done-condition is verified when the root cause of the systemd timer failure is identified from
+  the journal logs and documented or resolved.
+spec_verified: '2026-12-21'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797845005
+  lane: free_lane
+  lane_source: timer-alert
+  executor: opencode
+  agent_profile: ops-readonly
+  task_class: report
+  artifact: evals/opencode-lane/out/timer-alert-tony-omen-ada-memory-staleness.json
+  lane_envelope:
+    id: timer-alert-tony-omen-ada-memory-staleness
+    card: timer-alert-tony-omen-ada-memory-staleness
+    task_class: report
+    stage: S1
+    target_host: idc02
+    executor: opencode
+    profile: ops-readonly
+    model: litellm/agent-local
+    provider: litellm
+    unattended: true
+    mcp_allowlist: []
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/timer-alert-tony-omen-ada-memory-staleness.json
+      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+claim: {}
