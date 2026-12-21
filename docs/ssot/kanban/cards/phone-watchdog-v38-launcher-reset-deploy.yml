@@ -1,0 +1,98 @@
+id: phone-watchdog-v38-launcher-reset-deploy
+title: deploy phone-watchdog v3.8 launcher reset to idc03
+column: backlog
+updated: 2026-12-21 14:40
+priority: high
+spec: 'Deploy phone-watchdog v3.8 to idc03 from PR #392 branch. This is a production host service change, narrowly
+  scoped and reversible. Do not edit the phone, do not install/remove packages, do not change systemd unit files,
+  and do not bypass the secure keyguard.
+
+
+  Exact source: commit f9814b716895e28b5d12b0aa25bbb2a0b1885a5b on branch devin/1797766704-phone-watchdog-nonfocus-unfreeze.
+  Canonical file scripts/host/idc03/phone-watchdog.sh sha256 d7f52875fcedac677db510fe40009e7788898808d33c5e59d2e7acb8cc7590ef.
+  v3.8 evidence: OPS-2914 launcher reorder positive; DEV-2917 44-cycle stress positive with ssh 16/16 and phoneapp
+  200 x16.
+
+
+  Required steps:
+
+  1. Fetch/verify the exact commit/file from origin in a clean worktree or the host exec checkout; do not trust
+  a dirty checkout blindly. Run bash -n.
+
+  2. Backup current `/home/tony/.local/bin/phone-watchdog.sh` (or correct idc03 user home path if different) to
+  a timestamped sibling backup before install. Record current sha256.
+
+  3. Install the exact v3.8 script atomically enough for a shell script deployment, preserve executable mode, verify
+  deployed sha256 exactly d7f52875fcedac677db510fe40009e7788898808d33c5e59d2e7acb8cc7590ef.
+
+  4. Restart phone-watchdog.service only (timer may remain active). Verify service active and log contains `v3.8
+  daemon start` with `launcher_reset=on`.
+
+  5. Verify ssh `tony@100.92.65.6:8022` and phoneapp `http://100.92.65.6:8000/status.json` remain reachable. Observe
+  production at least 120s.
+
+  6. If the phone is awake+unlocked/in use, confirm no Termux/launcher focus stealing occurs in a short sample.
+  If it is locked/asleep naturally, confirm post-poke top/focused task is launcher/non-Termux while keyguard remains
+  true; do not force sleep or dismiss keyguard.
+
+  7. If startup fails or the hash mismatches, restore the backup, restart, and report rollback.
+
+
+  Concurrency note: a comparative Termux:Widget experiment may still be queued/running. If it is actively inside
+  a controlled stop-watchdog window, wait briefly rather than racing it; otherwise this deployment has priority
+  because the zero-install launcher path is already proven.
+
+
+  End with a comm including exact backup path, old/new sha256, service/log evidence, and ssh/phoneapp results. Commit
+  no repo changes unless needed for evidence; if none, begin final comm with `no-op:`.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: idc03
+  status: queued
+  queued_at: 1797838841
+ref: OPS-2924
+comms:
+- at: 2026-12-21 14:40
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 14:40
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 14:40
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 14:40
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 14:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares bypass, confirm,
+    reversible)'
+- at: 2026-12-21 14:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-task-reset-experiment'' (review/done shares experiment,
+    focu, keyguard, remove, reset, task)'
+- at: 2026-12-21 14:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-cyclic-launcher-reset-experiment'' (review/done
+    shares experiment, keyguard, launcher, reset, stress)'
+- at: 2026-12-21 14:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-explicit-launcher-reset-experiment'' (review/done
+    shares experiment, keyguard, launcher, reset)'
+- at: 2026-12-21 14:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-explicit-launcher-reset-experiment-spec-gap'' (review/done
+    shares controlled, experiment, launcher, reset)'
+- at: 2026-12-21 14:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    contain, sibling)'
+- at: 2026-12-21 14:40
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares clean, confirm,
+    positive, sample)'
