@@ -6,12 +6,18 @@
 # (observed :0). Clicking the generated Chrome-PWA launcher inside xrdp hands
 # off to the existing Chrome process and opens the window invisibly on :0.
 #
-# Repair shape: do not mutate Chrome's generated PWA registrations. Install a
-# small user-level wrapper that uses a separate per-display Chrome
-# --user-data-dir and --app=http://127.0.0.1:3000/, put one obvious OpenChamber
-# launcher on ~/Desktop, and archive the two generated desktop copies outside
-# ~/Desktop. Their application-menu twins and Chrome registrations remain for
-# physical-session use.
+# Repair shape: do not mutate Chrome's generated PWA registrations or their
+# application-menu copies. Install a small user-level wrapper that uses a
+# separate per-display Chrome --user-data-dir and
+# --app=http://127.0.0.1:3000/, put one obvious OpenChamber launcher on
+# ~/Desktop, and remove only the redundant generated desktop copies. Their
+# identical ~/.local/share/applications twins remain untouched and are the
+# rollback source.
+#
+# The wrapper lives directly in ~/.config because that directory is already
+# guaranteed by the Chrome/OpenChamber installation. This deliberately avoids
+# creating a new parent directory during apply; creating a directory in check
+# mode is impossible and otherwise makes copy validation fail before apply.
 #
 # Probe-only by default. Apply requires:
 #   -e openchamber_rdp_apply=true -e card_id=<card> --limit tony-dell
@@ -37,18 +43,15 @@
     openchamber_rdp_enabled: true
     openchamber_rdp_url: "http://127.0.0.1:3000/"
     openchamber_rdp_chrome: /opt/google/chrome/google-chrome
-    openchamber_rdp_wrapper: /home/tony/.local/bin/openchamber-rdp
+    openchamber_rdp_wrapper: /home/tony/.config/openchamber-rdp-launcher.sh
     openchamber_rdp_desktop: /home/tony/Desktop/OpenChamber.desktop
     openchamber_rdp_icon: /home/tony/.local/share/icons/hicolor/512x512/apps/openchamber-rdp.png
     openchamber_rdp_icon_source: /home/tony/.local/share/icons/hicolor/512x512/apps/chrome-hbblfifohofgngfbjbiimbbcimepbdcb-Default.png
-    openchamber_rdp_archive_dir: /home/tony/.local/share/openchamber-physical-pwas
-    openchamber_rdp_archive_items:
-      - src: /home/tony/Desktop/chrome-hbblfifohofgngfbjbiimbbcimepbdcb-Default.desktop
-        dest: chrome-hbblfifohofgngfbjbiimbbcimepbdcb-Default.desktop
-      - src: /home/tony/Desktop/chrome-podbmjelmhhoobihgnhbcjnjoiicfonj-Default.desktop
-        dest: chrome-podbmjelmhhoobihgnhbcjnjoiicfonj-Default.desktop
-      - src: /home/tony/Desktop/OpenChamber.desktop
-        dest: OpenChamber.desktop.pre-rdp
+    openchamber_rdp_physical_items:
+      - desktop: /home/tony/Desktop/chrome-hbblfifohofgngfbjbiimbbcimepbdcb-Default.desktop
+        apps: /home/tony/.local/share/applications/chrome-hbblfifohofgngfbjbiimbbcimepbdcb-Default.desktop
+      - desktop: /home/tony/Desktop/chrome-podbmjelmhhoobihgnhbcjnjoiicfonj-Default.desktop
+        apps: /home/tony/.local/share/applications/chrome-podbmjelmhhoobihgnhbcjnjoiicfonj-Default.desktop
 
   tasks:
     - name: Validate playbook variables
@@ -56,9 +59,11 @@
         that:
           - openchamber_rdp_url is match('^http://127\.0\.0\.1:3000/')
           - openchamber_rdp_chrome | length > 0
+          - openchamber_rdp_physical_items | length == 2
         fail_msg: >-
           The RDP-safe launcher currently supports only the healthy loopback
-          OpenChamber backend on tony-dell.
+          OpenChamber backend on tony-dell and exactly two generated physical
+          PWA desktop copies.
 
     - name: Probe Chrome binary
       ansible.builtin.stat:
@@ -77,13 +82,36 @@
       check_mode: false
       failed_when: false
 
-    - name: Probe source and destination launcher state
+    - name: Probe generated desktop copies
       ansible.builtin.stat:
-        path: "{{ item.src }}"
-      register: openchamber_rdp_source_stats
-      loop: "{{ openchamber_rdp_archive_items }}"
+        path: "{{ item.desktop }}"
+      register: openchamber_rdp_desktop_copy_stats
+      loop: "{{ openchamber_rdp_physical_items }}"
       loop_control:
-        label: "{{ item.src }}"
+        label: "{{ item.desktop }}"
+      check_mode: false
+
+    - name: Probe generated application-menu twins
+      ansible.builtin.stat:
+        path: "{{ item.apps }}"
+      register: openchamber_rdp_apps_twin_stats
+      loop: "{{ openchamber_rdp_physical_items }}"
+      loop_control:
+        label: "{{ item.apps }}"
+      check_mode: false
+
+    - name: Probe current OpenChamber desktop launcher
+      ansible.builtin.stat:
+        path: "{{ openchamber_rdp_desktop }}"
+      register: openchamber_rdp_desktop_stat
+      check_mode: false
+
+    - name: Check whether an existing OpenChamber desktop launcher is ours
+      ansible.builtin.command: >-
+        grep -q '^Exec={{ openchamber_rdp_wrapper }}$' {{ openchamber_rdp_desktop }}
+      register: openchamber_rdp_desktop_managed
+      changed_when: false
+      failed_when: false
       check_mode: false
 
     - name: Probe icon source
@@ -97,19 +125,25 @@
         msg:
           - "chrome_binary_exists={{ openchamber_rdp_chrome_stat.stat.exists | default(false) }}"
           - "backend_status={{ openchamber_rdp_backend.status | default('unreachable') }}"
-          - "archive_source_exists={{ openchamber_rdp_source_stats.results | map(attribute='stat') | map(attribute='exists') | list }}"
+          - "desktop_copy_exists={{ openchamber_rdp_desktop_copy_stats.results | map(attribute='stat') | map(attribute='exists') | list }}"
+          - "apps_twin_exists={{ openchamber_rdp_apps_twin_stats.results | map(attribute='stat') | map(attribute='exists') | list }}"
+          - "existing_openchamber_desktop={{ openchamber_rdp_desktop_stat.stat.exists | default(false) }} managed_rc={{ openchamber_rdp_desktop_managed.rc }}"
           - "icon_source_exists={{ openchamber_rdp_icon_source_stat.stat.exists | default(false) }}"
           - "apply={{ openchamber_rdp_apply | bool }} enabled={{ openchamber_rdp_enabled | bool }}"
 
-    - name: Require healthy loopback backend before applying
+    - name: Require healthy inputs before applying
       ansible.builtin.assert:
         that:
           - openchamber_rdp_backend.status | default(0) | int == 200
           - openchamber_rdp_chrome_stat.stat.exists
           - openchamber_rdp_icon_source_stat.stat.exists
+          - false not in (openchamber_rdp_apps_twin_stats.results | map(attribute='stat') | map(attribute='exists') | list)
+          - (not openchamber_rdp_desktop_stat.stat.exists) or (openchamber_rdp_desktop_managed.rc == 0)
         fail_msg: >-
           Refusing to install the launcher while Chrome, the loopback backend,
-          or the reusable OpenChamber icon is missing.
+          the reusable icon, or the application-menu rollback twins are missing.
+          An unmanaged pre-existing ~/Desktop/OpenChamber.desktop also blocks
+          apply rather than being overwritten.
       when:
         - openchamber_rdp_apply | bool
         - openchamber_rdp_enabled | bool
@@ -124,50 +158,17 @@
           -e card_id=<CARD>, and an explicit --limit <host>.
       when: openchamber_rdp_apply | bool
 
-    - name: Ensure launcher directories exist
-      ansible.builtin.file:
-        path: "{{ item }}"
-        state: directory
-        owner: tony
-        group: tony
-        mode: '0755'
-      loop:
-        - /home/tony/.local/bin
-        - /home/tony/.local/share/icons/hicolor/512x512/apps
-        - "{{ openchamber_rdp_archive_dir }}"
-      when:
-        - openchamber_rdp_apply | bool
-        - openchamber_rdp_enabled | bool
-
-    - name: Archive generated/legacy desktop copies before rearranging
-      ansible.builtin.copy:
-        src: "{{ item.1.src }}"
-        dest: "{{ openchamber_rdp_archive_dir }}/{{ item.1.dest }}"
-        remote_src: true
-        owner: tony
-        group: tony
-        mode: preserve
-        force: false
-      loop: "{{ openchamber_rdp_source_stats.results | default([]) | zip(openchamber_rdp_archive_items) | list }}"
-      loop_control:
-        label: "{{ item.1.src }}"
-      when:
-        - openchamber_rdp_apply | bool
-        - openchamber_rdp_enabled | bool
-        - item.0.stat.exists | default(false)
-
     - name: Remove generated Chrome-PWA launchers from the xrdp desktop surface
       ansible.builtin.file:
-        path: "{{ item.1.src }}"
+        path: "{{ item.1.desktop }}"
         state: absent
-      loop: "{{ openchamber_rdp_source_stats.results | default([]) | zip(openchamber_rdp_archive_items) | list }}"
+      loop: "{{ openchamber_rdp_desktop_copy_stats.results | default([]) | zip(openchamber_rdp_physical_items) | list }}"
       loop_control:
-        label: "{{ item.1.src }}"
+        label: "{{ item.1.desktop }}"
       when:
         - openchamber_rdp_apply | bool
         - openchamber_rdp_enabled | bool
         - item.0.stat.exists | default(false)
-        - item.1.src != openchamber_rdp_desktop
 
     - name: Install the isolated-profile OpenChamber launcher script
       ansible.builtin.copy:
@@ -267,29 +268,17 @@
         - openchamber_rdp_apply | bool
         - not (openchamber_rdp_enabled | bool)
 
-    - name: Probe archived launchers for rollback
-      ansible.builtin.stat:
-        path: "{{ openchamber_rdp_archive_dir }}/{{ item.dest }}"
-      register: openchamber_rdp_archive_stats
-      loop: "{{ openchamber_rdp_archive_items }}"
-      loop_control:
-        label: "{{ openchamber_rdp_archive_dir }}/{{ item.dest }}"
-      check_mode: false
-      when:
-        - openchamber_rdp_apply | bool
-        - not (openchamber_rdp_enabled | bool)
-
     - name: Restore generated desktop launchers for rollback
       ansible.builtin.copy:
-        src: "{{ openchamber_rdp_archive_dir }}/{{ item.1.dest }}"
-        dest: "{{ item.1.src }}"
+        src: "{{ item.1.apps }}"
+        dest: "{{ item.1.desktop }}"
         remote_src: true
         owner: tony
         group: tony
         mode: '0755'
-      loop: "{{ openchamber_rdp_archive_stats.results | default([]) | zip(openchamber_rdp_archive_items) | list }}"
+      loop: "{{ openchamber_rdp_apps_twin_stats.results | default([]) | zip(openchamber_rdp_physical_items) | list }}"
       loop_control:
-        label: "{{ item.1.src }}"
+        label: "{{ item.1.desktop }}"
       when:
         - openchamber_rdp_apply | bool
         - not (openchamber_rdp_enabled | bool)
@@ -299,6 +288,7 @@
       ansible.builtin.debug:
         msg:
           - "RDP-safe launcher: {{ openchamber_rdp_desktop }}"
-          - "Archive dir: {{ openchamber_rdp_archive_dir }}"
+          - "Wrapper: {{ openchamber_rdp_wrapper }}"
+          - "Rollback sources: {{ openchamber_rdp_physical_items | map(attribute='apps') | list }}"
           - "enabled={{ openchamber_rdp_enabled | bool }} check_mode={{ ansible_check_mode }}"
       when: openchamber_rdp_apply | bool
