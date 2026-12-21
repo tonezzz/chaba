@@ -1,0 +1,60 @@
+id: phone-watchdog-v39-overnight-outage-check
+title: 'chaba-phone v3.9 overnight outage: tailnet up, Termux/adb ports closed'
+column: backlog
+updated: 2026-12-22 06:53
+brief: Phone node is down after verified v3.9 deployment; diagnose whether Termux force-stop/freeze, adb endpoint
+  loss, or network state, and recover if safely possible.
+priority: high
+program: chaba-phone
+tags:
+- phone
+- watchdog
+spec: 'Status check 2026-12-22 06:52 +07: chaba-phone tailscale 100.92.65.6 is active/reachable by tailscale ping
+  via DERP, but TCP 22/5555/8000/8022 are closed; phoneapp and ssh return connection refused from the Devin VM.
+  v3.9 passed a natural-lock verification 21:42:35-21:55:31 +07 with 48/48 clean samples. Diagnose from idc03 using
+  existing fleet ssh: inspect phone-watchdog.log heartbeats/poke errors since 21:55, adb endpoint state, widget-helper
+  fallback behavior, and any evidence of Termux force-stop/reboot/network change. Do not print widget token material.
+  If adb is reachable, perform the minimum established watchdog recovery path and verify ssh :8022 + phoneapp :8000.
+  If adb is not reachable or Termux is force-stopped/dead, report the exact physical/manual recovery needed. Do
+  not alter firewall/edge or phone settings beyond the already-approved watchdog recovery behavior.'
+ref: OPS-2961
+comms:
+- at: 2026-12-22 06:53
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 06:53
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 06:53
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 06:53
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 06:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares helper,
+    loss, print, reboot, ssh, termux)'
+- at: 2026-12-22 06:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares clean, lock, port)'
+- at: 2026-12-22 06:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-system-volumes-data-critical-92-3-11403c'' (backlog/idle
+    shares physical, ssh)'
+- at: 2026-12-22 06:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-remote-access-tailscale-rdp'' (backlog/idle shares ssh, tailscale)'
+- at: 2026-12-22 06:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares fallback)'
+- at: 2026-12-22 06:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''digest-engine-multi-source'' (backlog/idle shares ping)'
+- at: 2026-12-22 06:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-models-sync-route-truth-idc02'' (backlog/idle shares tcp)'
