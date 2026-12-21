@@ -1,0 +1,94 @@
+id: ops-mddb-cms-jobruns-vector-rebuild-wedge-20261221
+title: 'ops: mddb-cms job-runs float32 vector rebuild wedges :11027 for ~25min+ on every restart (watchdog daily
+  cap exhausted)'
+column: backlog
+updated: 2026-12-21 17:55
+spec: 'Incident 2026-12-21 ~17:14-17:39 +07 on idc03 mddb-cms (:11027, v2.19.14-writegate).
+
+
+  What happened: after the fleet int8+diskOnlyVectors rollout restart (16:28), all 19 quantized collections loaded
+  vectors from .ann checkpoints quickly, but job-runs (331k docs, deliberately float32 / ALWAYS_SKIP in scripts/mddb/cms-quantization-rollout.py,
+  no .ann persistence) triggered a full vector-index rebuild — ~354k vectors total, job-runs dominating. From ~17:14
+  every endpoint (/health, /v1/search, write canary) timed out; mddb.db went read-only-scan at ~50MB/s, 7 threads
+  ~18% CPU each, zero log output. The mddb-cms-wedge-watchdog detected it immediately but its auto-restart is gated
+  by MDDB_CMS_MAX_RESTARTS_PER_DAY=6 — the budget was already exhausted earlier that day (last auto-restart 01:50),
+  so nothing recovered the service. Manual `systemctl --user restart mddb-cms` at 17:38 recovered /health in ~90s;
+  index_ready=true ~7min later (job-runs rebuild is the long pole every restart).
+
+
+  Impact: ~25min full outage of :11027 (CMS pages, kanban idx mirrors, board-api consumers) + all job-runs writes
+  dropped/rejected during the window.
+
+
+  Why it matters beyond today: EVERY mddb-cms restart now pays this job-runs rebuild cost — the quantization rollout
+  made restarts cheap for 20 collections but job-runs remains the long pole, and the watchdog cannot auto-recover
+  once its daily cap is spent.
+
+
+  Options to evaluate (decision needed):
+
+  A) Quantize job-runs too (int8+diskOnlyVectors) — removes rebuild entirely but was explicitly excluded; needs
+  Tony sign-off on why ALWAYS_SKIP exists (write volume? corpus size? int8 recall on telemetry keys?)
+
+  B) Persist job-runs vectors without quantization (fork flat-index persistence / checkpoint support for float32)
+
+  C) Raise/rethink watchdog restart budget or add a job-runs-rebuild-aware health gate (index_ready=false -> degraded,
+  not dead; or allow restart during rebuild since rebuild restarts anyway)
+
+  D) Split job-runs vectors to a separate collection/instance so cms restarts dont rebuild 331k telemetry docs
+
+
+  Done-when: mddb-cms restart no longer produces a >5min full outage, OR documented decision that job-runs rebuild
+  cost is acceptable + watchdog cap raised so auto-recovery always available.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797850520
+  lane: codemod
+  lane_source: kw
+comms:
+- at: 2026-12-21 17:55
+  from: chaba
+  text: classified as codemod (kw:cap conf 1.00)
+- at: 2026-12-21 17:55
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 17:55
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 17:55
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 17:55
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 17:55
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-21 17:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-mddb-cms-quantization-fleet-all-20261221'' (doing/running shares
+    11027, 20261221, checkpoint, int8, quantization, recall)'
+- at: 2026-12-21 17:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares canary, cpu,
+    exhausted, restart, vector, went)'
+- at: 2026-12-21 17:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares documented, false,
+    sign, user)'
+- at: 2026-12-21 17:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (backlog/idle shares available,
+    during, long, longer)'
+- at: 2026-12-21 17:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-cms-write-path-backpressure'' (review/done shares checkpoint,
+    fork, vector)'
+- at: 2026-12-21 17:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-model-data-retention'' (backlog/idle shares remain, sign,
+    user, volume)'
+ref: MEM-2937
