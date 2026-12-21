@@ -1,7 +1,7 @@
 id: ops-fix-ada-memory-staleness-tony-omen-20261221
 title: 'ops: diagnose & fix ada-memory-staleness.service on tony-omen (unblocks ADA-2847)'
 column: doing
-updated: 2026-12-21 16:44
+updated: 2026-12-21 16:51
 brief: ADA-2847 (ada-memory-staleness.service exit-code on tony-omen) is stuck looping in opencode ops-readonly
   without mutating the host. Diagnose via journalctl on tony-omen, fix the failure, verify a manual run passes,
   and check why 71-83d Ada drafts are not expiring.
@@ -39,6 +39,8 @@ action:
   runner: idc02
   attempts: 1
   task_id: 20261221-163607-goal-diagnose-and-fix-ada-memo
+  sweep:
+    stale_running: 2026-12-21 16:51
 ref: ADA-2933
 comms:
 - at: 2026-12-21 16:34
@@ -108,6 +110,10 @@ comms:
     -> exit 1. FIX: ha_call now curls locally when HA_URL answers on-host (omen hosts tony-ha), ssh fallback via
     ADA_HA_SSH_HOST=tony-omen; chaba_event.py fast-path + default HA URL repointed dell->omen (both dead). VERIFIED
     on omen: systemctl --user start ada-memory-staleness.service -'
+- at: 2026-12-21 16:51
+  from: chaba
+  text: 'merge-sweep: devin-task-20261221-163607-goal-diagnose-and-fix-ada-memo no longer active on idc02 but card
+    still says running — sweeping its branch'
 spec_verified: '2026-12-21'
 claim:
   since: 2026-12-21 16:35
