@@ -1,7 +1,7 @@
 id: ada-memory-search-cms-plane-circuit-breaker
 title: 'ada_memory_search: short timeout + circuit breaker on mddb-cms (:11027) plane'
 column: doing
-updated: 2026-12-21 08:22
+updated: 2026-12-21 08:23
 priority: high
 spec_verified: '2026-12-21'
 tags:
@@ -32,6 +32,8 @@ action:
   runner: tony-dell
   attempts: 1
   task_id: 25691221-081213-root-cause-verified-live-2026-
+  sweep:
+    stale_running: 2026-12-21 08:23
 ref: ADA-2900
 comms:
 - at: 2026-12-21 08:06
@@ -111,6 +113,10 @@ comms:
     rules). ADA_CMS_PLANE_TIMEOUT_S=2.5s on CMS reads + circuit breaker (2 fails -> 45s open, half-open probe);
     memory_search skips CMS banks with degraded+cms_plane_skipped. 11 new tests, full suite 2125 passed, tool-lint
     clean. Trail: docs/ssot/jobs/ada/2026-12-21-memory-search-cms-plane-circuit-breaker.yml + dispatch-outcome doc.'
+- at: 2026-12-21 08:23
+  from: chaba
+  text: 'merge-sweep: devin-task-25691221-081213-root-cause-verified-live-2026- no longer active on tony-dell but
+    card still says running — sweeping its branch'
 claim:
   since: 2026-12-21 08:11
   session: 25691221-081213-root-cause-verified-live-2026-
