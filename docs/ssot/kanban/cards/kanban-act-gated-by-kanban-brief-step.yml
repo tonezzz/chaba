@@ -1,7 +1,7 @@
 id: kanban-act-gated-by-kanban-brief-step
 title: kanban-act auto-close is hostage to kanban-brief.py — ExecStart chain skips it on step-1 failure
 column: backlog
-updated: 2026-12-21 09:26
+updated: 2026-12-21 11:30
 brief: 'chaba-kanban-brief.service runs a 3-step ExecStart chain (kanban-brief.py -> kanban-act.py -> nest-overview.py);
   systemd skips remaining steps when one fails. kanban-brief.py writes the CMS kanban-brief page on mddb-cms :11027
   — while that bank is wedged the whole unit times out at 5m and kanban-act.py NEVER RUNS, so every autonomy:t2
@@ -98,4 +98,9 @@ comms:
 - at: 2026-12-21 09:26
   from: chaba
   text: 'idc03 defers: host overloaded (5m load/core 1.23 > 0.7)'
+- at: 2026-12-21 11:30
+  from: devin
+  text: 'implementation already in progress outside dispatch: PR #393 splits chaba-kanban-act into an independent
+    idc03 systemd timer and fixes the SSOT ref validator. Holding the queued card to prevent duplicate implementation;
+    move back to queued only if the PR is abandoned. https://github.com/tonezzz/chaba/pull/393'
 ref: KNB-2838
