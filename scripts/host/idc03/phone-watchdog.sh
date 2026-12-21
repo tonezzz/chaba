@@ -92,6 +92,17 @@
 # permanent mode. The test/probe machinery remains only as an explicit
 # experiment opt-in (PHONE_WATCHDOG_IMMUNITY_TEST=on), not production policy.
 #
+# v3.9 (2026-12-21): OPS-2919 verified the official signature-matched
+# Termux:Widget NoDisplay shortcut path as an invisible thaw: 34 pokes over
+# 180s, keyguard always engaged, node-critical cgroup never froze, ssh 33/33
+# and phoneapp 32/32. Production now prefers that widget intent for routine
+# pokes when its device-local helper is provisioned on the phone. The token
+# stays inside that helper and a chmod-600 idc03 backup env, never logged or
+# interpolated into adb command lines. If the helper is absent/fails or the
+# widget component cannot start, the v3.8 FileReceiver+launcher-reset path
+# remains as the routine fallback; TermuxActivity remains only the sustained
+# ssh-outage escalation.
+#
 # Pokes run in a DEDICATED background loop (poke_daemon) gated by a flag
 # file — idc03 runs at load ~20/4cores, and main-loop stalls (adb/ssh
 # spawn latency, port scans) were stretching poke-to-poke past the 10s
@@ -120,7 +131,7 @@
 #
 # Env overrides: PHONE_WATCHDOG_TICK(6) SSH_EVERY(60) PROBE_EVERY(20)
 #   TEST_EVERY(1800) TEST_SECS(120) SCAN_EVERY(600) FG_AFTER(120)
-#   IMMUNITY_TEST(off)
+#   IMMUNITY_TEST(off) WIDGET(on — auto-fallback to FileReceiver when helper fails)
 # Manual single-shot recovery: phone-watchdog.sh --once
 set -u
 
@@ -239,6 +250,23 @@ LAUNCHER_RESET='am start -f 0x10000000 -a android.intent.action.MAIN -c android.
 SAFE_LAUNCHER_RESET='A=$(dumpsys power | grep -m1 -o "mWakefulness=[A-Za-z]*" | cut -d= -f2); L=$(dumpsys window | grep -m1 -o "mDreamingLockscreen=[a-z]*" | cut -d= -f2); if [ "$A" != Awake ] || [ "$L" != false ]; then sleep 2; A=$(dumpsys power | grep -m1 -o "mWakefulness=[A-Za-z]*" | cut -d= -f2); L=$(dumpsys window | grep -m1 -o "mDreamingLockscreen=[a-z]*" | cut -d= -f2); if [ "$A" != Awake ] || [ "$L" != false ]; then '"$LAUNCHER_RESET"'; fi; fi'
 NONFOCUS_THAW_RESET="$NONFOCUS_THAW; $SAFE_LAUNCHER_RESET"
 
+# v3.9 widget thaw. A bootstrap helper is pushed to the phone at
+# /data/local/tmp/chaba-termux-widget-thaw by adb push. Keeping the token
+# inside that chmod-600 shell-local helper avoids putting it in adb command
+# lines, which raw logcat exposes. Runtime never reads or logs the token.
+# `WIDGET=off` forces the v3.8 fallback. If the helper is missing or the
+# widget component is broken enough to return nonzero, fall back immediately
+# to the stress-tested FileReceiver+reset path.
+WIDGET_HELPER='sh /data/local/tmp/chaba-termux-widget-thaw'
+if [ "${PHONE_WATCHDOG_WIDGET:-on}" != off ]; then
+  WIDGET_THAW="if $WIDGET_HELPER >/dev/null 2>&1; then :; else $NONFOCUS_THAW; $SAFE_LAUNCHER_RESET; fi"
+  ROUTINE_THAW="$WIDGET_THAW"
+  THAW_MODE=widget-helper
+else
+  ROUTINE_THAW="$NONFOCUS_THAW_RESET"
+  THAW_MODE=filereceiver-reset
+fi
+
 # v3.5 in-use gate, evaluated ON the phone inside the same adb shell call
 # (one round-trip, atomic decision): skip the whole poke sequence only
 # while the display is Awake AND the keyguard is dismissed — the state
@@ -248,7 +276,7 @@ NONFOCUS_THAW_RESET="$NONFOCUS_THAW; $SAFE_LAUNCHER_RESET"
 INUSE_GATE='A=$(dumpsys power | grep -m1 -o "mWakefulness=[A-Za-z]*" | cut -d= -f2); L=$(dumpsys window | grep -m1 -o "mDreamingLockscreen=[a-z]*" | cut -d= -f2); if [ "$A" = Awake ] && [ "$L" = false ]; then exit 0; fi; '
 
 wake_seq(){
-  local cmd="input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; $NONFOCUS_THAW"
+  local cmd="input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; sleep 1; $ROUTINE_THAW"
   # daemon calls are gated like routine pokes; --once passes force for
   # manual-recovery certainty.
   [ "${1:-}" = force ] || cmd="$INUSE_GATE$cmd"
@@ -257,7 +285,7 @@ wake_seq(){
 
 poke(){
   timeout 8 "$ADB" -s "$EP" shell \
-    "input keyevent KEYCODE_WAKEUP; $NONFOCUS_THAW" \
+    "input keyevent KEYCODE_WAKEUP; sleep 1; $ROUTINE_THAW" \
     >/dev/null 2>&1
 }
 
@@ -285,33 +313,33 @@ poke_daemon(){ # dedicated poke loop — enabled via $POKE_FLAG/$NONFOCUS_FLAG, 
         log "poke gap $((now - last))s"
       fi
       cmd=""
-      [ -f "$NONFOCUS_FLAG" ] && cmd="$NONFOCUS_THAW_RESET"
+      [ -f "$NONFOCUS_FLAG" ] && cmd="sleep 1; $ROUTINE_THAW"
       if [ -f "$POKE_FLAG" ]; then
         if [ -n "$cmd" ]; then
           cmd="input keyevent KEYCODE_WAKEUP; $cmd"
         else
-          cmd="input keyevent KEYCODE_WAKEUP; $NONFOCUS_THAW_RESET"
+          cmd="input keyevent KEYCODE_WAKEUP; sleep 1; $ROUTINE_THAW"
         fi
       fi
       if [ -f "$POKE_FG_FLAG" ]; then
         cmd="$cmd; $FG_THAW"
       fi
       # v3.5: skip pokes while the phone is in active unlocked use — an
-      # Awake+unlocked device cannot be CachedFreezer-frozen, and every
-      # poke makes TermuxActivity seize focus (the v3.4 regression).
-      # ssh-fail bypasses the gate: a degraded node pokes regardless.
+      # Awake+unlocked device cannot be CachedFreezer-frozen, and any
+      # fallback/escalation activity there would be visible. ssh-fail
+      # bypasses the gate: a degraded node pokes regardless.
       if [ -n "$cmd" ] && [ ! -f "$SSHFAIL_FLAG" ] && [ ! -f "$POKE_FG_FLAG" ]; then
         cmd="$INUSE_GATE$cmd"
       fi
-      if timeout 6 "$ADB" -s "$ep" shell "$cmd" >/dev/null 2>&1; then
+      if timeout 8 "$ADB" -s "$ep" shell "$cmd" >/dev/null 2>&1; then
         last=$now
       fi
     else
       last=0
     fi
-    # v3.8: the locked-reset adds ~2s inside the adb shell call. Treat
-    # POKE_SLEEP as cadence, not extra idle time, so the poke period stays
-    # below the secure-keyguard ~10s screen-off override.
+    # v3.8/v3.9: locked reset/fallback and widget wake delay add time inside
+    # the adb shell call. Treat POKE_SLEEP as cadence, not extra idle time, so
+    # the poke period stays below the secure-keyguard ~10s screen-off override.
     elapsed=$(( $(epoch) - now ))
     if [ "$elapsed" -lt "$POKE_SLEEP" ]; then
       sleep $((POKE_SLEEP - elapsed))
@@ -422,7 +450,7 @@ rm -f "$RESFILE" "$POKE_FLAG" "$NONFOCUS_FLAG" "$POKE_FG_FLAG" "$SSHFAIL_FLAG"
 poke_daemon &
 POKE_PID=$!
 NEXT_TEST=$(( $(epoch) + 300 ))
-log "v3.8 daemon start (tick=${TICK}s poke_sleep=${POKE_SLEEP}s ssh_every=${SSH_EVERY}s probe_every=${PROBE_EVERY}s test_every=${TEST_EVERY}s test_secs=${TEST_SECS}s fg_after=${FG_AFTER}s inuse_gate=on launcher_reset=on probe_default=off immunity_test=${IMMUNITY_TEST})"
+log "v3.9 daemon start (tick=${TICK}s poke_sleep=${POKE_SLEEP}s ssh_every=${SSH_EVERY}s probe_every=${PROBE_EVERY}s test_every=${TEST_EVERY}s test_secs=${TEST_SECS}s fg_after=${FG_AFTER}s inuse_gate=on routine_thaw=${THAW_MODE} probe_default=off immunity_test=${IMMUNITY_TEST})"
 
 while :; do
   TICKN=$((TICKN+1)); NOW=$(epoch)

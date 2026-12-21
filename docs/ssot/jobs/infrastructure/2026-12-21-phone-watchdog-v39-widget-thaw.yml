@@ -1,0 +1,69 @@
+id: 2026-12-21-phone-watchdog-v39-widget-thaw
+title: chaba-phone — v3.9 invisible Termux:Widget thaw
+card: phone-watchdog-widget-thaw-v39-decision (OPS-2930)
+parent_cards: phone-watchdog-v34-termux-flash-regression (OPS-2874), phone-widget-thaw-experiment (OPS-2919)
+date: 2026-12-21
+status: implemented pending deployment
+code: PR #392 branch devin/1797766704-phone-watchdog-nonfocus-unfreeze
+
+decision_record: |
+  Tony selected implementation of widget-based v3.9 after v3.8 was deployed
+  and live-verified. Jev code-decision compared widget-primary with v3.8
+  fallback, widget-only, widget plus launcher reset, and keeping v3.8. The
+  choice backend was unavailable and noul gates were OOD degraded; the
+  implementation choice is widget-primary with the stress-tested v3.8
+  FileReceiver+launcher-reset path as automatic fallback. A second decision
+  pass compared inline token use with a shell-local helper; inline use was
+  rejected because raw adbd logcat exposes adb shell command lines.
+
+v39_change: |
+  scripts/host/idc03/phone-watchdog.sh now prefers the OPS-2919-verified
+  Termux:Widget NoDisplay shortcut thaw for routine pokes. Runtime invokes
+  only `sh /data/local/tmp/chaba-termux-widget-thaw` inside adb shell. If
+  that helper is missing or returns nonzero, the same command falls back to
+  the v3.8 FileReceiver poke plus guarded launcher reset. Sustained ssh
+  failure still escalates to TermuxActivity; v3.9 does not weaken the
+  recovery hierarchy or the in-use gate.
+
+  Routine wake/poke commands add a one-second delay after KEYCODE_WAKEUP to
+  match the successful widget experiment shape. POKE_SLEEP remains total
+  cadence so widget and fallback execution time do not stretch the effective
+  poke period toward the secure-keyguard ten-second screen-off override.
+
+token_hygiene: |
+  scripts/host/idc03/phone-watchdog-widget-token-bootstrap.sh provisions the
+  Termux:Widget execution token without printing it. The token is extracted
+  through the existing Termux ssh trust boundary, written to chmod-600
+  ~/.config/secrets/phone-watchdog-widget.env as backup material, embedded
+  in a chmod-600 shell-local helper at
+  /data/local/tmp/chaba-termux-widget-thaw, and transferred with adb push.
+  The watchdog itself never reads, logs, commits, or interpolates the token.
+  This design avoids the OPS-2919 observation that inline `--es token`
+  arguments appear in raw adbd logcat command lines.
+
+rollback: |
+  Runtime rollback without deleting secret material: restart
+  phone-watchdog.service with PHONE_WATCHDOG_WIDGET=off, which restores the
+  exact v3.8 FileReceiver+launcher-reset routine path. Full script rollback:
+  restore idc03 ~/.local/bin/phone-watchdog.sh from the v3.9 pre-deploy
+  timestamped backup and restart phone-watchdog.service. The v3.8 backup
+  ~/.local/bin/phone-watchdog.sh.bak-v38pre-20261221-150123 remains
+  preserved as an older known-good reference.
+
+verification_plan: |
+  - bash -n both scripts; generated routine thaw shell syntax passes sh -n
+  - bootstrap provisions chmod-600 env backup and byte-identical phone
+    helper without printing the token
+  - deploy exact PR head to idc03 with fresh timestamped backup and restart
+    phone-watchdog.service
+  - verify live sha256 matches the committed blob, service active, and log
+    line v3.9 daemon start includes routine_thaw=widget-helper
+  - verify helper execution thaws the node while keyguard remains engaged
+  - observe at least ten minutes asleep/locked: no TermuxActivity or widget
+    activity may hold top/focus; ssh and phoneapp must remain reachable
+  - observe normal unlocked use: in-use gate must continue suppressing
+    routine pokes and no focus stealing should occur
+  - confirm raw watchdog log contains no token material
+
+deployment_evidence: |
+  Pending controlled deployment.

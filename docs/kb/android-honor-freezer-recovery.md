@@ -265,8 +265,31 @@ v3.8 therefore appends the launcher reset to routine receiver pokes,
 except when the phone is actively Awake+unlocked. It also treats
 `POKE_SLEEP` as total cadence rather than extra idle time because the
 reset intentionally adds about two seconds inside the adb shell call.
-This is the zero-install production path; Termux:Widget remains an
-experimental alternative, not a dependency.
+
+## Update 2026-12-21 (v3.9) — Termux:Widget invisible thaw production path
+
+OPS-2919 proved the official signature-matched Termux:Widget
+`TermuxLaunchShortcutActivity` is the first genuinely invisible thaw path:
+`Theme.NoDisplay`, `noHistory`, background runner, no focus/task artifact.
+Over 180s behind the secure keyguard it kept the node-critical cgroup
+unfrozen, ssh 33/33, phoneapp 32/32, and never held focus.
+
+Production v3.9 prefers a shortcut named
+`~/.shortcuts/tasks/watchdog-thaw` through that widget activity. The
+execution token is a device-local UUID. Do **not** pass it inline in adb
+shell commands: raw adbd logcat records command lines. The provisioning
+helper is `scripts/host/idc03/phone-watchdog-widget-token-bootstrap.sh`;
+it writes a chmod-600 backup env on idc03 and adb-pushes a chmod-600
+shell-local helper to `/data/local/tmp/chaba-termux-widget-thaw`. Runtime
+then executes only:
+
+    sh /data/local/tmp/chaba-termux-widget-thaw
+
+so the token is not exposed in watchdog logs or adb command lines. If the
+helper is missing/fails, v3.9 automatically falls back to the v3.8
+FileReceiver+launcher-reset path. `PHONE_WATCHDOG_WIDGET=off` plus a
+service restart is the non-destructive runtime rollback; sustained ssh
+failure still escalates to `TermuxActivity` regardless.
 
 ## Durable fix (Tony-only, UI)
 
