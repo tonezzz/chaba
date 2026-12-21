@@ -5,7 +5,7 @@ date: 2026-12-19
 dispatch: 20261219-115025-investigate-the-failure-of-jev
 card: timer-alert-idc02-jev-retrain
 host: idc02
-status: implemented-awaiting-first-run
+status: first-run-failed-health-check-race
 related:
   prior_job: docs/ssot/jobs/infrastructure/2026-11-30-jev-retrain-retired-target.yml
   ada_voice_pr: https://github.com/tonezzz/ada-voice/pull/29
@@ -39,8 +39,18 @@ resolution:
     - "CMS ada-cms-pages/timer-timeline-idc02 fetched live via MDDB /v1/get at 2026-12-19 ~19:16 +07 still shows the stale 12-13 row `jev-retrain | enabled | 12-13 05:40 | success | 255`; sentinel re-alerts on that stale exit until the next scheduled run."
     - "curl http://tony-omen.taila0626a.ts.net:8780/health returns {\"ok\":true,\"model\":\"jev-student-distilmulti\",\"thr\":0.7}."
     - "Prior smoke run on idc02 (docs/reports/triage/2026-12-19-idc02-jev-retrain.md): --no-deploy completed corpus merge (1877 train rows), training, and checkpoint pull; deploy/bench were left for the scheduled timer."
-  remaining: "The first post-fix proof is the scheduled Sunday 2026-12-20 05:00 +07 run. If timer-sentinel keeps re-firing before then, that is the stale-failed-rerun producer issue tracked as OPS-2711, not a new jev-retrain failure."
+  remaining: "The first post-fix proof ran on 2026-12-20 05:00 +07 and failed for a new reason: deploy succeeded and tony-omen jev-student restarted, but the script's fixed `sleep 12` health check hit curl exit 7 before Uvicorn finished startup (startup complete 06:48:14 +07 vs check ~06:48:11 +07). jev-student itself is healthy; follow-up fix is OPS-2951 (bounded /health readiness wait in ada-voice scripts/jev-retrain.sh)."
+
+first_run_2026_12_20:
+  verified:
+    - "ssh idc02 systemctl --user show jev-retrain.service: ActiveState=failed Result=exit-code ExecMainStatus=7; ExecMainStartTimestamp=2026-12-20 05:00:01 +07; ExecMainExitTimestamp=2026-12-20 06:48:11 +07."
+    - "journalctl --user -u jev-retrain.service on idc02: corpus merge produced 1877 train rows, checkpoint pull completed, `[4/5] deploy to tony-omen` began 06:47:38 +07, and the unit exited status=7 at 06:48:11 +07 before `[5/5] bench`."
+    - "ssh tony-omen journalctl --user -u jev-student.service: restart requested 06:47:58 +07, service started 06:47:59 +07, Uvicorn startup complete 06:48:14 +07; curl http://tony-omen.taila0626a.ts.net:8780/health now returns HTTP 200 with ok=true."
+    - "CMS ada-cms-pages/timer-timeline-idc02 fetched via scripts/ada/cms-report-note.py --read shows `jev-retrain | enabled | 12-20 06:48 | exit-code | 7` and still lists jev-retrain under Currently failed services."
+    - "Deployed script on idc02 ~/CascadeProjects/ada-voice/scripts/jev-retrain.sh still contains `systemctl --user restart jev-student && sleep 12 && curl -s $SERVE_URL/health`; ada-voice checkout is dddeebc and the fix is not yet merged."
+  diagnosis: "The 2026-12-20 run proves the idc01-retarget fix worked through deploy; the remaining defect is a readiness race. curl exit 7 (connection refused) propagated through ssh as service exit 7 because the single health probe ran ~3s before Uvicorn was listening."
+  followup: "OPS-2951 fix-jev-retrain-post-deploy-health-check-715d1d queued for ada-voice: replace fixed sleep+single curl with bounded readiness retries."
 
 rollback: |
   No host or service state was changed by this investigation. If the timer is disabled as a stopgap, re-enable with
-  `systemctl --user enable --now jev-retrain.timer` on idc02 after the retarget lands.
+  `systemctl --user enable --now jev-retrain.timer` on idc02 after OPS-2951 lands and the next run is green.
