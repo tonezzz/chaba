@@ -1,0 +1,104 @@
+id: phone-watchdog-cyclic-launcher-reset-experiment
+title: 'phone-watchdog: stress-test cyclic launcher reset behind keyguard'
+column: backlog
+updated: 2026-12-21 13:44
+priority: high
+spec: 'Controlled EXPERIMENT only; do not change production watchdog, install packages, dismiss/bypass keyguard,
+  force-stop com.termux, or edit phone files.
+
+
+  Goal: stress-test the v3.8 candidate behind secure keyguard: every routine FileReceiver thaw poke is followed
+  ~2s later by the verified generic launcher HOME reset. OPS-2914 proved a single launcher reset reorders top/focused
+  task to UniHomeLauncher while keyguard stays engaged, but the window was too short to know whether repeated pokes
+  keep ssh/phoneapp healthy after focus leaves Termux.
+
+
+  Context: chaba-phone HONOR NAA-LX2 tailnet 100.92.65.6; production watchdog v3.7 live on idc03. Relevant evidence:
+  launcher reset outcome dispatch-outcome-20261221-131301-controlled-experiment-only-do-.md; KEYCODE_HOME negative;
+  broadcast negative. Exact v3.7 NONFOCUS_THAW is in scripts/host/idc03/phone-watchdog.sh. Launcher reset primitive:
+  `am start -f 0x10000000 -a android.intent.action.MAIN -c android.intent.category.HOME` (shell warning about current
+  task is normal).
+
+
+  Safety gates:
+
+  - Do NOT use `wm dismiss-keyguard`; do not force sleep while Tony is actively using the phone; do not force-stop/kill
+  com.termux; do not edit ~/.local/bin/phone-watchdog.sh.
+
+  - If Awake+unlocked/in use, wait up to 25 minutes for natural locked/asleep; otherwise report inconclusive/no-op.
+
+  - Stop phone-watchdog.timer and service only for a controlled window and restart both via trap/finally.
+
+  - If ssh already fails before control, restore production and report.
+
+  - Abort immediately if keyguard appears dismissed/bypassed, if node-critical pid_5347/cgroup.freeze=1 persists
+  across 3 consecutive samples, or ssh fails twice; restore production immediately.
+
+
+  Method:
+
+  1. Baseline wakefulness/keyguard/top/focus, all uid_10218 cgroup.freeze paths, ssh :8022, phoneapp :8000.
+
+  2. When naturally locked/asleep, stop timer+service. Run a 180s loop at ~5s cadence: `input keyevent KEYCODE_WAKEUP`;
+  exact NONFOCUS_THAW; sleep ~2; launcher HOME reset. Sample every 2-5s in parallel: wakefulness, mDreamingLockscreen,
+  mFocusedApp, topResumedActivity, all uid_10218 freeze paths. Probe ssh/phoneapp every 10-15s. Use a short driver
+  copied to idc03 if useful.
+
+  3. If 180s completes cleanly, optionally extend to 300s. Then restart service+timer and observe 90s production
+  operation.
+
+
+  Success criteria: across the loop, launcher/non-Termux dominates top/focus while keyguard stays engaged; node-critical
+  cgroup remains unfrozen or only transiently freezes without ssh/phoneapp failure. Failure: sustained freeze, repeated
+  ssh failure, phoneapp outages, or Termux still dominates despite reset. End with a comm beginning `no-op:` if
+  no repo commit is produced; otherwise commit driver/log/yml/outcome as prior experiments did.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: con01
+  status: queued
+  queued_at: 1797835477
+ref: DEV-2917
+comms:
+- at: 2026-12-21 13:44
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-21 13:44
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 13:44
+  from: chaba
+  text: 'spec-refs: 2 refs — 1 ok, 0 stale, 1 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 13:44
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 13:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-deploy-ada-ha-tony-20261221'' (review/done shares 20261221,
+    300, despite, main)'
+- at: 2026-12-21 13:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-explicit-launcher-reset-experiment'' (review/done
+    shares behind, experiment, keyguard, launcher, reset)'
+- at: 2026-12-21 13:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares healthy, leave, produced, production)'
+- at: 2026-12-21 13:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/failed
+    shares 180, complete, stay)'
+- at: 2026-12-21 13:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares driver,
+    edit, wait)'
+- at: 2026-12-21 13:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares healthy, later)'
+- at: 2026-12-21 13:44
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-task-reset-experiment'' (doing/running shares behind,
+    experiment, focu, keyguard, reset, task)'
