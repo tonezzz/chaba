@@ -1,7 +1,7 @@
 id: phone-watchdog-v34-termux-flash-regression
 title: Investigate v3.4 Termux flash regression and find truly invisible keepalive
 column: review
-updated: 2026-12-20 22:25
+updated: 2026-12-21 07:51
 priority: high
 spec_verified: '2026-12-20'
 tags:
@@ -234,6 +234,13 @@ comms:
   text: 'merge-sweep: verified — held in review (answered apply request v3-5-in-use-gate-is-deployed-and-live-ve-2dac33
     (ask: ''I did the Honor setting — verify mExemptPkgList now'') — approved apply has no observed execution (needs
     triage))'
+- at: 2026-12-21 07:51
+  from: devin
+  text: 'fresh evidence for the answered request (verify mExemptPkgList after Tony re-confirmed all 3 App-launch
+    toggles ON): 2026-12-21 07:50 +07 via idc03 adb 100.92.65.6:5555, dumpsys powergenius -a re-dumped twice - CachedFreezerManager.mExemptPkgList
+    still has 39 elements and com.termux is NOT an exact element (no substring match); mExemptPerceptiblePkgs empty.
+    com.termux appears only in doze/battery lists: deviceidle Whitelist user apps + uid 10218 except-idle whitelists;
+    powergenius mNeverOptimize'
 claim:
   since: 2026-12-20 20:49
 requests:
