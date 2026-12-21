@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-21 23:25
+updated: 2026-12-22 00:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,11 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-16 00:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
-    timer-no-next-elapse — journal: 3274 attempt(s), 3274 success(es), consec-fail=0'
-  req: jhs-idc02-takeout-nest-pack-worker-new-e33
 - at: 2026-12-16 00:27
   from: chaba
   text: '[job-health-sweep] still-failing summary on idc02 (6 job(s)):
@@ -1049,5 +1044,10 @@ comms:
   text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
     timer-no-next-elapse — journal: 79 attempt(s), 79 success(es), consec-fail=0'
   req: jhs-idc02-log-shipper-new-e31
+- at: 2026-12-22 00:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: ada-ocb-eval (Ada OpenCode bridge answer-quality eval (6-hourly))
+    — timer-no-next-elapse — journal: 13 attempt(s), 11 success(es), consec-fail=0'
+  req: jhs-idc02-ada-ocb-eval-new-e5
 action:
   status: done
