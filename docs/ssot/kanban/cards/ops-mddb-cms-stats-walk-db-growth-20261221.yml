@@ -1,7 +1,7 @@
 id: ops-mddb-cms-stats-walk-db-growth-20261221
 title: 'ops: mddb-cms stats-walk + 61GB DB growth — wedge co-factor remediation'
 column: review
-updated: 2026-12-21 19:33
+updated: 2026-12-21 19:37
 brief: The hourly database-statistics walk (took=6m37s on 61GB mddb.db) plus post-restart catch-up is the dominant
   wedge co-factor behind the 2026-12-21 job-runs vector-rebuild outages — reduce its frequency/cost and review DB
   growth policy.
@@ -175,6 +175,14 @@ comms:
 - at: 2026-12-21 19:33
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-21 19:37
+  from: chaba
+  text: 'merge-sweep: dispatch/25691221-190437-goal-reduce-the-recurring-full conflicts with origin/master: stacks/idc03/mddb-cms/mddb-cms.container
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-21 19:37
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/25691221-190437-goal-reduce-the-recurring-full:
+    4 commit(s) conflict with origin/master '
 spec_verified: '2026-12-21'
 action:
   type: dispatch
@@ -189,6 +197,7 @@ action:
   sweep:
     stale_running: 2026-12-21 19:29
     merge_err: 2026-12-21 19:30
+    conflict_sig: 9b07714c9f0e|stacks/idc03/mddb-cms/mddb-cms.container
   result: 'exit=0 026-08-25T14:04:43.052Z, org.opencontainers.image.licenses=MIT) | devin-task-25691221-190437-goal-reduce-the-recurring-full.service:
     Consumed 5min 8.337s CPU time over 21min 3.734s wall clock time, 1.6G memory peak, 738.7M memory swap peak.'
   verified: false
@@ -212,4 +221,22 @@ requests:
   - 'wait for Mon compact, no fts-reindex yet: simplest but disk may fill ~12-24/25 before it runs'
   suggested: 'fts-reindex at next quiet window + off-cycle compact this week (recommended): purge postings first,
     then compact before Monday — needs one approved ~1h cms downtime window'
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/25691221-190437-goal-reduce-the-recurring-full: 4 commit(s) conflict with
+    origin/master in chaba — conflicted paths: stacks/idc03/mddb-cms/mddb-cms.container. Merge tony-dell:/home/tony/CascadeProjects/dispatch-wt-25691221-190437-goal-reduce-the-recurring-full
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-21 19:37
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
 review_kind: verify
