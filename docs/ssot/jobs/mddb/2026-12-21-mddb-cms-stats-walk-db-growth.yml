@@ -1,11 +1,12 @@
 ---
 title: "mddb-cms stats-walk cadence + 61GB DB growth — decision record"
 subtitle: >
-  2026-12-21 ~19:00-20:00 ICT: dispatch
-  ops-mddb-cms-stats-walk-db-growth-20261221 (ref MEM-2940). Consumer
-  audit done, MDDB_STATS_TTL 3600->86400 decided + staged live,
-  DB regrowth measured (~16GiB/day post-compact -> ~4d disk runway),
-  fts-reindex purge + GOMEMLIMIT decisions recorded.
+  2026-12-21 ~19:00-21:45 ICT: dispatch
+  ops-mddb-cms-stats-walk-db-growth-20261221 (ref MEM-2940) + spec-gap
+  remainder. Consumer audit done, MDDB_STATS_TTL 3600->86400 decided,
+  staged AND verified live (nextAfter=24h0m0s), DB regrowth measured
+  then STOPPED post-fts-off (file byte-identical >2.7h), fts-reindex +
+  off-cycle compact approved by Tony and executing tonight via MEM-2944.
 icon: database-clock
 date: 2026-12-21
 card: ops-mddb-cms-stats-walk-db-growth-20261221
@@ -13,7 +14,7 @@ parent_cards:
   - ops-mddb-cms-jobruns-vector-rebuild-wedge-20261221
   - mddb-fork-vector-skip-embed-skip-collections
 ref: MEM-2940
-status: ttl-staged-restart-pending-growth-escalated
+status: ttl-live-verified-compact-inflight-tonight
 owner: devin
 
 summary: |
@@ -85,18 +86,28 @@ db_growth: |
                 db_bytes_pre=57.4GB)
     2026-12-21 19:12  65,342,537,728B (60.9GiB) — regrew ~51GiB in
                 ~80h post-compact ~= 16GiB/day file growth
+    2026-12-21 19:06/19:16/21:13/21:44/21:45
+                65,342,537,728B — BYTE-IDENTICAL across all five
+                samples (>2.7h zero delta post-fts-off): file-level
+                regrowth STOPPED once job-runs postings stopped
+                being written (18:05) — re-confirmed by spec-gap
+                dispatch 20261221-214408 on idc02.
   Growth drivers: job-runs FTS postings (583k docs, postings written
   until fts.enabled=false at 18:05 today — dead weight now), doc +
   revision churn, embed-queue artifacts. bbolt re-inflates the file
   whenever freelist is outrun; postings become reclaimable only after
   fts-reindex RemoveDocs returns their pages to the freelist.
 
-  RUNWAY: idc03 / = 290G, 227G used, 63G free (79%, +6% in ~12h).
-  At ~16GiB/day file growth -> ~4 days to ENOSPC (~2026-12-24/25),
-  BEFORE the next scheduled mddb-cms-compact (Mon 2026-12-28 07:00).
-  This is the same disk-full failure mode as 2026-12-18. Growth should
-  slow post-fts-off, but the file does not shrink without compact —
-  runway math assumes worst-case continued growth.
+  RUNWAY (updated 21:45): idc03 / = 290G, 228G used, 62G free (79%;
+  was 227G/63G ~19:1x -> ~0.4G/h all-writer drift ~= ~10G/day from
+  NON-mddb.db writers). The earlier ~4-day estimate assumed continued
+  16GiB/day mddb.db regrowth — that driver is now measured flat
+  (byte-identical file >2.7h), so residual runway risk is ordinary
+  host churn, not the DB. mddb.db bytes are still reclaimed only by
+  compact — MEM-2944 runs fts-reindex + off-cycle compact tonight
+  (approved ~1h window 23:00-02:00 ICT), after which the file drops to
+  ~live size and the runway question closes. Next scheduled
+  mddb-cms-compact remains Mon 2026-12-28 07:00 as backstop.
 
 fts_reindex: |
   Mechanism verified in mddb-fork: POST /v1/fts-reindex
@@ -108,6 +119,14 @@ fts_reindex: |
   Effect: postings -> freelist -> file stops growing; bytes reclaimed
   only by next compact. Escalated to Tony via board request (compact
   needs approval per 12-18 precedent; ~1h cms downtime).
+  STATUS 21:45 (spec-gap verify): Tony answered 20:57 — "fts-reindex
+  at next quiet window + off-cycle compact this week". Execution card
+  mddb-cms-job-runs-fts-reindex-purge-off-92c07f (MEM-2944) is `doing`
+  with a live devin session on tony-dell (unit active since 21:21)
+  holding for the approved 23:00-02:00 ICT window; its STEP0 gate
+  correctly failed at 21:29 (load5/core 2.18 + writeAdmission burst)
+  so it waits rather than burning attempts. Purge scheduled, not yet
+  executed — outcome tracked by MEM-2944.
 
 storage_layout_eval: |
   docs/STORAGE-LAYOUT.md (mddb-fork) per-collection layout
@@ -118,11 +137,19 @@ storage_layout_eval: |
       becomes file-level (space back at once, per-file freelist
       walks don't block small collections).
     - Costs: offline migration (mddbd -split-collections, server
-      stopped), backup/restore + leader-follower replication must run
-      matching layouts, checkpoint paths move — a planned-maintenance
-      project, not a quiet-window op. Stats walk total work is
-      unchanged (still O(all collections)) but failure isolation and
-      per-file compact improve.
+      stopped; resumable/idempotent per STORAGE-LAYOUT.md), backup/
+      restore must run matching layouts, checkpoint paths move — a
+      planned-maintenance project, not a quiet-window op. Stats walk
+      total work is unchanged (still O(all collections)) but failure
+      isolation and per-file compact improve; per-file freelist walks
+      would also stop small collections waiting on the 61GB file's
+      freelist rebuild — a direct wedge co-factor fix.
+    - SHARPER LIMIT (re-read of mddb-fork docs/STORAGE-LAYOUT.md
+      2026-12-21): replication SNAPSHOTS are refused outright in
+      per-collection (leader refuses; follower bootstraps from backup
+      + binlog catch-up). Not a blocker for mddb-cms — quadlet runs
+      MDDB_MODE=wr single-writer, no follower — but blocks it for
+      replicated banks.
   Verdict: right long-term shape for a plane where one telemetry
   collection dominates churn — card as follow-up ONLY after the
   immediate runway is safe (fts-reindex + compact); do not migrate a
@@ -152,12 +179,20 @@ followups:
   - "mddb-fork-stats-walk-scheduling card filed (backlog): post-boot
     warmup gate / low-traffic window — TTL cannot gate the first-
     demand post-restart walk."
-  - "DONE 2026-12-21 21:2x: Tony approved fts-reindex + off-cycle
-    compact (board request answer); execution card filed+queued:
-    mddb-cms-job-runs-fts-reindex-purge-off-92c07f (MEM-2944) with
-    quiet-window gate + defer-via-request path."
+  - "IN FLIGHT: Tony approved fts-reindex + off-cycle compact
+    (board request answer 20:57); execution card
+    mddb-cms-job-runs-fts-reindex-purge-off-92c07f (MEM-2944) is
+    `doing` — live session on tony-dell holding for tonight's
+    approved 23:00-02:00 ICT quiet window (STEP0 gate deferred
+    21:29, re-gates ~22:55)."
   - "DONE: nextAfter=24h0m0s verified in journal 19:57:46 after the
-    vectorskip restart."
+    vectorskip restart; TTL=86400 confirmed in repo quadlet
+    (stacks/idc03/mddb-cms/mddb-cms.container)."
+  - "DONE (spec-gap 20261221-214408): mddb.db regrowth measured
+    STOPPED — byte-identical 65,342,537,728B across 5 samples
+    19:06-21:45; runway re-projected (non-mddb drift ~10G/day,
+    ~6d); STORAGE-LAYOUT.md re-verified incl. replication-snapshot
+    limit (non-blocker: cms is MDDB_MODE=wr, no follower)."
 
 verification: |
   - quadlet live+repo identical pre-edit; live edited + daemon-reload;
@@ -166,6 +201,12 @@ verification: |
   - mddb.db size samples: 65,342,537,728B @19:06 and @19:16 (stable
     within window); df 63G avail; 65,342,537,728B again @21:13
     (~2h post-fts-off, no measurable regrowth in window).
+  - SPEC-GAP VERIFY 2026-12-21 21:44-21:45 (idc02 -> ssh idc03):
+    mddb.db still 65,342,537,728B (byte-identical, >2.7h post-fts-off);
+    df 228G used / 62G avail / 79%; writeAdmission refused = 0 in
+    last 30min; load ~3.5/4 cores; journal shows no fts-reindex call
+    yet (MEM-2944 holding for window). tony-dell unit
+    devin-task-25691221-212125-...-reque confirmed `active running`.
   - VERIFIED LIVE 2026-12-21 21:13: mddb-cms restarted onto
     mddb:2.19.14-vectorskip ~19:50 (uptime 5134s); journal
     19:57:46 "database statistics computed took=5m51s
