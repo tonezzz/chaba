@@ -1,0 +1,140 @@
+---
+title: "mddb-cms stats-walk cadence + 61GB DB growth — decision record"
+subtitle: >
+  2026-12-21 ~19:00-20:00 ICT: dispatch
+  ops-mddb-cms-stats-walk-db-growth-20261221 (ref MEM-2940). Consumer
+  audit done, MDDB_STATS_TTL 3600->86400 decided + staged live,
+  DB regrowth measured (~16GiB/day post-compact -> ~4d disk runway),
+  fts-reindex purge + GOMEMLIMIT decisions recorded.
+icon: database-clock
+date: 2026-12-21
+card: ops-mddb-cms-stats-walk-db-growth-20261221
+parent_cards:
+  - ops-mddb-cms-jobruns-vector-rebuild-wedge-20261221
+  - mddb-fork-vector-skip-embed-skip-collections
+ref: MEM-2940
+status: ttl-staged-restart-pending-growth-escalated
+owner: devin
+
+summary: |
+  The hourly "database statistics computed" walk (6m17s-8m20s observed
+  2026-12-21, ~300MB/s fuse-overlayfs reads on the 61GB mddb.db) is a
+  recurring wedge co-factor. Walks are DEMAND-DRIVEN, not timer-driven:
+  cachedWalk (db_stats.go) refreshes the shared stats snapshot at most
+  every MDDB_STATS_TTL, and the wedge-watchdog's 2-min /v1/vector-stats
+  polls keep demand alive around the clock — so observed cadence was
+  ~hourly + one post-boot walk per restart (first stats call after boot
+  always walks; TTL does not gate it).
+
+consumer_check: |
+  Every /v1/stats (and shared-walk) consumer on mddb-cms :11027 was
+  audited for freshness needs — ALL tolerate day-old counts:
+    - fleet-status.py (daily 07:35): reads databaseSize = live bbolt
+      file size (info.Size()), NOT the snapshot — unaffected.
+    - search/fanout.py info-find MDDB leg: per-collection
+      documentCount>=3 filter; collection NAMES are read live every
+      call (db_stats_live.go #466), only counts are cached.
+    - data-asset-catalog-db.py: records statsComputedAt alongside
+      counts — staleness is visible, not hidden.
+    - mddb/vector-reindex.py + cms-quantization-rollout.py: manual ops
+      tools; stale counts only reorder/approximate.
+    - audits (mddb-audit, memory-banks-audit, cms-pages-audit,
+      ssot-docs-map-check, data-census): check reachability/mode/live
+      fields.
+    - wedge-watchdog: polls /v1/vector-stats for index_ready/index
+      progress/queue depth — all live fields; only doc/vector counts
+      come from the snapshot.
+    - /metrics scrape path calls dbStats(0) — never waits.
+    - board-api, CMS pages, kanban: no /v1/stats consumer found.
+  Collection-set changes (create/delete, 0->N docs) trigger
+  refreshWalk immediately regardless of TTL, so the only stale-count
+  case is doc-count drift inside stable collections — bounded by TTL.
+
+decision: |
+  MDDB_STATS_TTL=86400 (24h), not 21600 (6h). Walks drop ~24/day ->
+  ~1/day (~6.5min disk saturation each; ~156min/day -> ~6.5min/day).
+  Chose 24h over 6h because every consumer is diagnostic/cosmetic and
+  the binding constraint is host disk+IO pressure, not count freshness;
+  statsAgeSeconds already reached ~13h stale on 2026-12-20 with zero
+  alarms. Tighten later if a consumer complains — env-only change.
+
+applied: |
+  - Repo: stacks/idc03/mddb-cms/mddb-cms.container
+    MDDB_STATS_TTL=3600 -> 86400 (commit on dispatch branch).
+  - Live idc03: ~/.config/containers/systemd/mddb-cms.container edited
+    (backup .bak-20261221) + systemctl --user daemon-reload; generated
+    unit verified carrying --env MDDB_STATS_TTL=86400.
+  - RESTART DEFERRED — no quiet window: idc03 load5/core ~3.1 and
+    writeAdmission refused=602 and climbing at 19:16; a restart pays
+    job-runs float32 rebuild (~4min) + post-boot stats walk (~6.5min)
+    into an already-saturated disk. Next restart of ANY kind applies
+    the env: weekly mddb-restart Sun 05:00 (all banks), wedge-watchdog
+    auto-restart, or a manual quiet-window restart.
+  - Verification pending: after next restart, journal should show
+    "database statistics computed ... nextAfter=24h0m0s" and steady-
+    state walks ~1/day.
+
+db_growth: |
+  mddb-cms mddb.db timeline (bbolt file, never shrinks):
+    2026-11-24  12.62 GiB live (infra/mddb-storage-review)
+    2026-12-18  78.56GB file -> MANUAL compact (Tony-approved) ->
+                10.29GB file; live data ~9.6GiB (63G reclaimed)
+    2026-12-21 07:00  scheduled mddb-cms-compact SKIPPED — "/health
+                status=-1; /v1/stats unreachable" during the wedge
+                (reports/mddb-compact/mddb-compact-latest-cms.json,
+                db_bytes_pre=57.4GB)
+    2026-12-21 19:12  65,342,537,728B (60.9GiB) — regrew ~51GiB in
+                ~80h post-compact ~= 16GiB/day file growth
+  Growth drivers: job-runs FTS postings (583k docs, postings written
+  until fts.enabled=false at 18:05 today — dead weight now), doc +
+  revision churn, embed-queue artifacts. bbolt re-inflates the file
+  whenever freelist is outrun; postings become reclaimable only after
+  fts-reindex RemoveDocs returns their pages to the freelist.
+
+  RUNWAY: idc03 / = 290G, 227G used, 63G free (79%, +6% in ~12h).
+  At ~16GiB/day file growth -> ~4 days to ENOSPC (~2026-12-24/25),
+  BEFORE the next scheduled mddb-cms-compact (Mon 2026-12-28 07:00).
+  This is the same disk-full failure mode as 2026-12-18. Growth should
+  slow post-fts-off, but the file does not shrink without compact —
+  runway math assumes worst-case continued growth.
+
+fts_reindex: |
+  Mechanism verified in mddb-fork: POST /v1/fts-reindex
+  {"collection":"job-runs"} on :11027 -> reindexCollectionFTS takes
+  the !ftsEnabledFor path -> status "removed", FTSIndex.RemoveDocs
+  over all doc IDs (fts_collection.go). Cost: DBScanC reads EVERY
+  job-runs doc value (583k docs) — a heavy full-collection scan that
+  belongs in a quiet window, not now (host saturated).
+  Effect: postings -> freelist -> file stops growing; bytes reclaimed
+  only by next compact. Escalated to Tony via board request (compact
+  needs approval per 12-18 precedent; ~1h cms downtime).
+
+gomemlimit: |
+  Measured live 19:10: go_memstats_heap_inuse=2.12GB, alloc=2.09GB,
+  sys=2.72GB vs GOMEMLIMIT=1500MiB — heap runs ~35% over the soft
+  limit; GOGC=150 is absorbing it but GC pressure is real. Job-runs
+  float32 vectors (~354k x 1024d x 4B ~= 1.45GB) are the dominant
+  heap resident — dead weight with zero vector-search consumers.
+  DECISION: keep GOMEMLIMIT=1500MiB, do NOT raise — raising it would
+  feed dead-weight vectors more RAM and mask the real fix. The
+  VECTOR_SKIP fork change (card mddb-fork-vector-skip-embed-skip-
+  collections, in flight on con01) removes job-runs vectors from load
+  entirely (~-1.4GB heap) — re-measure heap_inuse after that deploy;
+  expect ~0.7-1.0GiB, at which point 1500MiB is comfortable headroom.
+
+followups:
+  - "mddb-fork card filed: stats-walk scheduling — post-boot warmup
+    delay / low-traffic window / incremental walk. TTL alone cannot
+    gate the first-demand post-restart walk, which lands inside the
+    fragile boot window next to the vector rebuild."
+  - "Board request raised: fts-reindex purge + off-cycle compact
+    timing (disk runway ~4d vs next scheduled compact 12-28)."
+  - "Verify nextAfter=24h0m0s in journal after next mddb-cms restart."
+
+verification: |
+  - quadlet live+repo identical pre-edit; live edited + daemon-reload;
+    systemctl --user cat shows --env MDDB_STATS_TTL=86400 in
+    ExecStart; backup .bak-20261221 kept.
+  - mddb.db size samples: 65,342,537,728B @19:06 and @19:16 (stable
+    within window); df 63G avail.
+  - Pending: post-restart journal nextAfter + first 24h-cadence walk.
