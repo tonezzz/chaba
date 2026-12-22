@@ -322,6 +322,16 @@ http://127.0.0.1:8080 {
 		file_server
 	}
 
+	# KK music library — navidrome on tony-dell :4533 over rclone
+	# gdrive:KK-Music mount (OPS-2690 zero-copy). API+stream same-origin
+	# for viz/wiki/phoneapp; UI stays on :4533 direct (no basepath support).
+	handle /apps/navidrome {
+		redir * /apps/navidrome/ 308
+	}
+	handle_path /apps/navidrome/* {
+		reverse_proxy 127.0.0.1:4533
+	}
+
 	handle /apps/vms-snap {
 		redir * /apps/vms-snap/ 308
 	}
