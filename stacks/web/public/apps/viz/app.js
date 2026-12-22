@@ -25,6 +25,11 @@ let idx = 0;
 
 const audioEl = new Audio();
 const videoEl = $("video");
+// CORS-mode fetch so the analyser sees cross-origin streams too — cast
+// srcs (e.g. ada-hub now-playing) are absolute URLs on other edges.
+// Navidrome sends ACAO:*; same-origin requests are unaffected.
+audioEl.crossOrigin = "anonymous";
+videoEl.crossOrigin = "anonymous";
 const canvas = $("viz");
 const ctx = canvas.getContext("2d");
 let mediaEl = audioEl;           // active media element

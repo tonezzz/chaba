@@ -15,7 +15,7 @@ const PERSONAS = [
 ];
 let activePersona = localStorage.getItem("ada_hub_persona") || "tony";
 const personaHealth = {};   // id -> "up" | "down" | "checking"
-const frameLoaded = { voice: false, chat: false };
+const frameLoaded = { chat: false };
 
 function persona() { return PERSONAS.find((p) => p.id === activePersona) || PERSONAS[0]; }
 
@@ -41,6 +41,7 @@ async function refreshPersonaHealth() {
     personaHealth[p.id] = "checking";
     personaHealth[p.id] = await pingPersona(p);
     if (!$("#tab-personas").hidden) renderPersonas();
+    window.AdaVoice?.renderVoiceChips();
   }));
 }
 
@@ -58,20 +59,25 @@ function renderPersonas() {
     </div>`;
   }).join("") + `</div>`;
   $("#tab-personas").querySelectorAll("button[data-p]").forEach((b) =>
-    b.onclick = () => {
-      activePersona = b.dataset.p;
-      localStorage.setItem("ada_hub_persona", activePersona);
-      syncPersona(); renderPersonas();
-    });
+    b.onclick = () => selectPersona(b.dataset.p));
   $("#who").textContent = "· " + persona().name;
+  window.AdaVoice?.renderVoiceChips();
 }
 
-/* iframes load lazily on first tab activation — each persona PWA is a full
-   app, no point fetching two of them at boot. */
+/* persona switch is the cross-persona handoff: chat iframe re-points and a
+   live hub voice session reconnects to the newly active backend. */
+async function selectPersona(id) {
+  if (id === activePersona) return;
+  activePersona = id;
+  localStorage.setItem("ada_hub_persona", activePersona);
+  syncPersona(); renderPersonas();
+  await window.AdaVoice?.voicePersonaChanged?.();
+}
+
+/* chat iframe loads lazily on first tab activation. Voice is hub-native
+   (voice.js) — no iframe; persona().base stays the deep-link target. */
 function syncPersona() {
-  const p = persona();
-  if (frameLoaded.voice) $("#voice-frame").src = p.base;
-  if (frameLoaded.chat) $("#chat-frame").src = p.base + "chat.html";
+  if (frameLoaded.chat) $("#chat-frame").src = persona().base + "chat.html";
 }
 
 /* ---------- tabs ---------- */
@@ -81,9 +87,6 @@ $("#tabs").querySelectorAll("button").forEach((b) => {
     $("#tabs").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
     TABS.forEach((t) => { $("#tab-" + t).hidden = t !== b.dataset.tab; });
     const tab = b.dataset.tab;
-    if (tab === "voice" && !frameLoaded.voice) {
-      frameLoaded.voice = true; $("#voice-frame").src = persona().base;
-    }
     if (tab === "chat" && !frameLoaded.chat) {
       frameLoaded.chat = true; $("#chat-frame").src = persona().base + "chat.html";
     }
@@ -93,7 +96,10 @@ $("#tabs").querySelectorAll("button").forEach((b) => {
 });
 
 /* ---------- music (navidrome subsonic) ---------- */
-const NAV_BASE = "/apps/navidrome";
+/* Absolute tony-dell edge URL — navidrome is routed on tony-dell-web only,
+   so a relative /apps/navidrome 404s when the hub is opened via idc02.
+   Navidrome sends ACAO:* so cross-origin fetch/img/audio all work. */
+const NAV_BASE = "https://tony-dell.taila0626a.ts.net/apps/navidrome";
 const NAV_USER = "kk";
 const NAV_SALT = "adahub";
 let navAuth = null;         // {s,t} token params
@@ -262,8 +268,58 @@ function playCurrent() {
   audio.src = navStreamUrl(t.id);
   audio.play().catch(() => {});
   showPlayer();
+  if (castOn) castNowPlaying();
+}
+
+/* ---------- now-playing → screens cast (P4) ----------
+   POST /api/input-bridge/viz {src, theme} — vcast displays running
+   /apps/viz/?dir=/api/input-bridge/viz-now pick the assignment up on their
+   4s poll (OPS-2690 director channel). src is the absolute navidrome
+   stream URL so displays on any edge/host can fetch it (navidrome sends
+   ACAO:*). NOTE: the URL carries the Subsonic s+t token — it is persisted
+   in viz-now.json on idc03 until the next assignment (tailnet-only file,
+   same trust domain as the bridge itself). */
+let castOn = localStorage.getItem("ada_hub_cast") === "1";
+function updateCastButton() {
+  const b = $("#pl-cast");
+  if (b) { b.textContent = castOn ? "📺◉" : "📺"; b.classList.toggle("on", castOn); }
+}
+async function castNowPlaying() {
+  if (!qSrc?.item) return;
+  try {
+    const r = await fetch("/api/input-bridge/viz", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ src: navStreamUrl(qSrc.item.id), theme: "spectrum" }),
+    });
+    const j = await r.json().catch(() => ({}));
+    flashPlayer(r.ok && j.ok ? "📺 cast → screens" : "📺 cast failed");
+  } catch { flashPlayer("📺 cast unreachable"); }
+}
+/* The bridge REQUIRES src|tracks on every POST (viz:false alone 400s) and
+   has no "clear" semantic — viz-now.json keeps the last assignment until
+   replaced. Cast-off therefore assigns a 20 ms silent WAV data-URI with
+   viz:false: displays reload it, the viz overlay hides, screens go quiet.
+   (272 b64 chars — under the bridge's 500-char src cap.) */
+const CAST_SILENT = "data:audio/wav;base64,UklGRsQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YaAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA";
+async function castOff() {
+  try {
+    await fetch("/api/input-bridge/viz", {
+      method: "POST", headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ src: CAST_SILENT, viz: false }),
+    });
+  } catch {}
+}
+let flashTimer = null;
+function flashPlayer(msg) {
+  const el = $("#pl-sub");
+  if (!el || !qSrc) return;
+  el.textContent = msg;
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => { if (qSrc) el.textContent = qSrc.sub; }, 1800);
 }
 function openViz(item) {
+  // absolute stream URL — the viz page may be opened on any edge and the
+  // display fetching it may sit on a different origin than the hub.
   const src = encodeURIComponent(navStreamUrl(item.id));
   window.open(`/apps/viz/?src=${src}&theme=spectrum&auto=1`, "_blank");
 }
@@ -280,6 +336,13 @@ $("#pl-toggle").onclick = () => (audio.paused ? audio.play() : audio.pause()).ca
 $("#pl-next").onclick = () => { if (qIdx < queue.length - 1) { qIdx++; playCurrent(); } };
 $("#pl-prev").onclick = () => { if (qIdx > 0) { qIdx--; playCurrent(); } };
 $("#pl-viz").onclick = () => { if (qSrc?.item) openViz(qSrc.item); };
+$("#pl-cast")?.addEventListener("click", async () => {
+  castOn = !castOn;
+  localStorage.setItem("ada_hub_cast", castOn ? "1" : "0");
+  updateCastButton();
+  if (castOn) await castNowPlaying(); else await castOff();
+});
+updateCastButton();
 $("#pl-close").onclick = () => { audio.pause(); audio.removeAttribute("src"); $("#player").hidden = true; };
 
 /* ---------- photos (immich) ----------
@@ -431,3 +494,7 @@ async function renderPhotos(append = false) {
 renderPersonas();
 refreshPersonaHealth();
 setInterval(refreshPersonaHealth, 60000);
+window.adaHubPersonas = () => PERSONAS;
+window.adaHubActive = () => persona();
+window.adaHubHealth = () => personaHealth;
+window.adaHubSelect = (id) => selectPersona(id);

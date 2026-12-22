@@ -227,6 +227,15 @@ http://127.0.0.1:8080 {
 		}
 	}
 
+	handle /apps/ha/ada-kk {
+		redir * /apps/ha/ada-kk/ 308
+	}
+	handle /apps/ha/ada-kk/* {
+		reverse_proxy https://idc03.taila0626a.ts.net {
+			header_up Host idc03.taila0626a.ts.net
+		}
+	}
+
 	handle /apps/ada_ha_tony {
 		redir * /apps/ha/ada-tony 308
 	}
