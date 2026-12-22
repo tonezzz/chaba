@@ -1,7 +1,7 @@
 id: honor-phone-native-app
 title: Chaba Phone — native Android app for Honor X5d (voice endpoint + background services + biometric ID)
 column: backlog
-updated: 2026-12-19 20:01
+updated: 2026-12-22 08:43
 spec: 'Parent eval: OPS-0061 (honor-phone-devnest-edge-eval). Build a native Kotlin Android app (''Chaba Phone'')
   for the Honor NAA-LX2 pilot. Goal: beat the PWA on the metrics that matter for a grab-and-ask comms device, and
   unlock what Termux/PWA cannot do.
@@ -58,4 +58,11 @@ comms:
   text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
     tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
     (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-22 08:43
+  from: devin
+  text: 'Tony asked 2026-12-22: ''make ada into apk for chaba-phone — more stable? what can run on the phone? pros&cons''.
+    Analysis (verified vs ssot.apps.android-node.yml + phone-watchdog history): (1) STABILITY: yes for the client
+    — native FOREGROUND_SERVICE(mic/camera/location)+battery-whitelist is the only Android-legal way to survive
+    doze; it removes the CachedFreezer UID-freeze failure that forced watchdog v33-v39 poke hacks and the 2026-12-22
+    overnight outage (tailnet up, all Termux TCP dead). Boot '
 spec_verified: '2026-12-19'
