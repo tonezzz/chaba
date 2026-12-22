@@ -1,7 +1,7 @@
 id: timer-sentinel-unchanged-log-spam-host-logs
 title: timer-sentinel UNCHANGED stdout lines ship to host-logs (~7k docs/day on tony-omen)
-column: backlog
-updated: 2026-12-22 16:14
+column: doing
+updated: 2026-12-22 16:31
 priority: medium
 tags:
 - log-shipper
@@ -28,11 +28,14 @@ spec: 'Found 2026-12-22 during host-logs inflow attribution (card host-logs-infl
   still ships its card-fire line. Verify via shipper journal "N shipped" delta on tony-omen before/after.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797930441
   lane: free_lane
   lane_source: kw
   executor: devin
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-22 16:07
   from: chaba
@@ -118,4 +121,9 @@ comms:
 - at: 2026-12-22 16:14
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 16:31
+  from: tony-dell
+  text: claimed
 ref: SYS-3035
+claim:
+  since: 2026-12-22 16:31
