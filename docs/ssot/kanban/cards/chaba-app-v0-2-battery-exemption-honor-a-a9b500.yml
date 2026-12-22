@@ -1,0 +1,80 @@
+id: chaba-app-v0-2-battery-exemption-honor-a-a9b500
+title: chaba-app v0.2 — battery exemption + Honor auto-launch + watchdog heartbeat + board-api inbox
+column: backlog
+updated: 2026-12-22 15:45
+priority: high
+spec: 'Chaba App v0.2 for chaba-phone (HONOR NAA-LX2). Repo: github.com/tonezzz/chaba-phone (private). Build host:
+  tony-omen ~/chaba-phone (JDK17 ~/tools/jdk-17.0.21.1+2, SDK ~/Android/Sdk, gradle.properties has ADA_API_KEY/DEVICE_ID
+  — rsync app/src from dell checkout, never commit secrets). Install: scp APK -> idc03 /tmp, adb -s 100.92.65.6:5555
+  install -r. Parent: honor-phone-native-app.
+
+
+  FEATURES:
+
+  1. Battery-optimization exemption: manifest REQUEST_IGNORE_BATTERY_OPTIMIZATIONS; first-run card in UI -> ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATION_SETTINGS
+  (fallback ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS list); status via PowerManager.isIgnoringBatteryOptimizations
+  shown in UI.
+
+  2. HONOR auto-launch (ROOT-CAUSE CANDIDATE): ChabaService FGS dies ~4min after start even while phone AWAKE (observed
+  15:29-15:33, 15:4x — onDestroy kills WS, no crash in logcat). HONOR MagicOS kills non-whitelisted apps. Add UI
+  prompt deep-linking to Honor app-launch settings (Settings.ACTION_... or manufacturer component — verify exact
+  intent on NAA-LX2 empirically; candidates: com.hihonor.systemmanager/.optimize.process.ProtectActivity or Settings.ACTION_APPLICATION_DETAILS_USAGE_ACCESS).
+  Document what worked.
+
+  3. Watchdog heartbeat: coroutine in ChabaService POSTs {device, version, ws_state, battery_pct, net} every 5min
+  to board-api — needs a tiny ingest endpoint on idc03 board-api (dispatch may add /heartbeat or reuse /report session-log;
+  constraint: tailnet-only, no new creds in app). idc03 phone-watchdog consumes it to stop adb GUARD pokes when
+  fresh (<10min).
+
+  4. Board-api request inbox: service-side poll (reuse service coroutine scope) for cards with unanswered requests/to:tony
+  -> local notification (POST_NOTIFICATIONS already granted); tap -> inbox UI listing asks; approve/deny -> POST
+  /respond. Read via narrow board-api read door, never the 5MB /cards dump.
+
+
+  CONSTRAINTS: keep VoiceSession audio path untouched; secrets only via BuildConfig gradle-property pattern; minSdk
+  28; verify each feature on-device via adb logcat/dumpsys before claiming done. DONE WHEN: heartbeat visible idc03-side,
+  test request answered from phone notification, battery exemption + auto-launch status shown, service survives
+  >=2h including screen-off.'
+ref: OPS-3032
+comms:
+- at: 2026-12-22 15:45
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 15:45
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 15:45
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 15:45
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''product_launch'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 15:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-boot-did-not-restore-9494a6'' (backlog/idle
+    shares 5555, adb, app, com, dumpsy, even)'
+- at: 2026-12-22 15:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (backlog/idle shares android, app, endpoint,
+    honor, native)'
+- at: 2026-12-22 15:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares even, feature, private, tmp)'
+- at: 2026-12-22 15:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares android,
+    private, secret)'
+- at: 2026-12-22 15:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares die,
+    door, respond, survive)'
+- at: 2026-12-22 15:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-integration-connect-app-aut-06c2e0'' (backlog/idle
+    shares app, github, request)'
+- at: 2026-12-22 15:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares exact, whitelisted)'
