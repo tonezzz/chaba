@@ -1,7 +1,7 @@
 id: phone-remote-access-tailscale-rdp
 title: 'phone remote access: Tailscale + SSH/RDP fleet standard, starting with tony-dell'
 column: backlog
-updated: 2026-12-22 00:22
+updated: 2026-12-22 07:32
 priority: medium
 spec_verified: '2026-12-21'
 tags:
@@ -138,12 +138,27 @@ comms:
 - at: 2026-12-22 00:22
   from: chaba
   text: 'request-sweep: 1 request(s) unanswered >12h — escalation pushed'
+- at: 2026-12-22 07:32
+  from: devin
+  text: 'answered approve-tony-dell-xrdp-tailnet-apply: answered — Tony approved; OPS-2947 producer apply ran successfully
+    at 2026-12-21 21:43 +07. Consumer proof initially failed but OPS-2966 proved the cause is intermittent xrdp
+    reconnect SIGSEGV, not th'
+- at: 2026-12-22 07:32
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-22 07:32
+  from: devin
+  text: 'Post-hardening state update 2026-12-22 07:31 +07: OPS-2947 producer proof succeeded (xrdp+xrdp-sesman enabled/active;
+    tailscale IPv4 present; UFW converged to tailscale0-only 3389 in apply verification). Initial post-hardening
+    consumer proof failed, but OPS-2966 read-only diagnosis proved the failure is an intermittent xrdp 0.10.1 child
+    SIGSEGV during reconnect negotiation, with the same crash signature present at 17:34 before the 21:43 UFW apply
+    and post-apply TLS+PAM login still reached. Firew'
 requests:
 - id: approve-tony-dell-xrdp-tailnet-apply
   ask: 'After reviewing the playbook PR, approve applying the UFW/service convergence on tony-dell? Expected effect:
     tcp/3389 stops being broadly allowed on LAN and remains reachable only through tailscale0; xrdp/xrdp-sesman
     are enabled and started if needed. Rollback is the same playbook with xrdp_tailnet_only=false.'
-  status: open
+  status: answered
   at: 2026-12-21 12:20
   from: devin
   options:
@@ -152,3 +167,7 @@ requests:
   - adjust — change the exposure design first
   suggested: approve — run the tony-dell apply now
   escalated_at: 2026-12-22 00:22
+  answer: answered — Tony approved; OPS-2947 producer apply ran successfully at 2026-12-21 21:43 +07. Consumer proof
+    initially failed but OPS-2966 proved the cause is intermittent xrdp reconnect SIGSEGV, not the firewall hardening;
+    tracking in xrdp-sigsegv-reconnect-tony-dell.
+awaiting_action: true
