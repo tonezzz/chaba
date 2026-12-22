@@ -1,0 +1,21 @@
+# Quadlet Container Unit - guacd
+# Apache Guacamole protocol daemon (RDP/VNC/SSH proxy) — pilot 2026-12-22
+# Live copy: ~/.config/containers/systemd/guacd.container on tony-dell
+# Requires podman network `guac-net` (podman network create guac-net).
+
+[Unit]
+Description=Apache Guacamole guacd daemon (RDP/VNC/SSH proxy) — pilot 2026-12-22
+After=network-online.target
+Wants=network-online.target
+
+[Container]
+Image=docker.io/guacamole/guacd:1.6.0
+ContainerName=guacd
+Network=guac-net
+
+[Service]
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target

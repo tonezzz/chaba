@@ -1,0 +1,32 @@
+# Quadlet Container Unit - guacamole
+# Apache Guacamole web app — pilot 2026-12-22
+# Live copy: ~/.config/containers/systemd/guacamole.container on tony-dell
+# JDBC auth in chaba-postgres-16 db `guacamole`; password via
+# ~/.config/secrets/guacamole-postgres.env (POSTGRESQL_PASSWORD=...).
+# Edge route /apps/guac -> 127.0.0.1:8090 (rewrite to /guacamole context)
+# in stacks/web/Caddyfile; loopback-only publish — Caddy is the sole consumer.
+
+[Unit]
+Description=Apache Guacamole web app — pilot 2026-12-22 (tailnet/LAN :8090)
+After=network-online.target guacd.service
+Wants=network-online.target
+
+[Container]
+Image=docker.io/guacamole/guacamole:1.6.0
+ContainerName=guacamole
+Network=guac-net
+PublishPort=127.0.0.1:8090:8080
+Environment=GUACD_HOSTNAME=guacd
+Environment=GUACD_PORT=4822
+Environment=POSTGRESQL_HOSTNAME=100.68.142.13
+Environment=POSTGRESQL_PORT=5432
+Environment=POSTGRESQL_DATABASE=guacamole
+Environment=POSTGRESQL_USER=guacamole
+EnvironmentFile=%h/.config/secrets/guacamole-postgres.env
+
+[Service]
+Restart=always
+RestartSec=10
+
+[Install]
+WantedBy=default.target
