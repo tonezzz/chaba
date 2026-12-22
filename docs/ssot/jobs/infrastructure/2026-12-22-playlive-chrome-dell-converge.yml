@@ -1,0 +1,72 @@
+title: PlayLive chrome lane converged on tony-dell — ansible-managed headless CDP :9224
+subtitle: deploy-playlive-browser.yml gained tony-dell (chrome-only lane); broken hand-written unit replaced; playwright lane keeps :9222
+icon: plug
+version: 1
+date: 2026-12-22
+card: playlive-chrome-dell-unit-retire-or-converge
+host: tony-dell
+playbook: ansible/playbooks/deploy-playlive-browser.yml
+
+summary: |
+  tony-dell's ~/.config/systemd/user/playlive-chrome.service was enabled
+  but structurally broken: hardcoded Environment=DISPLAY=:20 (only exists
+  during a chrome-remote-desktop session), direct ExecStart bypassing the
+  ansible launch wrapper, --password-store=basic (dead end on Chrome>=150
+  os_crypt — docs/kb/chrome-linux-oscrypt-keyring.md), Restart=on-failure.
+  Failed at every boot 2026-12-22; disabled manually, then Tony answered
+  the card's board request with "converge" (keep the Google-login
+  ~/.config/playlive-chrome profile, headless).
+
+  Converge design — option B, coexistence, NOT port eviction:
+  - playlive-chrome.service now ansible-managed via the playbook's new
+    tony-dell lane entry: cdp_port 9224, headless: true (new
+    playlive-chrome.service.d/10-headless.conf drop-in sets
+    CDP_HEADLESS=1 + CDP_START_URL=<ada-ha opencode-worker page>),
+    playlived: false (local daemon stays masked — parked 2026-11-24,
+    chrome-only lane), gnome_keyring_unlock: false (no
+    gnome-keyring-unlock.env on dell; relies on session-unlocked
+    login keyring).
+  - :9222 stays the ephemeral playwright verification lane
+    (chrome-cdp-headless.service, /tmp profile, no login) — the reason
+    dell was originally excluded ("do not double-bind") is honored by
+    giving the playlive lane its own port instead of retiring the
+    playwright lane.
+  - Existing 236M ~/.config/playlive-chrome profile kept: new
+    profile_present stat guard skips chrome-cdp-profile.sh clone when
+    Default/Preferences already exists (the rsync --delete clone would
+    have stomped the signed-in profile).
+  - playlive-chrome-launch.sh gained CDP_START_URL (default about:blank,
+    backward compatible) so the lane keeps opening the opencode-worker
+    page like the old unit did.
+  - playbook generalized: lane.playlived gates all daemon tasks
+    (sources, unit, npm install, enable, restart, health probe);
+    lane.gnome_keyring_unlock gates the whole keyring block (wrapper,
+    drop-in dir+conf, dbus shadow, env check/fail/warn, daemon restart);
+    enable/restart split per-unit (masked playlived would have failed
+    the old combined `enable playlive-chrome.service playlived.service`);
+    explicit file tasks create *.service.d dirs (template/copy do NOT
+    create parents — latent bug also fixed for the keyring drop-in).
+
+  SSOT: playlive-hosts.yml hosts.tony-dell.cdp -> :9224 (description
+  documents both lanes); session_selection.visual_debug.remote_url ->
+  :9224 (+ caution note: playlived :9230 masked = chrome-live still
+  needs daemon restored). ssot.audit.hosts.yml: playlive-chrome.service
+  moved expected_absent -> expected_services (OPS-0725 entry was stale);
+  chrome-cdp-headless.service expected_absent entry annotated as
+  declared-absent drift kept deliberately.
+
+verification:
+  - ansible-playbook deploy-playlive-browser.yml --check --diff --limit tony-dell -> ok=12 changed=6 failed=0; unit diff shows DISPLAY=:20/9222/basic ExecStart replaced by wrapper+CDP_PORT=9224
+  - ansible-playbook ... -e playlive_browser_apply=true --limit tony-dell -> ok=17 changed=4 failed=0; lane status "cdp=9224 (UP), headless=True"
+  - live: systemctl --user status playlive-chrome.service = active (running), enabled, drop-in 10-headless.conf loaded; Chrome 159 --headless=new --password-store=gnome-libsecret on 127.0.0.1:9224
+  - curl :9224/json/version -> 200 Chrome/159; /json/list shows opencode-worker page loading (currently Cloudflare Access login — see followups)
+  - re-run --check -> changed=0 (idempotent)
+  - chrome-cdp-headless.service restarted post-apply: :9222 CDP 200 again (was dead since the 11:40 reboot — enable at 11:47 never started it)
+  - both lanes listening: ss -tln shows 127.0.0.1:9222 + 127.0.0.1:9224
+
+followups:
+  - "CF Access session in the playlive-chrome profile is NOT authenticated — opencode-worker redirects to chaba-team.cloudflareaccess.com login. os_crypt backend switched basic->gnome-libsecret so old cookies don't decrypt; one interactive sign-in inside the profile is needed (headed run with CDP_HEADLESS=0 + CDP_DISPLAY, or CDP-driven). Same one-time-step pattern as the macbook Google sign-in (2026-12-06 job)."
+  - "Boot-before-login cookie persistence on dell: no autologin (gdm3 AutomaticLoginEnable=false), no gnome-keyring-unlock.env — after cold boot to greeter, keyring is locked and Chrome's os_crypt degrades until login + `systemctl --user restart playlive-chrome`. Permanent fix = Tony creates ~/.config/secrets/gnome-keyring-unlock.env (GNOME_KEYRING_PASSWORD=..., chmod 600) then flip lane gnome_keyring_unlock: true."
+  - "dell playlived.service stays masked (parked 2026-11-24) — chrome-live sessions (session_selection.visual_debug/fallback, playlive_url :9230) remain dead until unmasked; out of scope for this card, flagged in playlive-hosts.yml note."
+  - "chrome-cdp-headless.service is declared-absent in ssot.audit.hosts.yml yet enabled+running on dell — pre-existing drift annotated in place; reconcile = retire unit or declare the playwright lane properly."
+  - "playlived-dell.service (repo, hand-managed, PLAYLIVED_REMOTE_CDP=:9222) and playlived.mjs DEFAULT_LOCAL_CDP=:9222 now point at the EPHEMERAL chrome, not the login profile — if the dell daemon is ever unmasked, chrome-live attach should target :9224 instead."
