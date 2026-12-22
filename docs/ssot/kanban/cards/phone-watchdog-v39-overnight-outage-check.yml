@@ -1,7 +1,7 @@
 id: phone-watchdog-v39-overnight-outage-check
 title: 'chaba-phone v3.9 overnight outage: tailnet up, Termux/adb ports closed'
-column: review
-updated: 2026-12-22 07:15
+column: done
+updated: 2026-12-22 11:43
 brief: Phone node is down after verified v3.9 deployment; diagnose whether Termux force-stop/freeze, adb endpoint
   loss, or network state, and recover if safely possible.
 priority: high
@@ -123,6 +123,13 @@ comms:
 - at: 2026-12-22 07:15
   from: chaba
   text: 'merge-sweep: verified — held in review (open request(s) [''chaba-phone-is-up-tailscale-di''] block close)'
+- at: 2026-12-22 11:43
+  from: tony
+  text: 'answered chaba-phone-is-up-tailscale-direct-but-a-dda8d4: Unlock phone + open Termux now (recommended —
+    restores ssh/phoneapp; watchdog finishes the rest)'
+- at: 2026-12-22 11:43
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 action:
   type: dispatch
   status: done
@@ -147,7 +154,7 @@ requests:
     options > Wireless debugging ON so the adb poke-guard path can return (port is ephemeral — I can rediscover
     it by scan, keys already authorized). Also worth checking Honor scheduled power on/off as a possible ~04:15
     trigger, and the still-pending App-launch > Manage manually fix for com.termux.'
-  status: open
+  status: answered
   at: 2026-12-22 07:01
   from: devin
   options:
@@ -156,4 +163,10 @@ requests:
   - Unlock + open Termux AND enable Wireless debugging
   - Investigate further before touching the phone
   suggested: Unlock phone + open Termux now (recommended — restores ssh/phoneapp; watchdog finishes the rest)
+  answer: Unlock phone + open Termux now (recommended — restores ssh/phoneapp; watchdog finishes the rest)
 review_kind: verify
+awaiting_action: true
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 11:43
+  note: verified — evidence checks green, closing itself
