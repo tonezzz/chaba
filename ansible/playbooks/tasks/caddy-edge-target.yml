@@ -1,0 +1,118 @@
+---
+# Converge one containerized Caddyfile target.
+# Card: caddy-converge-file-bind-mount-inode-stale (2026-12-22).
+#
+# The edge containers bind-mount the Caddyfile as a SINGLE FILE
+# (~/.config/caddy/Caddyfile:/etc/caddy/Caddyfile:ro, same for
+# ~/web-srv/caddy/Caddyfile -> `web` on idc02 and
+# ~/chaba-bench/stacks/web/Caddyfile -> `web` on tony-omen).
+# `ansible.builtin.copy` replaces the file atomically -> NEW inode ->
+# the container keeps reading the OLD inode forever, and
+# `caddy reload` inside it reports "config is unchanged" while serving
+# stale routing (observed 2026-12-22 deploying musics/photos blocks on
+# idc03; live drift confirmed same day on idc02 `web`: container inode
+# 1584106 vs host 2181844).
+#
+# Per-target vars (loop var `caddy_t`):
+#   src         canonical Caddyfile on the controller
+#   dest        live path on the target host
+#   runtime     podman | docker        (exec/run/restart CLI)
+#   container   container name
+#   image       image for the throwaway validate container
+#   caddy_path  config path inside the container (default below)
+#
+# Contract:
+#   1. copy src -> dest (atomic rename, backup:true as before)
+#   2. compare dest inode vs the inode the container actually mounted
+#      (checked EVERY run, not only on change, so pre-existing drift
+#      self-heals on the next converge)
+#   3. when the file changed OR the mount is stale: validate the NEW
+#      file in a throwaway container — never validate through the
+#      running container's mount, it reads the old inode and lies green
+#   4. inode same      -> graceful `caddy reload` inside the container
+#      inode different -> restart the runtime (podman quadlet unit via
+#      `systemctl --user restart <container>.service`, or
+#      `docker restart <container>`) so the bind re-resolves
+#   5. verify sha256(dest on host) == sha256(caddy_path in container)
+#
+# A file that fails validation is NOT applied: the running container
+# keeps its previous (possibly stale but working) config and the play
+# fails, leaving the drift visible to converge-check.
+
+- name: Deploy Caddyfile {{ caddy_t.dest }}
+  ansible.builtin.copy:
+    src: '{{ caddy_t.src }}'
+    dest: '{{ caddy_t.dest }}'
+    mode: '0644'
+    backup: true
+  register: caddy_t_copy
+
+- name: Compare dest inode vs container-mounted inode
+  ansible.builtin.shell: |
+    set -u
+    caddy_path='{{ caddy_t.caddy_path | default("/etc/caddy/Caddyfile") }}'
+    host_i=$(stat -c %i '{{ caddy_t.dest }}')
+    cont_i=$({{ caddy_t.runtime }} exec {{ caddy_t.container }} \
+      stat -c %i "$caddy_path" 2>/dev/null || true)
+    if [ -n "$cont_i" ] && [ "$host_i" = "$cont_i" ]; then
+      echo SAME
+    else
+      echo DIFF
+    fi
+  args:
+    executable: /bin/bash
+  register: caddy_t_inode
+  changed_when: false
+
+- name: Validate new Caddyfile in throwaway container
+  ansible.builtin.command: >-
+    {{ caddy_t.runtime }} run --rm --network none
+    -v {{ caddy_t.dest }}:{{ caddy_t.caddy_path | default('/etc/caddy/Caddyfile') }}:ro
+    {{ caddy_t.image }}
+    caddy validate --config {{ caddy_t.caddy_path | default('/etc/caddy/Caddyfile') }}
+    --adapter caddyfile
+  when:
+    - caddy_t_copy.changed or caddy_t_inode.stdout == 'DIFF'
+  changed_when: false
+
+- name: Graceful reload (container already sees the new inode)
+  ansible.builtin.command: >-
+    {{ caddy_t.runtime }} exec {{ caddy_t.container }}
+    caddy reload --config {{ caddy_t.caddy_path | default('/etc/caddy/Caddyfile') }}
+    --adapter caddyfile
+  when:
+    - caddy_t_copy.changed
+    - caddy_t_inode.stdout == 'SAME'
+  changed_when: true
+
+- name: Restart runtime so bind mount picks up the new inode
+  ansible.builtin.command: >-
+    {{ 'docker restart ' ~ caddy_t.container
+       if caddy_t.runtime == 'docker'
+       else 'systemctl --user restart ' ~ caddy_t.container ~ '.service' }}
+  when: caddy_t_inode.stdout == 'DIFF'
+  changed_when: true
+
+- name: Verify container reads the deployed Caddyfile
+  ansible.builtin.shell: |
+    set -u
+    caddy_path='{{ caddy_t.caddy_path | default("/etc/caddy/Caddyfile") }}'
+    h=$(sha256sum '{{ caddy_t.dest }}' | cut -d' ' -f1)
+    c=$({{ caddy_t.runtime }} exec {{ caddy_t.container }} \
+      sha256sum "$caddy_path" 2>/dev/null | cut -d' ' -f1)
+    if [ -n "$c" ] && [ "$h" = "$c" ]; then echo OK; else echo MISMATCH; fi
+  args:
+    executable: /bin/bash
+  register: caddy_t_verify
+  changed_when: false
+  when:
+    - caddy_t_copy.changed or caddy_t_inode.stdout == 'DIFF'
+
+- name: Fail when container Caddyfile does not match deployed file
+  ansible.builtin.fail:
+    msg: >-
+      {{ inventory_hostname }}: {{ caddy_t.dest }} was deployed but
+      {{ caddy_t.container }}:{{ caddy_t.caddy_path | default('/etc/caddy/Caddyfile') }}
+      sha256 does not match the host file ({{ caddy_t_verify.stdout | default('?') }}).
+      The container is still serving a different Caddyfile.
+  when: caddy_t_verify.stdout | default('') == 'MISMATCH'

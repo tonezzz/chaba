@@ -1,0 +1,83 @@
+title: caddy-converge inode-aware apply — single-file bind mounts no longer pin stale Caddyfile
+subtitle: card caddy-converge-file-bind-mount-inode-stale — option (b) implemented + live-verified on idc02
+icon: refresh-cw
+version: 1
+
+card: caddy-converge-file-bind-mount-inode-stale
+date: 2026-12-22
+dispatch: 20261222-201943-fix-caddy-converge-so-a-copied
+
+summary: |
+  ansible/playbooks/caddy-converge.yml used to `copy` the canonical
+  Caddyfile (atomic rename -> new inode) then `caddy validate` +
+  `caddy reload` INSIDE the running container. Every edge container
+  bind-mounts the Caddyfile as a single file, so the container kept
+  reading the OLD inode forever and reload reported "config is
+  unchanged" while serving stale routing (musics/photos deploy miss,
+  2026-12-22). The playbook now delegates container targets to
+  ansible/playbooks/tasks/caddy-edge-target.yml:
+
+    1. copy src -> dest (atomic, backup:true — unchanged)
+    2. stat dest inode vs the inode mounted in the container — EVERY
+       run, so pre-existing drift self-heals
+    3. if file changed OR mount stale: validate the NEW file in a
+       throwaway `podman|docker run --rm --network none -v dest:ro
+       <image> caddy validate` — never validate through the stale
+       mount (it reads the old inode and lies green)
+    4. inode same -> `caddy reload`; inode different -> restart the
+       runtime (`systemctl --user restart <container>.service` for
+       podman quadlets, `docker restart <container>` for tony-omen's
+       compose `web`)
+    5. sha256(dest) == sha256(container caddy_path) or the play fails
+
+  mn01 (host runtime) keeps the original copy->validate->reload path;
+  tony-dell remains out of scope (git-governed served checkout).
+
+live_verification_2026-12-22:
+  runner: tony-dell ansible controller, playbook staged at /tmp/ccv
+    (inventory+files symlinked to ~/CascadeProjects/chaba/ansible —
+    canonical files md5-verified identical to the dispatch worktree;
+    cleaned up after).
+  heal_run: >-
+    `ansible-playbook playbooks/caddy-converge.yml --limit idc02` —
+    idc02 `web` container was ALREADY stale (container inode 1584106
+    vs host 2181844, the web-srv-caddy-stale-bind-mount drift):
+    inode check DIFF -> throwaway validate ok -> `systemctl --user
+    restart web.service` -> sha256 verify OK. Post: inode 2181844 ==
+    host, md5 5e845055 == canonical, :8099 -> 200.
+  changed_path_e2e: >-
+    Staged test Caddyfile (= canonical + `handle
+    /apps/system-report/caddy-converge-test* { respond
+    "inode-fix-ok-20261222" }`) as the idc02 web-srv src; converge
+    reported copy changed -> DIFF -> validate -> restart -> verify.
+    Proof: `podman exec web grep` matched, `curl
+    http://127.0.0.1:8099/apps/system-report/caddy-converge-test` ->
+    inode-fix-ok-20261222, and through the public edge
+    `curl --resolve tony-ha.surf-thailand.com:443:45.136.236.190
+    https://tony-ha.surf-thailand.com/apps/system-report/caddy-converge-test`
+    -> inode-fix-ok-20261222 — no manual restart. (External
+    https://tony-ha.surf-thailand.com is Cloudflare-Access gated, so
+    the edge proof used --resolve to the origin IP.) Canonical file
+    then restored and re-converged: marker gone, md5 == canonical.
+  other_hosts_check: >-
+    --check --diff clean for idc03/con01/tony-omen/mn01. Live inode
+    audit: idc03/con01/tony-dell in sync (latent hazard only);
+    tony-omen `web` has PRE-EXISTING content drift canonical!=live
+    (hand-edited chaba-bench file vs rendered tony-omen-web surface)
+    — left for operator, converge-check digest-only as before.
+
+audit_same_pattern:
+  - idc03 caddy-edge: single-file mount ~/.config/caddy/Caddyfile — covered by fix
+  - con01 caddy-edge: single-file mount — covered by fix
+  - idc02 caddy-edge + web: single-file mounts — covered by fix (web was live-stale)
+  - idc01 caddy-edge: single-file mount in stacks/idc01 — host NOT in playbook (warm-DR, masked units); same hazard if ever converged by other tooling
+  - tony-omen web (docker compose, caddy:latest): single-file mount chaba-bench/stacks/web/Caddyfile — covered by fix (docker restart path)
+  - tony-dell web (quadlet): single-file mount chaba-tony-dell/stacks/web/Caddyfile — NOT covered; git checkout replaces the file atomically on every pull that touches it -> same stale-inode hazard. Follow-up card filed.
+  - camwall-edge (idc01/idc02/idc03, stacks/services): single-file mounts ~/.config/camwall-edge/Caddyfile — in sync today, not managed by caddy-converge; noted in follow-up card.
+  - mn01 caddy-mn01.service: host caddy reads the file path at reload — unaffected.
+
+rollback: >-
+  Revert ansible/playbooks/caddy-converge.yml + delete
+  ansible/playbooks/tasks/caddy-edge-target.yml; containers keep
+  running, next converge returns to reload-only behavior. No state
+  was migrated.

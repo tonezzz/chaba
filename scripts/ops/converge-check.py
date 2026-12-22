@@ -423,8 +423,14 @@ CONVERGES = [
     # for mn01's caddy-mn01 user unit (the playbook also converges that
     # unit file — it existed on mn01 but was never ansible-owned; admin
     # API comes from the Caddyfile `admin localhost:2020` directive). Copy +
-    # `caddy validate` + graceful reload on change only; a file that
-    # fails validation is NOT reloaded. tony-dell is deliberately
+    # inode-aware apply (2026-12-22, card
+    # caddy-converge-file-bind-mount-inode-stale): container targets
+    # single-file bind-mount the Caddyfile, so ansible's atomic copy
+    # leaves the container on the OLD inode — the playbook now validates
+    # the new file in a throwaway container, compares dest vs mounted
+    # inode every run, reloads when same / restarts the runtime when
+    # different, and sha256-verifies. A file that fails validation is
+    # NOT applied. tony-dell is deliberately
     # absent — its web container mounts the served checkout's
     # stacks/web/Caddyfile (already git-governed). DIGEST-ONLY: the
     # reload/restart side effects are invisible to --check and a bad
