@@ -1,7 +1,7 @@
 id: honor-phone-native-app
 title: Chaba Phone — native Android app for Honor X5d (voice endpoint + background services + biometric ID)
 column: backlog
-updated: 2026-12-22 14:14
+updated: 2026-12-22 14:19
 spec: 'Parent eval: OPS-0061 (honor-phone-devnest-edge-eval). Build a native Kotlin Android app (''Chaba Phone'')
   for the Honor NAA-LX2 pilot. Goal: beat the PWA on the metrics that matter for a grab-and-ask comms device, and
   unlock what Termux/PWA cannot do.
@@ -86,4 +86,11 @@ comms:
     control_entity. TTFB on live turns ~2-12s (greeting/tool turns dominate). Design confirmations for Phase-1 Kotlin:
     (1) 16kHz PCM16 up / 24kHz PCM16 down, JSON control events — direct OkHttp WS mapping; (2) MUST keep streaming
     silence/continuous audio — se'
+- at: 2026-12-22 14:19
+  from: devin
+  text: 'Phase-1 pilot scaffold landed: new repo github.com/tonezzz/chaba-phone (private), commit 2e9ead0 on main.
+    Kotlin/Gradle (AGP 8.7.3, Kotlin 2.0.21, minSdk 28, JDK17), single module. Contents: ChabaService FGS (microphone
+    type, persistent notification), VoiceSession implementing the verified WS protocol (AudioRecord 16kHz PCM16
+    up, AudioTrack 24kHz down, continuous streaming, reconnect backoff, barge-in queue flush), BootReceiver, minimal
+    start/stop MainActivity. ADA_API_KEY/DEVICE_ID injected via'
 spec_verified: '2026-12-19'
