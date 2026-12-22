@@ -1,7 +1,7 @@
 id: kanban-spec-freshness-scheduled-sweep
 title: spec-freshness scheduled sweep — verify+stamp live cards via spec-refs-verify
-column: backlog
-updated: 2026-12-22 12:08
+column: doing
+updated: 2026-12-22 12:09
 brief: The spec_freshness lint warns on every live card whose spec cites infra but lacks spec_verified — baseline
   is now 401 (all 'missing', zero stale as of 2026-12-22). It regenerates faster than humans stamp. Wire the existing
   scripts/spec-refs-verify.py into a scheduled sweep so verification is mechanical and stamps are auditable.
@@ -77,11 +77,18 @@ comms:
 - at: 2026-12-22 12:08
   from: devin
   text: queued for processing
+- at: 2026-12-22 12:09
+  from: tony-omen
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797916133
   task_class: report_triage
   executor: claude
   executor_source: queue
-claim: {}
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-22 12:09
