@@ -1,7 +1,7 @@
 id: host-logs-inflow-3x-estimate-100k-day-pr-845311-spec-gap
 title: 'host-logs-inflow-3x-estimate-100k-day-pr-845311: spec-gap remainder (1 item(s))'
 column: doing
-updated: 2026-12-22 16:43
+updated: 2026-12-22 16:44
 brief: 'Auto-carded by merge-sweep: dispatch 20261222-152348-found-2026-12-22-during-idc03- covered only part of
   host-logs-inflow-3x-estimate-100k-day-pr-845311''s spec — these items were declared not-done/partial in its outcome
   doc.'
@@ -145,6 +145,13 @@ comms:
     at /v1/export timeout on host-logs (38G DB / ~956k docs exceeds export materialization). host-logs now 956,131
     docs (+~28k since morning dig), still growing ~100k/day. ~300k-flat target unreachable until sibling card ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222
     drains — posting evidence there.'
+- at: 2026-12-22 16:44
+  from: devin
+  text: 'DONE — verify executed, finding: precondition unmet. Manual catch-up drain ran on idc03 15:18-16:14 ICT
+    (prune-old-docs-manual.service) and FAILED — /v1/export timed out on host-logs (956k docs/38G exceeds export
+    materialization); deleteWhere fallback hit only the leader residue copy. host-logs now 956,131 docs (+~28k since
+    morning dig, ~100k/day inflow, zero deletes) — NOT ~300k-flat. Remaining work owned by ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222
+    (backlog, awaiting triage; Tony-'
 ref: OPS-3041
 claim:
   since: 2026-12-22 16:38
