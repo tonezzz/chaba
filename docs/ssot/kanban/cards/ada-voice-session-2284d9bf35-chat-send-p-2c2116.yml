@@ -1,0 +1,77 @@
+id: ada-voice-session-2284d9bf35-chat-send-p-2c2116
+title: 'ada voice session 2284d9bf35: chat_send phantom-sent + kanban URL truncation + tg /send silent'
+column: backlog
+updated: 2026-12-22 18:49
+priority: high
+tags:
+- ada-voice
+- chat_send
+- kanban
+- observability
+spec: 'Incident: ada-ha-tony voice session 2284d9bf35 (2026-12-22 ~15:05-15:20 +07, Termux spike client). Tony asked
+  Ada to send a kanban card link via LINE/Telegram and to process a card. Three defects found in journalctl ada-ha-tony
+  + relay logs:
+
+
+  1. kanban next/list TRUNCATES requests[].ask mid-URL (~100 chars: ask ends at "Please open https://"). Model never
+  saw the full URL and hallucinated https://kanban.chaba.ai/cards/<id> (invented domain) plus literal placeholder
+  text "(URL ของลิงก์)" which was actually delivered to LINE. Fix: do not truncate URLs in ask fields, or have the
+  kanban tool return a canonical card URL the model can reuse verbatim.
+
+
+  2. chat_send job-completion notify times out during Gemini Live reconnects. _chat_send_run posts the DONE/FAILED
+  summary to /api/notify with urllib timeout=10s; pwa_server api_notify loops notify_or_defer up to 15x while provider
+  reports not-connected. During the session flap every notify timed out -> Ada never learned jobs finished -> she
+  re-sent 6 duplicate messages and repeatedly claimed success. Fix: longer notify timeout and/or defer the completion
+  note until provider reconnects (queued delivery), and surface job status on next turn.
+
+
+  3. TG relay /send has NO success logging (ada-tg-relay.service journal empty for all 6 sends; LINE relay logs
+  each send). Cannot verify Telegram delivery. Fix: log /send outcomes (chat_id, chars, ok/error) at INFO.
+
+
+  Evidence: journalctl --user -u ada-ha-tony --since 15:05 --until 15:25; transcript ~/.local/share/ada/transcripts/2026-12-22-2284d9bf35.md;
+  line_relay logged 6 sends 15:15-15:19.'
+note: 'Filed by Devin session audit of Tony''s voice session. Related open work: MEM-3002 (payload budget), MEM-3022
+  (fan-out bound, awaiting deploy), honor-phone-native-app.'
+ref: KNB-3054
+comms:
+- at: 2026-12-22 18:49
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 18:49
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 18:49
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 18:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''forecast-report-cms-timeout'' (backlog/idle shares sent, timed)'
+- at: 2026-12-22 18:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tg-relay-dispatch-command'' (backlog/queued shares asked, queued,
+    relay, telegram)'
+- at: 2026-12-22 18:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (backlog/idle shares gemini,
+    http, longer)'
+- at: 2026-12-22 18:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    incident, literal)'
+- at: 2026-12-22 18:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares provider, text)'
+- at: 2026-12-22 18:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares actually, text)'
+- at: 2026-12-22 18:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares 10s, have)'
+- at: 2026-12-22 18:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares invented)'
