@@ -1,0 +1,74 @@
+id: guacamole-browser-remote-desktop-pilot
+title: Guacamole browser remote desktop — pilot deployed on tony-dell, follow-ups
+column: doing
+updated: 2026-12-23 06:49
+priority: medium
+tags:
+- infra
+- remote-access
+- guacamole
+- tony-dell
+- pilot
+spec: 'Pilot deployed 2026-12-23 (PR #413, merge a12852a8321): Apache Guacamole 1.6.0 quadlets guacd+guacamole on
+  tony-dell, JDBC auth in chaba-postgres-16 db guacamole, edge /apps/guac (custom Caddy block -> /guacamole context,
+  websocket verified end-to-end). Connections: tony-macbook SSH (key auth, VERIFIED live through edge) + tony-macbook
+  RDP (password param empty — needs macbook login password added via UI or API). Secrets: ~/.config/secrets/guacamole-{postgres,admin}.env.
+  Stack codified: stacks/tony-dell/guacamole/ + ssot.routes.yml + apps.yml tile.
+
+
+  REMAINING:
+
+  1. RDP password for tony-macbook connection (Tony input or secrets entry) — then verify RDP through browser.
+
+  2. Ansible playbook for quadlet+DB bootstrap (authelia-deploy.yml pattern) — currently hand-deployed.
+
+  3. Auth gate decision: guacamole-native login only today; edge is tailnet/LAN. Public edge would need oauth2-proxy
+  or Authelia forward-auth first.
+
+  4. tony-dell as RDP target (xrdp already on :3389) + optional VNC/other hosts.
+
+  5. Consider dedicated SSH key for guacamole instead of embedded id_cascade private key (currently stored as connection
+  parameter in guacamole DB).'
+ref: SYS-3107
+comms:
+- at: 2026-12-23 06:49
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 06:49
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 06:49
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 06:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares currently,
+    password, private, proxy, secret, ssh)'
+- at: 2026-12-23 06:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares caddy,
+    currently, quadlet, stack)'
+- at: 2026-12-23 06:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''immich-public-edge-photos'' (backlog/idle shares auth, oauth2,
+    proxy, public)'
+- at: 2026-12-23 06:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (backlog/idle shares auth, login, public)'
+- at: 2026-12-23 06:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    password, secret)'
+- at: 2026-12-23 06:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares quadlet, stack)'
+- at: 2026-12-23 06:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares block, private)'
+- at: 2026-12-23 06:49
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''michael-ha-offdevice-backup'' (backlog/idle shares currently, ups)'
