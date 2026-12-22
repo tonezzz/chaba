@@ -47,6 +47,14 @@ PROBE_QUERY = "ada memory recall probe"
 EVENTS_COLLECTION = os.environ.get("ADA_OPS_COLLECTION", "ada-ha-events-tony")
 STATE = os.path.expanduser("~/.local/share/ada/embed-probe.state")
 QUEUE_STATE = os.path.expanduser("~/.local/share/ada/embed-queue.state")
+DOWN_STATE = os.path.expanduser("~/.local/share/ada/embed-probe-down.json")
+# MEM-2986 (2026-12-22): transition ops-events fire once, then silence —
+# the idc03 reboot left the embed path dead ~30min with only a single
+# embed_shim_degraded event and no card. After ALERT_AFTER_FAILS
+# consecutive downs (~45min at the 15min cadence) file ONE board card;
+# the flag resets on recovery so a new outage re-alerts.
+BOARD_API = os.environ.get("BOARD_API_URL", "http://127.0.0.1:8787")
+ALERT_AFTER_FAILS = int(os.environ.get("EMBED_PROBE_ALERT_FAILS", "2"))
 REINDEX_SERVICE = os.environ.get("MDDB_REINDEX_SERVICE", "mddb-vector-reindex.service")
 # Queue tripwire thresholds. Queue size is 4000 (MDDB_EMBEDDING_QUEUE_SIZE);
 # log-shipper bursts of ~2000/hr are routine, so warn below that and
@@ -344,6 +352,62 @@ def check_embed_shim() -> "tuple[str, bool]":
     return note, degraded
 
 
+def _load_down_state() -> dict:
+    try:
+        st = json.loads(open(DOWN_STATE).read())
+        return st if isinstance(st, dict) else {}
+    except Exception:
+        return {}
+
+
+def _file_outage_card(detail: str, streak: int) -> bool:
+    """Escalate a sustained embed outage to the board — ops-events alone
+    don't page anyone. Returns True when the card write succeeded."""
+    try:
+        req = urllib.request.Request(
+            BOARD_API + "/card",
+            data=json.dumps({
+                "title": "embed-path outage: mddb vector-search failing",
+                "priority": "high",
+                "tags": ["mddb", "embed-pool", "ops-event"],
+                "spec": (
+                    f"embed-probe has seen {streak} consecutive vector-search "
+                    f"failures (~{streak * 15}min at the 15min cadence).\n\n"
+                    f"Last detail: {detail}\n\n"
+                    "Probe target: " + MDDB + " collection "
+                    + PROBE_COLLECTION + ". Embed path: embed-pool-shim "
+                    + EMBED_SHIM_ADDR + " (both mddb planes embed through "
+                    "it). Check: systemctl --user status "
+                    "embed-pool-shim on idc03; curl " + EMBED_SHIM_HEALTH
+                    + "; journalctl --user -u embed-pool-shim -u mddb-cms "
+                    "-u mddb. Auto-filed by scripts/ada/embed-probe.py "
+                    "(MEM-2986) — dedupes until the probe sees a recovery."),
+            }).encode(),
+            headers={"content-type": "application/json"})
+        resp = json.loads(urllib.request.urlopen(req, timeout=15).read())
+        print(f"outage card filed: {resp.get('ref') or resp}")
+        return bool(resp.get("ok"))
+    except Exception as exc:
+        print(f"outage card write failed: {exc}", file=sys.stderr)
+        return False
+
+
+def _track_outage(ok: bool, detail: str) -> None:
+    st = _load_down_state()
+    if ok:
+        if st.get("streak"):
+            st.update({"streak": 0, "alerted": False})
+            os.makedirs(os.path.dirname(DOWN_STATE), exist_ok=True)
+            open(DOWN_STATE, "w").write(json.dumps(st))
+        return
+    st["streak"] = int(st.get("streak", 0)) + 1
+    if st["streak"] >= ALERT_AFTER_FAILS and not st.get("alerted"):
+        if _file_outage_card(detail, st["streak"]):
+            st["alerted"] = True
+    os.makedirs(os.path.dirname(DOWN_STATE), exist_ok=True)
+    open(DOWN_STATE, "w").write(json.dumps(st))
+
+
 def probe() -> tuple[bool, str, int, bool]:
     """Returns (embed_path_ok, detail, index_size, index_wiped)."""
     try:
@@ -408,6 +472,8 @@ def main() -> int:
             _kick_reindex(f"recovery {prev}->up", providers_degraded)
     else:
         print(f"{cur} (unchanged): {detail}")
+
+    _track_outage(ok, detail)
 
     if wiped:
         # RAM index empty while docs exist — 2026-09-30 restart came up with
