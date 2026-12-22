@@ -1,0 +1,44 @@
+title: Ada Hub DONE-WHEN verification sweep — headless end-to-end evidence + live-edge state
+subtitle: spec-gap-of-spec-gap remainder; every machine-checkable DONE-WHEN clause verified live, human device pass pending Tony
+icon: check-circle
+id: 2026-12-22-ada-hub-donewhen-verify
+status: done
+owner: devin-dispatch
+project: chaba
+started: "2026-12-22"
+completed: "2026-12-22"
+card: ada-hub-persona-media-pwa-spec-gap-spec-gap
+
+context: >
+  Third-generation spec-gap card covering only the DONE WHEN of
+  ada-hub-persona-media-pwa. Prior dispatches shipped P0-P4 and verified
+  headlessly; this dispatch re-verified everything against the LIVE
+  edges after the merge + hourly mirror syncs propagated the build,
+  and isolated the two real residuals (idc02/tony-dell stale Caddyfile
+  inodes, ada-kk provider cap).
+
+verification:
+  - "tony-dell edge /apps/ada/ post-15:04 mirror sync: index.html refs app.js+voice.js, all 5 tabs; app.js 26024B (new), voice.js 25906B; viz/app.js crossOrigin=anonymous live"
+  - "idc02 edge already serves new build (web-srv-sync 14:49); /apps/ha/ada-tony+michael 200, ada-kk 404, /apps/immich 404 (stale Caddyfile inode — OPS-3014)"
+  - "personas: /api/health + PWA + chat.html all 200 on idc03 for ada-tony/ada-michael/ada-kk"
+  - "ws probe on idc03 (websocket-client): all 3 lanes no-key=HTTP 403; admin key -> OPEN + ready/session on tony+michael; kk opens then provider_cap error frame (Gemini project monthly billing cap latched 2026-12-22T14:51 — known kk-ha degraded-mode pattern, docs/kb/member-lane-degraded-mode.md)"
+  - "navidrome via edge (creds from tony-dell navidrome.env, never printed): ping ok, getAlbumList2 15 albums, getAlbum 9 songs, stream.view Range=206 audio/x-wav 4KiB, getCoverArt 200 png, search3 matches; ACAO:* + OPTIONS preflight 200 on stream.view (viz cross-origin fetch works)"
+  - "immich via /apps/immich proxy on tony-dell edge: ping pong, POST /api/search/metadata real recents (IMG_9901..), GET /api/albums 44 albums, thumbnail 200 image/webp — using IMMICH_API_KEY from con01 secrets, never printed"
+  - "input-bridge: GET /api/input-bridge/viz-now 200 on both edges (live KK cast present); POST contract verified by prior dispatch — not re-POSTed (would mutate live cast state)"
+  - "no secrets in page source: actual secret VALUES grep'd against served-source trees — navidrome password 0, derived token 0, IMMICH_API_KEY 0, all 3 lane ADA_API_KEYs 0; only long literal is the intentional silent-WAV cast-off data-URI"
+
+findings:
+  - "tony-dell web container has the SAME stale single-file Caddyfile bind-mount as idc02 (OPS-3014): pinned 12:04 +07 inode lacks ada-kk+immich on disk, but RUNNING config (admin :2018) has immich (loaded pre-divergence) and NOT ada-kk. /apps/ha/ada-kk = 404 on tony-dell edge. Non-fatal for DONE WHEN — voice ws dials idc03 directly, only REST preflight 404s. WARNING: a caddy reload inside the container now reads the stale file and would DROP live /apps/immich. Flagged on card web-srv-caddy-stale-bind-mount."
+  - "ada-kk persona voice lane is provider-capped (Gemini Live monthly billing cap, latched today 14:51) — hub routing unaffected; voice.js surfaces the error/degraded frame. Tony should expect Kaewta voice to fail until the lane's provider budget is topped up; text lane may differ."
+  - "DONE WHEN literal pass (Tony on phone+macbook with issued keys) cannot be self-verified headlessly — board request raised on the card with options; unanswered at outcome write time."
+
+residual:
+  - "Tony device acceptance pass — request open on ada-hub-persona-media-pwa-spec-gap-spec-gap"
+  - "OPS-3014 container recreate needed on BOTH tony-dell and idc02 web containers before next caddy reload (else /apps/immich regresses on dell, ada-kk+immich stay dead on idc02)"
+  - "ada-kk provider cap — billing decision on KK's Gemini project (kk-ha degraded-mode contract covers UX)"
+
+lessons:
+  - "tony-dell edge :443 = tailscale serve -> 127.0.0.1:80 -> podman web container caddy (rootless, pid visible on host ss). The container Caddyfile is a single-file bind mount — git pull's atomic replace pins a stale inode EXACTLY like idc02 OPS-3014; running config can diverge silently from disk. Check `podman exec web grep` vs mirror file + admin :2018/config before assuming routes are live or safe to reload."
+  - "DONE-WHEN items that literally require Tony's devices can't be closed by dispatch — verify every machine-checkable clause live, raise a board request early, and declare spec_coverage partial with the human remainder named; the sweep re-cards until Tony answers."
+  - "when auditing CORS for cross-origin media, dump full -D - headers with an Origin header — navidrome stream.view does emit access-control-allow-origin:* + honors OPTIONS preflight (verified both via edge and direct :4533)."
+  - "Gemini Live provider caps surface as ws {type:error, stage:provider_connect, code:provider_cap} then close — not a handshake failure; per-lane env files map: tony-ha/backend.env, michael-ha/backend.env (unit ada-ai-kraut), kk-ha/backend.env."
