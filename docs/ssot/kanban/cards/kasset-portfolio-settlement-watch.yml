@@ -1,6 +1,6 @@
 id: kasset-portfolio-settlement-watch
 title: 'KAsset portfolio report: ''where''s my money'' map + settlement/in-transit tracker'
-column: doing
+column: backlog
 updated: 2026-12-22 12:42
 brief: 'Tony moved K-WPBALANCED (~฿395k) into K-FIXED-A on 2026-12-22 and wants continuous visibility: where every
   baht sits AND what''s in-flight during settlement (''moving wait time''). Existing pieces: bank-harvest/kasset-recon.py
@@ -129,9 +129,15 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261222-123641-add-a-settlement-watch-layer-t no longer active on tony-omen but
     card still says running — sweeping its branch'
+- at: 2026-12-22 12:42
+  from: chaba
+  text: 'merge-sweep: zero-commit x1 at attempt cap 2/2 — no delivered work — head is an old base commit — nothing
+    committed; unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely
+    provider/session error, needs investigation; fleet vitals @2026-12-22T07:38: 7 host(s) reported, stressed: con01,
+    tony-dell (column -> backlog)'
 action:
   type: dispatch
-  status: running
+  status: failed
   queued_at: 1797918121
   lane: devin
   lane_source: kw
@@ -139,11 +145,14 @@ action:
   attempts: 2
   result: 'exit=1 a-settlement-watch-layer-t.service: Failed with result ''exit-code''. | devin-task-20261222-123641-add-a-settlement-watch-layer-t.service:
     Consumed 46.486s CPU time over 4min 34.938s wall clock time, 1.2G memory peak, 680.1M memory swap peak.'
-  last_failure: 'exit=1 a-settlement-watch-layer-t.service: Failed with result ''exit-code''. | devin-task-20261222-123641-add-a-settlement-watch-layer-t.service:
-    Consumed 46.486s CPU time over 4min 34.938s wall clock time, 1.2G memory peak, 680.1M memory swap peak.'
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   runner: con01
   sweep:
     stale_running: 2026-12-22 12:42
+    zero_commit: 2026-12-22 12:42
+    zero_commit_streak: 1
+  verified: false
 claim:
   since: 2026-12-22 12:42
 spec_verified: '2026-12-22'
