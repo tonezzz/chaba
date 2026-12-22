@@ -196,7 +196,10 @@ def _flow_label(t, baskets_of, fz12, fz24):
     return ""
 
 
-def _risk_word(weight, pnl, dist_stop, trend, flow):
+def _risk_word(weight, pnl, dist_stop, trend, flow, mv):
+    # dust: sub-1% weight AND <฿1k market value — flag noise, not risk
+    if weight < 1.0 and mv < 1000:
+        return "DUST", ""
     flags = []
     if weight >= 50:
         flags.append("CONCENTRATED")
@@ -263,7 +266,7 @@ def section():
         dist = ((px / stop[0] - 1) * 100 if stop and stop[0] and px
                 else None)
         flow = _flow_label(t, baskets_of, fz12, fz24)
-        risk, why = _risk_word(weight, pnl, dist, trend, flow)
+        risk, why = _risk_word(weight, pnl, dist, trend, flow, mv)
         rows.append({
             "t": t, "qty": qty, "px": px, "cost": cost, "mv": mv,
             "weight": weight, "pnl": pnl, "src": src, "trend": trend,
