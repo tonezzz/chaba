@@ -1,7 +1,7 @@
 id: os-update-playbook-fleet-apt-dist-20261222
 title: 'Fleet OS update: dedicated ansible os-update.yml playbook + apply run'
 column: doing
-updated: 2026-12-22 09:03
+updated: 2026-12-22 09:19
 brief: No dedicated playbook exists for fleet apt dist-upgrade (site.yml excludes it by design; roles/common upgrade:dist
   only reachable via provisioning playbooks, ubuntu_servers group empty). Write playbooks/os-update.yml (apt update_cache
   + upgrade:dist + autoremove, --limit support), run --check then apply on all 7 Linux hosts, verify upgradable~0,
@@ -60,3 +60,10 @@ comms:
     (nothing unpacked; dpkg --audit clean on idc03). check_mode did NOT catch it. Fixed: dropped dpkg_options (module
     default already force-confdef,force-confold) + added post-apply verify tasks (dpkg --audit, apt-get check, remaining-upgradable
     count). Re-run in progress. Weakpoints carded:'
+- at: 2026-12-22 09:19
+  from: devin
+  text: 'DONE — os-update.yml landed on master (033482441c5). Apply run 2 clean on all 7 Linux hosts: upgradable
+    233/127/102/81/25/21/18 -> 0 (tony-macbook 1 phased holdback). apt-get check + dpkg --audit clean everywhere.
+    REBOOT REQUIRED on tony-dell, tony-omen, idc03, idc02, con01 — gated decision pending Tony. MDDB digest: infrastructure-ssot/digest-2026-12-22-fleet-os-update.
+    Job evidence: docs/ssot/jobs/infrastructure/2026-12-22-fleet-os-update.yml. Follow-ups carded: OPS-2974 (fleet-status
+    os-updat'
