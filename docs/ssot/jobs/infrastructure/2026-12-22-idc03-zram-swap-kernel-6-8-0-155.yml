@@ -1,0 +1,113 @@
+---
+title: idc03 zram swap restored after 6.8.0-155 kernel upgrade — linux-modules-extra missing
+subtitle: zram-swap.service crash-looped 3124 times since the 09:40 reboot; playbook re-run installed linux-modules-extra-6.8.0-155 and swap is back to ~12 GiB
+icon: memory
+date: 2026-12-22
+card: idc03-zram-swap-dead-kernel-6-8-0-155
+ref: OPS-3018
+status: applied-verified
+
+context:
+  trigger: >-
+    idc03 rebooted 2026-12-22 09:40 onto kernel 6.8.0-155-generic. The
+    unattended kernel upgrade installed linux-image/linux-modules for the
+    new kernel but NOT linux-modules-extra-6.8.0-155-generic (only the
+    6.8.0-151 copy remained installed). zram.ko ships in
+    linux-modules-extra on Ubuntu generic kernels, so `modinfo zram`
+    returned not-found, zramctl was empty, and zram-swap.service
+    crash-looped every ~5s (ExecStart exit 1, NRestarts >3100 by
+    14:09 +07). /proc/swaps degraded to the lone 4 GiB /swapfile;
+    earlyoom reported swap total 4095 MiB vs 12287 MiB pre-reboot —
+    ~8 GiB of compressed-swap capacity lost on a host that already
+    wedges under memory/CPU pressure.
+  root_cause_gap: >-
+    The kernel upgrade path on idc03 does not pull
+    linux-modules-extra for the new kernel. The zram-swap playbook
+    already handles this (modinfo probe -> apt install
+    linux-modules-extra-{{ ansible_facts.kernel }}), but nothing runs it
+    automatically after a kernel upgrade — the unit just restart-loops
+    until someone converges the playbook. Same gap will recur on every
+    future kernel bump that adds/removes extra modules.
+
+changes:
+  - id: zram_swap_converge
+    verdict: applied-verified
+    action: >-
+      Ran the existing playbook, no edits needed:
+      `ansible-playbook playbooks/zram-swap-deploy.yml --check --diff
+      --limit idc03` (clean: all files already matched, apt task skips
+      in check mode by design) then the real converge. Changed=1 —
+      only the apt task: linux-modules-extra-6.8.0-155-generic
+      installed. Unit, retry drop-in, and both /usr/local/bin scripts
+      were already in desired state. zram-swap.service restarted via
+      the playbook's systemd_service task; zram0 came up 8G zstd prio
+      100 ahead of the swapfile.
+  - id: kernel_module_gap_audit
+    verdict: verified-clean
+    action: >-
+      Checked whether other kernel-dependent modules were missing
+      post-upgrade: every module in `lsmod` resolves to a file under
+      /lib/modules/6.8.0-155-generic/ (0 missing); linux-modules
+      (non-extra) for 155 was already installed; `systemctl --failed`
+      = 0 units; no pending kernel apt upgrades; no /var/crash dumps.
+      The missing linux-modules-extra-6.8.0-155 only affected modules
+      never loaded on this host besides zram (all extra .ko files for
+      151 vs 155 diffed — the gap was the whole extra package, now
+      closed by the install).
+
+verification:
+  checks:
+    - "zramctl -> /dev/zram0 zstd 8G disksize, 4 streams, [SWAP], ~14 MiB already absorbed"
+    - "/proc/swaps -> /dev/zram0 partition 8G prio 100 ahead of /swapfile file 4G prio -2"
+    - "free -m -> Swap: 12287 total (was 4095 during outage)"
+    - "systemctl show zram-swap -> ActiveState=active SubState=exited ExecMainStatus=0; NRestarts frozen at 3124 across 20s+ sampling (was +1/~5s)"
+    - "modinfo zram -> filename /lib/modules/6.8.0-155-generic/kernel/drivers/block/zram/zram.ko.zst"
+    - "dpkg -l linux-modules-extra-6.8.0-155-generic -> ii"
+    - "scripts/audit-hosts.py --host idc03 -> report reports/audit-hosts/idc03-20261222-141031.yml; zram-swap.service listed enabled with no delta (remaining deltas are pre-existing, unrelated: phone-watchdog units, etc-snapshot.timer, chaba-kanban-brief/trade-api user-service failures, chaba-tony-dell split-brain checkout)"
+  caveat: >-
+    NRestarts does not reset on success — it is the lifetime counter
+    (3124). The proof the crash loop stopped is ActiveState=active +
+    ExecMainStatus=0 + counter flat across sampling, not NRestarts=0.
+
+rollback:
+  - >-
+    swapoff /dev/zram0 && systemctl disable --now zram-swap.service, or
+    `ansible-playbook playbooks/zram-swap-deploy.yml --limit idc03
+    -e zram_enabled=false` (playbook header documents this). Keeping
+    linux-modules-extra-6.8.0-155 installed is harmless and should be
+    kept — removing it re-breaks zram and any future extra-module need.
+
+followups:
+  - >-
+    Recurrence gap: nothing auto-installs linux-modules-extra-<newkver>
+    when a kernel upgrade lands. Options: a systemd path/cron check
+    (`modinfo zram || apt install linux-modules-extra-$(uname -r)`),
+    an apt hook, or folding the check into an existing periodic
+    converge (chaba-repo-sync / jobs-units-converge). Card-worthy if
+    Tony wants it — the crash-loop is loud in the journal but silent
+    to monitoring until someone reads earlyoom's swap-total line.
+  - >-
+    audit-hosts deltas observed on idc03 during verification are
+    pre-existing and unrelated to this fix (phone-watchdog.service/
+    .timer running undeclared, etc-snapshot.timer, failed
+    chaba-kanban-brief.service + trade-api.service user units,
+    chaba-tony-dell checkout 6 behind/17 ahead split-brain). Left
+    untouched — out of scope; several look like they already have or
+    need their own cards.
+
+lessons:
+  - >-
+    Ubuntu kernel upgrades via linux-image-virtual do NOT pull
+    linux-modules-extra-<newkver> — after any kernel bump, `modinfo
+    zram` (and ideally a modules diff) is the check; the failure mode
+    is a crash-looping oneshot, not a boot failure, so it hides until
+    swap pressure or journal review.
+  - >-
+    The zram-swap-deploy playbook was already correct and idempotent —
+    the fix was just re-running it. When a deployed unit references a
+    kernel module, re-converge its playbook before hand-installing
+    packages; the playbook's modinfo->apt path is the declared fix.
+  - >-
+    oneshot NRestarts is a lifetime counter — verify crash-loop stop by
+    ActiveState + flat counter over time, never by expecting it to
+    reset to 0.
