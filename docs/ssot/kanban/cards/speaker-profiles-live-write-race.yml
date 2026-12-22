@@ -1,7 +1,7 @@
 id: speaker-profiles-live-write-race
 title: speaker_profiles.json out-of-band edits are overwritten by live service _save_enrolled
 column: doing
-updated: 2026-12-23 06:51
+updated: 2026-12-23 06:54
 brief: '2026-12-23: kk+พรศิริ profiles were deleted via a separate SpeakerIdentifier process while ada-ha-tony held
   its own in-memory copy. File stayed clean only because no auto-learn fired before a manual service restart; the
   next _save_enrolled from the live process would have resurrected kk and dropped the โทนี่->tony merge. All profile
@@ -121,6 +121,10 @@ comms:
     was ~15d stale; session-audit ; tony-macbook runner-agent.service PATH lacks ~/.local/bin → the dispatch_repos
     u; ssot.jobs.yml has manifest/generated drift on idc02/idc03/tony_omen (memory-reca; "Env-file edits need a
     service restart to take effect; onesho'
+- at: 2026-12-23 06:54
+  from: devin
+  text: 'investigating: option (a) — SIGHUP + POST /api/speakers/reload -> SpeakerIdentifier.reload() in ada-voice;
+    shipping as integrations/ada-voice patch drops'
 ref: OPS-3094
 claim:
   since: 2026-12-23 06:50
