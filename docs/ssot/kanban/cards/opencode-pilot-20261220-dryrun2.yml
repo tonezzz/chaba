@@ -1,7 +1,7 @@
 id: opencode-pilot-20261220-dryrun2
 title: 'opencode lane pilot 3/3: storage-dryrun inventory on idc02 (stage=S3)'
-column: doing
-updated: 2026-12-22 20:09
+column: backlog
+updated: 2026-12-22 20:10
 brief: 'OPS-2747 measurement chore. Read-only storage survey through executor=opencode pinned to idc02; declared
   artifact under evals/opencode-lane/out/. Supersedes opencode-pilot-20261220-dryrun (archived pre-queue: envelope
   stage floor S1 cannot pass closeout while lane sits at S3).'
@@ -54,12 +54,12 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  status: running
+  status: failed
   queued_at: 1797942630
   attempts: 1
-  last_failure: 'exit=1  Main process exited, code=exited, status=1/FAILURE | devin-task-opencode-pilot-20261220-dryrun2-1797931937.service:
-    Failed with result ''exit-code''. | devin-task-opencode-pilot-20261220-dryrun2-1797931937.service: Consumed
-    26.730s CPU time.'
+  last_failure: 'exit=1  Main process exited, code=exited, status=1/FAILURE | devin-task-opencode-pilot-20261220-dryrun2-1797944951.service:
+    Failed with result ''exit-code''. | devin-task-opencode-pilot-20261220-dryrun2-1797944951.service: Consumed
+    19.293s CPU time.'
   sweep:
     stale_running: 2026-12-20 02:36
     zero_commit: 2026-12-22 14:29
@@ -70,6 +70,9 @@ action:
     at: 1797944496
   runner: idc02
   task_id: opencode-pilot-20261220-dryrun2-1797944951
+  result: 'exit=1  Main process exited, code=exited, status=1/FAILURE | devin-task-opencode-pilot-20261220-dryrun2-1797944951.service:
+    Failed with result ''exit-code''. | devin-task-opencode-pilot-20261220-dryrun2-1797944951.service: Consumed
+    19.293s CPU time.'
 ref: OPS-2796
 comms:
 - at: 2026-12-20 01:36
@@ -286,7 +289,13 @@ comms:
   from: chaba
   text: started devin-task-opencode-pilot-20261220-dryrun2-1797944951 on idc02 (dispatch executor=opencode profile=storage-dryrun
     model=litellm/gemini-3.5-flash-lite)
+- at: 2026-12-22 20:10
+  from: idc02
+  text: 'finished (failed): exit=1  Main process exited, code=exited, status=1/FAILURE | devin-task-opencode-pilot-20261220-dryrun2-1797944951.servi
+    — attempt cap 1 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-22 20:10
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-22 20:40'
 spec_verified: '2026-12-20'
 claim:
   since: 2026-12-22 20:09
-  session: opencode-pilot-20261220-dryrun2-1797944951
