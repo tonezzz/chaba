@@ -1,0 +1,93 @@
+title: Ada memory draft backlog triage — diagnose + clear 482->28 stale drafts
+subtitle: Root cause of the 71-86d draft pile-up and the new daily draft-TTL actuator
+icon: inbox
+id: 2026-12-22-ada-draft-backlog-triage
+status: done
+owner: devin-dispatch
+project: chaba
+started: "2026-12-22"
+completed: "2026-12-22"
+card: ada-memory-stale-draft-backlog-triage-20261222
+
+context: >
+  ops-memory-standard (2026-12-21 12:38 ICT) flagged severe stale draft
+  pile-up: developer-tony 2 active / 37 draft (18.5x), devin-handoff 26
+  active / 78 draft (3.0x), personal-nhong 1 active / 10 draft (10x),
+  drafts 71-83d old vs the 7-14d policy in
+  scripts/ada/memory-standard.py. Live inventory at dispatch time: 482
+  status=draft docs across 15 writable bank collections (the card said
+  522 — recount after excluding read-only banks is 482; corrected on the
+  card comms).
+
+diagnosis: >
+  Drafts are the unreviewed extract queue. Producers: ada-voice
+  conversation_memory (extract-<date>-<session>-<n> keys, still live —
+  ~12 drafts/week inflow), chaba memory-distill.py (weekly, distill/*
+  keys), memory-gap-report.py, lane-retention.py. The ONLY promote path
+  is human review: hourly ada-memory-sync --export-inbox writes
+  docs/ada-memory/inbox/<bank>/*.md, a human consolidates via
+  consolidate-memory.py -> status=active. That queue was backlogged
+  (~900 inbox files; last batch triage was the 2026-10-04 dispatch that
+  cleared 368 docs). The only automated triage,
+  memory-merge-proposals.py, scans source=extract drafts <=14d
+  (--draft-days) — anything older is invisible to it. And
+  memory-staleness-sweep.py only re-verifies status=active docs via the
+  iPhone verdict flow — status=draft had NO expiry actuator at all.
+  Net: the Oct 4-17 inflow (~460 docs) sat 65-86d until this pass.
+  Secondary leak found: --resolve reject stamps merge_review=rejected
+  but leaves status=draft, so rejected drafts count against
+  memory-standard until they age out.
+
+actions:
+  one_time_clear:
+    what: >
+      scripts/ada/memory-staleness-sweep.py --expire-drafts — retracted
+      all 454 status=draft docs older than 14d across every writable
+      bank collection (meta-only PATCH /update, same convention as the
+      iPhone verdict path). 28 drafts <=14d kept (inside the
+      merge-proposal/review window). Verified live: per-collection draft
+      counts dropped to the recent cohort only; spot-checked retracted
+      doc keeps full meta + contentMd.
+    status_values: retracted
+    reason_stamp: "draft TTL: unreviewed <age>d > 14d — review copy retained in docs/ada-memory/inbox/ + retracted doc (memory-staleness-sweep 2026-12-22)"
+    precedent: docs/ssot/jobs/ada/2026-10-04-burst-draft-batch-review.yml (same retract-not-delete convention)
+  recurrence_fix:
+    what: >
+      memory-staleness-sweep.py gained a draft TTL pass: --apply (the
+      installed daily 08:30 job ada-memory-staleness-apply on tony_omen)
+      now also retracts status=draft docs older than --expire-days
+      (default 14 = memory-merge-proposals' DRAFT_DAYS window).
+      --expire-drafts runs the pass standalone; --no-draft-expiry opts
+      out. Covers ALL writable banks incl. {instance} expansions and
+      kk-scoped banks — queue hygiene, not instance recall.
+    why_retracted_not_expired: >
+      'expired' is a valid schema status but render-handoff-inbox.py
+      DEAD_STATES = {retracted, superseded, archived, done, answered}
+      does not include it — devin-handoff specs stamped expired would
+      keep rendering as live focus-inbox items. retracted is dead
+      everywhere it matters and matches the Oct-04 precedent.
+    deploy_note: >
+      tony_omen's chaba checkout picks the change up via
+      chaba-repo-sync after merge-sweep lands the dispatch branch; the
+      next 08:30 --apply run drains any new >14d drafts automatically.
+
+verification:
+  - "dry-run: 454 retracted / 28 kept / 0 errors"
+  - "live run: 454 retracted, 0 errors, chaba-event emitted (via ssh)"
+  - "post-run inventory: drafts per collection = recent cohort only (general 3, home 1, personal-tony 4, projects-tony 3, note-tony 5, devin-handoff 4, developer-tony 8; people/personal-kk/personal-nhong/personal-michael/ideas/purchase = 0)"
+  - "spot-check ada-ha-bank-general/extract-2026-10-11-2a1a8fe690-0: status=retracted, retracted_reason stamped, contentMd intact"
+  - "pytest tests/ada_memory/test_memory_scripts.py: 39 passed"
+
+remaining_known_state:
+  developer_ratio: >
+    developer-tony still shows 2 active / 8 draft (~4x > 2.0 bar) until
+    the Dec 9-21 cohort is reviewed or hits 14d — the standard will flag
+    it as designed; it is in-window, not backlog.
+  inbox_backlog: >
+    The vault inbox review queue itself (~900 files under
+    docs/ada-memory/inbox/) is unchanged — retracting MDDB drafts does
+    not delete review copies. A future inbox-triage dispatch can still
+    promote worthwhile facts (retracted -> active via consolidate).
+  merge_proposals_window: >
+    memory-merge-proposals.py --draft-days stays 14 — now aligned with
+    the TTL, so every draft gets its full proposal window before expiry.
