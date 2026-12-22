@@ -1,7 +1,7 @@
 id: immich-public-edge-photos
 title: Public HTTPS endpoint for Immich photos (photos.surf-thailand.com)
 column: backlog
-updated: 2026-12-22 19:18
+updated: 2026-12-22 19:59
 brief: Expose Immich on con01 to the public internet at https://photos.surf-thailand.com so Tony/KK can reach the
   photo library from anywhere without Tailscale. Sibling of kk-music-public-edge (musics.surf-thailand.com) — same
   edge pattern, shares the oauth2-proxy deployment.
@@ -129,6 +129,11 @@ comms:
     302 Google OAuth; /api/server/ping bypass reaches Immich on con01 (200). Immich mobile app can add https://photos.surf-thailand.com
     as server — /api/auth is bypassed so app login works; web UI is Google-gated. Same card set as kk-music-public-edge
     deploy.
+- at: 2026-12-22 19:59
+  from: devin
+  text: 'Integration shipped 2026-12-22: Photos button added to Chaba Kanban PWA on Honor phone; edges registered
+    in ssot.routes.yml/data-catalog (master 793e132). Phone-side remaining: add https://photos.surf-thailand.com
+    as Immich app server (native login via /api bypass).'
 requests:
 - id: auth-gate-for-photos-surf-thailand-com-i-abc7e5
   ask: 'Auth gate for photos.surf-thailand.com: Immich has its own login already. Gate with the same oauth2-proxy/Google
