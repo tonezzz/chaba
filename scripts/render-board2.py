@@ -126,8 +126,6 @@ PAGE = r"""<!doctype html>
     .dock-body { flex:1 1 auto; min-height:0; overflow-y:auto; padding:4px 6px 6px; }
     .dock.collapsed .dock-body { display:none; }
     .dock.collapsed { flex:0 0 auto; }
-    #panel-detail { flex:1 1 0; min-height:130px; }
-    #panel-detail.collapsed { flex:0 0 auto; min-height:0; }
     #needs-you, #control { flex:0 0 auto; max-height:46%; }
     .dock-x { background:none; border:none; color:#64748b; font-size:11px;
               padding:0 3px; cursor:pointer; line-height:1; }
@@ -263,7 +261,6 @@ PAGE = r"""<!doctype html>
     <div id="rail-split" title="drag to resize the panel rail — double-click resets"></div>
     <div id="rail-backdrop"></div>
     <div id="rail">
-      <div class="dock collapsed" id="panel-detail"></div>
       <div class="dock" id="needs-you"></div>
       <div class="dock collapsed" id="control"></div>
     </div>
@@ -272,6 +269,20 @@ PAGE = r"""<!doctype html>
   <div id="ticker">
     <div class="tk-head" title="click to collapse the event ticker"><span class="tk-label">EVENTS</span><span class="tk-tog" id="tk-tog">▾</span></div>
     <div class="tk-view"><div class="tk-track" id="tk-track"></div></div>
+  </div>
+
+  <!-- card detail popup (Tony 2026-12-22): card clicks open this modal
+       instead of the old side-rail detail dock. Same detailHtml body,
+       same lazy /card/<id> fetch, scrim/Esc/✕ dismiss. -->
+  <div id="dmodal" class="hidden fixed inset-0 z-[80] flex items-start justify-center p-3 sm:p-6"
+       style="background:rgba(5,9,20,.62)">
+    <div class="bg-card border border-slate-600 rounded-xl w-full max-w-3xl max-h-[86vh] flex flex-col">
+      <div class="flex items-center gap-2 px-3 py-2 border-b border-slate-700 shrink-0">
+        <span class="text-[10px] uppercase tracking-wide text-slate-500">Card</span>
+        <button class="dock-x ml-auto" title="close card (Esc)">✕</button>
+      </div>
+      <div class="overflow-y-auto p-3" id="dmodal-body"></div>
+    </div>
   </div>
 
 <script>
@@ -1315,6 +1326,7 @@ function renderControl() {
 // clicks, dead option buttons). Order matters: specific controls before
 // the .card catch-all.
 document.addEventListener('click', async (e) => {
+  if (e.target.id === 'dmodal') { closePanel(); return; }  // scrim dismiss
   if (e.target.id === 'rail-backdrop') {
     // mobile overlay dismiss — same role the old modal backdrop played
     if (sel) closePanel();
@@ -1568,44 +1580,31 @@ async function ensureDetail() {
   }
 }
 
+// card detail popup (KNB-2976 follow-up, Tony 2026-12-22): clicks open
+// #dmodal instead of the old side-rail detail dock. Same detailHtml
+// body + lazy /card/<id> fetch; scrim/Esc/✕ dismiss. psig gates the
+// body rewrite so quiet polls never disturb typing/scroll.
 function renderPanel() {
-  const el = document.getElementById('panel-detail');
-  if (!el) return;
+  const el = document.getElementById('dmodal');
+  const body = document.getElementById('dmodal-body');
+  if (!el || !body) return;
   const c = panelCard();
-  const collapsed = panelCollapsed.detail;
-  el.className = 'dock' + (collapsed ? ' collapsed' : '');
+  el.classList.toggle('hidden', !sel);
+  if (!sel) { body.dataset.psig = ''; return; }
   const inVal = i => i.id === 'cm' ? 'cm' : i.dataset.id + '|' + (i.dataset.rq || 'ask');
-  // preserve half-typed comment/answers + scroll + focus across the
-  // 10s poll re-render (same contract the modal had, widened to the
-  // answer inputs the needs-you band already protects)
   const vals = {};
   let focus = null, st = 0;
-  const oldBody = document.getElementById('detail-body');
-  if (oldBody) {
-    st = oldBody.scrollTop;
-    oldBody.querySelectorAll('.rq-in,.ask-in,#cm').forEach(i => {
-      const k = inVal(i);
-      vals[k] = i.value;
-      if (document.activeElement === i) focus = k;
-    });
-  }
-  const phtml =
-    dockHeadHtml('Card', c ? (c.ref || c.id) : '—', collapsed,
-      'click to ' + (collapsed ? 'expand' : 'collapse') + ' — card detail',
-      sel ? '<button class="dock-x" title="close card (Esc)">✕</button>' : '') +
-    `<div class="dock-body" id="detail-body">` +
-    (c ? detailHtml(c)
-       : `<div class="text-slate-600 text-[11px] italic p-2">${sel
-            ? 'card “' + esc(sel) + '” is not on the board'
-            : 'select a card — click one, or j/k + Enter'}</div>`) +
-    `</div>`;
-  // identical markup => skip the rebuild — half-typed comment/answers,
-  // scroll and focus then survive untouched instead of being captured
-  // and restored (same nysig trick as the other docks)
-  if (el.dataset.psig === phtml) return;
-  el.dataset.psig = phtml;
-  el.innerHTML = phtml;
-  const body = document.getElementById('detail-body');
+  st = body.scrollTop;
+  body.querySelectorAll('.rq-in,.ask-in,#cm').forEach(i => {
+    const k = inVal(i);
+    vals[k] = i.value;
+    if (document.activeElement === i) focus = k;
+  });
+  const phtml = c ? detailHtml(c)
+    : `<div class="text-slate-600 text-[11px] italic p-2">card “${esc(sel)}” is not on the board</div>`;
+  if (body.dataset.psig === phtml) return;
+  body.dataset.psig = phtml;
+  body.innerHTML = phtml;
   body.scrollTop = st;
   body.querySelectorAll('.rq-in,.ask-in,#cm').forEach(i => {
     const k = inVal(i);
@@ -1619,10 +1618,7 @@ function renderPanel() {
 function openPanel(id) {
   sel = id;
   kbId = id;
-  panelCollapsed.detail = false;
-  savePanels();
   history.replaceState(null, '', '#card=' + id);
-  setRail(true);   // mobile: slide the overlay rail in
   renderPanel();
   void ensureDetail();
   kbClearFocus();
@@ -1631,8 +1627,6 @@ function openPanel(id) {
 }
 function closePanel() {
   sel = null;
-  panelCollapsed.detail = true;   // Esc/✕ = panel gone, board roomy again
-  savePanels();
   history.replaceState(null, '', location.pathname);
   renderPanel();
 }
@@ -1650,7 +1644,7 @@ async function api(path, body) {
 function toast(msg) {
   const d = document.createElement('div');
   d.className = 'fixed bottom-8 right-3 bg-slate-800 border border-slate-600 rounded px-3 py-2 text-sm z-70';
-  d.style.zIndex = 70;
+  d.style.zIndex = 90;   // above #dmodal (z-80) — action toasts must show over the popup
   d.textContent = msg; document.body.appendChild(d);
   setTimeout(() => d.remove(), 2500);
 }
@@ -1840,11 +1834,7 @@ async function load() {
       const mBare = h.match(/^#([\w-]+)$/);
       if (mBare && (j.cards || []).some(c => c.id === mBare[1])) hid = mBare[1];
     }
-    if (hid && hid !== sel) {
-      sel = hid;
-      if (panelCollapsed.detail) { panelCollapsed.detail = false; savePanels(); }
-      setRail(true);
-    }
+    if (hid && hid !== sel) sel = hid;
     renderBoard(); renderControl(); renderTicker();
     const dot = document.getElementById('live-dot');
     dot.className = 'w-2 h-2 rounded-full bg-emerald-400';
