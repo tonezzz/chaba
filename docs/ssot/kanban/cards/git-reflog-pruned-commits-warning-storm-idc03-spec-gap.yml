@@ -1,0 +1,106 @@
+id: git-reflog-pruned-commits-warning-storm-idc03-spec-gap
+title: 'git-reflog-pruned-commits-warning-storm-idc03: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-22 16:57
+brief: 'Auto-carded by merge-sweep: dispatch 20261222-161603-found-2026-12-22-during-host-l covered only part of
+  git-reflog-pruned-commits-warning-storm-idc03''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of git-reflog-pruned-commits-warning-storm-idc03 — spec_coverage gap declared by dispatch 20261222-161603-found-2026-12-22-during-host-l
+  (outcome doc dispatch-outcome-20261222-161603-found-2026-12-22-during-host-l.md).
+
+  Parent card: docs/ssot/kanban/cards/git-reflog-pruned-commits-warning-storm-idc03.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - (a) verify the storm stays at 0 over 24-48h (journalctl grep -c ''pruned commits'' on idc03)
+
+
+  --- parent spec (context) ---
+
+  Found 2026-12-22 during host-logs inflow attribution (docs/ssot/jobs/mddb/2026-12-22-hostlogs-inflow-attribution.yml).
+
+
+  Every git operation on idc03 served checkout ~/CascadeProjects/chaba-tony-dell printed "warning: reflog of ''refs/heads/master''
+  references pruned commits" (and HEAD) starting 2026-12-20 06:03 ICT — ~32,331 journal lines in ~2.3 days, ~14k/day
+  shipped to host-logs via kanban-commit + kanban-sync + chaba-repo-sync. First seen ~27min after the 2026-12-19T23:30Z
+  mddb-ops compaction window — likely a gc/maintenance or fetch --prune dropped objects still referenced by reflogs.
+
+
+  INTERIM ACTION ALREADY TAKEN (disclosed): git reflog expire --expire=now --all was run on the served checkout
+  ~15:45 ICT 12-22; warnings stopped (0 in subsequent runs). This expired the checkout''s recovery reflogs — acceptable
+  but worth noting.
+
+
+  Work: (a) verify the storm stays at 0 over 24-48h (journalctl grep -c "pruned commits" on idc03); (b) find what
+  pruned objects while reflogs referenced them — check git-safe-pull.sh fetch flags, git maintenance/gc config,
+  and whether other served/exec checkouts have the same latent condition (run git status and count warnings on each
+  host''s ~/CascadeProjects/chaba*); (c) durable fix — likely `git gc --prune=now` or reflog expire+gc hygiene in
+  install-hooks.sh / git-safe-pull post-step so reflogs cannot reference pruned objects.
+
+
+  Done-when: zero "pruned commits" warnings across a 24h window on all long-lived checkouts, and the gc hygiene
+  step is codified.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1797933460
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-22 16:57
+  from: chaba
+  text: classified as devin (fallback conf 0.34)
+- at: 2026-12-22 16:57
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 16:57
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 16:57
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 16:57
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 16:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-warning-storm-idc03'' (review/done shares
+    14k, git, pruned, reference, reflog, served)'
+- at: 2026-12-22 16:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222'' (backlog/idle
+    shares expired, hostlog, prune)'
+- at: 2026-12-22 16:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-boot-did-not-restore-9494a6'' (backlog/idle
+    shares hook, recovery)'
+- at: 2026-12-22 16:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''forecast-report-cms-timeout'' (backlog/idle shares durable, operation)'
+- at: 2026-12-22 16:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''host-logs-inflow-3x-estimate-100k-day-pr-845311'' (review/done
+    shares inflow, prune)'
+- at: 2026-12-22 16:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares condition,
+    have)'
+- at: 2026-12-22 16:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-omen-home-hit-100-was-516m-free-cac-298323'' (backlog/starting
+    shares cascadeproject, ict)'
+- at: 2026-12-22 16:57
+  from: chaba
+  text: auto-carded from git-reflog-pruned-commits-warning-storm-idc03's spec_coverage gap — dispatch 20261222-161603-found-2026-12-22-during-host-l
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261222-161603-found-2026-12-22-during-host-l.md)
+    carry the context
+ref: OPS-3044
