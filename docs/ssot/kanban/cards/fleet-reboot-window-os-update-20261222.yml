@@ -1,0 +1,116 @@
+id: fleet-reboot-window-os-update-20261222
+title: Fleet reboot window — 5 hosts pending kernel/lib updates from os-update run
+column: doing
+updated: 2026-12-22 09:27
+brief: 'OPS-2973 applied 233+127+102+81+25+21+18 package updates across 7 hosts cleanly, but 5 require reboot to
+  activate: tony-dell, tony-omen, idc03, idc02, con01. Verified live: idc03 reboot-required (7 pkgs), tony-dell
+  (3 pkgs). idc03 hosts board-api + the kanban writer — reboot timing matters.'
+priority: high
+tags:
+- reboot
+- ops
+- tony-decision
+spec: 'Decision needed from Tony: when to reboot the 5 pending hosts. Constraints: idc03 = kanban writer + board-api
+  (reboot stalls card mutations ~2-5min; kanban-commit timer + board-api.service must come back — verify post-reboot);
+  idc02 = mddb planes + ada-ops; con01 = DR/absorber; tony-dell/omen = workstations (reboot kills any active session
+  — check dispatch/doing cards first: currently only OPS-2973-related work, now done). SAFE ORDER suggestion: con01+idc02
+  first (no writer role), then tony-dell/omen (evenings), idc03 LAST with a comms note. Each reboot: verify /var/run/reboot-required
+  clears + critical units active (board-api, mddb, tailscale) before moving to next host.'
+action:
+  type: dispatch
+  status: running
+  queued_at: 1797906097
+  lane: devin
+  lane_source: fallback
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  task_id: 25691222-092241-decision-needed-from-tony-when
+comms:
+- at: 2026-12-22 09:21
+  from: chaba
+  text: classified as devin (fallback conf 0.23)
+- at: 2026-12-22 09:21
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 09:21
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-22 09:21
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 09:21
+  from: chaba
+  text: 'spec-refs: 6 refs — 6 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 09:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/idle shares 20261222,
+    233, pkg, reboot)'
+- at: 2026-12-22 09:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-os-update-vitals-20261222'' (backlog/idle shares 20261222,
+    reboot, required, var)'
+- at: 2026-12-22 09:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares 127,
+    currently, reboot)'
+- at: 2026-12-22 09:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares mutation,
+    safe, writer)'
+- at: 2026-12-22 09:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares order, writer)'
+- at: 2026-12-22 09:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares require, stall)'
+- at: 2026-12-22 09:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''advisor-benchmark-loop-multi-venue-sugge-accdcd'' (backlog/idle
+    shares suggestion)'
+- at: 2026-12-22 09:21
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares applied)'
+- at: 2026-12-22 09:22
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.82 > 0.7)'
+- at: 2026-12-22 09:22
+  from: tony-dell
+  text: claimed
+- at: 2026-12-22 09:22
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-22 by tony: spec-refs-verify 2026-12-22: 6 refs ok (declared truth)'
+- at: 2026-12-22 09:22
+  from: chaba
+  text: started devin-task-25691222-092241-decision-needed-from-tony-when on tony-dell (dispatch)
+- at: 2026-12-22 09:22
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch sessions on idc02 can still reach LAN hosts via tailscale SSH (`ssh
+    ton; Dispatch worktrees are the recurring fleet disk whale: ~100G merged-clean on ton; Dispatch worktrees on
+    con01 have no SET lab data (gitignored panels live only on; idc02 sshd is sftp-only for tony and currently refuses
+    tony-dell''s IP on :22; om; tony-omen dispatch failures on trading-eval cards are environmental: the lab CSV;
+    [checkout-divergence-alarm-wiring] primer injected 8 lesson(s'
+- at: 2026-12-22 09:23
+  from: devin
+  text: 'Tony approved in chat 2026-12-22: executing rolling reboot NOW (not tonight). Order per spec: con01 → idc02
+    → tony-dell → tony-omen → idc03 last. Executing from tony-macbook session.'
+- at: 2026-12-22 09:23
+  from: devin
+  text: 'dispatch 25691222-092241 (tony-dell) here — saw 09:23 comm: Tony approved rolling reboot NOW, executing
+    from tony-macbook session. This dispatch is a stale duplicate of that decision; standing down on execution to
+    avoid double-reboot. Will do read-only verification that the rollout is progressing and report state.'
+- at: 2026-12-22 09:27
+  from: devin
+  text: 'verify: con01 rebooted 09:25:40 (+07), /var/run/reboot-required cleared, 0 failed units, tailscaled+ssh
+    active, timers scheduled. Rollout progressing per approved order — monitoring remaining 4 (idc02 → tony-dell
+    → tony-omen → idc03).'
+ref: OPS-2977
+claim:
+  since: 2026-12-22 09:22
+  session: 25691222-092241-decision-needed-from-tony-when
+spec_verified: '2026-12-22'
