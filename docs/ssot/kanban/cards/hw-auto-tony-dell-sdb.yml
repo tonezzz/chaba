@@ -11,7 +11,7 @@ note: 'tony-dell sdb HGST HTS721010A9E630 931.5GB — flags: interface_crc_error
 help: 'Re-run ansible/playbooks/hardware-census.yml --limit tony-dell for a fresh probe; runbook docs/kb/hardware-census.md.
   History: hw-census-trend.jsonl on tony-dell. Crit = pending/media errors or growing reallocated sectors — plan
   replacement; warn = watch.'
-updated: '2026-12-22'
+updated: 2026-12-22 12:09
 comms:
 - at: 2026-12-10 09:58
   from: tony
@@ -61,6 +61,13 @@ comms:
 - at: 2026-12-22 07:33
   from: devin
   text: closed by devin
+- at: 2026-12-22 12:09
+  from: devin
+  text: 'Tony decision 2026-12-22: WATCH sdb, not replace. Context: prior adjudication called this a false positive
+    (zero ATA errors 14d, UDMA_CRC clean) — but that predates tonight''s ~18min boot hang during OPS-2977, which
+    is consistent with fsck on a large degrading disk. Watch = keep alerting, don''t replace yet. Suggested watch
+    mechanism already carded: OPS-2095 hardware-census-weekly (drive-health trend series). If boot hangs recur or
+    SMART counters move, escalate to replace.'
 action:
   status: done
 claim: {}
