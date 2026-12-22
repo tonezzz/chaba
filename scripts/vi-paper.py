@@ -63,6 +63,12 @@ retirement events notify via Telegram (ChabaGold) + card comms on
 OPS-2409/DEV-2230 + a '## Promotion event' report section; quiet
 refreshes notify nothing.
 
+Shadow books (card vi-paper-shadow-book-run-rule-variants-i-b1cbb8):
+each refresh also selects + marks hypothetical books for
+SHADOW_VARIANTS (alt scorers / sector caps) at zero cost — state in
+ledger['shadow'], picks + NAV diff in the period JSON and .md report.
+Mark-only evidence accumulation; the live book is untouched.
+
 Carried caveats (also printed in every report): survivorship-biased
 universe (today's liquid names only), overlapping forward windows in
 the backtest, ~5y fundamentals depth, and score semantics = rank-based
@@ -428,9 +434,20 @@ def fetch_scores(viscore, thai: list[str], args,
                          and iv and px <= MOS_RATIO * iv),
             "alt": alt,
         })
+        # shadow-variant inputs: alt scorer results + sector for caps.
+        # compute_metrics/score are pure transforms — no extra fetches.
+        rows[-1]["alt"] = {
+            sc: sv for sc in SHADOW_SCORERS
+            if (sv := _score_scorer(viscore, rec, sc))}
+        ap = ((rec.get("quoteSummary") or {}).get("assetProfile")
+              or {})
+        rows[-1]["sector"] = ap.get("sector")
+        rows[-1]["industry"] = ap.get("industry")
         gate = "GATE" if rows[-1]["gate"] else "    "
+        extra = "".join(
+            f" {k}={v['score']:5.1f}" for k, v in rows[-1]["alt"].items())
         print(f"[{i+1}/{len(thai)}] {gate} {sym:10s} "
-              f"score={total:5.1f} px={px}", flush=True)
+              f"score={total:5.1f}{extra} px={px}", flush=True)
     return rows
 
 
@@ -439,6 +456,10 @@ def fetch_fundamentals_fresh(viscore, y, sym: str, args) -> dict:
     older than --fund-max-age days (quarterly cadence => stale-by-default
     protection) or --refresh is set."""
     refresh = args.refresh
+    # sector-cap shadow variants need assetProfile; caches written
+    # before the module was added count as stale (symbols Yahoo has no
+    # profile for will refetch each run — bounded, few names).
+    need_sector = any(v.get("sector_cap") for v in SHADOW_VARIANTS)
     if not refresh:
         safe = re.sub(r"[^A-Za-z0-9.]", "_", sym) + ".json"
         path = viscore.FUND_DIR / safe
@@ -446,7 +467,11 @@ def fetch_fundamentals_fresh(viscore, y, sym: str, args) -> dict:
             rec = json.loads(path.read_text())
             fetched = datetime.fromisoformat(rec["fetched_at"])
             age = (datetime.now(timezone.utc) - fetched).days
-            if age > args.fund_max_age:
+            missing_sector = (
+                need_sector
+                and not ((rec.get("quoteSummary") or {})
+                         .get("assetProfile")))
+            if age > args.fund_max_age or missing_sector:
                 refresh = True
         except (OSError, json.JSONDecodeError, KeyError,
                 ValueError):
@@ -1579,9 +1604,10 @@ def cmd_selector(ledger: dict, variant: str | None) -> int:
 # ------------------------------------------------------------------ rebalance --
 
 def rebalance(ledger: dict, selected: list[dict], nav_pre: float,
-              bars_map: dict) -> dict:
+              bars_map: dict, cost_rate: float = COST_RT) -> dict:
     """Trade the paper book to equal-weight `selected`. Mutates ledger
-    positions/cash. Returns trade stats."""
+    positions/cash. cost_rate=0 gives the mark-only shadow books.
+    Returns trade stats."""
     positions = ledger["positions"]
     marks = mark_positions(positions, bars_map)
     n = len(selected)
@@ -1623,11 +1649,79 @@ def rebalance(ledger: dict, selected: list[dict], nav_pre: float,
     # one-side traded notional = larger of buys/sells (self-financing
     # trades have sells~buys; initial deployment has buys only)
     turnover = max(sells, buys)
-    cost = COST_RT * turnover
+    cost = cost_rate * turnover
     ledger["cash"] = round(ledger["cash"] + sells - buys - cost, 2)
     return {"target_weight": (1.0 / n if n else None),
             "sells": sells, "buys": buys,
             "turnover": turnover, "cost": cost, "trades": trades}
+
+
+def run_shadow_books(ledger: dict, rows: list[dict], bars_map: dict,
+                     nav0: float, bench_ret: float | None,
+                     today: str, live_selected: list[dict]) -> dict:
+    """Mark-only parallel books for SHADOW_VARIANTS (card
+    vi-paper-shadow-book-run-rule-variants-i-b1cbb8). Each variant runs
+    the SAME selection rule under its scorer (+ optional sector cap)
+    and rebalances at zero cost against the same bars — NAV evidence
+    only, never traded, no cash drag beyond the self-financing float.
+    State persists in ledger['shadow'][name] = {cash, positions(lots),
+    nav_post, nav_date} so every refresh accumulates a comparable
+    live track record per variant."""
+    out = {}
+    ledger.setdefault("shadow", {})
+    live_syms = {s["sym"] for s in live_selected}
+    for var in SHADOW_VARIANTS:
+        name = var["name"]
+        st = ledger["shadow"].setdefault(name, {
+            "cash": nav0, "positions": {}, "nav_post": None,
+            "nav_date": None})
+        smarks = mark_positions(st.get("positions") or {}, bars_map)
+        nav_pre = st.get("cash", nav0) + sum(
+            m["value"] for m in smarks.values())
+        nav_prev = st.get("nav_post")
+        rule, ssel, snotes, sdropped = select_portfolio(
+            rows, bars_map, scorer=var["scorer"],
+            sector_cap=var.get("sector_cap"))
+        s_syms = {s["sym"] for s in ssel}
+        w = (1.0 / len(ssel)) if ssel else None
+        entry = {
+            "scorer": var["scorer"],
+            "sector_cap": var.get("sector_cap"),
+            "rule": rule, "notes": snotes,
+            "n_selected": len(ssel), "weight": w,
+            "nav_pre": round(nav_pre, 2),
+            "selected": [{"sym": s["sym"], "score": s["score"],
+                          "gate": s.get("gate"),
+                          "sector": s.get("sector")} for s in ssel],
+            "dropped_by_cap": [{"sym": s["sym"],
+                                "sector": s.get("sector")}
+                               for s in sdropped],
+            "vs_live": {"added": sorted(s_syms - live_syms),
+                        "removed": sorted(live_syms - s_syms)},
+        }
+        if len(ssel) < 3:
+            entry["note"] = (f"only {len(ssel)} tradable names — "
+                             "book left unchanged")
+            out[name] = entry
+            continue
+        str_ = rebalance(st, ssel, nav_pre, bars_map, cost_rate=0.0)
+        spost = mark_positions(st["positions"], bars_map)
+        nav_post_s = st["cash"] + sum(m["value"] for m in spost.values())
+        st["nav_post"] = round(nav_post_s, 2)
+        st["nav_date"] = today
+        sret = (nav_post_s / nav_prev - 1.0
+                if nav_prev else None)
+        entry.update({
+            "nav_post": round(nav_post_s, 2),
+            "ret": sret,
+            "excess_vs_bench": (sret - bench_ret
+                                if sret is not None
+                                and bench_ret is not None else None),
+            "cum_ret": (nav_post_s / nav0 - 1.0) if nav0 else None,
+            "turnover": round(str_["turnover"], 2),
+        })
+        out[name] = entry
+    return out
 
 
 def spearman_prev(ledger: dict, bars_map: dict,
@@ -2112,6 +2206,56 @@ def write_report(path_md: Path, path_json: Path, payload: dict,
         tag = " (stale)" if m.get("stale") else ""
         lines.append(f"| {sym}{tag} | {_f(m['cost'])} | {_f(m['value'])} | "
                      f"{_pct(m['ret'])} |")
+    if p.get("shadow"):
+        lines += [
+            "",
+            "## Shadow books — rule variants (mark-only, zero cost)",
+            "",
+            "Each variant re-runs the SAME selection rule (gate -> "
+            "top-quintile fallback) under an alternative scorer and/or "
+            "selector, then marks a hypothetical equal-weight book at "
+            "the same bars — no costs, no real cash. Purpose: "
+            "accumulate live comparative evidence every refresh so a "
+            "future rule change is an evidence-based promotion after "
+            "3-4 refreshes, not a guess. 'Cum - live' is the headline "
+            "metric.",
+            "",
+            "| Variant | Rule | N | NAV | Cum ret | Cum - live | "
+            "Period ret | Excess vs bench | Δ vs live picks |",
+            "|---|---|---|---|---|---|---|---|---|",
+        ]
+        live_cum = p.get("cum_ret")
+        for name, s in (p.get("shadow") or {}).items():
+            cum_diff = (s.get("cum_ret") - live_cum
+                        if s.get("cum_ret") is not None
+                        and live_cum is not None else None)
+            cap = (f", cap {s['sector_cap']}/sector"
+                   if s.get("sector_cap") else "")
+            d = s.get("vs_live") or {}
+            delta = []
+            if d.get("added"):
+                delta.append("+" + ",".join(d["added"]))
+            if d.get("removed"):
+                delta.append("-" + ",".join(d["removed"]))
+            lines.append(
+                f"| {name} ({s.get('scorer')}{cap}) | {s.get('rule')} | "
+                f"{s.get('n_selected')} | {_f(s.get('nav_post'))} | "
+                f"{_pct(s.get('cum_ret'))} | {_pct(cum_diff)} | "
+                f"{_pct(s.get('ret'))} | "
+                f"{_pct(s.get('excess_vs_bench'))} | "
+                f"{' '.join(delta) or 'same'} |")
+        lines += ["", "Shadow picks (equal weight per name):"]
+        for name, s in (p.get("shadow") or {}).items():
+            n = s.get("n_selected") or 0
+            wtxt = f"{1.0/n:.0%} each" if n else "—"
+            picks = ", ".join(
+                f"{x['sym']}({x['score']:.0f})"
+                for x in s.get("selected") or [])
+            lines.append(f"- **{name}** ({wtxt}): {picks or '—'}")
+            for nt in s.get("notes") or []:
+                lines.append(f"  - {nt}")
+            if s.get("note"):
+                lines.append(f"  - {s['note']}")
     if stale_syms:
         lines += ["",
                   "stale = no recent price bars (delisted/halted/data "
@@ -2371,6 +2515,9 @@ def main() -> int:
         kill["status"] = "alive"
 
     nav0 = ledger.get("nav0") or NAV0_DEFAULT
+    # ---- shadow books: mark-only rule variants, same refresh ----
+    period["shadow"] = run_shadow_books(
+        ledger, rows, bars_map, nav0, bench_ret, today, selected)
     period.update({
         "nav_pre": round(port_nav_pre, 2),
         "nav_post": round(nav_post, 2),
@@ -2562,6 +2709,8 @@ def cmd_seed_shadow(ledger: dict, viscore, vietc, args,
 def cmd_status(ledger: dict, vietc, today: str) -> int:
     need = set(ledger.get("positions") or {})
     need |= set((ledger.get("bench") or {}).get("names") or [])
+    for st in (ledger.get("shadow") or {}).values():
+        need |= set((st or {}).get("positions") or {})
     bars_map = fetch_bars_map(vietc, sorted(need), True)
     marks = mark_positions(ledger["positions"], bars_map)
     port_now = ledger["cash"] + sum(m["value"] for m in marks.values())
@@ -2579,6 +2728,13 @@ def cmd_status(ledger: dict, vietc, today: str) -> int:
     if nav_prev and bench_now and bench_prev:
         print(f"excess since last refresh: "
               f"{(port_now/nav_prev - bench_now/bench_prev)*100:+.2f}pp")
+    for name, st in sorted((ledger.get("shadow") or {}).items()):
+        sm = mark_positions(st.get("positions") or {}, bars_map)
+        nav = st.get("cash", 0.0) + sum(m["value"] for m in sm.values())
+        prev = st.get("nav_post")
+        print(f"shadow {name}: {nav:,.0f} THB"
+              + (f"  ({(nav/prev-1)*100:+.2f}% since {st.get('nav_date')})"
+                 if prev else "  (baseline)"))
     print(f"kill state: {ledger.get('kill')}")
     for vid, sh in sorted((ledger.get("shadow") or {}).items()):
         nav0 = sh.get("nav0") or ledger.get("nav0") or NAV0_DEFAULT
