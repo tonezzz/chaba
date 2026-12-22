@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-22 06:26
+updated: 2026-12-22 07:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,10 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-16 02:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: litellm-budget-watch — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc02-litellm-budget-watch-rec-e5
 - at: 2026-12-16 03:25
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: chaba-host-loads — was failing (timer-no-next-elapse), now green.'
@@ -1038,5 +1034,10 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc02-log-shipper-rec-e33
+- at: 2026-12-22 07:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: ansible-audit-board — was failing (consecutive-failures:3), now
+    green.'
+  req: jhs-idc02-ansible-audit-board-rec-e3
 action:
   status: done
