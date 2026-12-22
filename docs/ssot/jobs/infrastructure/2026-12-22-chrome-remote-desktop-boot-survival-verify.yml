@@ -1,0 +1,81 @@
+id: 2026-12-22-chrome-remote-desktop-boot-survival-verify
+title: CRD spec-gap remainder — remote-access survival verification (>5min live, next-boot by construction)
+date: 2026-12-22
+card: chrome-remote-desktop-dell-host-exits-clean-spec-gap
+parent_card: chrome-remote-desktop-dell-host-exits-clean
+ref: OPS-3034
+dispatch: dispatch-wt-20261222-171157-remainder-of-chrome-remote-des
+
+summary: >
+  Verified the remainder of chrome-remote-desktop-dell-host-exits-clean spec
+  item (3) — "verify remote access survives >5min and across the next boot".
+  The >5min clause is verified live and exceeded (~2h continuous). No host
+  rebooted after the 15:19 fix, so the literal next-boot observation is
+  pending; every element of the boot path was instead verified individually
+  (persistent drop-in, enabled auto-start proven at two prior boots, GDM
+  kill-vector deterministically excluded by session type). Two real infra
+  gaps surfaced and were carded.
+
+evidence:
+  - ">5min (exceeded): chrome-remote-desktop@tony.service on tony-dell active
+    since 2026-12-22 15:19:53 +07, NRestarts=0 at ~17:15 check (~1h55m).
+    chrome-remote-desktop-host PID 779597 logged 'Host ready to receive
+    connections' 15:19:57 then heartbeat_sender to the chromoting relay every
+    ~5min continuously through 17:11:28 — host registered/reachable via CRD
+    infrastructure for the whole window."
+  - "session health: loginctl session c6 Type=unspecified State=active (outside
+    GDM on_stop_conflicting_session's x11/wayland/mir kill list); Xvfb :20
+    socket present (created 15:19); python main 779395, host 779597,
+    xfce4-session, wireplumber all ~1h53m elapsed."
+  - "no retrigger: journal sweep on tony-dell since 15:19 shows zero
+    gdm-password session opens and zero session-cN.scope kill events — the
+    original kill vector has not recurred."
+  - "fleet: mn01 (up since 2026-12-09), tony-omen (up since 09:39),
+    tony-macbook (up since 07:56) — chrome-remote-desktop@tony active on all
+    three; none rebooted after the ~15:25-15:35 fix either."
+  - "boot path by construction: drop-in
+    /etc/systemd/system/chrome-remote-desktop@tony.service.d/session-type.conf
+    is persistent config (systemctl cat shows it merged:
+    Environment=XDG_SESSION_TYPE=unspecified alongside xvfb.conf); unit
+    enabled, WantedBy=multi-user.target; auto-start at boot already proven
+    twice on 2026-12-22 (09:49 and 11:40 boots both started the unit within
+    ~20s). The GDM kill is a login-time event independent of boot state —
+    session type 'unspecified' deterministically excludes the session from
+    gdm_find_graphical_sessions_for_uid (filter replicated in parent
+    dispatch)."
+  - "NOT literally observed: no reboot has occurred since the fix.
+    Rebooting tony-dell unattended was rejected (load ~7.5, in-flight jobs,
+    repo-sync/vault-sync already failing). Literal proof lands on the next
+    natural boot — or via one manual command afterwards."
+
+gaps_found:
+  - "chaba-repo-sync.service on tony-dell fails every 15min — git-safe-pull
+    merge fallback conflicts on ansible/inventory/host_vars/idc03/vault.yml;
+    exec checkout ~/CascadeProjects/chaba ahead 3 (local vault-sync commits)
+    / behind ~524 vs origin/master, last converged ~15:00. Carded:
+    tony-dell-repo-sync-vault-conflict (SYS-3047)."
+  - "post-restart-verify per-boot chain is not deployed: tony-dell has no
+    mcp-health-snapshot user unit at all (ssot.jobs.yml declares the job only
+    for tony_omen); on tony_omen the installed unit is jobs-rendered and
+    lacks the chained post-restart-verify ExecStart — the parent's 'armed
+    via post_restart_checks' claim is only half-true (checks declared in
+    config, nothing invokes them per boot on dell). Carded:
+    post-restart-verify-chain-not-deployed (SYS-3048)."
+
+verification_commands:
+  - >-
+    ssh tony-dell 'systemctl show chrome-remote-desktop@tony.service -p
+    ActiveState,SubState,ActiveEnterTimestamp,NRestarts'
+  - >-
+    ssh tony-dell 'journalctl --since "2026-12-22 15:19" --no-pager | grep
+    chrome-remote-desktop | grep -E "heartbeat|ready" | tail'
+  - >-
+    ssh tony-dell 'loginctl show-session c6 -p Type -p State --value'
+  - >-
+    After next natural boot: ssh tony-dell 'python3
+    ~/CascadeProjects/chaba/scripts/post-restart-verify.py --host tony-dell'
+    (manual until SYS-3048 lands the chain) and check
+    ~/var/chaba/health/post-restart-verify-tony_dell-<bootid8>.json for the
+    chrome-remote-desktop + crd-session-type-dropin checks.
+
+rollback: n/a — verification-only dispatch; no host or repo config changed.
