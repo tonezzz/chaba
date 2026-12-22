@@ -1,7 +1,7 @@
 id: ada-voice-ws-api-key-leaks-into-uvicorn-2248c0-spec-gap
 title: 'ada-voice-ws-api-key-leaks-into-uvicorn-2248c0: spec-gap remainder (1 item(s))'
 column: doing
-updated: 2026-12-22 21:33
+updated: 2026-12-22 21:35
 brief: 'Auto-carded by merge-sweep: dispatch 20261222-204833-found-2026-12-22-during-chaba- covered only part of
   ada-voice-ws-api-key-leaks-into-uvicorn-2248c0''s spec — these items were declared not-done/partial in its outcome
   doc.'
@@ -145,6 +145,13 @@ comms:
     flow). Rotating devin-spike-20261222 key in tony-ha keys.json on idc03 now: old secret dies on next auth check
     (file re-read per request, no restart needed). New key stays server-side; will update phone ~/ada-spike.key
     if reachable.'
+- at: 2026-12-22 21:35
+  from: devin
+  text: 'DONE — devin-spike-20261222 rotated live on idc03. In-place key swap in ~/.config/secrets/tony-ha/keys.json
+    (backup .bak-20261222-rotation kept): old sha8 3515e6d8 -> HTTP 401 with bound device, new sha8 912a1867 ->
+    HTTP 200. Phone ~/ada-spike.key updated via ssh stdin (sha verified). API cannot rotate a secret under an existing
+    name (reinvite keeps value, create 409s) so file edit was the path; no restart needed (keys file re-read per
+    request). Caveat: idc03 checkout still 3 behind origin/main '
 ref: OPS-3073
 claim:
   since: 2026-12-22 21:28
