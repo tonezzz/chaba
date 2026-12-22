@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-22 16:27
+updated: 2026-12-22 17:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,17 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-19 05:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: nest-queue-health (Nest queue health snapshot — ada-nest +
-    kk-llm + video + KK worker) — timer-no-next-elapse — journal: 2805 attempt(s), 2804 success(es), consec-fail=0'
-  req: jhs-tony_dell-nest-queue-health-new-e55
-- at: 2026-12-19 05:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: unit:set-ord100-paper (undeclared unit set-ord100-paper) —
-    undeclared-job-unit: installed on this host but not declared for it in ssot.jobs.yml (stale unit / host-move
-    drift)'
-  req: jhs-tony_dell-unit:set-ord100-paper-new-e0
 - at: 2026-12-19 05:27
   from: chaba
   text: '[job-health-sweep] still-failing summary on tony_dell (17 job(s)):
@@ -1068,5 +1057,16 @@ comms:
 
     - db-freshness-watchdog: consecutive-failures:139 (consec=139, failin'
   req: jhs-tony_dell-summary-2026-12-22
+- at: 2026-12-22 17:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: secrets-vault-sync (Rotating secrets env->vault sync (SEC-1801))
+    — consecutive-failures:3 — journal: 77 attempt(s), 74 success(es), consec-fail=3 — last error: ''git-safe-push:
+    safe-pull failed — manual resolution needed'''
+  req: jhs-tony_dell-secrets-vault-sync-new-e1
+- at: 2026-12-22 17:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: opencode-models-verify — was failing (timer-no-next-elapse),
+    now green.'
+  req: jhs-tony_dell-opencode-models-verify-rec-e42
 action:
   status: done
