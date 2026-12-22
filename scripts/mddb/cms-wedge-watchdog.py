@@ -96,6 +96,30 @@ run after warmup ends — no added detection latency):
     stuck loader from suppressing restart forever; stats being
     unreachable (early warmup) simply falls through to the age grace.
 
+2026-12-22 maintenance-flag follow-up (card
+mddb-wedge-watchdog-canary-io-false-positive, ref the 23:06 false
+restart that killed fts-reindex attempt 1): planned heavy IO on
+mddb-cms (fts-reindex scans, compact lanes, backup-adjacent ops)
+stalls the write canary past its 10s max-time while the service is
+healthy — indistinguishable from a real wedge by probe results alone.
+IO-pressure/load heuristics were rejected: the 2026-12-22 12:18 REAL
+wedge (search concurrency saturated, one /v1/add handler 2m20s) looks
+identical under load, so automatic suppression would delay exactly the
+detection this watchdog exists for. Instead the operator DECLARES the
+window: while the flag file
+~/.local/state/mddb-ops-maintenance/active (MDDB_CMS_MAINTENANCE_FLAG)
+exists and is younger than MDDB_CMS_MAINTENANCE_FLAG_MAX_AGE_S
+(default 6h — a forgotten flag cannot suppress forever), runs suppress
+the alert/restart/milestone actions exactly like WARMUP does: probe
+failures still count toward consecutive_failures, so the first failing
+run after the flag clears restarts immediately if the service is
+genuinely wedged — zero added detection latency for undeclared wedges.
+One deduped MAINTENANCE SUPPRESSION comment is posted per suppressed
+episode for the audit trail. The mddb-ops-maintenance playbook's
+compact lane creates/removes the flag itself; manual heavy-IO ops
+(fts-reindex etc.) must `touch` it for the op window and remove it
+after (or let the max-age bound it).
+
 Unlike scripts/litellm/liveliness-watchdog.py (alert-only — auto-
 remediation was gated behind a card decision there), this watchdog DOES
 auto-restart: the card's done-when requires auto-recovery, and restart is
@@ -146,6 +170,11 @@ RESTART_SUBPROC_TIMEOUT_S = int(
     os.environ.get("MDDB_CMS_RESTART_SUBPROC_TIMEOUT_S", "150"))
 WARMUP_GRACE_S = int(os.environ.get("MDDB_CMS_WARMUP_GRACE_S", "900"))
 WARMUP_MAX_S = int(os.environ.get("MDDB_CMS_WARMUP_MAX_S", "5400"))
+MAINT_FLAG = Path(os.environ.get(
+    "MDDB_CMS_MAINTENANCE_FLAG",
+    os.path.expanduser("~/.local/state/mddb-ops-maintenance/active")))
+MAINT_FLAG_MAX_AGE_S = int(os.environ.get(
+    "MDDB_CMS_MAINTENANCE_FLAG_MAX_AGE_S", "21600"))
 ICT = timezone(timedelta(hours=7))
 
 
@@ -347,6 +376,36 @@ def warmup_status(age_s: "float | None", stats: "dict | None"
         return True, (f"vector index load in progress "
                       f"(unit age {int(age_s) if age_s is not None else '?'}s)")
     return False, ""
+
+
+def maintenance_active() -> "tuple[bool, str]":
+    """(active, detail) — operator-declared maintenance kill-switch
+    (card mddb-wedge-watchdog-canary-io-false-positive): planned heavy
+    IO on mddb-cms stalls the write canary while the service is healthy
+    (2026-12-22 23:06 false restart killed fts-reindex attempt 1).
+    Flag file presence suppresses alert/restart/milestone actions;
+    probe failures still count so post-flag breakage restarts on the
+    first failing run — no added detection latency. A flag older than
+    MAINT_FLAG_MAX_AGE_S is ignored so a forgotten flag cannot
+    suppress forever; first line of the file is echoed into alerts."""
+    try:
+        mtime = MAINT_FLAG.stat().st_mtime
+    except Exception:
+        return False, ""
+    age = now_epoch() - mtime
+    if age > MAINT_FLAG_MAX_AGE_S:
+        return False, (f"stale flag ignored ({int(age)}s > "
+                       f"{MAINT_FLAG_MAX_AGE_S}s)")
+    note = ""
+    try:
+        lines = MAINT_FLAG.read_text().splitlines()
+        note = lines[0].strip()[:120] if lines else ""
+    except Exception:
+        pass
+    detail = f"maintenance flag {MAINT_FLAG} ({int(age)}s old)"
+    if note:
+        detail += f" — {note}"
+    return True, detail
 
 
 def wait_ready(health_url: str, write_url: str, timeout_s: int,
@@ -580,6 +639,10 @@ def main() -> int:
                           "warming": state.get("warming"),
                           "warmup_grace_s": WARMUP_GRACE_S,
                           "warmup_max_s": WARMUP_MAX_S,
+                          "maintenance_flag": str(MAINT_FLAG),
+                          "maintenance_flag_max_age_s":
+                              MAINT_FLAG_MAX_AGE_S,
+                          "maintenance": state.get("maintenance"),
                           "episode_restarts": int(
                               state.get("episode_restarts") or 0),
                           "restarts_today": int(
@@ -672,6 +735,21 @@ def main() -> int:
     else:
         state.pop("warming", None)
 
+    # Operator-declared maintenance window (planned heavy IO — fts-
+    # reindex, compact lane): suppresses the same episode actions as
+    # warmup. Failures still count, so the first failing run after the
+    # flag clears restarts immediately if the wedge is real.
+    maint, maint_detail = maintenance_active()
+    if maint:
+        print(f"{now_iso()} MAINTENANCE — {maint_detail}; "
+              f"alert/restart suppressed this run")
+        state["maintenance"] = f"{now_iso()} {maint_detail}"
+    else:
+        state.pop("maintenance", None)
+        if maint_detail:
+            print(f"{now_iso()} {maint_detail}", file=sys.stderr)
+    suppressed = warming or maint
+
     if a.dry_run:
         return 0 if ok else 1
 
@@ -703,6 +781,7 @@ def main() -> int:
         state["last_ok_at"] = now_iso()
         state["last_status"] = "ok"
         state.pop("restart_deferred", None)
+        state.pop("maint_alerted", None)
     else:
         fails += 1
         state["consecutive_failures"] = fails
@@ -712,7 +791,24 @@ def main() -> int:
         episode_restarts = int(state.get("episode_restarts") or 0)
         restarted_this_run = False
 
-        if not warming and fails >= ALERT_AFTER \
+        # One deduped audit comment per suppressed maintenance episode —
+        # the alert card is the record of why no WEDGE SUSPECTED /
+        # AUTO-RESTART fired while probes were failing.
+        if maint and fails >= ALERT_AFTER \
+                and not state.get("maint_alerted"):
+            if ensure_card():
+                comment(f"[{now_iso()}] MAINTENANCE SUPPRESSION — "
+                        f"{UNIT} probes failing {fails} consecutive "
+                        f"runs ({why[:120]}{qnote}) but the operator "
+                        f"maintenance flag is active ({maint_detail}). "
+                        f"Alert/restart/milestone actions suppressed; "
+                        f"failures still count, so a real wedge "
+                        f"restarts on the first run after the flag "
+                        f"clears. Flag auto-expires after "
+                        f"{MAINT_FLAG_MAX_AGE_S}s.")
+                state["maint_alerted"] = True
+
+        if not suppressed and fails >= ALERT_AFTER \
                 and not state.get("alerted"):
             if not ensure_card():
                 sys.stderr.write("cms-wedge-watchdog: alert card "
@@ -735,7 +831,7 @@ def main() -> int:
                         f"ss -ltn | grep 11027'.")
                 state["alerted"] = True
 
-        if not warming and fails >= RESTART_AFTER:
+        if not suppressed and fails >= RESTART_AFTER:
             # ---- restart gates -------------------------------------
             if backup_active():
                 state["restart_deferred"] = "backup-active"
@@ -818,7 +914,7 @@ def main() -> int:
 
         # milestone pings inside a long open episode (skipped on runs that
         # just fired a restart — those already commented)
-        if not warming and fails in (8, 16, 32) \
+        if not suppressed and fails in (8, 16, 32) \
                 and not restarted_this_run:
             if ensure_card():
                 comment(f"[{now_iso()}] still failing — {fails} "
