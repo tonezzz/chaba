@@ -1,7 +1,7 @@
 id: log-shipper-unit-description-keyword-selfmatch
 title: log-shipper ships lifecycle bookkeeping — GREP matches keywords in unit names/descriptions
-column: doing
-updated: 2026-12-22 17:13
+column: review
+updated: 2026-12-22 17:14
 priority: medium
 tags:
 - log-shipper
@@ -31,7 +31,7 @@ spec: 'Found 2026-12-22 during host-logs inflow attribution (docs/ssot/jobs/mddb
   export.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797930459
   lane: free_lane
   lane_source: kw
@@ -40,6 +40,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261222-162514-found-2026-12-22-during-host-l
+  result: 'exit=0 /devin-dispatch/tasks/20261222-162514-found-2026-12-22-during-host-l/transcript.json | devin-task-20261222-162514-found-2026-12-22-during-host-l.service:
+    Consumed 1min 25.941s CPU time over 47min 57.741s wall clock time, 611.9M memory peak.'
+  verified: false
 comms:
 - at: 2026-12-22 16:07
   from: chaba
@@ -146,7 +149,26 @@ comms:
     to start/result keep failed. DROP += AER correctable + tailscaled open-conn-track timeout; GREP_DROP += Consumed
     CPU-time + Starting/Finished lifecycle. Deployed via install-log-shipper.sh to mn01/idc02/tony-dell/tony-omen/idc03
     (md5-verified, .bak-20261222 rollback copies). Del'
+- at: 2026-12-22 17:14
+  from: mn01
+  text: 'finished (ok): exit=0 /devin-dispatch/tasks/20261222-162514-found-2026-12-22-during-host-l/transcript.json
+    | devin-task-20261222-162514'
+- at: 2026-12-22 17:14
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-22 17:14
+  from: chaba
+  text: 'session-end checkpoint 99d471ad: 1 leftover file(s) committed'
+- at: 2026-12-22 17:14
+  from: chaba
+  text: pushed dispatch/20261222-162514-found-2026-12-22-during-host-l to origin
+- at: 2026-12-22 17:14
+  from: chaba
+  text: 'auto-merge conflicts: scripts/ada/log-shipper.py — card stays in review for manual resolution'
+- at: 2026-12-22 17:14
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 ref: SEC-3037
 claim:
   since: 2026-12-22 16:24
-  session: 20261222-162514-found-2026-12-22-during-host-l
+review_kind: verify
