@@ -1,7 +1,7 @@
 id: board2-needs-you-parity
 title: 'Board2: Needs-Tony panel — classic-parity details/actions + stop poll flash'
 column: done
-updated: 2026-12-22 14:58
+updated: 2026-12-22 15:45
 brief: 'Tony 2026-12-22: board2 needs-you rows show less detail and fewer buttons than the classic board page, and
   the panel flashes on every 10s poll. Port classic.html needsYou() item kinds + actBtns into render-board2.py''s
   dock panel, and make renderNeedsYou() skip unchanged re-renders.'
@@ -319,6 +319,13 @@ comms:
 - at: 2026-12-22 14:58
   from: chaba
   text: auto-merged b3ec8650 (dispatch/20261222-144556-source-tony-chat-2026-12-22-bo) → origin/master
+- at: 2026-12-22 15:45
+  from: devin
+  text: 'Hot-patch 2026-12-22 (Tony: flashing still bad after merge): the merged fix guarded #needs-you only — #board,
+    #control and #panel-detail still rebuilt innerHTML every 10s poll. Patched served render-board2.py directly
+    with the same signature-skip trick (dataset.bsig/csig/psig): board columns, cycle pane and card-detail panel
+    now skip DOM rewrites when markup is unchanged. Re-rendered board2 (v88306fb1c5db); JS syntax-checked. kanban-commit
+    will pick up the renderer change. Side benefit: column s'
 action:
   type: dispatch
   status: done
