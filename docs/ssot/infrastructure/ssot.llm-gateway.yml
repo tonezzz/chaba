@@ -10,7 +10,10 @@ host_note: >-
   overcommit OOM-killed the proxy). Consumers still hit
   100.102.134.91:4000 unchanged: litellm-fwd.socket on idc03 proxyds to
   idc02 100.123.163.11:4000. Rollback = disable litellm-fwd.socket +
-  enable the idc03 stack (stacks/idc03/litellm/, OPS-1931 playbook).
+  enable the idc03 stack (stacks/idc03/litellm/ — FROZEN
+  ROLLBACK-DO-NOT-CONVERGE snapshot since 2026-12-22; deploy via the
+  ack-gated deploy-litellm-gateway.yml -e litellm_frozen_ack=true,
+  OPS-1931 playbook codifies the forwarders).
 
 endpoint:
   base: http://100.102.134.91:4000
@@ -218,7 +221,10 @@ budgets:
     drift items (or-claude-fable-5.1, omen/colab/groq legs, groq legs,
     custom_callbacks) were reconciled INTO the idc02 stack at migration.
     stacks/idc03/litellm/ remains the disabled rollback copy and drifts
-    from idc02 by design. The pre-migration audit detail lives in
+    from idc02 by design — FROZEN-ROLLBACK-DO-NOT-CONVERGE since
+    2026-12-22 (its config.yaml is a stale pre-migration snapshot, NOT
+    route truth; deploy-litellm-gateway.yml is ack-gated). The
+    pre-migration audit detail lives in
     docs/reports/2026-10-28-model-key-usage-audit.md.
     Near-cap monitor: scripts/litellm/budget-watch.py (timer pending).
   spend_anatomy_2026_11: >-
@@ -394,7 +400,8 @@ google_ai_pro:
     higher NotebookLM limits (nlm/notebooklm MCP, devin-extract-sessions).
 
 # canonical routing table — mirrors stacks/idc02/litellm/config.yaml
-# (idc03 copy at stacks/idc03/litellm/ is the disabled rollback stack)
+# (idc03 copy at stacks/idc03/litellm/ is the FROZEN stale rollback
+# snapshot — do not treat as route truth or deploy)
 # (model_name = what callers send; chain = ordered upstream fallbacks)
 # 2026-12-04 reorder (card litellm-fallback-reorder-free-legs-20261204,
 # incident ADA-1720): $0-capable legs now precede paid or-* legs.

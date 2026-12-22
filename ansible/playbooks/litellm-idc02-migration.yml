@@ -11,6 +11,9 @@
 #   idc03   — edge forwarders litellm-fwd (consumer :4000 -> idc02),
 #             upstream-fwd-11446/11447/11448 (idc03-localhost upstreams
 #             for the gateway), ada-relay-fwd (:8912 for budget-watch);
+#             kk-mac leg units kkmac-admission-shim (ACTIVE gate) +
+#             kkmac-ollama-tunnel (disabled fallback) — idc03-local
+#             infra the idc02 gateway reaches via upstream-fwd-11447;
 #             retired litellm stack stays disabled as rollback path
 #   tony-dell — ollama-tailnet-fwd (:11446 -> localhost ollama :11434,
 #             replaces the ssh -L tunnel that dell sshd refuses)
@@ -240,19 +243,32 @@
       - upstream-fwd-11448.service
       - ada-relay-fwd.socket
       - ada-relay-fwd.service
+      # kk-mac leg units — canonical copies moved here from
+      # stacks/idc03/litellm/ 2026-12-22 (card
+      # litellm-idc03-stack-frozen-rollback-marker) so the FROZEN gateway
+      # rollback playbook no longer owns live idc03 units.
+      - kkmac-admission-shim.service
+      - kkmac-ollama-tunnel.service
     fwd_sockets:
       - litellm-fwd.socket
       - upstream-fwd-11446.socket
       - upstream-fwd-11447.socket
       - upstream-fwd-11448.socket
       - ada-relay-fwd.socket
-    retired_litellm_units:
+    # Units that must stay enabled on idc03 (non-socket services).
+    fwd_enabled_units:
+      - kkmac-admission-shim.service
+    # Retired gateway units + declared-disabled fallbacks — converge
+    # keeps them disabled so a stray enable cannot resurrect the retired
+    # stack or the flapping tunnel fallback.
+    disabled_idc03_units:
       - litellm.service
       - litellm-db.service
       - litellm-spend-hook.service
       - litellm-ledger.timer
       - litellm-restart.timer
       - litellm-budget-watch.timer
+      - kkmac-ollama-tunnel.service
 
   tasks:
     - name: Deploy edge forwarder units (backup before overwrite)
@@ -286,11 +302,22 @@
       failed_when: false
       tags: [units]
 
-    - name: Ensure retired idc03 litellm stack stays disabled (rollback copy only)
+    - name: Ensure declared-enabled idc03 user services stay enabled
+      ansible.builtin.shell:
+        cmd: "XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user enable {{ item }}"
+        executable: /bin/bash
+      loop: "{{ fwd_enabled_units }}"
+      loop_control:
+        label: "{{ item }}"
+      changed_when: false
+      failed_when: false
+      tags: [units]
+
+    - name: Ensure retired/disabled idc03 units stay disabled
       ansible.builtin.shell:
         cmd: "XDG_RUNTIME_DIR=/run/user/$(id -u) systemctl --user disable {{ item }}"
         executable: /bin/bash
-      loop: "{{ retired_litellm_units }}"
+      loop: "{{ disabled_idc03_units }}"
       loop_control:
         label: "{{ item }}"
       changed_when: false
