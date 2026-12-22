@@ -1,7 +1,7 @@
 id: phone-watchdog-v39-overnight-outage-check
 title: 'chaba-phone v3.9 overnight outage: tailnet up, Termux/adb ports closed'
 column: doing
-updated: 2026-12-22 06:55
+updated: 2026-12-22 07:01
 brief: Phone node is down after verified v3.9 deployment; diagnose whether Termux force-stop/freeze, adb endpoint
   loss, or network state, and recover if safely possible.
 priority: high
@@ -81,6 +81,13 @@ comms:
   from: devin
   text: 'dispatch started 06:52+07: phone tailscale-active via DERP but TCP 22/5555/8000/8022 closed; diagnosing
     via idc03 (watchdog log, adb endpoint, widget-helper)'
+- at: 2026-12-22 07:01
+  from: devin
+  text: 'DIAGNOSIS COMPLETE: phone OS+tailscaled alive (direct path, 89ms) but ALL TCP listeners dead — full 1-65535
+    scan from idc03 = zero open ports; adb :5555 refused, no wireless-debugging TLS, sshd :8022 + phoneapp :8000
+    dead. Outage: healthy through 03:55:54, transport flap 03:59:37, ssh fail 04:00:48, last adb contact 04:15:32,
+    dark ~3h. Consistent with runtime soft-restart/reboot where termux-boot did not restore services (CachedFreezer
+    ruled out — adbd would still answer). --once recovery exhaus'
 action:
   type: dispatch
   status: running
