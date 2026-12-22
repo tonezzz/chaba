@@ -61,9 +61,51 @@ verification:
     wedged (hangs >25s, per attribution doc) — ingest lane accepts
     writes so shipping continues; re-check export when mddb recovers"
 
+verification_2:
+  # 2026-12-22 ~19:30-20:10 +07, spec-gap remainder dispatch on con01 —
+  # real shipper journal delta + spot-check export (the item attempt-2
+  # declared partial because mddb-ops /v1/export was wedged).
+  shipper_journal_delta: |
+    Real before/after runs (installed copies, clean consecutive ~1h
+    windows, 0 failed): idc03 1830->1079 matched (-41%), idc02
+    1767->1229 (-30%), tony-omen 2005->1052 (-48%). Deploy boundary
+    pinned by installed-file mtimes: 17:11:23-31 +07 on
+    idc03/mn01/tony-dell/idc02 (38142B, attempt-1 md5 cec290a9),
+    tony-omen selfmatch ~17:11 + UNCHANGED surgical patch 17:44
+    (38969B). con01 patched in this run (was 34345B pre-fix); idc01
+    still offline 62d.
+  spot_check_export: |
+    Producer-side export — ran the INSTALLED idc03 copy's own
+    _journal()+_doc() (production GREP/GREP_DROP/classify/_cap_repeats
+    path, cursors untouched) over the held post-17:53 backlog:
+    1623 docs emitted. Result: ZERO Starting/Finished/Consumed docs;
+    the only lifecycle-shaped survivors are 72 Started + 40 Stopped
+    (verbs the fix deliberately keeps as restart-kind signal — all
+    long-running units, none keyword-named); 109 failure-shaped docs
+    ship incl. real ones (Failed to start embed-lane-news/kanban-commit,
+    chaba-kanban-brief code=killed+timeout, mddb-ops.service failures).
+    Live-journal classify() scan same window: 176 lifecycle-shaped
+    keyword-unit lines -> None.
+  mddb_side_export: |
+    NOT possible — mddb-ops :11026 wedged ~17:32 (accept backlog ~1250,
+    all endpoints dead), restarted via declared ops-daily-restart.sh
+    19:34, re-wedged ~19:53. /v1/search|export|get timeout on every
+    collection in wedge windows; ~7min healthy window post-restart
+    (host-logs-state search 5.6ms). Root cause already carded:
+    ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222 (626k
+    expired docs / 33G bloat) + restart-cadence-evidence-2026-12
+    (mddb-ops above MemoryHigh -> throttle -> health death). Evidence
+    comment posted on the backlog card.
+  residual_finding: |
+    App-level keyword self-match survives (different mechanism —
+    keyword in MESSAGE body, not unit metadata): emit_run JSON
+    receipts ({job: rika-wx-alert} -> error kind, ~1.4k/day idc03)
+    and board-janitor open-card id listings (~5k/day idc03). Filed as
+    log-shipper-app-output-keyword-selfmatch (SEC-3062).
+
 not_deployed:
-  - "con01, idc01 — unreachable from mn01 (ssh timeout); they keep the
-    old classifier until the next fleet install-log-shipper.sh run"
+  - "idc01 — offline 62d, unreachable; keeps old classifier until it
+    returns and the next fleet install-log-shipper.sh run"
 
 followups:
   - "iwlwifi 'Data Link Layer' lines from the attribution doc had no
@@ -71,3 +113,5 @@ followups:
     revisit if they reappear in host-logs"
   - "timer-sentinel UNCHANGED spam and board-api outbox JSONDecodeError
     quarantine are separate filed cards (same attribution doc)"
+  - "app-level keyword self-match (emit_run receipts, card-id listings)
+    -> log-shipper-app-output-keyword-selfmatch (SEC-3062)"
