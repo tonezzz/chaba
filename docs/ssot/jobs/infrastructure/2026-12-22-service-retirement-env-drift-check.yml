@@ -1,0 +1,100 @@
+id: jobs/infrastructure/2026-12-22-service-retirement-env-drift-check
+title: Service-retirement consumer-grep — retire-service-check.py + R2 checklist
+card: service-retirement-env-drift-check-7e3d35
+date: 2026-12-22
+host: con01 (tooling), idc03 (live-env verification target)
+session: devin-dispatch 20261222-185337-when-a-service-unit-is-retired
+status: complete — tool + checklist committed on dispatch branch
+
+summary: >-
+  Closed the process gap behind the bankq drift (commit 683067f6f75):
+  ssot.audit.hosts.yml expected_state proves a unit is in its declared
+  state but nothing checked who still *pointed at* it —
+  ada-bankq-student.service went expected_state:inactive while
+  ADA_BANKQ_ROUTER_{MODE,URL} kept rendering into three converge-managed
+  env slots, so every ada memory_search hit a dead :8791. Delivered the
+  candidate fix as a dedicated check tool + checklist line rather than
+  extending audit-hosts.py (see decision below).
+
+decision: >-
+  Chose "retire-service checklist + grep tool" over "extend
+  audit-hosts.py". audit-hosts is a remote-probe differ: it has no
+  declared unit->env-var link to check, would need a new SSOT schema
+  field (retired_grep_terms) plus vault decrypt + per-host live-env
+  ssh inside every audit run, and would false-positive on every
+  legitimately-inactive unit (warm standbys like litellm keep
+  references by design). The drift matters at retirement *time*, when
+  the operator knows the port/env-prefix — a tool + checklist covers
+  the same surfaces exactly then, with human judgment on hits.
+  audit-hosts extension remains possible later via an optional
+  consumer_terms field if the manual step proves skippable.
+
+deliverables:
+  - file: scripts/retire-service-check.py
+    note: >-
+      Greps ALL consumer surfaces for a retired/repointed unit's
+      name/port/env-prefix. Repo side: git grep -F -i over tracked
+      files bucketed into secrets-config / vault-declared (decrypted
+      in-memory via ansible DataLoader, KEY PATHS only — values never
+      printed) / ssot.jobs / code / docs / reference; vault.yml excluded
+      from git grep (ciphertext can't match). --host N ssh-greps live
+      ~/.config/secrets/** returning env KEY names + value class
+      (off|set|addr|commented) — never values; .bak/_attic hits bucket
+      as live-env-archive so they can't fail --strict forever.
+      All-digit terms (ports) get boundary matching so ':8791' hits but
+      '0.0018791' inside CSV floats does not. Unit names expand to
+      case/separator variants; --deep adds name-token derivation for
+      sweeps; --strict exits 1 on actionable-surface hits; --repo and
+      --json supported.
+  - file: docs/kb/host-hygiene-rules.md
+    note: >-
+      R2 extended with the "Retirement consumer-grep" checklist —
+      the four surfaces from the card spec, the script invocation,
+      and the rule that actionable surfaces must be clean or
+      deliberately off before close.
+  - file: docs/ssot/jobs/infrastructure/2026-12-22-service-retirement-env-drift-check.yml
+    note: this document.
+
+verification:
+  - >-
+    Re-ran the bankq case end-to-end: `retire-service-check.py
+    ada-bankq-student.service --term BANKQ --term 8791 --host idc03
+    --strict` -> secrets-config 0 hits, vault-declared 0 hits (fix at
+    source holds), ssot.jobs 1 hit (yt-live-api :8791 — different
+    service sharing the port number, judged benign), code hits all
+    historical bankq-corpus/bench references + vi-skill-eval :8791
+    (different service), live-env 9 hits all showing
+    ADA_BANKQ_ROUTER_MODE=<redacted:off> + commented URL lines (the
+    deliberate end state), live-env-archive 33 hits in .bak/_attic.
+    --strict rc=1 as designed (actionable hits remain for human
+    review).
+  - >-
+    Vault pass verified independently with a known-present term
+    (litellm): 103 key-path hits across con01/idc02/idc03 vaults, zero
+    values emitted.
+  - >-
+    Confirmed live idc03 env state directly: the three converge-managed
+    files carry `ADA_BANKQ_ROUTER_MODE=off` with an explanatory comment
+    and commented-out URL lines — matches the card's evidence.
+
+residual_findings:
+  - >-
+    docs/ssot/infrastructure/ssot.secrets.catalog.yml still lists
+    ADA_BANKQ_ROUTER_{MODE,URL} in the ada-chaba.env "Key names only"
+    note (auto-declared 2026-12-14, machine-owned — "do not hand-edit:
+    regenerate from a triage report"). Stale vs live post-fix; needs a
+    secrets-catalog re-triage run, not a hand edit. Not blocking —
+    catalog is metadata, not a render source.
+  - >-
+    Port terms are inherently ambiguous when port numbers are reused
+    across hosts/services (8791 = bankq-student on idc03 localhost AND
+    yt-live-api on tony-omen AND vi-skill-eval-door on dell tailnet).
+    The tool reports file:line + term so the operator judges; a future
+    enhancement could take host-scoped port terms.
+  - >-
+    Consumer code in OTHER repos (ada-voice reads
+    ADA_BANKQ_ROUTER_* env defaults) is out of this repo's grep scope —
+    the checklist says run once per consuming repo via --repo. Whether
+    ada-voice still has a bankq router code path is a separate
+    question (bankq router verdict code may be dead but harmless with
+    MODE unset/off).
