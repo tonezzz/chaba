@@ -1,0 +1,112 @@
+id: kanban-spec-freshness-scheduled-sweep-spec-gap
+title: 'kanban-spec-freshness-scheduled-sweep: spec-gap remainder (2 item(s))'
+column: backlog
+updated: 2026-12-22 12:57
+brief: 'Auto-carded by merge-sweep: dispatch 25691222-122225-context-lint-rule-spec-freshne covered only part of
+  kanban-spec-freshness-scheduled-sweep''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of kanban-spec-freshness-scheduled-sweep — spec_coverage gap declared by dispatch 25691222-122225-context-lint-rule-spec-freshne
+  (outcome doc dispatch-outcome-25691222-122225-context-lint-rule-spec-freshne.md).
+
+  Parent card: docs/ssot/kanban/cards/kanban-spec-freshness-scheduled-sweep.yml — read its spec and comms for full
+  context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - 4. Add job to docs/ssot/jobs/, register in generated/jobs.*.yml, wire timer, verify one real run produces evidence
+  lines
+
+  - Done when: scheduled sweep runs on cadence, emits evidence for every live spec_freshness-flagged card, summary
+  lands somewhere reviewable, zero auto-stamps, ssot-validate clean
+
+
+  --- parent spec (context) ---
+
+  Context: lint rule spec_freshness (docs/ssot/ssot.programs.yml config.lint) warns when a live-column card''s spec/brief
+  references live infra identifiers without a fresh spec_verified (90d). Full validator run 2026-12-22: 401 warnings,
+  ALL ''missing'' — zero ''stale''. Done-column cards are exempt (PR #386). The verifier exists: scripts/spec-refs-verify.py
+  (PR #387) mechanically resolves hosts (ansible inventory + host_vars + HA SSOT), systemd units (docs/ssot declarations
+  + <job-id>.timer convention), HA entities, tailnet FQDNs; --live adds tailscale status; emits an evidence line.
+  The stamp door exists: /card-set spec_verified (PR #383) on any card, any column. Evidence-at-create exists: board-api
+  appends spec-refs verdict to comms on infra-citing creates (PR #390). Problem: cards still arrive faster than
+  anyone stamps, so the warn baseline grows — currently 401 and climbing.
+
+
+  Work:
+
+  1. Decide the owner shape — options: (a) a scheduled job (ssot.jobs.yml entry) that runs spec-refs-verify.py --all
+  over live columns weekly, posts a digest comms/comment per card or one board summary; (b) fold the sweep into
+  an existing digest job; (c) leave manual but add a weekly reminder card. Recommend (a) — declared job, SSOT-registered,
+  alerts via comms not a new card per card.
+
+  2. The sweep must NOT auto-stamp. Verification is mechanical but stamp is a judgment call (SYS-0004 precedent:
+  legit retired-host reference). Sweep output = per-card evidence comment ''spec-refs-verify YYYY-MM-DD: N refs,
+  X ok, Y stale, Z missing'' + a summary; humans/agents stamp after judging.
+
+  3. Stale/missing refs get flagged in the summary for triage, not silently stamped.
+
+  4. Add the job to docs/ssot/jobs/ops/ (or appropriate dir), register in generated/jobs.*.yml per convention, wire
+  the timer, verify one real run produces the evidence lines.
+
+
+  Done when: scheduled sweep runs on cadence, emits evidence for every live spec_freshness-flagged card, summary
+  lands somewhere reviewable (card comms or digest), zero auto-stamps, ssot-validate clean.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1797919049
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-22 12:57
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-22 12:57
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 12:57
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''dividend_declaration'' (verdict/MONITOR owned by ops-scheduled-events-alpha,
+    lab-corporate-political-events)'
+- at: 2026-12-22 12:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-spec-freshness-scheduled-sweep'' (review/done shares 401,
+    baseline, faster, lint, mechanical, stamp)'
+- at: 2026-12-22 12:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''spec-refs-sweep'' (review/idle shares call, judgment, lint, mechanical,
+    stamp)'
+- at: 2026-12-22 12:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares inventory, retired,
+    stamped)'
+- at: 2026-12-22 12:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/idle shares cadence,
+    decide, recommend)'
+- at: 2026-12-22 12:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-loop-phase-2-review-context-0b9a67'' (backlog/idle
+    shares context, convention)'
+- at: 2026-12-22 12:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares land, problem)'
+- at: 2026-12-22 12:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-act-gated-by-kanban-brief-step'' (review/idle shares silently,
+    stamp)'
+- at: 2026-12-22 12:57
+  from: chaba
+  text: auto-carded from kanban-spec-freshness-scheduled-sweep's spec_coverage gap — dispatch 25691222-122225-context-lint-rule-spec-freshne
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-25691222-122225-context-lint-rule-spec-freshne.md)
+    carry the context
+- at: 2026-12-22 12:57
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.16 > 0.7)'
+ref: OPS-3007
