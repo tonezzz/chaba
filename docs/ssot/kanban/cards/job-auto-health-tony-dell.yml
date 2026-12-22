@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-22 20:25
+updated: 2026-12-22 21:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,31 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-19 08:28
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: google-calendar-token-watch — was failing (units-missing:google-calendar-token-watch.service,google-calendar-token-watch.timer),
-    now green.'
-  req: jhs-tony_dell-google-calendar-token-watch-rec-e1
-- at: 2026-12-19 08:28
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: market-calls-score — was failing (units-missing:market-calls-score.service,market-calls-score.timer),
-    now green.'
-  req: jhs-tony_dell-market-calls-score-rec-e1
-- at: 2026-12-19 08:28
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: restic-gdrive-mirror — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-tony_dell-restic-gdrive-mirror-rec-e4
-- at: 2026-12-19 08:28
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: retry-storm-watch — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-tony_dell-retry-storm-watch-rec-e6
-- at: 2026-12-19 08:28
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: set-anomaly-scan — was failing (units-missing:set-anomaly-scan.service,set-anomaly-scan.timer),
-    now green.'
-  req: jhs-tony_dell-set-anomaly-scan-rec-e1
 - at: 2026-12-19 08:28
   from: chaba
   text: '[job-health-sweep] RECOVERED on tony_dell: signal-screen-refresh — was failing (units-missing:signal-screen-refresh.service,signal-screen-refresh.timer),
@@ -1064,5 +1039,29 @@ comms:
   text: '[job-health-sweep] RECOVERED on tony_dell: secrets-vault-sync — was failing (consecutive-failures:5), now
     green.'
   req: jhs-tony_dell-secrets-vault-sync-rec-e2
+- at: 2026-12-22 21:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: devnest-capacity-broker — was failing (consecutive-failures:8),
+    now green.'
+  req: jhs-tony_dell-devnest-capacity-broker-rec-e17
+- at: 2026-12-22 21:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: jevnest-kk-mac-capacity-producer — was failing (consecutive-failures:8),
+    now green.'
+  req: jhs-tony_dell-jevnest-kk-mac-capacity-producer-rec-e9
+- at: 2026-12-22 21:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: log-shipper — was failing (consecutive-failures:4), now green.'
+  req: jhs-tony_dell-log-shipper-rec-e4
+- at: 2026-12-22 21:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: log-shipper-severe — was failing (consecutive-failures:3), now
+    green.'
+  req: jhs-tony_dell-log-shipper-severe-rec-e4
+- at: 2026-12-22 21:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: log-shipper-severe-mha — was failing (consecutive-failures:4),
+    now green.'
+  req: jhs-tony_dell-log-shipper-severe-mha-rec-e7
 action:
   status: done
