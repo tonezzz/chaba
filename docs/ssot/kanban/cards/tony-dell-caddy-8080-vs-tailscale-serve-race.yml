@@ -1,7 +1,7 @@
 id: tony-dell-caddy-8080-vs-tailscale-serve-race
 title: tony-dell :8080 port conflict — tailscale-serve-8080 vs caddy wildcard bind, boot-order race
 column: review
-updated: 2026-12-22 10:29
+updated: 2026-12-22 10:43
 brief: 'Found during 2026-12-22 fleet reboot verify: tailscale-serve-8080.service (foreground tailscale serve proxy
   -> 127.0.0.1:8080) binds 100.68.142.13:8080; caddy :8080 site block binds wildcard :8080. They cannot coexist
   (verified EADDRINUSE both directions). Whoever binds first wins — this boot serve won at 09:49:13 before web.service
@@ -37,6 +37,7 @@ action:
   task_id: 20261222-100831-resolve-the-8080-ownership-con
   sweep:
     stale_running: 2026-12-22 10:29
+    close_held: 2026-12-22 10:43
   result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261222-100831-resolve-the-8080-ownership-con/transcript.json
     | devin-task-20261222-100831-resolve-the-8080-ownership-con.service: Consumed 1min 59.991s CPU time, 460.2M
     memory peak, 0B memory swap peak.'
@@ -192,6 +193,10 @@ comms:
   from: chaba
   text: 'merge-sweep: dispatch/20261222-100831-resolve-the-8080-ownership-con already in origin/master — marked
     verified (exit_code=0; 17212 file(s) changed vs base) — held in review (spec coverage incomplete — dispatch-outcome-20261222-100831-resolve-the-8080-ownership-con.md
+    declares not-done/partial: "post-reboot verify shows no EADDRINUSE crash-loop")'
+- at: 2026-12-22 10:43
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261222-100831-resolve-the-8080-ownership-con.md
     declares not-done/partial: "post-reboot verify shows no EADDRINUSE crash-loop")'
 ref: SYS-2984
 claim:
