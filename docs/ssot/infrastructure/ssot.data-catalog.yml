@@ -499,6 +499,61 @@ assets:
       METADATA: always parse through aihub-cmd.py and never quote raw dumps.
     census: {probe: local_glob, params: {path: "~/.local/ai-hub/page-dumps", pattern: "*.json"}}
 
+  - id: devin-dispatch-tasks
+    title: Devin dispatch task registry
+    domain: ops
+    kind: dir-jsonl
+    ref: "docs/kb/devin-error-handling-standard.md"
+    location: "~/.local/share/devin-dispatch/tasks/<id>/ on dispatch hosts"
+    access: "devin-dispatch status|logs|followup; session-harvest.py"
+    schema:
+      grain: one directory per dispatched task
+      fields: [prompt.txt, transcript.json, meta.json, needs-input.txt]
+      time_field: directory mtime
+    volume: {hint: "~684 files across hosts (2026-12-22)"}
+    sensitivity: private
+    producer: "scripts/devin/devin-dispatch.sh"
+    consumers: [devin-dispatch, dispatch console, session-harvest]
+    report_use: >-
+      Task history for dispatch audits. Prune old task dirs on retention;
+      never credential material.
+    census: {probe: local_glob, params: {path: "~/.local/share/devin-dispatch/tasks", pattern: "*"}}
+
+  - id: esphome-build-trees
+    title: ESPHome build artifacts
+    domain: ops
+    kind: dir-jsonl
+    ref: "esp32/config.yaml"
+    location: "esp32/.esphome/build/ (repo checkout)"
+    access: "esphome compile/run (pipx)"
+    schema:
+      grain: one build dir per device
+      fields: [firmware binaries, object files, platformio state]
+    volume: {hint: "~179 files (2026-12-22)"}
+    sensitivity: internal
+    producer: "esphome"
+    consumers: [esp32 flashing]
+    report_use: "Regenerable build output — safe to prune."
+    census: {probe: local_glob, params: {path: "esp32/.esphome/build", pattern: "*"}}
+
+  - id: caddy-public-apps
+    title: Caddy-served public app assets
+    domain: ops
+    kind: dir-jsonl
+    ref: "stacks/web/public/apps/"
+    location: "~/.config/caddy/public/apps/ on serving hosts"
+    access: "https://<host>.<tailnet>.ts.net/apps/*"
+    schema:
+      grain: one file per served asset
+      fields: [path, content]
+    sensitivity: public
+    producer: "apps-health-sync.timer rsync from stacks/web/public/apps"
+    consumers: [browsers, PWA apps]
+    report_use: >-
+      Served assets only; a credential-named file here is a cache artifact,
+      not a managed secret.
+    census: {probe: local_glob, params: {path: "~/.config/caddy/public/apps", pattern: "*"}}
+
 notes:
   - >-
     v1 deliberately covers stores with a declared producer or registry

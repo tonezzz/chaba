@@ -41,6 +41,19 @@ IGNORE_TREES = re.compile(
     r"/containers/|/waydroid/|/_versions/|/(\.?venv|virtualenv)/|/runner-agent/|/pipx/|/uv/|/figma/|/systemd/(user|system)/|/go/telemetry/|/\.local/share/opencode/|"
     r"/docs/|/man/|\.mdx?$|\.1$", re.I)
 DATA_EXT = re.compile(r"\.(json|pem|txt|key|ya?ml|db|sqlite|sqlite3|age|gpg|kdbx|crt|p12|pfx)$", re.I)
+APP_STORES = [
+    # (prefix regex, store name) — app-owned state, cataloged as ONE asset in
+    # ssot.data-catalog.yml, never per-file as secrets.
+    (r"/devin-dispatch/tasks/", "devin-dispatch task registry"),
+    (r"/esphome/", "esphome build trees"),
+    (r"/caddy/public", "caddy public assets"),
+    (r"/mn-ha-dev/", "mn-ha-dev config"),
+    (r"/home-assistant/\.storage/", "home-assistant storage"),
+    (r"/notebooklm/", "notebooklm data"),
+    (r"/ada-pi/", "ada-pi data"),
+    (r"/opencode/(worktree|shell|log)/", "opencode runtime"),
+]
+APP_STORE_RE = [(re.compile(rx), name) for rx, name in APP_STORES]
 MANIFEST = "/home/tony/CascadeProjects/chaba/docs/ssot/infrastructure/ssot.secrets.yml"
 DEFAULT_HOSTS = ["tony-omen", "tony-dell", "idc02", "idc03", "tony-macbook", "mn01"]
 
@@ -128,6 +141,9 @@ def classify(entry, declared, refs, now):
         return "declared", "in ssot.secrets.yml"
     if IGNORE_TREES.search(p):
         return "ignore", "vendor/app storage or docs, not a secret file"
+    for rx, store in APP_STORE_RE:
+        if rx.search(p):
+            return "app-store", f"inside app store: {store}"
     if p.endswith(".env.example") or p.endswith(".env.template"):
         return "ignore", "env template, not a secret"
     if entry["size"] == 0:
