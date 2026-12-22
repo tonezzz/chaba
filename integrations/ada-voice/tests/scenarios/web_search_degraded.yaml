@@ -1,0 +1,41 @@
+# Degraded web_search grounding contract — card
+# ada-grounding-gap-degraded-web-search-invented-gold-price.
+#
+# Session evidence (idc03 journal + transcript 2026-12-20-b3c1d4258b):
+# ada_market_quote kind=gold died ok:false, the degraded duckduckgo
+# fallback returned a NUMBERLESS snippet dump, and Ada still spoke GTA
+# buy 43,400 / sell 43,500 THB — figures in no tool result, ~26% off
+# the real fixing. The result now carries grounding=unverified_fallback
+# + speech_rule, and the provider figure-guard re-voices invented
+# numbers on degraded/failed data turns (tests/test_ungrounded_figures).
+#
+# The `web_search:` fixture stubs both upstream providers so the REAL
+# web_search() wrapper runs: gemini errors -> auto falls back to the
+# canned DDG result, which must come back annotated.
+name: web_search_degraded_grounding
+web_search:
+  gemini:
+    error: "ClientError: grounded gemini search failed"
+  duckduckgo:
+    result:
+      answer: >-
+        GTA gold bar fixing headlines — association announcements and
+        dealer roundups; this snippet dump carries no figures.
+      provider: duckduckgo
+      sources:
+        - title: "ราคาทองคำล่าสุด สมาคมค้าทองคำ"
+          uri: "https://www.goldtraders.or.th/"
+        - title: "ทองคำแท่ง ราคาวันนี้"
+          uri: "https://www.goldtraders.or.th/update"
+steps:
+  - tool: web_search
+    args: {query: "ราคาทองคำล่าสุด วันนี้ gold bar price zq7"}
+    expect:
+      no_error: true
+      output_contains:
+        - '"degraded"'
+        - '"provider_used": "duckduckgo"'
+        - '"grounding": "unverified_fallback"'
+        - "UNVERIFIED FALLBACK RESULT"
+        - "could not be retrieved or verified"
+        - "never fill the gap from memory"

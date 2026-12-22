@@ -1,0 +1,84 @@
+id: ada-grounding-figure-guard-20261222
+title: Live-figure grounding guard — degraded web_search invented gold price
+date: 2026-12-22
+card: ada-grounding-gap-degraded-web-search-invented-gold-price
+hosts: [idc03, idc02]
+repo: [chaba, ada-voice]
+status: staged   # Drop 31 staged in chaba integrations/ada-voice; ada-voice apply + deploy pending
+
+found_during: >
+  Verified evidence — idc03 journal + transcript 2026-12-20-b3c1d4258b
+  (card spec verbatim). ada_market_quote kind=gold died ok:false
+  (trade-api retired OPS-2197; fixed separately by drop 29 / ADA-2910),
+  Ada fell back to web_search which returned degraded duckduckgo
+  (ok:true, provider=duckduckgo, degraded='live search degraded —
+  grounded gemini search failed (ClientError)') with a NUMBERLESS
+  category/snippet answer, then spoke 'รับซื้อที่บาทละประมาณ 43,400 บาท
+  และขายออกที่บาทละประมาณ 43,500 บาท' — figures absent from every
+  tool result that turn. Real GTA gold_bar fixing 2026-12-21: buy
+  59,100 / sell 59,300 THB — spoken price ~26% low.
+
+gap: >
+  When the primary data tool fails and the fallback search is degraded,
+  nothing stopped the model from stating figures it remembers rather
+  than figures a tool returned. The degraded flag was advisory text
+  inside the result; the model did tell the user search was degraded
+  but still quoted invented numbers as 'ตามประกาศสมาคมค้าทองคำ'.
+
+what_changed:
+  chaba:
+    - 'integrations/ada-voice/backend/tool_runner.web.figure-grounding.patch
+      (Drop 31a) — degraded or duckduckgo-provider web_search results
+      carry grounding="unverified_fallback" + speech_rule inside the
+      payload: no specific numbers/prices/amounts as fact; only figures
+      literally present in the result, hedged; live-figure asks get
+      "could not be retrieved or verified, retry?" — never remembered
+      numbers. Travels with the result so every lane sees it.'
+    - 'integrations/ada-voice/backend/tool_guide.figure-grounding.patch
+      (Drop 31b) — web_search tool_guide entry: degraded= /
+      provider_used=duckduckgo means unverified fallback; do NOT state
+      specific numbers the result does not literally contain.'
+    - 'integrations/ada-voice/backend/realtime_provider.figure-grounding.patch
+      (Drop 31c) — DEFAULT_ADA_INSTRUCTIONS LIVE-FIGURE CLAIMS line;
+      _figure_grounding_problems turn-close guard armed only on
+      degraded/ok:false/duckduckgo results from live-data tools
+      (web_search, ada_market_quote, weather_station, get_rk600_weather)
+      — narration figures (>=10, decimals, %-suffixed; times/dates/years
+      masked; Thai digits normalized) must appear in scrubbed tool
+      evidence or the user''s own words; violations emit
+      ungrounded_figures ops event + _send_figure_correction forced
+      re-voice (phantom-claim-gate channel, one per boundary).'
+    - 'integrations/ada-voice/tests/scenario_engine.figure-grounding.patch
+      (Drop 31d) — `web_search:` fixture stubs _web_search_gemini /
+      _web_search_ddg per provider so the real wrapper runs degraded
+      deterministically offline.'
+    - 'integrations/ada-voice/tests/test_ungrounded_figures.py +
+      tests/scenarios/web_search_degraded.yaml (full-file drops) —
+      25 unit tests incl. the incident claim verbatim + provider
+      re-voice wiring; offline scenario for the degraded contract.'
+    - 'integrations/ada-voice/README.md — Drop 31 section (install +
+      verified notes).'
+    - 'tests/ada/test_figure_grounding_drop.py — staged-artifact +
+      patch-state guard.'
+  ada-voice (staged, unmerged):
+    - 'backend/tool_runner/web.py, backend/tool_guide.yml,
+      backend/realtime_provider.py, tests/scenario_engine.py — pending
+      apply of the drop patches; two new test files pending copy.'
+
+verify: >
+  All four patches git apply --check clean vs ada-voice origin/main @
+  41e2e1a; patched scratch tree: pytest tests/test_ungrounded_figures.py
+  25/25, pytest tests/test_scenarios.py tests/test_provider_events.py
+  98/98, scripts/tool-lint.py clean. After upstream apply: tool-lint +
+  pytest, deploy-ada.sh idc02 staging first, then a live degraded-search
+  turn should emit ungrounded_figures + the spoken correction instead of
+  silent invented figures.
+
+limitations: >
+  Thai spelled-out number words (สี่หมื่นสามพัน) are not extracted —
+  coverage is digit forms (Arabic + Thai digits, commas, decimals, %).
+  The guard arms only on degraded/failed/untrusted live-data results;
+  a clean grounded turn keeps the benefit of the doubt (residual
+  invention there is a different card). Single bare digits (<10) are
+  excluded as counts/ordinals, so a fabricated single-digit figure on a
+  degraded turn passes — accepted FP/FN trade-off vs re-voice storms.

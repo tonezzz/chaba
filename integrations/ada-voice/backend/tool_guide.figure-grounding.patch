@@ -1,0 +1,18 @@
+diff --git a/backend/tool_guide.yml b/backend/tool_guide.yml
+index f85f95a..d37fd54 100644
+--- a/backend/tool_guide.yml
++++ b/backend/tool_guide.yml
+@@ -300,8 +300,11 @@ web_search: >-
+   source — never cast results to a screen instead. provider='auto'
+   (default, billed grounding with free fallback) | 'gemini' | 'duckduckgo'
+   (free, no quota). Result carries provider_used + quota_exhausted;
+-  degraded= means the grounded path failed and the free fallback
+-  answered — briefly tell the user live search is degraded.
++  degraded= or provider_used='duckduckgo' means unverified fallback —
++  briefly tell the user live search is degraded, and do NOT state
++  specific numbers/prices/amounts the result doesn't literally contain
++  (a live-figure ask gets "couldn't verify, retry?", never remembered
++  numbers — see the result's speech_rule).
+ 
+ ada_remember: >-
+   'remember that…' or a fact worth keeping. Curated kinds
