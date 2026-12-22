@@ -1,0 +1,112 @@
+job: seat-session-autodetect-20261201
+title: Generalize desktop seat session detection (DISPLAY/XAUTHORITY autodetect)
+date: 2026-12-01
+domain: ops
+card: generalize-desktop-session-repair-displa-66a5a4
+ref: OPS-1575
+summary: >-
+  ansible/playbooks/host-login-screen.yml hardcoded tony-dell's session
+  layout after commit 29d507d (DISPLAY=:0,
+  XAUTHORITY=/run/user/1000/gdm/Xauthority, uid 1000). Replaced with a
+  self-probing design: new ansible/files/screen-blank-seat.sh re-detects
+  the active graphical session on every screen-blank-seat.timer fire, and
+  the play's drift check runs the same probe read-only. Survives new
+  users, VT moves and DM changes; reusable for tony-omen/mn01 seats by
+  widening the play's `hosts:`.
+
+key_findings:
+  - >-
+    loginctl's `Display` property is EMPTY for X11 sessions on this
+    fleet (verified tony-dell session 31, Type=x11, VTNr=2, Display=).
+    The reliable session->display mapping is the X server's controlling
+    TTY: `ps -o tty= -p <xserver-pid>` equals tty<VTNr>. Socket->pid
+    attribution comes from `ss -xlp` on /tmp/.X11-unix/X*.
+  - >-
+    The X server's own `-auth` cmdline flag names the correct
+    Xauthority (tony-dell: Xorg vt2 -auth /run/user/1000/gdm/Xauthority
+    -> :0). Fallback candidates: /run/user/<uid>/gdm/Xauthority,
+    /run/user/<uid>/.Xauthority, ~<user>/.Xauthority. Every candidate
+    pair is verified with `xset q` before use.
+  - >-
+    Session pick: `loginctl list-sessions` columns are
+    SESSION UID USER SEAT LEADER CLASS TTY IDLE SINCE — filter
+    seat != '-', class != 'greeter', Type in {x11,wayland}; score
+    Active=yes (+2) and seat0 (+1).
+  - >-
+    mn01's seat session is wayland (session 46, tty2) — xset does not
+    apply; GNOME idle-delay (dconf, 900s) is the wayland path. The seat
+    script correctly reports "not X11; xset n/a" there.
+  - >-
+    tony-omen has no seat session (headless + Chrome Remote Desktop
+    :20 Xvfb only) — probe exits cleanly; a seat timer there would be a
+    declared no-op until a graphical login appears.
+
+changes:
+  - ansible/files/screen-blank-seat.sh: >-
+    New self-probing oneshot. `--probe` mode prints session/display/
+    xauthority key=value lines (read-only, logs to stderr) for drift
+    checks and debugging — this is the in-repo successor to ans-fleet's
+    untracked fix_session.sh debug script.
+  - ansible/playbooks/host-login-screen.yml seat play: >-
+    Probe task (read-only, runs in --check) emits the same key=value
+    facts; set_fact parses them; the xset drift check and unit
+    descriptions now use probed values instead of constants. The
+    deployed screen-blank-seat.service ExecStart is just
+    `%h/.local/bin/screen-blank-seat.sh 900` — no DISPLAY/XAUTHORITY
+    Environment lines at all.
+  - ansible/playbooks/host-login-screen.yml play 1 daemon: >-
+    screen-timeout-daemon.sh now builds its display list from
+    /tmp/.X11-unix sockets (+$DISPLAY, static fallback) and resolves
+    /run/user/$(id -u) instead of hardcoded uid 1000.
+
+ans_fleet_review: >-
+  ans-fleet was consolidated into chaba/ansible under OPS-1573, but
+  fix_session.sh/.yml were untracked debug scripts on tony-dell and were
+  NOT ported (not present anywhere in this tree). Their concern class —
+  stale X locks and Xauthority discovery — is covered by the new design:
+  every (display, xauthority) candidate is xset-q verified before use,
+  greeter/root-owned displays are excluded by session-class filtering,
+  and the script logs `/tmp/.X<n>-lock present but no working xset pair`
+  when only a stale lock remains. `--probe` mode replaces the debug
+  script's inspect role. If fix_session.sh contained additional checks
+  (e.g. lock removal), they were never committed and would need
+  re-derivation from the ans-fleet host before archiving it.
+
+verification:
+  - >-
+    `screen-blank-seat.sh --probe` via ssh stdin on all three hosts:
+    tony-dell -> session=31 :0 /run/user/1000/gdm/Xauthority (matches the
+    previously hardcoded values); mn01 -> wayland session, xset n/a;
+    tony-omen -> no seat session, clean exit.
+  - >-
+    Playbook --check --diff --limit tony-dell run from the tony-dell
+    controller checkout against this worktree's files: probe detected
+    session 31 display=:0, blank state `timeout=900 dpms_enabled=0`
+    matches desired, all seat units active/enabled, changed=0,
+    apply tasks gated off.
+  - >-
+    --check --limit mn01 (play 1): changed=0, no failures.
+  - bash -n clean on screen-blank-seat.sh and the embedded daemon
+    script; YAML parses; ansible --syntax-check passes modulo the
+    community.general collection absent on the tony-omen controller
+    (present on tony-dell, the real controller).
+
+followups:
+  - >-
+    Apply run (`-e login_screen_apply=true --limit tony-dell`) will
+    install ~/.local/bin/screen-blank-seat.sh + updated units; first
+    timer fire at boot+2min then every 15min. Idempotent: script
+    re-probes each run.
+  - >-
+    To extend the seat timer to tony-omen/mn01 physical seats, widen
+    the seat play's `hosts:`/assert and re-run; both already have the
+    900s enforcement via the play-1 daemon + autostart, so this is
+    optional hardening, not a gap.
+lessons:
+  - >-
+    loginctl `Display` is empty for X11 sessions — match the X server
+    process TTY to the session VTNr instead; `-auth` in its cmdline
+    gives the Xauthority directly.
+  - >-
+    `loginctl list-sessions` column order is SESSION UID USER SEAT
+    LEADER CLASS TTY IDLE SINCE — SEAT is field 4, TTY is field 7.
