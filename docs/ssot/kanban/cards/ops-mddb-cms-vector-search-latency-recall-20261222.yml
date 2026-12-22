@@ -1,7 +1,7 @@
 id: ops-mddb-cms-vector-search-latency-recall-20261222
 title: Investigate :11027 vector-search latency (~2.9s vs 2.5s breaker) & verify oversample=10 recall
 column: doing
-updated: 2026-12-22 07:00
+updated: 2026-12-22 07:07
 priority: high
 spec_verified: '2026-12-22'
 action:
@@ -53,6 +53,13 @@ comms:
   from: devin
   text: 'started: profiling :11027 vector-search latency breakdown (embed :11436 vs ANN/rescore) + verifying oversample=10
     recall state. Card note is truncated at capture — working from title + visible done-condition 1.'
+- at: 2026-12-22 07:07
+  from: devin
+  text: 'DONE. Latency breakdown: :11027 vector-search text path = synchronous server-side embed via :11436 shim
+    (p50 ~3.5s today, was ~1.2s) + only 50-370ms mddb-side (quantized int8 scan + diskOnly float32 rescore + doc
+    fetch, measured via queryVector probes; oversample=10->100 candidates costs ~nothing). Embed cache hits ~2ms.
+    Root cause of breaker risk: embed pool degraded to single live upstream (tony-omen) — idc02 ollama inactive
+    (drift vs ssot.embed-pool.yml), dell :11446 tunnel dead, con01 ~3-20s'
 claim:
   since: 2026-12-22 06:59
   session: 20261222-065946-investigate-11027-vector-searc
