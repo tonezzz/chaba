@@ -180,6 +180,83 @@ def _run(cmd: list[str], timeout: int) -> tuple[int, str, str]:
         return e.stdout or "", e.stderr or "", 124
 
 
+# Remote probe for launcher integrity — runs under the login user's
+# python3 (fleet Linux hosts all have it; ansible itself needs it).
+# Output lines:
+#   D|name|target            dangling symlink under ~/.local/bin
+#   E|file|status|fragile|exe  .desktop Exec first-token check
+#                            (scans ~/.local/share/applications,
+#                            ~/Desktop and ~/*.desktop)
+#                            status = ok|missing, fragile = cascade|""
+#   @@NOPY@@                 remote python3 missing (probe skipped)
+_LAUNCHER_INTEGRITY_PROBE = r'''
+command -v python3 >/dev/null 2>&1 || { echo '@@NOPY@@'; exit 0; }
+python3 - <<'PYEOF'
+import glob
+import os
+import shlex
+import shutil
+
+home = os.path.expanduser("~")
+bindir = os.path.join(home, ".local", "bin")
+try:
+    for name in sorted(os.listdir(bindir)):
+        p = os.path.join(bindir, name)
+        if os.path.islink(p) and not os.path.exists(p):
+            print("D|%s|%s" % (name, os.readlink(p)))
+except OSError:
+    pass
+
+# PATH for bare-command Exec resolution: augment the ssh PATH with the
+# dirs a graphical session actually has.
+path = os.environ.get("PATH", "") + ":" + bindir \
+    + ":/usr/local/bin:/usr/bin:/bin"
+
+desktop_globs = [
+    os.path.join(home, ".local", "share", "applications", "*.desktop"),
+    os.path.join(home, "Desktop", "*.desktop"),
+    os.path.join(home, "*.desktop"),
+]
+desktop_files = []
+for g in desktop_globs:
+    desktop_files.extend(glob.glob(g))
+for d in sorted(set(desktop_files)):
+    exe = None
+    try:
+        with open(d, errors="replace") as fh:
+            for line in fh:
+                line = line.strip()
+                if line.startswith("Exec="):
+                    exe = line[5:]
+                    break
+    except OSError:
+        continue
+    if exe is None:
+        continue
+    try:
+        toks = shlex.split(exe, comments=False)
+    except ValueError:
+        toks = exe.split()
+    i = 0
+    if toks and os.path.basename(toks[0]) == "env":
+        i = 1
+        while i < len(toks) and (toks[i].startswith("-")
+                                 or "=" in toks[i]):
+            i += 1
+    if i >= len(toks):
+        continue
+    target = toks[i]
+    if target.startswith("/"):
+        ok = os.path.exists(target)
+    else:
+        ok = bool(shutil.which(target, path=path))
+    flag = "cascade" if "/CascadeProjects/" in target else ""
+    print("E|%s|%s|%s|%s" % (
+        os.path.basename(d), "ok" if ok else "missing", flag, target))
+PYEOF
+'''
+
+
 def linux_services(host: str, ssh: bool) -> dict:
     def _run(cmd: str, timeout: int = 30):
         return run_ssh(host, cmd, timeout) if ssh else run_local(cmd, timeout)
@@ -256,6 +333,19 @@ def linux_services(host: str, ssh: bool) -> dict:
     display_manager, _err_dm, _ = run(
         "systemctl is-active display-manager.service")
 
+    # Launcher integrity probe (card
+    # audit-dangling-desktop-launcher-paths): the 2026-12-22 Chrome icon
+    # sat dead ~3 weeks because a ~/.local/bin symlink dangled into the
+    # retired scripts/mcp-scripts tree — a click is a SILENT no-op, no
+    # service delta ever fires. Checks (a) every symlink under
+    # ~/.local/bin resolves, (b) every Exec= first-token path in user
+    # .desktop files (~/.local/share/applications, ~/Desktop, ~)
+    # resolves, (c) flags Exec
+    # paths into ~/CascadeProjects/* (mutable checkouts — the fragile
+    # class that caused the incident).
+    launcher_integrity, _err_li, _ = run(_LAUNCHER_INTEGRITY_PROBE,
+                                         timeout=60)
+
     return {
         "active_user_services": _parse_kv(active),
         "active_system_services": _parse_kv(active_sys),
@@ -273,6 +363,7 @@ def linux_services(host: str, ssh: bool) -> dict:
         "top_processes": _parse_ps(ps),
         "local_bin": _parse_local_bin(local_bin),
         "local_bin_unit_refs": _parse_local_bin_refs(local_bin_refs),
+        "launcher_integrity": _parse_launcher_integrity(launcher_integrity),
     }
 
 
@@ -305,6 +396,27 @@ def _parse_local_bin(text: str) -> dict:
                          "sha256": None if sha in ("-", "") else sha,
                          "size": sz,
                          "shebang": sb if sb.startswith("#!") else None}
+    return out
+
+
+def _parse_launcher_integrity(text: str) -> dict:
+    """Parse the launcher-integrity probe ->
+    {dangling_links: [{name, target}], desktop_exec: [{file, status,
+    fragile, exec}], python_missing: bool}."""
+    out = {"dangling_links": [], "desktop_exec": [], "python_missing": False}
+    for line in (text or "").splitlines():
+        if line.strip() == "@@NOPY@@":
+            out["python_missing"] = True
+        elif line.startswith("D|"):
+            f = line.split("|", 2)
+            if len(f) == 3 and f[1]:
+                out["dangling_links"].append({"name": f[1], "target": f[2]})
+        elif line.startswith("E|"):
+            f = line.split("|", 4)
+            if len(f) == 5 and f[1]:
+                out["desktop_exec"].append({
+                    "file": f[1], "status": f[2],
+                    "fragile": f[3] == "cascade", "exec": f[4]})
     return out
 
 
@@ -1062,6 +1174,33 @@ def diff_against_ssot(host: str, observed: dict, ssot_path: Path) -> list[str]:
             host, observed["local_bin"],
             observed.get("local_bin_unit_refs") or {},
             expected_names))
+
+    # Launcher integrity (card
+    # audit-dangling-desktop-launcher-paths): dangling ~/.local/bin
+    # symlinks and .desktop Exec targets that don't resolve are SILENT
+    # no-ops on click — no unit fails, no log line, nothing in the
+    # service diff. The Chrome icon sat dead ~3 weeks this way
+    # (2026-12-22 incident) before anyone noticed.
+    li = observed.get("launcher_integrity") or {}
+    for l in li.get("dangling_links", []):
+        deltas.append(
+            f"Dangling ~/.local/bin symlink: {l['name']} -> "
+            f"{l['target']} — running it is a silent no-op; repoint "
+            "the link or remove it")
+    for e in li.get("desktop_exec", []):
+        if e.get("status") == "missing":
+            deltas.append(
+                f"Desktop launcher Exec target missing: {e['file']} "
+                f"Exec={e['exec']} — menu click is a silent no-op")
+        elif e.get("fragile"):
+            deltas.append(
+                f"Desktop Exec points into mutable checkout: "
+                f"{e['file']} Exec={e['exec']} (under "
+                "~/CascadeProjects — retarget to a stable path before "
+                "the checkout moves or is retired)")
+    if li.get("python_missing"):
+        deltas.append("launcher-integrity probe skipped: remote "
+                      "python3 not found — symlink/desktop checks blind")
 
     # code-checkout freshness (card checkout-divergence-alarm-wiring,
     # OPS-0084): expected services execute code straight from these

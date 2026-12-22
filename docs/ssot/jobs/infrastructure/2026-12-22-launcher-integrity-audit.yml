@@ -1,0 +1,66 @@
+title: Launcher-integrity guard in audit-hosts — dangling symlinks + .desktop Exec resolution
+subtitle: >
+  2026-12-22 dispatch 20261222-145857-2026-12-22-incident-chrome-ico
+  (card audit-dangling-desktop-launcher-paths). Follow-up guard for the
+  Chrome-icon incident: a ~/.local/bin symlink dangled into the retired
+  scripts/mcp-scripts tree (moved to ~/.config/devin/mcp-scripts by
+  ansible deploy-mcp-scripts.yml, commit 7739c69a889) and the desktop
+  Exec was a silent no-op for ~3 weeks.
+icon: shield
+card: audit-dangling-desktop-launcher-paths
+date: 2026-12-22
+dispatch: 20261222-145857-2026-12-22-incident-chrome-ico
+status: done
+owner: devin
+
+summary: |
+  scripts/audit-hosts.py gained a `launcher_integrity` probe in
+  linux_services (runs on every audited Linux host via the existing
+  chaba-system-report -> --all chain, no new wiring needed). The probe
+  is a remote python3 heredoc emitting:
+
+    D|name|target            dangling symlink under ~/.local/bin
+    E|file|status|fragile|exe .desktop Exec first-token resolution
+    @@NOPY@@                 remote python3 missing
+
+  .desktop scan covers ~/.local/share/applications/*.desktop,
+  ~/Desktop/*.desktop and ~/*.desktop (the phone-screen launcher card
+  installed a ~/Desktop entry the same day — same fragile class).
+  Exec parsing handles `env VAR=x cmd` wrappers and quoted paths via
+  shlex; bare command names resolve against an augmented PATH
+  (~/.local/bin + /usr/local/bin + /usr/bin + /bin).
+
+  diff_against_ssot emits three delta classes:
+    - "Dangling ~/.local/bin symlink: name -> target"
+    - "Desktop launcher Exec target missing: file Exec=path"
+    - "Desktop Exec points into mutable checkout: ... (~/CascadeProjects)"
+      — flagged only when the target EXISTS; missing+cascade reports as
+      missing only (no double-count).
+
+  Deltas flow into reports/audit-hosts snapshots, meta.deltas, the
+  fleet FLEET-REPORT attention list, and audit-auto-<host> cards —
+  report-only, no auto-fix (matches the card's report-first ask).
+
+verified: |
+  - python3 -m py_compile clean.
+  - Probe run locally on mn01: 3 .desktop Execs all ok, no dangling
+    links (mn01 has no ~/.local/bin breakage).
+  - Synthetic HOME=/tmp/li-test fixture: dangling link detected,
+    resolving link not flagged, missing Exec flagged, env-wrapper and
+    quoted-path Execs parsed correctly.
+  - diff_against_ssot emits all three delta strings (verified with a
+    temp SSOT + synthetic observed).
+  - Full `audit-hosts.py --host mn01 --no-ssh` run: launcher_integrity
+    lands in the snapshot yml; no launcher deltas (host is clean).
+
+notes: |
+  - Chose audit-hosts.py over ansible/playbooks/audit-runner-tools.yml:
+    audit-hosts already runs fleet-wide on a schedule and its deltas
+    already reach cards/reports — zero new plumbing. audit-runner-tools
+    is scoped to runner-tool sha pins, wrong home for this check.
+  - Remaining known dangling links on tony-dell (corepack/pnpx ->
+    ~/opt/node-v26.13.1-linux-x64/bin/) will now surface as deltas on
+    the next audit run — intentional, low-priority cleanup noted in
+    the card.
+  - kk-mac (macOS) is out of scope: launchd/.app layout differs;
+    macos_services has no launcher_integrity key and diff skips it.
