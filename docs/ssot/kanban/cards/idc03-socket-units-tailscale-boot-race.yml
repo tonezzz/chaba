@@ -1,7 +1,7 @@
 id: idc03-socket-units-tailscale-boot-race
 title: idc03 user socket units race tailscaled at boot — tailnet-IP binds fail permanently
 column: doing
-updated: 2026-12-22 09:48
+updated: 2026-12-22 09:52
 brief: '2026-12-22 fleet reboot: 5 user .socket units on idc03 binding tailnet IP 100.102.134.91 failed at boot
   (~19s post-boot) with Result=resources Cannot assign requested address — tailscaled had not yet assigned the tailnet
   IP. Socket units do not retry; they stayed failed until manual `systemctl --user restart`, leaving :4000/:8912/:1144x
@@ -29,6 +29,7 @@ action:
   runner: con01
   repo: chaba
   attempts: 1
+  task_id: 20261222-095207-fix-the-boot-order-race-for-id
 comms:
 - at: 2026-12-22 09:48
   from: chaba
@@ -84,3 +85,4 @@ comms:
 ref: SYS-2981
 claim:
   since: 2026-12-22 09:48
+  session: 20261222-095207-fix-the-boot-order-race-for-id
