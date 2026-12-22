@@ -79,10 +79,24 @@ comms:
 - at: 2026-12-22 19:40
   from: tony
   text: queued for processing
+- at: 2026-12-22 19:40
+  from: kk-mac
+  text: claimed
+- at: 2026-12-22 19:40
+  from: kk-mac
+  text: 'finished (failed): start failed: opencode executor: list indices must be integers or slices, not str —
+    auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-22 19:40
+  from: chaba
+  text: 'kk-mac retry backoff: fail 1/3 — next claim not before 12-22 20:10'
+- at: 2026-12-22 19:40
+  from: chaba
+  text: 'mn01 defers: lane_envelope dispatch is served only by the opencode lane pool (con01, idc02) — this host
+    is not a member (no attempt burned)'
 action:
   type: dispatch
   status: queued
-  queued_at: 1797943236
+  queued_at: 1797943252
   lane: free_lane
   lane_source: kw
   executor: opencode
@@ -121,4 +135,9 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-claim: {}
+  repo: chaba
+  attempts: 1
+  result: 'start failed: opencode executor: list indices must be integers or slices, not str'
+  last_failure: 'start failed: opencode executor: list indices must be integers or slices, not str'
+claim:
+  since: 2026-12-22 19:40
