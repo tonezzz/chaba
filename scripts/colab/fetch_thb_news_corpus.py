@@ -35,9 +35,18 @@ from pathlib import Path
 BASE = "https://api.gdeltproject.org/api/v2/doc/doc"
 UA = {"User-Agent": "chaba-research/1.0 (news sentiment backfill)"}
 
-# Same theme query the lab's timeline fetchers proved (gdelt_fetch2.py).
-THEME = ('("USD/THB" OR "usd thb" OR "Thai baht" OR baht OR '
-         '"Bank of Thailand" OR "BOT rate" OR ค่าเงินบาท)')
+# v2: title-precision fix (2026-12-20). v1 used the lab's broad THEME
+# query which matches on FULL TEXT — 1060 articles fetched but only
+# ~3% had THB-relevant titles (GDELT artlist has no title-field
+# query). Bare "baht"/"บาท" match gold prices, gambling rings,
+# unrelated baht mentions. Tightened to phrases that imply FX/macro
+# context; "baht" alone kept ONLY inside directional phrases.
+THEME = ('("Thai baht" OR "USD/THB" OR "usd thb" OR '
+         '"Bank of Thailand" OR "BOT rate" OR "BOT holds" OR '
+         '"BOT cuts" OR "baht weakens" OR "baht strengthens" OR '
+         '"baht falls" OR "baht rises" OR "baht slides" OR '
+         '"baht drops" OR "baht gains" OR "baht outlook" OR '
+         '"Thai currency" OR ค่าเงิน OR ค่าเงินบาท)')
 
 THAI_RE = re.compile(r"[ก-๙]")
 CALLS = {"n": 0}

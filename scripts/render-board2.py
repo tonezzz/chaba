@@ -615,21 +615,32 @@ function toggleTicker() {
 function renderBoard() {
   if (document.getElementById('q').value !== q) document.getElementById('q').value = q;
   const visCols = COLS.filter(c => !hiddenCols.has(c.id));
-  document.getElementById('board').innerHTML = visCols.map(colHtml).join('')
+  const bel = document.getElementById('board');
+  const bhtml = visCols.map(colHtml).join('')
     || '<div class="text-slate-500 text-sm p-4 italic">all columns hidden — use the ▦ columns menu</div>';
+  // markup IS the signature; identical string => skip the DOM swap
+  // entirely (same trick as renderNeedsYou's nysig / renderTicker's
+  // dataset.sig). Unconditional innerHTML rebuilds blinked the whole
+  // board every poll, lost column scroll/focus, killed in-flight drags
+  // (Tony 2026-12-22: "stop it flashing" — hot-patched live on idc03,
+  // merged upstream with KNB-2976).
+  if (bel.dataset.bsig !== bhtml) {
+    bel.dataset.bsig = bhtml;
+    bel.innerHTML = bhtml;
+    wireBoard();
+    // re-apply the j/k focus ring — innerHTML swaps wipe the classes
+    if (kbId) {
+      const hit = kbCards().find(c => c.dataset.id === kbId);
+      if (hit) hit.classList.add('kb-focus'); else kbId = null;
+    }
+  }
   // ny pill — open decisions + human-waiting rows across all cards
   const ny = nyItems().filter(it => !nyFlash[nyItemKey(it)]).length;
   const el = document.getElementById('ny-pill');
   el.textContent = ny + ' need you';
   el.classList.toggle('hidden', !ny);
-  wireBoard();
   renderNeedsYou();
   renderPanel();
-  // re-apply the j/k focus ring — innerHTML swaps wipe the classes
-  if (kbId) {
-    const hit = kbCards().find(c => c.dataset.id === kbId);
-    if (hit) hit.classList.add('kb-focus'); else kbId = null;
-  }
 }
 
 // column-head collapse — delegated once on #board so it survives poll
@@ -1255,13 +1266,13 @@ function renderControl() {
   const head = dockHeadHtml('Card cycle control', items.length, collapsed,
     'click to ' + (collapsed ? 'expand' : 'collapse') +
     ' — read-only projection (KNB-0229)');
+  let html;
   if (!items.length) {
-    el.innerHTML = head +
+    html = head +
       `<div class="dock-body"><div class="cp-head-small">nothing Doing/Review, nothing queued.</div></div>`;
-    return;
-  }
-  if (!cpOpen.size) cpOpen.add(items[0].id);
-  el.innerHTML = head +
+  } else {
+    if (!cpOpen.size) cpOpen.add(items[0].id);
+    html = head +
     `<div class="dock-body">` +
     `<div class="cp-head-small">read-only · live action via board-api</div>` +
     items.map(c => {
@@ -1281,6 +1292,13 @@ function renderControl() {
         `</div>`;
       return h;
     }).join('') + `</div>`;
+  }
+  // identical markup => skip the rebuild (nysig trick) — the cycle
+  // pane was re-rendered every poll even with zero data change
+  if (el.dataset.csig !== html) {
+    el.dataset.csig = html;
+    el.innerHTML = html;
+  }
   for (const id of [...cpOpen])
     if (!cpLiveAt[id] || Date.now() - cpLiveAt[id] > CP_LIVE_TTL) void cpFetchLive(id);
   // evidence: one /apps/board-api/jobs?card= fetch per card (read-only,
@@ -1571,7 +1589,7 @@ function renderPanel() {
       if (document.activeElement === i) focus = k;
     });
   }
-  el.innerHTML =
+  const phtml =
     dockHeadHtml('Card', c ? (c.ref || c.id) : '—', collapsed,
       'click to ' + (collapsed ? 'expand' : 'collapse') + ' — card detail',
       sel ? '<button class="dock-x" title="close card (Esc)">✕</button>' : '') +
@@ -1581,6 +1599,12 @@ function renderPanel() {
             ? 'card “' + esc(sel) + '” is not on the board'
             : 'select a card — click one, or j/k + Enter'}</div>`) +
     `</div>`;
+  // identical markup => skip the rebuild — half-typed comment/answers,
+  // scroll and focus then survive untouched instead of being captured
+  // and restored (same nysig trick as the other docks)
+  if (el.dataset.psig === phtml) return;
+  el.dataset.psig = phtml;
+  el.innerHTML = phtml;
   const body = document.getElementById('detail-body');
   body.scrollTop = st;
   body.querySelectorAll('.rq-in,.ask-in,#cm').forEach(i => {
