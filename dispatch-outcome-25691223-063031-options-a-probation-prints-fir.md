@@ -46,11 +46,14 @@ speaker_id.py` @ tony-dell:
      for the session. Full per-print probation (schema v3) deferred as
      disproportionate.
 - **Board request** raised on the card with the four options and the
-  hybrid marked suggested — the option pick is Tony's call per the
-  spec-gathering duty.
+  hybrid marked suggested — **answered by Tony 2026-12-23 06:33:
+  "Hybrid (recommended)"**.
 - **Follow-up card** `speaker-auto-learn-quarantine-impl` filed as
-  OPS-3106, `queue:false`, spec pointing at the design doc + pending
-  decision — arms once Tony picks.
+  OPS-3106 (repo: ada-voice, dispatch) and **queued** via /action
+  do=queue after the hybrid answer landed — kanban-dispatch will claim
+  it when fleet capacity frees. Its spec is self-contained (full
+  layer-1/2/3 mechanics inline), so it does not depend on this branch
+  merging first.
 
 ## Verification
 
@@ -75,7 +78,7 @@ spec_coverage:
     note: "design doc answers the pointer: _identify_scored_core needs no change (margin already gates label); the gap is auto_learn lacking enroll()'s foreign-scan guard — port it"
   - item: "Implement the chosen option"
     status: not-done
-    note: "option pick is Tony's decision — board request raised with suggested hybrid; impl card OPS-3106 filed queue:false pending answer"
+    note: "hybrid approved by Tony 06:33 — implementation dispatched via OPS-3106 (queued); this card's scope was design"
 
 lessons:
   - "auto_learn() and enroll() grew asymmetric guards by accident — any future print-append path must reuse the foreign-scan; worth a comment-level invariant in speaker_id.py when implemented"
