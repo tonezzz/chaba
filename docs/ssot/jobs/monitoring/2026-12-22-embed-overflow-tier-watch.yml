@@ -1,0 +1,85 @@
+title: embed-upstream-watch — overflow-tier availability leg
+subtitle: card ops-embed-pool-degraded-to-single-upstre-ba85be (2026-12-22) — defer legs get direct embed probes after whole-tier silent collapse
+icon: timer
+
+decision:
+  summary: >
+    The 2026-12-22 embed-pool investigation found the overflow tier
+    effectively dead while embed-upstream-watch reported 0 findings —
+    the watch only evaluated PRIMARY upstreams and deferred overflow
+    legs were "excluded by design". In practice defer legs are the
+    relief valve: with tony-omen the sole live primary at ~3.5s/embed
+    p50, every mddb-cms :11027 text query blew the 2.5s
+    ADA_CMS_PLANE_TIMEOUT_S circuit breaker while the watch stayed
+    green.
+
+    Fix: defer legs now get their own availability leg. Each
+    defer_upstreams entry receives a direct tiny /api/embed probe
+    (parallel ThreadPoolExecutor, EMBED_WATCH_DEFER_PROBE_TIMEOUT_S=16s
+    — matches the shim's EMBED_POOL_TIMEOUT_S; slower legs can't serve
+    pool calls anyway). Probing the same ollama-shaped door the pool
+    races means admission shims (kkmac :11447) and the nest bridge
+    (:11440) answer honestly — a 503 is a real "can't serve".
+
+    Why probes, not stats: defer legs only race after
+    defer_after_ms=2500 when primaries stall, so under healthy-primary
+    conditions they get ZERO attempts — a recovered leg's consec-fail
+    streak stays stale for hours and race stats cannot distinguish
+    "recovered but untried" from "still broken". The probe is ground
+    truth for "can this leg serve a pool call right now".
+
+    Findings: 0/N defer legs able -> high inbox
+    (overflow-tier-down); exactly 1 able of >1 declared -> medium
+    (overflow-tier-thin). able==1 with a single declared leg is healthy,
+    not thin. Alert text carries per-leg host:port=up/DOWN(probe detail)
+    so the inbox entry is self-diagnosing.
+  changes:
+    - id: embed-upstream-watch-script
+      detail: >
+        scripts/ops/embed-upstream-watch.py — added probe_embed() +
+        the defer-tier leg in check(); EMBED_WATCH_DEFER_PROBE_TIMEOUT_S
+        and EMBED_WATCH_EMBED_MODEL (default bge-m3, the pool model
+        space) env knobs; module docstring + ssot.jobs.yml note updated.
+        Primary legs unchanged.
+    - id: embed-upstream-watch-tests
+      detail: >
+        tests/ops/test_embed_upstream_watch.py — new DeferTierLeg class
+        (healthy/down/thin/single-leg cases); probe_embed mocked
+        alongside tcp_reachable in existing classes to stay hermetic;
+        test_deferred_never_evaluated renamed/re-scoped to
+        test_deferred_not_primary_evaluated.
+    - id: live-remediation-same-session
+      detail: >
+        Same-session live fixes (no repo change needed):
+        (a) idc02 ollama.service (quadlet container) had been inactive
+            since 2026-12-12 — restarted, but the ollama-data named
+            volume was empty (image + models re-pulled: bge-m3,
+            nomic-embed-text per ssot.ollama-models.yml). bge-m3 embed
+            verified 1024d.
+        (b) idc03 tonydell-ollama-tunnel.service ssh session was
+            half-dead — channels failed "connect failed" while a fresh
+            ssh -L worked; unit restarted, :11446 /api/embed verified
+            200 (~10s cold on i7-6700).
+        kk-mac (:11447, host offline) and embed-nest-bridge (:11440, no
+        workers) remain down by design — the watch now reports them
+        instead of hiding them.
+  verification: >
+    pytest tests/ops/test_embed_upstream_watch.py — 15 passed.
+    Live --no-alert run from a non-idc03 host correctly probed the two
+    tailnet legs (idc02 8798ms up, con01 14250ms up) and failed the
+    loopback legs (refused off-host, as expected — the job runs on
+    idc03 where 127.0.0.1:11446/:11447 are meaningful). Manual probes
+    from idc03: :11446 embed 200 in 9.97s, :11447 503 admission_denied
+    (kk-mac stale), :11440 refused. Pool /health post-fix: omen
+    last_ms ~1195, pool /api/embed ~1.8-2.0s.
+  followups:
+    - >
+      idc02 ollama-data volume was found EMPTY on restart (models +
+      image re-pulled) — root cause unknown (volume prune? unit
+      recreation?). If it recurs, embed-pool-capacity-idc02 or a
+      models-audit job should detect missing bge-m3.
+    - >
+      ADA_CMS_PLANE_TIMEOUT_S=2.5s remains tight vs measured embed
+      p50 ~1.8-2s warm / ~3.5s under omen CPU load (option C of the
+      card, ada-voice repo + deploy-ada.sh — not done here; done-when
+      satisfied via watch coverage + restored legs instead).
