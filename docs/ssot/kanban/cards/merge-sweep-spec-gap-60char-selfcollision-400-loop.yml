@@ -2,7 +2,7 @@ id: merge-sweep-spec-gap-60char-selfcollision-400-loop
 title: 'merge-sweep spec-gap auto-card: 60-char id self-collision + HTTPError dedupe miss -> infinite 400 retry
   spam'
 column: doing
-updated: 2026-12-22 22:15
+updated: 2026-12-22 22:19
 brief: Cards whose id is already 60 chars get child=(cid+'-spec-gap')[:60]==cid, so merge-sweep POSTs /card with
   the parent's own id forever; board-api 400s and the 'already exists' dedupe never matches because api_post surfaces
   HTTPError text, not the body. Live spam on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe every
@@ -155,6 +155,12 @@ comms:
     auto-card truncates child ids at 60 chars; chains self-te; `test_board_api_mutations.py` was never hermetic:
     `do_lesson` hits live wiki/MDD; [board-api-outbox-sweep-json-error-spam] merge-sweep: spec coverage gap on board;
     [ops-priority-door-and-dedupe] primer injected 8 lesson(s): i'
+- at: 2026-12-22 22:19
+  from: devin
+  text: 'picked up — root cause confirmed in code + live cards: api_post drops the HTTPError body (400 {"error":"card
+    X already exists"} never reaches the dedupe check), child=(cid+"-spec-gap")[:60] self-collides at 60 chars,
+    and truncated-id chains re-card identical uncovered items. Fix: surface error body, stable hash-suffixed child
+    ids, signature dedupe vs live spec-gap cards.'
 ref: OPS-3074
 claim:
   since: 2026-12-22 22:14
