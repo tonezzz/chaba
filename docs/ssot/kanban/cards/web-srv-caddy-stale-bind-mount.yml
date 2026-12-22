@@ -1,0 +1,65 @@
+id: web-srv-caddy-stale-bind-mount
+title: web-srv caddy converge silently no-ops — single-file bind mount pins stale inode (idc02 drift since ~Dec
+  12)
+column: backlog
+updated: 2026-12-22 13:34
+brief: 'Found 2026-12-22 during ada-hub-persona-media-pwa: ansible copy in caddy-converge.yml writes ~/web-srv/caddy/Caddyfile
+  via tempfile+rename (new inode), but the podman web container bind-mounts the single FILE — the mount keeps the
+  OLD inode. On idc02 the container /etc/caddy/Caddyfile is dated Dec 12 13:53 (md5 f05d2e17) while the host file
+  is current (md5 a8a3e13c) — every converge since ~Dec 12 deployed nothing: in-container caddy validate+reload
+  operated on the stale file and reported success. Container /etc/caddy is read-only so the file cannot be written
+  through the mount; fix needs conta'
+priority: medium
+spec: '1) ssh idc02: podman rm -f web && systemctl --user start web (quadlet recreates with fresh mounts — brief
+  /apps/* blip on idc02 public edge, pick low-traffic window); verify podman exec web md5sum /etc/caddy/Caddyfile
+  == host md5 and /apps/immich/api/server/ping -> 200. 2) Fix playbooks/caddy-converge.yml web-srv path so future
+  copies cannot strand a stale inode (in-place write or dir mount — pick one, document why). 3) Audit other single-file
+  bind mounts deployed by converge playbooks (grep Volume=.*Caddyfile in quadlets) for the same hazard. 4) Verify
+  tony-dell web container /etc/caddy/Caddyfile tracks ~/CascadeProjects/chaba-tony-dell/stacks/web/Caddyfile after
+  next mirror sync.'
+action:
+  type: dispatch
+  executor: devin
+  lane: free_lane
+ref: OPS-3014
+comms:
+- at: 2026-12-22 13:34
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 13:34
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 13:34
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 13:34
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 13:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-hub-persona-media-pwa'' (doing/running shares app, hub, immich,
+    media, persona, pwa)'
+- at: 2026-12-22 13:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares
+    bind, caddy, container, web)'
+- at: 2026-12-22 13:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares bind,
+    systemctl, user)'
+- at: 2026-12-22 13:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares document, etc)'
+- at: 2026-12-22 13:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares container, podman, quadlet, stack, user)'
+- at: 2026-12-22 13:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''backup-auto-freshness'' (review/done shares reported, success)'
+- at: 2026-12-22 13:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''immich-public-edge-photos'' (backlog/idle shares immich, public)'
