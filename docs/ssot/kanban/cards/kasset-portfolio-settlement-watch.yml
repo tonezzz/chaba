@@ -1,7 +1,7 @@
 id: kasset-portfolio-settlement-watch
 title: 'KAsset portfolio report: ''where''s my money'' map + settlement/in-transit tracker'
 column: doing
-updated: 2026-12-22 13:07
+updated: 2026-12-22 13:08
 brief: 'Tony moved K-WPBALANCED (~฿395k) into K-FIXED-A on 2026-12-22 and wants continuous visibility: where every
   baht sits AND what''s in-flight during settlement (''moving wait time''). Existing pieces: bank-harvest/kasset-recon.py
   reconciles trades+NAV into kasset_summary.json; experiments/kasset-fund-recon/live/my_funds.py renders the My-Funds-Portfolio
@@ -178,6 +178,13 @@ comms:
     for kasset-stmts already live on tony-dell ~/bank-harves; Dispatch worktrees on con01 have no SET lab data (gitignored
     panels live only on; [bank-tx-nonkasikorn-statement-parsers] primer injected 8 lesson(s): Worktree ha; [set-all-universe-expand]
     primer injected 8 lesson(s): Worktr'
+- at: 2026-12-22 13:08
+  from: devin
+  text: 'progress: settlement_watch() landed in kasset-recon.py — 41 orders tracked, 36 auto-resolved (confirm/bank-credit/statement
+    net-delta), pending_settlements[] + settlement_stats in kasset_summary.json, report section added. my_funds.py
+    renders In-transit table + Money map line. REAL end-to-end: Tony''s 2026-12-22 K-WPBALANCED→K-FIXED-A switch
+    ack found in Hotmail (Thai K PLUS format — parser gap fixed in kasset-harvest.py), injected to trades.jsonl,
+    recon shows it pending, expected settle 2026-12-'
 action:
   type: dispatch
   status: running
