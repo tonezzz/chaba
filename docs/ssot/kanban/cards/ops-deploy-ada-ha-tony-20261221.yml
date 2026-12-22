@@ -1,7 +1,7 @@
 id: ops-deploy-ada-ha-tony-20261221
 title: 'ops: merge DEV-2906 & deploy ada-voice main (ADA-2900 + DEV-2906) to ada-ha-tony on idc03'
 column: doing
-updated: 2026-12-22 11:54
+updated: 2026-12-22 11:55
 brief: Merge pushed DEV-2906 branch (dispatch/25691221-111731-repro-evidence-mddb-ops-11025-, held by 300s test-gate
   timeout despite 2130 tests passing) to origin/main, then pull/deploy ada-voice main to ada-ha-tony on idc03 (includes
   ADA-2900 :11027 circuit breaker + DEV-2906 revoice fix).
@@ -47,6 +47,7 @@ action:
   last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=0; retry hint:
     land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   runner: tony-dell
+  task_id: 25691222-115500-goal-land-dev-2906-and-deploy-
 ref: OPS-2909
 comms:
 - at: 2026-12-21 12:12
@@ -194,7 +195,18 @@ comms:
 - at: 2026-12-22 11:54
   from: tony-dell
   text: claimed
+- at: 2026-12-22 11:55
+  from: chaba
+  text: started devin-task-25691222-115500-goal-land-dev-2906-and-deploy- on tony-dell (dispatch executor=devin)
+- at: 2026-12-22 11:55
+  from: chaba
+  text: 'primer injected 8 lesson(s): A dispatch "no committed deliverable" verify can be wrong when the branch
+    was pu; Card spec named tony-dell as ada-voice edit point, but dispatch ran on tony-macb; [ops-deploy-ada-ha-tony-20261221]
+    merge-sweep: landing devin-task-20261221-12130; Dispatch auto-merge can strand a completed worktree commit when
+    master moves mid; Dispatch branches for blocked sessions stay LOCAL-ONLY (never pushed); a later a; Dispatch
+    branches go stale fast (kanban-commit every ~15min +'
 spec_verified: '2026-12-21'
 claim:
   since: 2026-12-22 11:54
+  session: 25691222-115500-goal-land-dev-2906-and-deploy-
 review_kind: verify
