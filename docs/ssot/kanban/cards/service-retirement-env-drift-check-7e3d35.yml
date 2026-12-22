@@ -1,0 +1,74 @@
+id: service-retirement-env-drift-check-7e3d35
+title: service-retirement-env-drift-check
+column: backlog
+updated: 2026-12-22 18:52
+brief: 'Drift class found 2026-12-22: ada-bankq-student.service retired (ssot.audit.hosts.yml expected_state=inactive)
+  but ADA_BANKQ_ROUTER_MODE/URL kept rendering into 3 converge-managed env slots — every ada memory_search hit a
+  dead :8791. Fixed live + at source (chaba 683067f6f75).'
+priority: low
+tags:
+- drift
+- secrets
+- retirement
+- process
+spec: 'When a service/unit is retired or repointed, grep ALL consumer surfaces before closing: (1) ansible/inventory/host_vars/*/secrets-config.yml
+  + vault.yml env slots, (2) ~/.config/secrets/*.env on hosts, (3) ssot.jobs.yml env_file consumers, (4) code env
+  defaults. The audit expected_state only checks the unit — it does not check who still points at it. Candidate
+  fix: extend audit-hosts or add a retire-service checklist line: "grep env slots + secrets-config + vault for the
+  unit port/name before marking done". Evidence: bankq cleanup commit 683067f6f75 on chaba master; live env edits
+  on idc03 ~/.config/secrets/{tony-ha/backend.env,ada-chaba.env,ada-ha-tony.env} (backups .bak-bankq-20261222).'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797940352
+  lane: codemod
+  lane_source: kw
+comms:
+- at: 2026-12-22 18:52
+  from: chaba
+  text: classified as codemod (kw:drift conf 1.00)
+- at: 2026-12-22 18:52
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 18:52
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-22 18:52
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 18:52
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 18:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares expected, inactive, retired)'
+- at: 2026-12-22 18:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-session-2284d9bf35-chat-send-p-2c2116'' (backlog/idle
+    shares url)'
+- at: 2026-12-22 18:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares bak)'
+- at: 2026-12-22 18:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-rate-limit-governance'' (backlog/queued shares default)'
+- at: 2026-12-22 18:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-unit-description-keyword-selfmatch'' (review/done shares
+    grep)'
+- at: 2026-12-22 18:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares bankq)'
+- at: 2026-12-22 18:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-free-lane-default-model-dead'' (backlog/idle shares default)'
+- at: 2026-12-22 18:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares
+    port)'
+ref: SEC-3055
