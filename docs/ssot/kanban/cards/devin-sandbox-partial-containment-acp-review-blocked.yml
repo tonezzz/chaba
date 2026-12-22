@@ -1,7 +1,7 @@
 id: devin-sandbox-partial-containment-acp-review-blocked
 title: 'Devin lane: --sandbox is partial containment (/tmp shared) + ACP review agent blocked'
-column: backlog
-updated: 2026-12-22 19:58
+column: doing
+updated: 2026-12-22 20:04
 brief: 'Probes 2026-12-18 (see /home/tony/tony-projects/infra/devin-feature-probe-results-2026-12-18.md): (1) devin
   --sandbox --permission-mode autonomous on tony-dell blocks writes outside the workspace in $HOME (EROFS) but /tmp
   stays writable even with a non-/tmp workspace -> do not treat /tmp as private inside sandboxed dispatches. (2)
@@ -15,12 +15,6 @@ spec: 'Follow-ups: (a) decide if sandbox is adopted for unattended dispatch with
   next per the feature-gap report devin-feature-gap-2026-12-18.md.'
 ref: DEV-1709
 comms:
-- at: 2026-12-19 10:37
-  from: devin
-  text: 'Probe follow-up 2026-12-19 (appended to devin-feature-probe-results-2026-12-18.md): hooks PreToolUse/PostToolUse/UserPromptSubmit
-    fire and PreToolUse exit 2 blocks a tool call (usable as code-enforced no-push/no-deploy); devin mcp enable/disable
-    round-trips on scratch config; local plugins install/load/remove cleanly. Real devin config unchanged (sha256
-    verified). ACP review agent remains blocked.'
 - at: 2026-12-19 17:30
   from: chaba
   text: auto-routed to executor=claude (task_class=report_triage)
@@ -794,15 +788,18 @@ comms:
 - at: 2026-12-22 19:58
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 1.58 > 1.5)'
+- at: 2026-12-22 20:04
+  from: tony-omen
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797944270
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 0
+  attempts: 1
   sweep:
     stale_running: 2026-12-19 17:34
     zero_commit: 2026-12-22 13:27
@@ -810,6 +807,7 @@ action:
   last_failure: 'exit=1 evin-task-20261222-193810-follow-ups-a-decide-if-sandbox.service: Failed with result ''exit-code''.
     | devin-task-20261222-193810-follow-ups-a-decide-if-sandbox.service: Consumed 4.370s CPU time over 4.349s wall
     clock time, 283.8M memory peak.'
+  runner: tony-omen
 claim:
-  since: 2026-12-22 19:36
+  since: 2026-12-22 20:04
 spec_verified: '2026-12-19'
