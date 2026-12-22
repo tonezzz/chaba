@@ -1,0 +1,47 @@
+id: ada-dev-service-retire-or-start
+title: ada-dev.service (:8005) — retire or start? dead since 2026-12-22, superseded by ada-ha-ada 'Ada Lab' (:8006)
+column: backlog
+updated: 2026-12-22 20:14
+brief: 'ada-dev.service on idc03 (ADA_INSTANCE_ID=dev, port 8005) has been inactive since 2026-12-22 09:40 and is
+  not exposed via tailscale serve. The running dev/lab persona is ada-ha-ada (:8006, ''Ada Lab'', ADA_INSTANCE_ID=ada),
+  which now also has the dev-scratch bank + /memory-bench page. Decision needed: formally retire the unit (host-hygiene
+  declared-or-dead) or start it as a second lab lane.'
+priority: low
+tags:
+- ops
+spec: 'Verified 2026-12-22: systemctl shows ada-dev inactive/dead; no tailscale serve route to :8005; ada-ha-ada
+  active as ''Ada Lab''. dev-scratch bank instances now include ''ada'' (added for lab tool-mode bench). If retired:
+  disable unit + note in ssot; if kept: start + add tailscale route.'
+ref: OPS-3065
+comms:
+- at: 2026-12-22 20:14
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 20:14
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 20:14
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 20:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares
+    port, serve, tailscale)'
+- at: 2026-12-22 20:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares inactive, retired)'
+- at: 2026-12-22 20:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares port, serve)'
+- at: 2026-12-22 20:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares systemctl,
+    tailscale)'
+- at: 2026-12-22 20:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap'' (review/done
+    shares serve, tailscale)'
