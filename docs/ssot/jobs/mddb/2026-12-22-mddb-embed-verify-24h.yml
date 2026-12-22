@@ -1,0 +1,104 @@
+---
+title: "mddb-embed verify bar — 24h measurement: FAIL (2 watchdog restarts, p95=10s, queue >100 ~4.3h)"
+subtitle: >
+  2026-12-22 ~13:50-14:10 ICT: dispatch
+  20261222-135023-remainder-of-mddb-embed-throug measured the parent
+  spec's verify bar over the trailing 24h using the wedge-watchdog's
+  own write-canary journal (659 /v1/add samples, 2min cadence) plus
+  watchdog state + mddb-cms journal on idc03. Item (3) backpressure is
+  confirmed live; the verify bar is NOT met over this window — the
+  window contains planned disruptive ops (quantization fleet rollout,
+  fts purge+compact, host reboot) plus 2 genuine wedge episodes. A
+  fresh 24h window starting ~12:20 ICT today (post all remediation)
+  is the meaningful next measurement.
+icon: database-check
+date: 2026-12-22
+card: mddb-embed-throughput-idc03-spec-gap
+parent_card: mddb-embed-throughput-idc03
+ref: OPS-2769
+status: measured-bar-not-met
+owner: devin
+
+verify_bar: "sustained /v1/add p95 < 5s over 24h with queue depth < 100, zero wedge-watchdog restarts"
+
+window: "2026-12-21 13:50 -> 2026-12-22 13:50 ICT (trailing 24h at measure time)"
+
+method: |
+  Data source: `journalctl --user -u mddb-cms-wedge-watchdog.service
+  --since "2026-12-21 13:50"` on idc03. The watchdog POSTs a real
+  /v1/add canary every ~2min (fixed key upsert, no skipEmbeddings —
+  measures the true write path incl. embed-queue wait) and logs
+  `-> ok|FAIL http=<code> <elapsed>s`. Queue depth comes from the same
+  run's /v1/vector-stats read. 659 canary samples in window.
+
+results:
+  canary_add:
+    samples: 659
+    ok: 482
+    fail: 177
+    ok_only: "p50=0.0s p95=3.9s p99=7.1s max=10.0s"
+    all_requests: "p50=0.0s p95=10.0s p99=10.0s max=10.0s"
+    fail_breakdown: "93x curl 10s timeout (http=0), 78x 503 write-admission saturated (~5s), 6x 404 warmup"
+    verdict: "FAIL — 27% of writes failed outright; ok-only p95 survives only by excluding failures"
+  embed_queue_depth:
+    typical: "0-20/4000, dropped=0 throughout"
+    episode_1: ">100 from 2026-12-21 20:50 to 2026-12-22 01:10 (~4.3h), peak ~694 at 23:06"
+    episode_2: ">100 from ~2026-12-22 07:37 (mass embed burst, peak 994 at 07:45) draining through ~10:27 (177); reboot at 09:40 cleared the in-memory queue; 0 since ~13:00"
+    verdict: "FAIL — <100 violated for ~6h cumulative across two episodes"
+  watchdog_restarts:
+    count_in_window: 2
+    episodes:
+      - "2026-12-21 23:06 — FALSE POSITIVE: fts-reindex purge attempt 1 was mid-scan; reindex IO load stalled the write canary (10s timeout x3 probes, queue 677-694) -> watchdog SIGTERM->SIGKILLed a busy-but-healthy service, killing the reindex at ~7min. Watchdog timer was manually suppressed for attempts 2-3 (see 2026-12-22-mddb-cms-job-runs-fts-purge-compact.yml)."
+      - "2026-12-22 12:18 — REAL WEDGE: search concurrency saturated (inUse=4/4 rejectedTotal climbing), one /v1/add handler ran 2m20s past the 2m write timeout, canary failed 3 consecutive probes -> auto-restart. Post-restart green."
+    verdict: "FAIL — zero-restart axis not met"
+  other_restarts_in_window:
+    - "Dec 21 16:28/17:39/18:31/18:47/19:49 — exit 137 (SIGKILL) restarts during quantization fleet-all rollout + recall A/B evals (planned ops, not watchdog)"
+    - "Dec 22 00:57->01:06 — fts purge+compact downtime (~6min, planned)"
+    - "Dec 22 09:40 — full idc03 host reboot (kernel 6.8.0-151 -> 6.8.0-155); mddb-cms back ~09:51"
+    - "mddb-ops-daily-restart.timer fires ~04:31 daily (scheduled, not wedge-driven)"
+
+current_state_1350_ict:
+  health: "200, status=healthy, writeAdmission{inflight:0, limit:16, refused:0}"
+  image: "localhost/mddb:2.19.14-vectorskip (built on writegate line base 38e1a9d0 — write-admission included)"
+  canary_last_90min: "all ok, 0.0s; embed queue depth 0/4000"
+  embed_pool: "restored this morning (ops-embed-pool-degraded card): idc02 ollama back, dell tunnel fixed, 3 defer legs serving; embed p50 ~0.7s vs 3.5s pre-fix"
+  capacity_relief_landed: "mddb.db 69.4GB -> 5.9GB (-59.1GiB fts purge+compact), job-runs pruned, quantization int8+diskOnly fleet-wide with .ann checkpoints (no more ~3min vector rebuild on restart)"
+
+item_3_backpressure: |
+  DONE — decision record
+  docs/ssot/jobs/mddb/2026-12-20-mddb-cms-write-backpressure-decision.yml
+  chose bounded write admission (503+Retry-After) over durable embed
+  queue; implemented in mddb-fork feat/write-admission-backpressure
+  @38e1a9d0 (MEM-2768), deployed 2026-12-20 11:14 as
+  localhost/mddb:2.19.14-writegate (trail
+  2026-12-20-writegate-deploy-executed.yml), and carried forward into
+  the current 2.19.14-vectorskip image. Live proof: /v1/health
+  writeAdmission block + 78x503 'write admission saturated: 16 writes
+  in flight (limit 16)' refusals in the 24h journal — handlers now
+  fail fast instead of piling up for 39min. Durable embed queue was
+  explicitly deprioritized (park-instead-of-drop + daily
+  mddb-cms-vector-reindex = the durability backstop).
+
+remeasure_recipe: |
+  # next dispatch re-running this verify (needs ~1min on idc03):
+  ssh idc03 'journalctl --user -u mddb-cms-wedge-watchdog.service \
+    --since "<24h ago>" --no-pager -o cat | grep "v1/add"' \
+    > /tmp/canary.txt
+  # p95 over ok rows + count FAIL; watchdog restarts:
+  ssh idc03 'journalctl --user -u mddb-cms-wedge-watchdog.service \
+    --since "<24h ago>" --no-pager | grep -c "restart mddb-cms"'
+  # queue depth:
+  ssh idc03 'journalctl --user -u mddb-cms-wedge-watchdog.service \
+    --since "<24h ago>" --no-pager -o cat | grep -oE "depth=[0-9]+"'
+  # fresh window should start at/after 2026-12-22 ~12:20 ICT — the last
+  # wedge restart; earlier hours contain planned disruptive ops.
+
+findings:
+  - "Watchdog canary false-positives under heavy IO/maintenance load: the 23:06 restart killed a legitimate fts-reindex (IO stall looked identical to a wedge). Warmup grace covers startup only; no maintenance/IO suppression exists. Follow-up card filed."
+  - "idc03 rebooted 09:40 (kernel 6.8.0-155) and zram-swap.service has been crash-looping since (modinfo zram: module not found — kernel extras for the new kernel not installed). Swap dropped ~12GB -> 4GB swapfile only; memory-pressure wedge risk is UP post-reboot. Follow-up card filed."
+  - "Embed queue episodes were backlog drains, not the wedge driver: depth climbed to ~994 while /v1/add canary still passed — consistent with the corrected diagnosis that bbolt writer starvation + host CPU saturation is the mechanism, embed queue is a symptom."
+
+followups:
+  - "Verify bar re-measure: fresh 24h window from ~2026-12-22 12:20 ICT — expect the spec-gap chain to re-card; this doc's remeasure_recipe is the fast path."
+  - "Filed: watchdog canary IO-load false-positive suppression."
+  - "Filed: idc03 zram-swap dead on kernel 6.8.0-155 (swap -8GB)."
