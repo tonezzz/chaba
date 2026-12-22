@@ -376,6 +376,12 @@ hosts:
       - {name: tony-dell-mcp-health.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job tony-dell-mcp-health"}
       - {name: tony-dell-monitor.service, type: oneshot, scope: user, expected_state: active, note: "derived from ssot.jobs.yml job tony-dell-monitor"}
       - {name: vi-skill-eval-door.service, type: service, scope: user, expected_state: active, note: "DEV-2430 skill-gym eval door — HTTP wrapper on scripts/vi-skill-eval-door.py, tailnet bind 100.68.142.13:8791, stages 1-2 only (sealed verdicts unreachable). Canonical unit systemd/vi-skill-eval-door.service, installed by ansible/playbooks/vi-skill-eval-door.yml (card trading-skill-gym-tools-for-clawbot-herm-2eef71)"}
+      - name: playlive-chrome.service
+        type: service
+        scope: user
+        expected_state: active
+        critical: false
+        note: "Reinstated on dell 2026-12-22 by Tony's converge decision (card playlive-chrome-dell-unit-retire-or-converge) — ansible-managed via deploy-playlive-browser.yml lane tony-dell: headless CDP :9224 on the existing Google-login profile ~/.config/playlive-chrome. Moved out of expected_absent (OPS-0725 drain entry was stale — the broken hand-written unit was disabled, not removed)."
     expected_absent:   # migrated/retired in OPS-0725 drain — must NOT run on dell
       # 2026-11-08 move to tony-omen (ssot.jobs.yml): collector + sentinel
       # were ad-hoc units here reading a stale local state.json; removed
@@ -456,7 +462,6 @@ hosts:
       - {name: raceman-web.service, scope: user}
       - {name: workflows-mcp.service, scope: user, note: "pre-existing breakage — image missing on dell before migration"}
       - {name: playlived.service, scope: user}
-      - {name: playlive-chrome.service, scope: user}
       - {name: cast-ha-panel.service, scope: user}
       - {name: cast-ha-panel.timer, scope: user}
       - {name: audit-cast.service, scope: user}
@@ -469,7 +474,7 @@ hosts:
       - {name: ha-config-backup.timer, scope: user}
       - {name: xiaomi-token-refresh.service, scope: user}
       - {name: xiaomi-token-refresh.timer, scope: user}
-      - {name: chrome-cdp-headless.service, scope: user}
+      - {name: chrome-cdp-headless.service, scope: user, note: "DECLARED-ABSENT DRIFT — still enabled on dell as the ephemeral playwright verification lane (:9222, /tmp profile, no login); kept when playlive-chrome converged to :9224 on 2026-12-22 (card playlive-chrome-dell-unit-retire-or-converge). Reconcile: retire the unit or move the lane declaration."}
       - {name: cast-browser-proxy.service, scope: user, note: "retired — already proxied to omen"}
       - {name: clip-sync-omen.service, scope: user, note: "retired — targets dell's X display"}
       - {name: playlive-omen-cdp-tunnel.service, scope: user, note: "retired — pointless on omen"}

@@ -30,8 +30,17 @@ hosts:
     playlive_url: http://idc02.taila0626a.ts.net:9240
     available: true
   tony-dell:
-    cdp: http://127.0.0.1:9222
-    description: Local headless Chrome CDP on tony-dell (fallback target)
+    cdp: http://127.0.0.1:9224
+    description: >-
+      PlayLive Chrome CDP on tony-dell :9224 — ansible-managed
+      playlive-chrome.service (CDP_HEADLESS=1 drop-in, Google-login
+      profile ~/.config/playlive-chrome, opens the ada-ha
+      opencode-worker page), converged 2026-12-22 via
+      deploy-playlive-browser.yml (card playlive-chrome-dell-unit-
+      retire-or-converge; replaces the hand-written unit that hardcoded
+      dead DISPLAY=:20). :9222 on the same host remains the ephemeral
+      playwright verification lane (chrome-cdp-headless.service,
+      /tmp profile, no login) — do not confuse the two.
     available: true
   tony-omen:
     cdp: http://127.0.0.1:9223
@@ -121,8 +130,13 @@ session_selection:
     host: tony_dell
     session_type: chrome_live
     playlive_url: http://127.0.0.1:9230
-    remote_url: http://127.0.0.1:9222
-    note: Use when a visible browser window or live screenshot is needed. idc02 has no Chrome CDP — chrome-live sessions stay on tony-dell/tony-omen.
+    remote_url: http://127.0.0.1:9224
+    note: >-
+      Use when a visible browser window or live screenshot is needed. idc02
+      has no Chrome CDP — chrome-live sessions stay on tony-dell/tony-omen.
+      CAUTION 2026-12-22: dell playlived.service is masked (parked
+      2026-11-24) so 127.0.0.1:9230 is dead until unmasked — chrome-live
+      on dell needs the daemon restored first.
   macos:
     daemon: tony-macbook
     host: macbook

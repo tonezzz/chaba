@@ -1,0 +1,10 @@
+# Managed by deploy-playlive-browser.yml — do not edit by hand.
+# Installed only for lanes with headless: true. CDP_HEADLESS=1 makes the
+# launch wrapper run Chrome with --headless=new (no X display needed).
+# gnome-libsecret still needs the session bus + an UNLOCKED login
+# keyring — see playlive-chrome-launch.sh header.
+[Service]
+Environment=CDP_HEADLESS=1
+{% if lane.start_url | default('') %}
+Environment=CDP_START_URL={{ lane.start_url }}
+{% endif %}

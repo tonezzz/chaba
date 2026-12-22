@@ -9,6 +9,8 @@
 #   CDP_HEADLESS=1 headless=new — no display needed at all; use once the
 #                  profile is signed in (drop-in override for always-on
 #                  lanes where no X session may exist).
+#   CDP_START_URL   initial tab URL (default about:blank) — e.g. a
+#                  logged-in ops page the lane wants warm at every start.
 #
 # --password-store=gnome-libsecret is REQUIRED, not optional.
 # Chrome >=150 os_crypt defaults to the xdg-desktop-portal "Secret"
@@ -68,4 +70,4 @@ if [ "$HEADLESS" -eq 1 ]; then
     ARGS+=(--headless=new)
 fi
 
-exec /usr/bin/google-chrome-stable "${ARGS[@]}" about:blank
+exec /usr/bin/google-chrome-stable "${ARGS[@]}" "${CDP_START_URL:-about:blank}"
