@@ -4571,8 +4571,15 @@ def do_create(body: dict, frm: str) -> dict:
             # route pins instead of silently bypassing classification
             cmsg = _apply_classify_at_queue(card, a)
     note = str(body.get("note") or "").strip()
+    note_truncated = False
     if note:
-        card["note"] = note[:500]
+        # card note-truncation-spec-gap-20261222: dispatch task text
+        # falls back to title+note when spec is absent, so a silently
+        # cut note IS a silently cut spec — ops-mddb-cms-vector-search-
+        # latency-recall-20261222 lost its done-conditions mid-word and
+        # auto-carded a phantom spec-gap remainder. Mark the cut.
+        note_truncated = len(note) > 500
+        card["note"] = note[:497] + "..." if note_truncated else note
     help_txt = str(body.get("help") or "").strip()
     if help_txt:
         card["help"] = help_txt[:4000]
@@ -4586,6 +4593,12 @@ def do_create(body: dict, frm: str) -> dict:
         {"at": now(), "from": frm,      # classification notes land
          "text": str(body.get("text") or  # before the first comms entry
                     "card captured via board-api")[:500]})
+    if note_truncated:
+        card["comms"].append(
+            {"at": now(), "from": "chaba",
+             "text": f"note truncated at 500 chars "
+                     f"({len(note) - 500} dropped) — long spec/"
+                     f"done-conditions text belongs in spec:"})
     if auto_armed and str(_act(card).get("status") or "") == "queued":
         # a manual classification inside _apply_classify_at_queue parks
         # the card idle again — only claim the arm when it survived
