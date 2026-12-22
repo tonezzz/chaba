@@ -1,0 +1,79 @@
+---
+title: "log-shipper UNCHANGED drop — live verify on tony-omen (timer-sentinel spam fix)"
+subtitle: >
+  2026-12-22, card timer-sentinel-unchanged-log-spam-host-logs-spec-gap
+  (con01 dispatch). Verified the merged fix (bd70c48bdca) actually stops
+  timer-sentinel UNCHANGED heartbeat lines reaching MDDB host-logs, and
+  patched the live installed copy on tony-omen which had diverged.
+icon: ship
+date: 2026-12-22
+card: timer-sentinel-unchanged-log-spam-host-logs-spec-gap
+status: verified
+owner: devin
+
+summary: |
+  The code fix merged to master at 16:38 ICT but log-shipper runs from
+  ~/.local/share/log-shipper/log-shipper.py — a manually installed copy
+  (install-log-shipper.sh), NOT the exec checkout. At verify time the
+  tony-omen installed copy had been overwritten at 17:11 by the
+  in-flight log-shipper-unit-description-keyword-selfmatch card's
+  deploy (unmerged branch), so it contained selfmatch filters but NOT
+  the UNCHANGED drop. Blindly re-running install-log-shipper.sh from
+  master would have regressed selfmatch; instead the UNCHANGED additions
+  were applied surgically onto the installed file:
+
+    GREP_DROP += "| UNCHANGED timer-alert"   (remote grep -avE pre-filter)
+    DROP      += ["UNCHANGED timer-alert"]   (client classify() drop)
+
+  Backup: ~/.local/share/log-shipper/log-shipper.py.bak-20261222-1745-pre-unchanged
+  Post-merge master + selfmatch branch already union to the same content,
+  so no drift vs the eventual merged state.
+
+live_divergence_note: |
+  Other hosts' installed shippers also predate bd70c48bdca, but only
+  tony-omen runs timer-sentinel (the sole UNCHANGED emitter), so no
+  functional gap fleet-wide. Next install-log-shipper.sh run (any host
+  set) converges everyone to merged master.
+
+verification: |
+  classify() on the patched installed file, fed 338 real journal entries
+  (journalctl --user --grep=timer-alert since 15:00 ICT):
+    - 270 UNCHANGED timer-alert-* lines -> dropped (None)
+    - all 15 fire/state lines (COMMENT/CARD/REOPEN/SKIP-REOPEN/CLOSE,
+      'warn: fire ... failed') -> still classify -> ship
+    - selfmatch lifecycle drops intact (Finished/Consumed unit lines
+      still None; 'Started rika-wx-alert.service' still 'restart')
+  timer-sentinel prints UNCHANGED only for timer-alert-* card ids
+  (scripts/ada/timer-sentinel.py:291) so the prefix covers the class.
+
+  Remote-side proof on live journal (tony-omen, last 40 min):
+    user leg: 5260 GREP-matched JSON lines, 44 contain
+    "UNCHANGED timer-alert" -> after grep -avE GREP_DROP: 4465 lines,
+    0 UNCHANGED survivors. system leg: 0 UNCHANGED (sentinel is a user
+    unit; both legs carry the filter anyway).
+
+  Shipper journal "N shipped" delta (tony-omen, production env/args):
+    BEFORE (pre-patch, today): full lane 14:17=1004, 15:28=830,
+      16:24=2000(cap), 17:24=1052 shipped; severe lane pinned at the
+      500-doc cap every run (14:30=500, 16:29=500, 17:28=500) — the
+      UNCHANGED-as-'failed' class filled the severe lane's backlog.
+    AFTER (patched, manual runs same args as units):
+      full lane 17:45->17:54: 773 shipped (773 matched, 1485 dups
+        capped, 0 failed) — ~25min window, zero UNCHANGED possible
+        (remote+client double drop proven above); remainder is genuine
+        host signal (tony-omen runs CI/dispatch/GPU jobs).
+      severe lane 17:54->~18:0x: 300 shipped (707 matched, 1359 dups
+        capped) then one transient mddb /add failure -> cursor held,
+        replays next run by design. Severe matched fell from ~1052/hr
+        UNCHANGED-inflated to real oom/panic/failed signal only.
+    Steady-state timer confirmation (patched code, production timers):
+      log-shipper.timer 18:15 ICT run -> 18:24:54:
+        "0 shipped (715 lines matched, 1341 dups capped, 1 failed)"
+      log-shipper-severe.timer 18:25 ICT run -> 18:35:11:
+        "0 shipped (821 lines matched, 1429 dups capped, 1 failed)"
+      Both shipped 0 because mddb-ops /add was congested (transient —
+      the same failure hit my manual severe run and earlier 15:2x runs);
+      cursor held at last confirmed line and replays next run by
+      design. matched=715/821 are post-filter real signal only —
+      UNCHANGED lines produce no rows in either lane now. Next runs
+      19:15/19:25 ICT will ship the held backlog once MDDB recovers.
