@@ -1,0 +1,110 @@
+id: board2-needs-you-parity
+title: 'Board2: Needs-Tony panel — classic-parity details/actions + stop poll flash'
+column: backlog
+updated: 2026-12-22 12:54
+brief: 'Tony 2026-12-22: board2 needs-you rows show less detail and fewer buttons than the classic board page, and
+  the panel flashes on every 10s poll. Port classic.html needsYou() item kinds + actBtns into render-board2.py''s
+  dock panel, and make renderNeedsYou() skip unchanged re-renders.'
+priority: high
+program: chaba-ci
+tags:
+- webui
+- board2
+spec: 'Source: Tony chat 2026-12-22 — "board2 in needs me column, show more details and button so I can click it
+  as on the current board page. stop it flashing right now." Priority: flashing is an active annoyance — treat as
+  urgent.
+
+
+  SOURCE OF TRUTH: scripts/render-board2.py (generates stacks/web/public/apps/board2/index.html). Reference implementation:
+  stacks/web/public/apps/board/classic.html needsYou()/nyItemHtml()/actBtns() (~lines 121-141, 325-397).
+
+
+  PART A — richer needs-you rows (classic parity):
+
+  Current board2 nyItems() only emits: open requests, open asks, and awaiting_action wait rows. classic.html also
+  emits:
+
+  - stale-review: column=review, no verification, >24h since review entry → row with "✔ verify" button (isVerified/reviewSince
+  helpers exist in classic — port them)
+
+  - stale-claim: column=doing, claim.since >72h → informational row
+
+  - failed/error: action.status failed|error → red row with status + result snippet (160 chars) + "↺ Retry" button
+  (data-do=retry)
+
+  - answered-awaiting-triage: awaiting_action cards → show wait reason + "▶ queue it" button when dispatchable (classic
+  waitReason/queueBtn logic), else "not runner-dispatchable" note
+
+  - action buttons per row: port actBtns() semantics — queued→"⏳ cancel" (do=hold), running→status chip, done→Close+retry,
+  failed→Retry, action.type→Start/queue button. Wire through the existing delegated click handler + /action endpoint
+  (board2 already posts /action for drag-move; reuse api()).
+
+  Keep board2''s existing strengths: one standing ask per card (covered set), wait rows with owner/reason/next,
+  nyFlash "✓ answered" flash, pendingAns heal.
+
+
+  PART B — stop the flashing:
+
+  renderNeedsYou() currently rebuilds #needs-you innerHTML on EVERY renderBoard() (every 10s poll + every interaction).
+  Fix:
+
+  - Compute a cheap signature of the rendered items (ids + statuses + answers + open-request count); skip innerHTML
+  rewrite when unchanged (same trick as renderTicker''s dataset.sig).
+
+  - When a rewrite IS needed, preserve #ny-body scrollTop in addition to the existing input-value/focus preservation.
+
+  - Do not re-render needs-you from unrelated renderBoard() calls if the signature is unchanged.
+
+  - Verify no regression: answering a request still flashes the row then drops it; ny-pill count stays accurate.
+
+
+  Constraints:
+
+  - Vanilla JS inside render-board2.py; keep the single delegated document click listener (add .abtn/.ny-verify
+  handlers there, before the .card catch-all).
+
+  - board-api endpoints only: /respond, /action (do=queue|close|retry|hold|move), /comment.
+
+  - Mobile fallback intact; density modes untouched.
+
+  - Verify on mn-ha-dev before promoting.
+
+
+  Done when: needs-you rows show classic-parity detail + working inline buttons (verify/retry/queue-it/hold), the
+  panel no longer flashes or loses scroll on poll ticks, verified on mn-ha-dev.'
+ref: KNB-3005
+comms:
+- at: 2026-12-22 12:54
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 12:54
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2026-12-22 12:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-slim-poll-activity-visuals'' (backlog/idle shares 10s, board2,
+    chip, poll, webui)'
+- at: 2026-12-22 12:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares fallback, kind, result, web)'
+- at: 2026-12-22 12:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares mode,
+    respond, wait)'
+- at: 2026-12-22 12:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (backlog/idle shares flash,
+    longer, show)'
+- at: 2026-12-22 12:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares document, generate)'
+- at: 2026-12-22 12:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares
+    port, web)'
+- at: 2026-12-22 12:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (backlog/idle shares move, treat)'
