@@ -1063,6 +1063,379 @@ def explain_residuals(summary, orders, inflows, snaps, nav_series=None):
     return notes
 
 
+# ------------------------------------------------------- settlement watch
+# Card kasset-portfolio-settlement-watch: track role=order acks from
+# order_date until settlement evidence lands, so the My-Funds page can
+# show the "moving wait time" (money committed but not yet struck).
+#
+# Expected settle = order_date + the fund's KAsset T+n business-day lag
+# (SETTLE_LAG / WP_FOF_LAG*, Thai holidays via add_biz_days) — the same
+# convention the switch-leg model already uses and the recon report
+# prints as 'settle <out> / <in>'. Empirical check below compares the
+# modeled lag against observed order->bank-credit lags for sells.
+#
+# Evidence that flips an order to 'settled' (first match wins):
+#   1. role=confirm with units+nav+amount in the window (wealth-plus /
+#      kasikornasset confirm emails — buys & sells only; switches never
+#      confirm by email)
+#   2. STM redemption auto-credit for sells (bank-verified cash leg —
+#      the truest settlement timestamp)
+#   3. monthly ConsolidateStatement snap whose unit delta covers the
+#      expected units (per fund+direction, grouped by candidate snap)
+#
+# Statuses: pending (today <= expected_settle, no evidence yet),
+# settled (evidence found), awaiting_evidence (past expected settle —
+# money presumed moved, confirmation pending; normal for weeks because
+# statement snaps publish monthly and the weekly trade harvest is the
+# only email refresh).
+SETTLE_EVIDENCE_DAYS = 45     # calendar-day window to hunt evidence
+CONFIRM_AMOUNT_TOL = 0.02
+STM_AMOUNT_TOL = 0.03
+ERA_B_WATCH_FROM = "2024-01-01"
+
+
+def biz_days_between(d1, d2):
+    """Business days in (d1, d2] — inverse of add_biz_days."""
+    a = date.fromisoformat(d1)
+    b = date.fromisoformat(d2)
+    if b <= a:
+        return 0
+    n, d = 0, a
+    while d < b:
+        d += timedelta(days=1)
+        if d.weekday() < 5 and d.isoformat() not in THAI_HOLIDAYS:
+            n += 1
+    return n
+
+
+def _leg_units(amount, fund, strike_date, kind, snaps, nav_series):
+    """Estimated units for one settlement leg = amount / strike price.
+
+    Strike = offer for subscriptions (buy / switch-in), bid for
+    redemptions (sell / switch-out), read off the daily NAV series at
+    the modeled settle date (units are struck T+n); falls back to the
+    statement NAV of that month, then the order-month statement NAV.
+    """
+    if not amount or not fund or not strike_date:
+        return None
+    px = daily_nav(nav_series, fund, strike_date, kind)
+    if px:
+        return amount / px
+    s = snap_at(snaps, fund, yyyymm(strike_date)) or \
+        snap_at(snaps, fund, yyyymm_prev(yyyymm(strike_date)))
+    nav = s["nav"] if s else None
+    return amount / nav if nav else None
+
+
+def _confirm_match(o, fund, side_types, confirms, used, window_days=25):
+    """First unused confirm matching fund+side+window(+amount)."""
+    d0 = o.get("date")
+    if not d0:
+        return None
+    end = (date.fromisoformat(d0) + timedelta(days=window_days)
+           ).isoformat()
+    best = None
+    for i, c in enumerate(confirms):
+        if i in used:
+            continue
+        cd = c.get("date") or ""
+        if cd < d0 or cd > end:
+            continue
+        if norm_fund(c.get("fund")) != fund:
+            continue
+        if SIDE.get(c.get("type")) not in side_types:
+            continue
+        if o.get("amount") and c.get("amount") and \
+                abs(c["amount"] - o["amount"]) / o["amount"] \
+                > CONFIRM_AMOUNT_TOL:
+            continue
+        if best is None or cd < best[1].get("date", ""):
+            best = (i, c)
+    if best:
+        used.add(best[0])
+        return best[1]
+    return None
+
+
+def settlement_watch(orders, confirms, snaps, inflows, nav_series,
+                     today=None):
+    """Pending-settlement tracker over era-B order acks.
+
+    Returns (records, stats): records = per-order dicts sorted by
+    expected settle; stats = lag-distribution summary for the report.
+    """
+    today = today or date.today().isoformat()
+    BUY_CONF = {"buy", "purchase", "subscription"}
+    SELL_CONF = {"sell", "redemption", "auto_redeem"}
+
+    tracked = []
+    for o in orders:
+        t = o.get("type")
+        d0 = o.get("date") or ""
+        if t not in ("buy", "sell", "switch") or d0 < ERA_B_WATCH_FROM:
+            continue
+        amt = o.get("amount")
+        amount_est = False
+        if t == "switch":
+            fo = norm_fund(o.get("fund_out") or "")
+            fi = norm_fund(o.get("fund_in") or "")
+            if not fo or not fi:
+                continue
+            # Thai K PLUS switch acks state out-leg units but no baht
+            # amount — estimate amount = units x order-date out-leg
+            # bid so the in-leg unit estimate still works
+            if amt is None and o.get("units"):
+                px = daily_nav(nav_series, fo, d0, "bid")
+                if px:
+                    amt = o["units"] * px
+                    amount_est = True
+            so = add_biz_days(d0, settle_lag(fo, d0))
+            si = add_biz_days(d0, settle_lag(fi, d0))
+            legs = [dict(fund=fo, sign=-1, kind="bid", settle=so,
+                         unit_month=yyyymm(so), est_units=None),
+                    dict(fund=fi, sign=+1, kind="offer", settle=si,
+                         unit_month=yyyymm(si), est_units=None)]
+            expected, frm, to = max(so, si), fo, fi
+        else:
+            f = order_fund(o)
+            if not f:
+                continue
+            es = add_biz_days(d0, settle_lag(f, d0))
+            # statement month the leg's units appear in: buys strike
+            # the order month unless it's a month-end order (units
+            # land next month — see _straddle_months); sells deduct
+            # ~trade month. Settlement-watch uses the stricter
+            # last-biz-day rule — empirically only true month-end
+            # orders straddle (2024-10-29, two biz days out, struck
+            # the October snap).
+            um = (_next_ym(yyyymm(d0))
+                  if t == "buy" and date.fromisoformat(d0)
+                  == _last_biz_day(yyyymm(d0)) else yyyymm(d0))
+            legs = [dict(fund=f,
+                         sign=1 if t == "buy" else -1,
+                         kind="offer" if t == "buy" else "bid",
+                         settle=es, unit_month=um, est_units=None)]
+            expected = es
+            frm, to = ("bank", f) if t == "buy" else (f, "bank")
+        for leg in legs:
+            leg["est_units"] = _leg_units(
+                amt, leg["fund"], leg["settle"], leg["kind"],
+                snaps, nav_series)
+        # a switch ack's units field IS the out-leg fill quantity —
+        # exact, better than any NAV estimate
+        if t == "switch" and o.get("units"):
+            legs[0]["est_units"] = o["units"]
+        tracked.append(dict(
+            order=o, type=t, amount=amt, amount_est=amount_est, legs=legs,
+            expected=expected, from_fund=frm, to_fund=to,
+            src_id=o.get("src_id"), txn_no=o.get("txn_no"),
+            evidence=None, settled_date=None, settle_nav=None,
+            used_confirm=False))
+
+    used_conf = set()
+
+    # ---- pass 1: confirm-email evidence (buys, sells, switch pairs)
+    for tr in tracked:
+        o, t = tr["order"], tr["type"]
+        if t in ("buy", "sell"):
+            f = tr["legs"][0]["fund"]
+            cm = _confirm_match(o, f, BUY_CONF if t == "buy" else SELL_CONF,
+                                confirms, used_conf)
+            if cm:
+                tr["evidence"] = "confirm"
+                tr["settled_date"] = cm["date"]
+                tr["settle_nav"] = cm.get("nav")
+                tr["settle_units"] = cm.get("units")
+                tr["used_confirm"] = True
+        else:  # switch — era-A style confirm pairs (rare in era B)
+            fo, fi = tr["from_fund"], tr["to_fund"]
+            co = _confirm_match(o, fo, {"switch_out"}, confirms, used_conf,
+                                window_days=40)
+            ci = _confirm_match(o, fi, {"switch_in"}, confirms, used_conf,
+                                window_days=40)
+            if co and ci:
+                tr["evidence"] = "confirm-pair"
+                tr["settled_date"] = max(co["date"], ci["date"])
+                tr["settle_nav"] = ci.get("nav") or co.get("nav")
+                tr["settle_units"] = ci.get("units")
+                tr["used_confirm"] = True
+            elif co or ci:
+                # single leg confirmed — keep hunting the other leg via
+                # statements; remember the partial evidence
+                tr["partial_confirm"] = co or ci
+
+    # ---- pass 2: STM redemption credits for sells
+    credits = sorted((c for c in inflows if c.get("dir") == "in"
+                      and c.get("fund") and c.get("amount")),
+                     key=lambda c: c["date"])
+    for tr in tracked:
+        if tr["type"] != "sell" or tr["evidence"]:
+            continue
+        o = tr["order"]
+        f = tr["legs"][0]["fund"]
+        d0 = o["date"]
+        end = (date.fromisoformat(d0)
+               + timedelta(days=SETTLE_EVIDENCE_DAYS)).isoformat()
+        for c in credits:
+            if not (d0 <= c["date"] <= end):
+                continue
+            if c["fund"] != f:
+                continue
+            if o.get("amount") and abs(c["amount"] - o["amount"]) \
+                    / max(o["amount"], 1) > STM_AMOUNT_TOL:
+                continue
+            tr["evidence"] = ("confirm+bank-credit"
+                              if tr.get("used_confirm") else "bank-credit")
+            # cash credit date = true settlement; prefer confirm nav/units
+            if not tr.get("used_confirm"):
+                tr["settled_date"] = c["date"]
+                px = daily_nav(nav_series, f,
+                               tr["expected"], "bid")
+                tr["settle_nav"] = px
+            else:
+                tr["settled_date"] = max(tr["settled_date"], c["date"])
+            break
+
+    # upgrade estimated leg units to actuals where evidence carried
+    # them (confirm units), so the statement net-delta check compares
+    # against real fills rather than NAV estimates
+    for tr in tracked:
+        if not tr.get("settle_units"):
+            continue
+        if tr["type"] == "switch":
+            for leg in tr["legs"]:
+                if leg["sign"] > 0:
+                    leg["est_units"] = tr["settle_units"]
+        elif len(tr["legs"]) == 1:
+            tr["legs"][0]["est_units"] = tr["settle_units"]
+
+    # ---- pass 3: monthly statement net unit deltas.
+    #
+    # For each (fund, unit_month) the legs' signed estimated units are
+    # the expected net dUnits of that statement month — resolved legs
+    # (confirm/credit) count too, their units are inside the delta.
+    # When |observed du - expected net| is within tolerance the month's
+    # flows are fully explained, so every still-unresolved leg in the
+    # group flips to settled. This nets out same-month offsetting
+    # flows (e.g. WPB Oct-2025: +140k switch-in vs -103k redemption
+    # -> du ~ +37k) that a per-sign check can't see. Limits: the
+    # first snap per fund has no baseline, and months with unmodeled
+    # flows (auto-subscriptions, distributions) won't match — those
+    # stay awaiting_evidence, which is the honest answer.
+    SETTLE_NET_TOL = 0.30
+    SETTLE_NET_FLOOR = 2000.0   # units — RESID_SINGLE_MIN noise floor
+    legs_by_fm = defaultdict(list)   # (fund, unit_month) -> [(leg,tr)]
+    for tr in tracked:
+        for leg in tr["legs"]:
+            if leg["est_units"]:
+                legs_by_fm[(leg["fund"], leg["unit_month"])].append(
+                    (leg, tr))
+    for (f, ym), items in sorted(legs_by_fm.items()):
+        ds = sorted((snaps.get(f) or {}).keys())
+        cand = [d for d in ds if d[:6] >= ym]
+        if not cand:
+            continue
+        sd = cand[0]
+        i = ds.index(sd)
+        if i == 0:
+            continue                      # first snap: no baseline
+        du = snaps[f][sd]["units"] - snaps[f][ds[i - 1]]["units"]
+        exp_net = sum(l["sign"] * l["est_units"] for l, _ in items)
+        if abs(du - exp_net) > max(SETTLE_NET_TOL * abs(exp_net),
+                                   SETTLE_NET_FLOOR):
+            continue
+        sd_iso = f"{sd[:4]}-{sd[4:6]}-{sd[6:]}"
+        nav_sd = snaps[f][sd]["nav"]
+        for leg, tr in items:
+            if tr["evidence"]:
+                continue
+            if tr["type"] == "switch":
+                # a switch settles when its IN-leg lands; the
+                # out-leg's snap is recorded as partial evidence
+                tr.setdefault("leg_evidence", []).append(
+                    dict(fund=leg["fund"], snap=sd, du=du))
+                if leg["sign"] > 0:
+                    tr["evidence"] = "statement"
+                    tr["settled_date"] = sd_iso
+                    tr["settle_nav"] = nav_sd
+                    tr["settle_units"] = leg["est_units"]
+            else:
+                tr["evidence"] = "statement"
+                tr["settled_date"] = sd_iso
+                tr["settle_nav"] = nav_sd
+                tr["settle_units"] = leg["est_units"]
+
+    # ---- finalize records
+    records = []
+    for tr in tracked:
+        o = tr["order"]
+        if tr["evidence"]:
+            status = "settled"
+        elif today <= tr["expected"]:
+            status = "pending"
+        else:
+            status = "awaiting_evidence"
+        in_leg = next((l for l in tr["legs"] if l["sign"] > 0),
+                      tr["legs"][0])
+        rec = dict(
+            order_date=o["date"], type=tr["type"],
+            from_fund=tr["from_fund"], to_fund=tr["to_fund"],
+            fund=in_leg["fund"], amount_thb=tr["amount"],
+            amount_est=tr.get("amount_est") or False,
+            est_units=(round(in_leg["est_units"], 2)
+                       if in_leg["est_units"] else None),
+            expected_settle=tr["expected"],
+            status=status,
+            settled_date=tr["settled_date"],
+            settle_nav=tr["settle_nav"],
+            evidence=tr["evidence"],
+            src_id=tr["src_id"], txn_no=tr["txn_no"])
+        if tr["type"] == "switch":
+            rec["settle_out"] = tr["legs"][0]["settle"]
+            rec["settle_in"] = tr["legs"][1]["settle"]
+        try:
+            rec["days_remaining"] = (biz_days_between(today,
+                                                      tr["expected"])
+                                     if tr["expected"] >= today else
+                                     -biz_days_between(tr["expected"],
+                                                       today))
+        except (ValueError, TypeError):
+            rec["days_remaining"] = None
+        records.append(rec)
+
+    records.sort(key=lambda r: (r["expected_settle"], r["order_date"]))
+
+    # ---- lag stats: modeled T+n vs observed order->bank-credit lag
+    # for sells resolved by bank credit (the only daily-resolution
+    # settlement timestamp in the data).
+    lag_obs = []
+    for tr in tracked:
+        if tr["type"] == "sell" and tr["evidence"] in (
+                "bank-credit", "confirm+bank-credit") \
+                and tr["settled_date"]:
+            f = tr["legs"][0]["fund"]
+            modeled = settle_lag(f, tr["order"]["date"])
+            try:
+                obs = biz_days_between(tr["order"]["date"],
+                                       tr["settled_date"])
+            except (ValueError, TypeError):
+                continue
+            lag_obs.append(dict(
+                order_date=tr["order"]["date"], fund=f,
+                amount=tr["amount"], modeled=modeled, observed=obs,
+                credit_date=tr["settled_date"]))
+    stats = dict(
+        n_tracked=len(records),
+        n_pending=sum(1 for r in records if r["status"] == "pending"),
+        n_awaiting=sum(1 for r in records
+                       if r["status"] == "awaiting_evidence"),
+        n_settled=sum(1 for r in records if r["status"] == "settled"),
+        in_transit_thb=round(sum(r["amount_thb"] or 0 for r in records
+                                 if r["status"] == "pending"), 2),
+        sell_credit_lags=lag_obs)
+    return records, stats
+
+
 def main():
     HERE.mkdir(parents=True, exist_ok=True)
     if DB.exists():
@@ -1101,6 +1474,11 @@ def main():
         nav_series=nav_series)
     resid_notes = explain_residuals(summB, orders, inflows, snaps,
                                     nav_series=nav_series)
+
+    # settlement watch — pending in-transit orders (card
+    # kasset-portfolio-settlement-watch)
+    pending_settlements, settle_stats = settlement_watch(
+        orders, confirms, snaps, inflows, nav_series)
 
     # positions AS OF the newest statement month — a fund absent from
     # that statement has exited (last-appearance-per-fund would show
@@ -1375,6 +1753,45 @@ def main():
         p(f"  {'TOTAL':15s} {'':10s} {'':>9s} {tmv:>14,.2f} "
           f"{tmu:>12,.2f}")
 
+    # ---- settlement watch
+    p("")
+    p("-- settlement watch (order -> settle tracker) --")
+    p("  role=order acks tracked from order_date; expected settle =")
+    p("  order + fund T+n business days (Thai holidays). Flips to")
+    p("  'settled' on confirm email / STM redemption credit /")
+    p("  statement unit delta. 'awaiting_evidence' = past expected")
+    p("  settle with no confirmation yet — normal for weeks: the")
+    p("  Dec statement publishes ~Jan and trade mail harvests")
+    p("  weekly. Backfill: every settled row's [order_date ->")
+    p("  settled_date] window is one the tracker would have flagged.")
+    p(f"  tracked={settle_stats['n_tracked']} "
+      f"pending={settle_stats['n_pending']} "
+      f"awaiting={settle_stats['n_awaiting']} "
+      f"settled={settle_stats['n_settled']} "
+      f"in-transit=฿{settle_stats['in_transit_thb']:,.0f}")
+    p(f"  {'order':10s} {'type':6s} {'route':24s} {'amount':>12s} "
+      f"{'expected':10s} {'left':>4s} {'status':17s} {'settled':10s} "
+      f"{'evidence':18s} fund")
+    for r in pending_settlements:
+        amt = (f"{r['amount_thb']:>12,.0f}"
+               if r["amount_thb"] is not None else " " * 12)
+        route = f"{r['from_fund']}→{r['to_fund']}"
+        left = (f"{r['days_remaining']:+d}"
+                if r["days_remaining"] is not None else "  ?")
+        p(f"  {r['order_date']:10s} {r['type']:6s} {route:24s} {amt} "
+          f"{r['expected_settle']:10s} {left:>4s} {r['status']:17s} "
+          f"{r['settled_date'] or '-':10s} {r['evidence'] or '-':18s} "
+          f"{r['fund']}")
+    lags = settle_stats["sell_credit_lags"]
+    if lags:
+        p("")
+        p("  observed sell cash lag (order -> STM credit, business")
+        p("  days) vs modeled T+n — validates SETTLE_LAG/holidays:")
+        for l in lags:
+            p(f"    {l['order_date']} {l['fund']:15s} "
+              f"฿{l['amount'] or 0:>12,.0f} model T+{l['modeled']} "
+              f"observed T+{l['observed']} credit {l['credit_date']}")
+
     REPORT.write_text("\n".join(L) + "\n")
 
     # machine-readable summary for live/my_funds.py
@@ -1434,6 +1851,18 @@ def main():
             latest=era_b_latest,
             exited=era_b_exited,
             mark=mark),
+        pending_settlements=pending_settlements,
+        settlement_stats=dict(
+            rule="expected_settle = order_date + fund T+n business "
+                 "days (Thai holidays); SETTLE_LAG per fund, Wealth "
+                 "PLUS FOF T+6->T+5 for orders from 2026-10-01",
+            statuses="pending = within settle window; settled = "
+                     "evidence found (confirm/bank-credit/statement); "
+                     "awaiting_evidence = past expected settle, "
+                     "confirmation pending",
+            **{k: v for k, v in settle_stats.items()
+               if k != "sell_credit_lags"},
+            sell_credit_lags=settle_stats["sell_credit_lags"]),
         inputs=dict(trades_a=str(TRADES[0]), trades_b=str(TRADES[1]),
                     snaps=str(ERA_A_SNAPS), db=str(DB),
                     db_present=DB.exists(),

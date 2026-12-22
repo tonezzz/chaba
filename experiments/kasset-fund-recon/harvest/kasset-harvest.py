@@ -269,22 +269,52 @@ def _ack_date(fields):
             if dm else None)
 
 
+# Thai-language K PLUS switch ack (seen 2026-12-22): labels run
+# inline in one normalized blob — วันที่ทำรายการ / เลขที่รายการ /
+# กองทุนที่สับเปลี่ยนออก|เข้า sections / จำนวนหน่วย. No baht amount
+# is stated; units are the out-leg quantity.
+RE_TH_SWITCH = re.compile(
+    r"วันที่ทำรายการ:\s*(\d{2}/\d{2}/\d{4})"
+    r".*?เลขที่รายการ:\s*(\S+)"
+    r".*?สับเปลี่ยนออก.*?กองทุน:\s*(K-[A-Z0-9-]+)"
+    r".*?สับเปลี่ยนเข้า.*?กองทุน:\s*(K-[A-Z0-9-]+)"
+    r"(?:.*?จำนวนหน่วย:\s*([\d,]+\.\d+))?", re.S)
+
+
+def _parse_switch_ack_th(text):
+    m = RE_TH_SWITCH.search(text)
+    if not m:
+        return []
+    d, mth, y = m.group(1).split("/")
+    return [{
+        "role": "order", "channel": "k-plus",
+        "date": f"{be_to_ce(int(y)):04d}-{int(mth):02d}-{int(d):02d}",
+        "type": "switch",
+        "fund_out": m.group(3), "fund_in": m.group(4),
+        "txn_no": m.group(2),
+        "units": (float(m.group(5).replace(",", ""))
+                  if m.group(5) else None),
+        "amount": None,
+        "order_type": "สับเปลี่ยนกองทุน", "lang": "th",
+    }]
+
+
 def parse_switch_ack(text):
     """K PLUS 'Acknowledging fund switching order'."""
     # NB: RE_FIELD truncates multi-word Transaction Type values — the
     # subject-routed dispatch already guarantees this is a switch ack.
     fields = _ack_fields(text)
     m = RE_SWITCH.search(text)
-    if not m:
-        return []
-    return [{
-        "role": "order", "channel": "k-plus",
-        "date": _ack_date(fields), "type": "switch",
-        "fund_out": m.group(1), "fund_in": m.group(2),
-        "amount": float(m.group(3).replace(",", "")),
-        "txn_no": fields.get("Transaction Number"),
-        "order_type": fields.get("Transaction Type"),
-    }]
+    if m:
+        return [{
+            "role": "order", "channel": "k-plus",
+            "date": _ack_date(fields), "type": "switch",
+            "fund_out": m.group(1), "fund_in": m.group(2),
+            "amount": float(m.group(3).replace(",", "")),
+            "txn_no": fields.get("Transaction Number"),
+            "order_type": fields.get("Transaction Type"),
+        }]
+    return _parse_switch_ack_th(text)
 
 
 def parse_open_ack(text):
