@@ -23,6 +23,27 @@ unanswerable. History lives in git; deletion is recoverable, ambiguity
 is not. Retiring a service = delete the unit file + commit the removal
 in the repo + remove the SSOT expectation in the same change.
 
+**Retirement consumer-grep (added 2026-12-22 — the bankq lesson):**
+`expected_state: inactive|absent` only proves the *unit* is in its
+declared state — nothing checks who still *points at* it. Before marking
+a retirement/repoint done, grep every consumer surface for the unit's
+name, port and env prefix:
+
+```bash
+scripts/retire-service-check.py <unit.service> --term <ENV_PREFIX> --term <PORT> --host <h>
+```
+
+Covers: `ansible/inventory/host_vars/*/secrets-config.yml` + decrypted
+`vault.yml` env slots (key paths only, values never printed),
+`ssot.jobs.yml` env_file consumers, code env defaults, and live
+`~/.config/secrets/**` on `--host` (env key names + value class
+`off|set|addr|commented` — never values). Run once per repo that consumes
+the env (ada-voice etc. are separate checkouts — `--repo`). Doc, backlog,
+archive and `.bak`/`_attic` hits are reference — eyeball them; the
+actionable surfaces (secrets-config, vault, ssot.jobs, code, live env)
+must be clean or deliberately `off` before close. `--strict` exits 1 on
+any actionable hit; `--deep` adds fuzzy name-token derivation for sweeps.
+
 ## R3 — One checkout per role
 
 One canonical clone per host per purpose (writer / exec / dev — each
