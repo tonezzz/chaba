@@ -337,6 +337,109 @@ class Case(unittest.TestCase):
         self.assertEqual(ms.noop_reason({"comms": []}), "")
         self.assertEqual(ms.noop_reason({}), "")
 
+    # ------------------- gitignored-artifact profile-run lane
+    # ops-merge-gate-gitignored-artifact (the 2026-12-15 OPS-2558 paid
+    # canary): executor=opencode:profile-run's deliverable is the
+    # verified artifact under gitignored evals/ — the session branch
+    # carries zero commits BY DESIGN. The gate reads the taskdir
+    # closeout evidence (profile-verified.json + artifact_landed +
+    # verifier pass + artifact.out) instead of a diff: complete
+    # evidence verifies without a merge; incomplete evidence HOLDS
+    # (never fails/requeues) because finish_profile_dispatch owns the
+    # verdict.
+
+    def _profile_run_meta(self) -> None:
+        meta = json.loads((self.task_dir / "meta.json").read_text())
+        meta["executor"] = "opencode:profile-run"
+        (self.task_dir / "meta.json").write_text(json.dumps(meta))
+
+    def _profile_evidence(self, card: str = "test-card",
+                          landed: bool = True) -> None:
+        (self.task_dir / "profile-verified.json").write_text(json.dumps(
+            {"card": card, "job": TID, "stage": "S3",
+             "artifact_sha256": "ab" * 32, "run_dir": "/x/runs/1"}))
+        (self.task_dir / "artifact.out").write_text("artifact\n")
+        (self.task_dir / "usage.json").write_text(json.dumps(
+            {"executor": "opencode:profile-run",
+             "artifact_landed": landed, "verifier_pass": True,
+             "verdict": "pass"}))
+
+    def test_profile_run_verified_artifact_closes_without_merge(self):
+        # the OPS-2558 repro: exit=0, verifier pass, sha256 recorded —
+        # but evals/opencode-lane/out/ is gitignored so the branch has
+        # nothing to merge. verified must stamp anyway.
+        self._profile_run_meta()
+        self._profile_evidence()
+        card = self.write_card()  # wt head == base — zero commits
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        c = self.read_card()
+        a = c["action"]
+        self.assertIs(a.get("verified"), True)
+        self.assertEqual(a.get("status"), "done")
+        self.assertEqual(c.get("column"), "done")  # auto-closed
+        self.assertTrue(any("profile-run artifact verified" in
+                            m.get("text", "") for m in c.get("comms") or []),
+                        c.get("comms"))
+
+    def test_profile_run_pending_closeout_holds_not_fails(self):
+        # executor=opencode:profile-run exited but the runner closeout
+        # hasn't written profile-verified.json yet — merge-sweep must
+        # HOLD (verify_hold flag), never fail+requeue over a commit
+        # delta that is zero by design.
+        self._profile_run_meta()
+        card = self.write_card()
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        c = self.read_card()
+        a = c["action"]
+        self.assertIsNot(a.get("verified"), True)
+        self.assertEqual(a.get("status"), "done")  # untouched
+        self.assertNotEqual(a.get("status"), "queued")
+        self.assertNotEqual(a.get("status"), "failed")
+        sw = a.get("sweep") or {}
+        self.assertTrue(sw.get("verify_hold"), sw)
+        self.assertFalse(sw.get("zero_commit"), sw)
+        self.assertEqual(c.get("column"), "review")
+
+    def test_profile_run_evidence_for_other_card_holds(self):
+        # a profile-verified.json naming a DIFFERENT card is not this
+        # card's deliverable — pending, not verified.
+        self._profile_run_meta()
+        self._profile_evidence(card="some-other-card")
+        card = self.write_card()
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        c = self.read_card()
+        self.assertIsNot(c["action"].get("verified"), True)
+        self.assertTrue((c["action"].get("sweep") or {})
+                        .get("verify_hold"))
+
+    def test_profile_run_unlanded_artifact_holds(self):
+        # profile-verified.json present but artifact_landed=false —
+        # inconsistent evidence stays pending, never verified.
+        self._profile_run_meta()
+        self._profile_evidence(landed=False)
+        card = self.write_card()
+        self.assertTrue(ms.sweep_card(card, {}, dry=False))
+        c = self.read_card()
+        self.assertIsNot(c["action"].get("verified"), True)
+        self.assertTrue((c["action"].get("sweep") or {})
+                        .get("verify_hold"))
+
+    def test_profile_run_pending_keeps_worktree(self):
+        # the gitignored run dir lives only in the worktree — the
+        # merge lane's worktree GC must not reap it while the
+        # artifact verdict is pending (or after verified).
+        self._profile_run_meta()
+        card = self.write_card()
+        # dry-run would print the GC line if it fired; call the guard
+        # path directly through sweep (ancestor -> gc_runner_worktree)
+        probe = {"meta": {"executor": "opencode:profile-run"},
+                 "worktree": str(self.wt), "wt_exists": True,
+                 "branch": f"dispatch/{TID}", "usage": {},
+                 "profile_verified": None, "artifact_out": False}
+        self.assertFalse(ms.gc_runner_worktree(
+            card, "", probe, "abc123", TID, dry=False))
+        self.assertTrue(self.wt.is_dir())
+
     def test_terminal_column_preserves_action_state(self):
         # KNB-0893: a card already in done is terminal — the sweep must
         # not rewrite its workflow fields even when action.status
