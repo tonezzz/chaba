@@ -1,0 +1,64 @@
+title: 'Handoff: Ada memory read-path & mddb-cms stabilization (2026-12-22)'
+subtitle: Session handoff packet from devin-8d71bdfd7c7d40c3988cec62910e207e
+icon: inbox
+focus:
+  label: 'Handoff: Ada memory read-path & mddb-cms stabilization (2026-12-22)'
+  text: 'objective: Remediate Ada slow memory-reading surface, isolate CMS plane failures, stabilize mddb-cms (:11027),
+    and resolve Ada memory-maintenance debt.
+
+    as_of: 2026-12-22 09:15 ICT
+
+    current_state: done (all session dispatches finished; 0 running/queued). Landed & verified: OPS-2899 (CMS recovery),
+    ADA-2900 (:11027 2.5s timeout + 45s circuit breaker live), OPS-2901 (ada-sec1286 LiteLLM budget reset), ADA-2905
+    & DEV-2906 (fd451a1e53 transcript audit + Thai phantom_claim_revoice fix deployed via OPS-2909), MEM-2913 &
+    MEM-2932 (21/21 int8+diskOnlyVectors quantization + 19/19 .ann checkpoints + oversample=10), MEM-2945 & MEM-2937
+    (localhost/mddb:2.19.14-vectorskip with MDDB_EMBEDDING_SKIP_COLLECTIONS=job-runs, 0 job-runs vectors), ADA-2855
+    (merge-proposals 503 retry), ADA-2933 & ADA-2847 (staleness sweep HA routing fix), ADA-2963 (454 >14d stale
+    drafts retracted + daily >14d TTL pass), MEM-2964 (verified overnight bbolt compact 69.37GB->5.93GB; root-caused
+    OPS-1679 prune-old-docs timer failure to mddb-ops :11026 host-logs 626k expired docs), MEM-2962 & MEM-2965 (confirmed
+    mddb-cms itself is 50-370ms; bottleneck is embed-pool-shim :11436).
+
+    canonical_refs: MEM-2962, MEM-2964, MEM-2965, ADA-2963, MEM-2945, MEM-2932, ADA-2900, DEV-2906, OPS-2969, OPS-1679.
+
+    open_asks_decisions:
+
+    1. embed-pool-shim (:11436) still showed only 1 active upstream (tony-omen) and 7.6s uncached :11027 vector-search
+    at 09:11 ICT despite MEM-2965 closing at 09:07 — verify why idc02/dell/con01 remain in defer_upstreams.
+
+    2. OPS-1679 (prune-old-docs on idc03): mddb-ops :11026 host-logs has 626,826 expired docs — queue fix.
+
+    3. OPS-2969 (review, open request parent-card-ops-mddb-cms-vector-search-l-e74be0) & OPS-2909 (review): close
+    after review.
+
+    4. Optional hardening: ada-sec1286 pre-cap budget alert/auto-top-up; ada-voice 300s test-gate timeout; uncommitted
+    tony-dell MEM-2937 worktree files.
+
+    next_action: Inspect :11436 defer_upstreams vs MEM-2965 outcome and queue OPS-1679 host-logs prune fix.'
+  priority: medium
+  status: draft
+  tags:
+  - handoff
+  - ada-memory
+  - mddb-cms
+  missing_info: []
+  safe_to_parallel:
+    value: false
+    reason: ''
+  subtasks:
+  - label: Verify why embed-pool-shim (:11436) still has only tony-omen active (7.6s uncached vector-search) after
+      MEM-2965
+    status: not_started
+  - label: Queue OPS-1679 fix for mddb-ops :11026 host-logs pruning (626k expired docs)
+    status: not_started
+  - label: Review/close OPS-2969 and OPS-2909 in review
+    status: not_started
+  - label: Harden ada-sec1286 budget cliff & ada-voice 300s test-gate timeout (optional)
+    status: not_started
+ownership:
+  owner: tony
+  session: ''
+  locked: false
+  lock_reason: ''
+source:
+  session: ''
+  date: '2026-12-22'
