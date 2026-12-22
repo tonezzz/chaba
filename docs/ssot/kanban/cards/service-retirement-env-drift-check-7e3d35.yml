@@ -1,7 +1,7 @@
 id: service-retirement-env-drift-check-7e3d35
 title: service-retirement-env-drift-check
 column: doing
-updated: 2026-12-22 18:53
+updated: 2026-12-22 19:03
 brief: 'Drift class found 2026-12-22: ada-bankq-student.service retired (ssot.audit.hosts.yml expected_state=inactive)
   but ADA_BANKQ_ROUTER_MODE/URL kept rendering into 3 converge-managed env slots — every ada memory_search hit a
   dead :8791. Fixed live + at source (chaba 683067f6f75).'
@@ -92,6 +92,12 @@ comms:
     drift silently behind SSOT retirements: check every `*_uni; timer-sentinel + drift-reconcile both read `expected_state`
     from ssot.audit.host; [config-drift-audit] [config-drift-audit 2026-12-22 06:49] drift signature chang; "Stale
     ansible/systemd/*.service|timer copies are a recurring'
+- at: 2026-12-22 19:03
+  from: devin
+  text: 'progress: built scripts/retire-service-check.py (greps secrets-config + decrypted vault key-paths + ssot.jobs
+    env_file + code defaults + live ~/.config/secrets via --host, values never printed) + R2 checklist line in host-hygiene-rules.md.
+    Verified vs bankq case: declared surfaces clean post-683067f6f75, live env shows deliberate MODE=off, .bak/_attic
+    segregated. Job doc + outcome doc next.'
 ref: SEC-3055
 spec_verified: '2026-12-22'
 claim:
