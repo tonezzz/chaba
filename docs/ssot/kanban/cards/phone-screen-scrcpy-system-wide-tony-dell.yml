@@ -1,7 +1,7 @@
 id: phone-screen-scrcpy-system-wide-tony-dell
 title: Install scrcpy system-wide on tony-dell
 column: backlog
-updated: 2026-12-22 13:15
+updated: 2026-12-22 13:25
 brief: Tony approved making the working Phone Screen scrcpy install system-wide on tony-dell.
 priority: high
 program: chaba-phone
@@ -148,6 +148,12 @@ comms:
   text: Tony manually ran `sudo apt update && sudo apt install -y scrcpy` on tony-dell and reported it finished
     at ~13:15 +07. Treat system package installation as operator-completed; remaining work is verification, cleanup
     of the temporary user-level duplicate, and confirming the Phone Screen wrapper/icon still resolves scrcpy correctly.
+- at: 2026-12-22 13:25
+  from: devin
+  text: Tony retested the Phone Screen icon after the manual apt install and saw the Android homescreen. This proves
+    the remote-screen path still works, but it does NOT by itself discriminate system `/usr/bin/scrcpy` from the
+    temporary user-level fallback because the wrapper intentionally falls back. Verification still needs host-side
+    package/path evidence plus cleanup of `~/.local/opt/scrcpy` after package proof.
 action:
   type: dispatch
   status: queued
