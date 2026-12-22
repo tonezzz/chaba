@@ -102,6 +102,13 @@ comms:
     On tony-dell probe the last known LAN IP 192.168.2.78 ports 5555/35189/38321 plus adb mDNS or a bounded local-subnet
     discovery. The wrapper should try tailnet first, then discovered LAN endpoint, so it can still work when Tailscale
     routing is degraded. No phone mutation.'
+- at: 2026-12-22 10:21
+  from: devin
+  text: 'Governance correction before claim: because this is repeatable host configuration, follow ansible-first.
+    First search/reuse existing launcher/remote-access playbooks; if no suitable one exists, add a narrow playbook/template
+    in a dispatch worktree and use prep/read-only probe -> --check --diff -> gated apply. Direct one-off file writes
+    are acceptable only if the runner verifies this is truly one-off and records rollback; still no sudo/packages/services/firewall/edge/phone
+    mutation.'
 action:
   type: dispatch
   status: queued
