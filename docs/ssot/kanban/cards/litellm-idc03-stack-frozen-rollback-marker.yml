@@ -1,7 +1,7 @@
 id: litellm-idc03-stack-frozen-rollback-marker
 title: Mark stacks/idc03/litellm + deploy-litellm-gateway.yml as frozen rollback (post MEM-1879)
-column: doing
-updated: 2026-12-22 19:29
+column: review
+updated: 2026-12-22 19:36
 priority: low
 tags:
 - ops
@@ -17,7 +17,7 @@ spec: 'Post MEM-1879 litellm serves fleet-wide from idc02; stacks/idc02/litellm/
   as route truth.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797940531
   lane: devin
   lane_source: fallback
@@ -25,6 +25,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 25691222-191409-post-mem-1879-litellm-serves-f
+  result: 'exit=0 ks/25691222-191409-post-mem-1879-litellm-serves-f/transcript.json | devin-task-25691222-191409-post-mem-1879-litellm-serves-f.service:
+    Consumed 5min 40.271s CPU time over 15min 36.936s wall clock time, 1.7G memory peak, 1G memory swap peak.'
+  verified: true
 comms:
 - at: 2026-12-22 18:55
   from: chaba
@@ -125,7 +128,33 @@ comms:
     so the stale-config trap cannot fire; rollback path preserved. stacks/idc03/litellm/{stack.yml,config.yaml,deploy.sh}
     all carry the frozen marker. Units decision: litellm-ledger/-restart/-budget-watch confirmed MOVED to idc02
     (ssot.jobs.yml hos'
+- at: 2026-12-22 19:36
+  from: tony-dell
+  text: 'finished (ok): exit=0 ks/25691222-191409-post-mem-1879-litellm-serves-f/transcript.json | devin-task-25691222-191409-post-mem-1879-lite'
+- at: 2026-12-22 19:36
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 19:36
+  from: chaba
+  text: pushed dispatch/25691222-191409-post-mem-1879-litellm-serves-f to origin
+- at: 2026-12-22 19:36
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 19:36
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 19:36
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 19:36
+  from: chaba
+  text: auto-merged 58020292 (dispatch/25691222-191409-post-mem-1879-litellm-serves-f) → origin/master
+- at: 2026-12-22 19:36
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691222-191409-post-mem-1879-litellm-serves-f,
+    branch dispatch/25691222-191409-post-mem-1879-litellm-serves-f'
 ref: OPS-3056
 claim:
   since: 2026-12-22 19:13
-  session: 25691222-191409-post-mem-1879-litellm-serves-f
+review_kind: verify
