@@ -1,7 +1,7 @@
 id: kasset-trade-harvest-daily-cadence
 title: 'kasset-trade-harvest: weekly->daily so settlement-watch sees order acks before they settle'
-column: backlog
-updated: 2026-12-22 13:32
+column: doing
+updated: 2026-12-22 13:40
 brief: 'Found during kasset-portfolio-settlement-watch: kasset-trade-harvest.timer runs Sun 05:30 only. The new
   settlement tracker (kasset_summary.json pending_settlements) can only show an order pending if its ack email is
   harvested BEFORE settlement — fast-settling orders (K-TREASURY T+0, fixed-income T+2) or unlucky weekday timing
@@ -21,11 +21,14 @@ spec: 'Change kasset-trade-harvest cadence in docs/ssot/infrastructure/ssot.jobs
   Verify: after install, systemctl list-timers shows next elapse <24h and a manual systemctl start exits 0.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797920358
   lane: free_lane
   lane_source: jevos
   executor: devin
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-22 13:19
   from: chaba
@@ -106,4 +109,9 @@ comms:
 - at: 2026-12-22 13:32
   from: chaba
   text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 13:40
+  from: tony-dell
+  text: claimed
 ref: OPS-3011
+claim:
+  since: 2026-12-22 13:40
