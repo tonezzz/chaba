@@ -1,0 +1,62 @@
+id: ada-voice-ws-api-key-leaks-into-uvicorn-2248c0
+title: 'ada-voice: WS api_key leaks into uvicorn access logs'
+column: backlog
+updated: 2026-12-22 13:33
+priority: high
+tags:
+- ada-voice
+- security
+- hygiene
+spec: 'Found 2026-12-22 during chaba-phone spike: journalctl -u ada-ha-tony on idc03 logs the full WS handshake
+  query string including the raw api_key — e.g. ''WebSocket /ws?device_id=termux-spike&api_key=ada-<secret> [accepted]''
+  (seen live in journal). Any issued key used over WS lands in plaintext service logs, readable by anyone with journal
+  access on idc03. Fix options: (a) strip query string from uvicorn access log for /ws (log path only), (b) move
+  auth to a header/subprotocol for WS (api_key already supported via x-api-key header on HTTP; websocket_caller
+  only reads query_params+cookies — extend to headers), (c) both. Also audit whether other endpoints log secrets
+  (invite/redeem URLs). Repo: ada-voice. Small fix — do it soon; rotate devin-spike-20261222 key after fix lands
+  since it is now in journal history.'
+action:
+  type: dispatch
+  repo: ada-voice
+  executor: devin
+ref: SEC-3013
+comms:
+- at: 2026-12-22 13:33
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 13:33
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 13:33
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene'' (backlog/idle shares access,
+    hygiene, query, security, uvicorn)'
+- at: 2026-12-22 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    header, plaintext, secret, security)'
+- at: 2026-12-22 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-phase-0-spike-termux-ws-voic-0f06d9'' (backlog/queued
+    shares spike, termux)'
+- at: 2026-12-22 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares accepted, security)'
+- at: 2026-12-22 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (backlog/idle shares move, small)'
+- at: 2026-12-22 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/failed
+    shares handshake)'
+- at: 2026-12-22 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares move)'
+- at: 2026-12-22 13:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''litellm-liveliness-alert'' (review/idle shares accepted)'
