@@ -144,6 +144,44 @@ VITALS_CMD = (
     "else echo 'unsupported=1'; fi"
 )
 
+
+# ---- software versions (card automated-update-loop-20261222 / OPS-3049) --
+# @@SW@@ section is BUILT from ssot.software-versions.yml remote_probe
+# snippets — the same probes ansible tool-versions-probe.yml runs, so the
+# live vitals warn path and the MDDB digest can never drift on data.
+# Each probe is wrapped in a subshell so its `exit 0` guards skip only
+# that tool. Latest-version resolution + policy lives in sw_versions.py
+# (shared with tool-versions-report.py / software-update.yml).
+try:
+    import sw_versions
+except ImportError:  # stale checkout mid-sync — SW section degrades off
+    sw_versions = None
+
+_SW_MANIFEST_PATH = (REPO / "docs" / "ssot" / "infrastructure"
+                     / "ssot.software-versions.yml")
+
+
+def _sw_probe_section() -> str:
+    if sw_versions is None:
+        return ""
+    try:
+        manifest = sw_versions.load_manifest(_SW_MANIFEST_PATH)
+    except Exception:  # noqa: BLE001 — vitals must never crash on this
+        return ""
+    parts = []
+    for spec in (manifest.get("tools") or {}).values():
+        probe = (spec.get("remote_probe") or "").strip()
+        if probe:
+            parts.append(f"( {probe} ) 2>/dev/null")
+    if not parts:
+        return ""
+    # trailing `true`: the remote command's rc is its LAST command's —
+    # a probe that finds nothing exits 1 and would mark the host down.
+    return "; echo '@@SW@@'; " + "; ".join(parts) + "; true; "
+
+
+VITALS_CMD = VITALS_CMD + _sw_probe_section()
+
 # ---- mddb store sizes (card fleet-vitals-mddb-collection-growth) ------
 # idc03 runs three mddb wr instances (mddb, mddb-ops, mddb-cms
 # quadlets); each is ONE bbolt file, so per-collection bytes are not
@@ -420,10 +458,48 @@ def parse_vitals(text: str) -> dict:
             v["last_update"] = lu.group(1)
             if lu.group(2):
                 v["last_update_status"] = lu.group(2)
+
+    # @@SW@@ — `key=x.y.z` lines from the manifest remote_probe batch.
+    sw_raw = _section(text, "SW")
+    if sw_raw and sw_versions is not None:
+        v["sw"] = sw_versions.parse_probe_lines(sw_raw)
     return v
 
 
-def vital_level(v: dict) -> tuple[str, list[str]]:
+_SW_CTX = None  # (latest_map, tools_dict) — resolved once per render
+
+
+def _sw_context():
+    """Latest versions + tool specs from the manifest, memoized."""
+    global _SW_CTX
+    if _SW_CTX is not None:
+        return _SW_CTX
+    if sw_versions is None:
+        _SW_CTX = ({}, {})
+        return _SW_CTX
+    try:
+        manifest = sw_versions.load_manifest(_SW_MANIFEST_PATH)
+        latest = sw_versions.resolve_latest(manifest)
+        _SW_CTX = (latest, manifest.get("tools") or {})
+    except Exception:  # noqa: BLE001 — vitals must never crash on this
+        _SW_CTX = ({}, {})
+    return _SW_CTX
+
+
+def _sw_behind(v: dict, latest_map: dict, tools: dict) -> list[str]:
+    """Warn strings for installed<latest on non-report policy tools."""
+    out = []
+    for key, inst in sorted((v.get("sw") or {}).items()):
+        spec = tools.get(key) or {}
+        if spec.get("policy", "report") == "report":
+            continue
+        lat = (latest_map.get(key) or {}).get("latest")
+        if lat and sw_versions is not None and sw_versions.semver_lt(inst, lat):
+            out.append(f"sw {key} {inst}->{lat}")
+    return out
+
+
+def vital_level(v: dict, sw_ctx: tuple | None = None) -> tuple[str, list[str]]:
     """(level, reasons) — crit/warn/ok/down."""
     if not v.get("ok"):
         return "down", ["unreachable"]
@@ -448,6 +524,14 @@ def vital_level(v: dict) -> tuple[str, list[str]]:
         warn.append(f"{u} upgradable")
     if v.get("reboot"):
         warn.append("reboot required")
+    if sw_ctx and v.get("sw"):
+        sw_latest_map, sw_tools = sw_ctx
+        behind = _sw_behind(v, sw_latest_map, sw_tools)
+        v["sw_behind"] = len(behind)
+        if len(behind) > 3:
+            warn.append(f"{len(behind)} sw tools outdated")
+        else:
+            warn.extend(behind)
     if crit:
         return "crit", crit + warn
     if warn:
@@ -455,7 +539,7 @@ def vital_level(v: dict) -> tuple[str, list[str]]:
     return "ok", []
 
 
-def _probe_host(alias: str) -> dict:
+def _probe_host(alias: str, sw_ctx: tuple | None = None) -> dict:
     """One fail-soft vitals probe; local read when alias is this host."""
     hk = alias.replace("-", "_")
     row = {"host": alias, "hk": hk}
@@ -478,7 +562,7 @@ def _probe_host(alias: str) -> dict:
     v = parse_vitals(text)
     v["ok"] = bool(v.get("disk") is not None or v.get("load") is not None
                    or v.get("mem_avail") is not None)
-    level, reasons = vital_level(v)
+    level, reasons = vital_level(v, sw_ctx)
     row.update(v)
     row["level"], row["reasons"] = level, reasons
     return row
@@ -486,9 +570,10 @@ def _probe_host(alias: str) -> dict:
 
 def collect_vitals() -> list[dict]:
     """Parallel fail-soft probe of every VITALS_HOSTS alias."""
+    sw_ctx = _sw_context()
     with concurrent.futures.ThreadPoolExecutor(
             max_workers=len(VITALS_HOSTS)) as ex:
-        return list(ex.map(_probe_host, VITALS_HOSTS))
+        return list(ex.map(lambda a: _probe_host(a, sw_ctx), VITALS_HOSTS))
 
 
 def record_vitals_snapshot(vitals: list[dict],
@@ -498,7 +583,8 @@ def record_vitals_snapshot(vitals: list[dict],
     live = {r["host"]: {"d": r.get("disk"), "m": r.get("mem_avail"),
                         "l": r.get("load"), "f": r.get("failed"),
                         "u": r.get("up"), "o": r.get("upd"),
-                        "rb": 1 if r.get("reboot") else 0}
+                        "rb": 1 if r.get("reboot") else 0,
+                        "s": r.get("sw_behind") or 0}
             for r in vitals if r.get("ok")}
     mddb_sz = {r["name"]: r["bytes"] for r in (mddb or [])
                if r.get("bytes")}

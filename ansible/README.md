@@ -31,8 +31,10 @@ playbooks/ada-ocb-audit.yml   # read-only pane surface probe + durable artifact
 playbooks/ada-ocb-verify.yml  # contract gate (producer + consumer), nonzero on drift
 playbooks/ada-ocb-upgrade.yml # approval-gated write path (starts the host's update unit)
 playbooks/vars/ada-ocb-upgrade.yml  # safety defaults: ocb_change_approved=false
-playbooks/opencode-upgrade.yml     # upgrade ~/.opencode/bin/opencode on opencode_hosts
+playbooks/opencode-upgrade.yml     # upgrade ~/.opencode/bin/opencode on opencode_hosts (target: pinned ver or 'latest')
 playbooks/openchamber-update.yml   # npm @openchamber/web + @opencode/cli + patch + restart on openchamber_hosts
+playbooks/tool-versions-probe.yml  # read-only fleet software-version probe -> reports + MDDB digest (daily via ansible-audit-board)
+playbooks/software-update.yml      # umbrella actuator: resolves latest, imports policy:auto playbooks
 playbooks/verify-host-software.yml # read-only R7 capability audit vs ssot.host-software.yml
 playbooks/unit-lifecycle.yml   # gated start/stop/restart/enable/disable/mask/unmask of one
                                # systemd unit (user|system); probe by default,
