@@ -1,0 +1,56 @@
+id: phone-watchdog-ansible-deploy-automation
+title: Automate phone-watchdog deployment to idc03 with Ansible
+column: backlog
+updated: 2026-12-22 20:20
+brief: phone-watchdog production deploys still rely on manual copy/restart; make the repeatable path governed and
+  idempotent.
+priority: medium
+program: chaba-phone
+tags:
+- phone
+- watchdog
+- ansible
+- idc03
+spec: 'Discovered during OPS-3050 deployment on 2026-12-22: no existing Ansible playbook deploys scripts/host/idc03/phone-watchdog.sh
+  to idc03 ~/.local/bin/phone-watchdog.sh. Deployment was done as a one-off shell through the phone->con01->idc03
+  ssh path because this session VM lacked direct host ssh. Work: add a narrow Ansible playbook or reuse an existing
+  suitable one to copy the exact repo script with timestamped backup, restart only phone-watchdog.service, verify
+  sha256/service/log/phone reachability, and state rollback. Follow ansible-first prep/plan/apply/verify. Do not
+  change watchdog poke/thaw policy.'
+ref: OPS-3067
+comms:
+- at: 2026-12-22 20:20
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 20:20
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 20:20
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 20:20
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 20:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-converge-file-bind-mount-inode-stale'' (doing/running shares
+    copy, lacked)'
+- at: 2026-12-22 20:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''immich-public-edge-photos'' (backlog/idle shares deployment)'
+- at: 2026-12-22 20:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares production)'
+- at: 2026-12-22 20:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-idc02-local-bin-census'' (backlog/idle shares bin)'
+- at: 2026-12-22 20:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares plan, reuse)'
+- at: 2026-12-22 20:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-stress-puzzle-replay-suite'' (backlog/idle shares policy,
+    reuse)'
