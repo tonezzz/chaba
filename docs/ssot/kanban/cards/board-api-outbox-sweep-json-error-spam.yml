@@ -1,7 +1,7 @@
 id: board-api-outbox-sweep-json-error-spam
 title: 'board-api outbox sweep: corrupt JSON entries retried forever (~3.4k host-logs docs/day on idc03)'
 column: doing
-updated: 2026-12-22 16:13
+updated: 2026-12-22 16:26
 priority: medium
 tags:
 - board-api
@@ -133,6 +133,13 @@ comms:
   from: devin
   text: 'dispatch picked up — fixing _outbox_sweep: permanent parse errors (JSONDecodeError/UnicodeDecodeError)
     quarantine on first sight, identical (file,error) log lines rate-limited, outbox writes made atomic'
+- at: 2026-12-22 16:26
+  from: devin
+  text: 'done in dispatch/25691222-161011-found-2026-12-22-during-host-l (commit c2e9797fc14, merged origin/master
+    in). board-api.py: JSONDecodeError/UnicodeDecodeError outbox entries quarantine to dead/ on first sight (fresh-file
+    <OUTBOX_SWEEP_S guard for mid-write), identical (file,error) stderr lines deduped, outbox writes now atomic
+    tmp+os.replace, selftest updated+passing. Remaining: live journald verification on idc03 needs merge + chaba-board-api.service
+    restart — outside dispatch rails. Side-find'
 ref: KNB-3036
 claim:
   since: 2026-12-22 16:09
