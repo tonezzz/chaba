@@ -1,0 +1,136 @@
+id: ada-hub-persona-media-pwa-spec-gap-spec-gap
+title: 'ada-hub-persona-media-pwa-spec-gap: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-22 14:42
+brief: 'Auto-carded by merge-sweep: dispatch 25691222-135502-remainder-of-ada-hub-persona-m covered only part of
+  ada-hub-persona-media-pwa-spec-gap''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of ada-hub-persona-media-pwa-spec-gap — spec_coverage gap declared by dispatch 25691222-135502-remainder-of-ada-hub-persona-m
+  (outcome doc dispatch-outcome-25691222-135502-remainder-of-ada-hub-persona-m.md).
+
+  Parent card: docs/ssot/kanban/cards/ada-hub-persona-media-pwa-spec-gap.yml — read its spec and comms for full
+  context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - DONE WHEN — Tony opens /apps/ada/ on phone+macbook, switches personas, plays KK track with viz, browses Immich
+  recents, all tailnet, no passwords in page source
+
+
+  --- parent spec (context) ---
+
+  REMAINDER of ada-hub-persona-media-pwa — spec_coverage gap declared by dispatch 25691222-130512-goal-one-ada-hub-pwa-top-tabs-
+  (outcome doc dispatch-outcome-25691222-130512-goal-one-ada-hub-pwa-top-tabs-.md).
+
+  Parent card: docs/ssot/kanban/cards/ada-hub-persona-media-pwa.yml — read its spec and comms for full context;
+  deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - P4 hub-native ws voice client, cross-persona handoff, now-playing → viz/screens cast
+
+  - DONE WHEN — Tony opens /apps/ada/ on phone+macbook, switches personas, plays KK track with viz, browses Immich
+  recents, all tailnet, no passwords in page source
+
+
+  --- parent spec (context) ---
+
+  GOAL: one ''Ada Hub'' PWA — top tabs [Voice | Chat | Music | Photos | Personas] — that fronts the live Ada personas
+  plus shared media libraries. Tony 2026-12-22: ''integrate photos and musics into ada apk; top menu for voice,
+  available ai&persona, chat, music&photo ui''. Decisions locked with Tony: (1) host on tony-dell edge /apps/ada/
+  ; (2) auth = device-entered creds v1 (localStorage), server-side cred proxy later; (3) voice/chat embed persona
+  PWAs via iframe v1, native hub ws client later; PWA first, TWA/APK wrap optional later.
+
+
+  EXISTING (verified 2026-12-22): personas = separate ada-voice backends, keep per-instance isolation — Chaba/tony
+  idc03:8002 (/apps/ha/ada-tony/), Ada-Michael idc03:8003 (/apps/ha/ada-michael/), Kaewta idc03:8007 (/apps/ha/ada-kk/);
+  ada-dev excluded (lab). Music = navidrome tony-dell :4533, Subsonic API same-origin /apps/navidrome/rest/* (getAlbumList2/getAlbum/search3/stream.view
+  token-auth s+t=md5(pw+salt), 206 range OK, 60 tracks gdrive:KK-Music); creds ~/.config/secrets/navidrome.env on
+  dell. Photos = Immich v3.4.2 con01 tailnet :2283, 2529 assets, own API key auth; public edge pending card immich-public-edge-photos.
+  Chat = ada-chat-card web component in ada-voice pwa/cards/ (parameterizable per backend). Voice = existing ws
+  flow + per-lane issued-key unlock.
+
+
+  BUILD:
+
+  P0 hub shell /apps/ada/ static on dell (stacks/web/public/apps/ada/): tab bar + persona cards (live /api/health
+  ping per persona, name/avatar, set-active) + deep-links. routes.yml entry + apps.yml catalog.
+
+  P1 Music tab: navidrome Subsonic client — album grid -> tracklist -> HTMLAudio queue; unlock = enter kk password
+  once (localStorage); per-track ''visualize'' -> /apps/viz/?src=<stream-url> (OPS-2690 tie-in); optional ''send
+  to screens'' via /api/input-bridge/viz.
+
+  P2 Photos tab: Immich REST (/api/assets, /api/albums) with user-supplied API key unlock; recent grid + album view;
+  tailnet-only v1.
+
+  P3 Voice+Chat tabs: iframe embed selected persona''s existing PWA (zero new voice code); chat tab reuses ada-chat-card
+  pointed at persona backend.
+
+  P4 hub-native ws voice client (replace iframe), cross-persona handoff, now-playing -> viz/screens cast.
+
+
+  LATER (not this card): server-side cred proxy (board-api/input-bridge injects navidrome+immich creds so nothing
+  secret touches the client); public edge via kk-music-public-edge/immich-public-edge-photos OAuth cards; TWA wrap
+  for real APK.
+
+
+  DONE WHEN: Tony opens /apps/ada/ on phone+macbook, switches personas, plays a KK track with viz, browses Immich
+  recents — all tailnet, no passwords in page source.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1797925342
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-22 14:42
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-22 14:42
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 14:42
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 14:42
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 14:42
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-22 14:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-hub-persona-media-pwa'' (review/done shares app, chat, front,
+    hub, immich, kaewta)'
+- at: 2026-12-22 14:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-hub-persona-media-pwa-spec-gap'' (review/done shares 130512,
+    25691222, goal, hub, media, persona)'
+- at: 2026-12-22 14:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (backlog/idle shares 4533, auth, music,
+    navidrome, oauth, photo)'
+- at: 2026-12-22 14:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares hub, md5,
+    media, nothing, persona, pwa)'
+- at: 2026-12-22 14:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''immich-public-edge-photos'' (backlog/idle shares auth, immich,
+    library, music, photo, proxy)'
+- at: 2026-12-22 14:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares bridge, cast,
+    input)'
+- at: 2026-12-22 14:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''digest-engine-multi-source'' (review/done shares ping, stream)'
+ref: OPS-3021
