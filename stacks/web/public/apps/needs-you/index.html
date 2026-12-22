@@ -1,0 +1,437 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1a1a2e">
+  <meta http-equiv="Cache-Control" content="no-store">
+  <title>Needs Tony</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    body { background:#1a1a2e; color:#e2e8f0; font-family:system-ui,sans-serif; }
+    .dock-head { display:flex; align-items:center; gap:8px; padding:8px 10px;
+                 border-bottom:1px solid #232f52; }
+    .col-count { font-size:11px; padding:1px 8px; border-radius:9px;
+                 background:#3b1d1d; color:#fca5a5; }
+    #ny-list { display:flex; flex-direction:column; gap:6px; padding:8px; }
+    .abtn, .rq-opt, .rq-btn, .ask-opt, .ask-btn, .ny-verify {
+      cursor:pointer; }
+    #live-dot.tick { animation:dotblip .8s ease-out; }
+    @keyframes dotblip { 0%{transform:scale(1.8);} 100%{transform:scale(1);} }
+  </style>
+</head>
+<body>
+  <div class="max-w-3xl mx-auto">
+    <div class="dock-head sticky top-0 bg-[#141c33] z-10 rounded-b-lg">
+      <span class="font-semibold text-sm">Needs Tony</span>
+      <span class="col-count" id="ny-count">0</span>
+      <span class="text-[10px] text-slate-500" id="gen"></span>
+      <span class="ml-auto flex items-center gap-2">
+        <a id="board-link" href="../board2/index.html" class="text-[11px] text-sky-400 hover:text-sky-300">board ↗</a>
+        <span id="live-dot" class="w-2 h-2 rounded-full bg-emerald-400 inline-block"></span>
+      </span>
+    </div>
+    <div id="ny-list"></div>
+  </div>
+
+<script>
+const API = '/apps/board-api';
+const POLL = 10000;
+// slim poll projection — same fields board2 uses (KNB-2976)
+const SLIM_FIELDS = 'id,title,ref,column,priority,updated,brief,note,' +
+  'program,lab,review_kind,checks,requests,ask,awaiting_action,' +
+  'action,claim,tags,comms';
+let DATA = null;
+// 'cardId|reqId' -> {answer, at} — answers posted this session, replayed
+// onto stale polls until the served data regen confirms them
+const pendingAns = {};
+// same keys — row shows "✓ answered" briefly before dropping off
+const nyFlash = {};
+
+function esc(s) { const d=document.createElement('div'); d.textContent=String(s??''); return d.innerHTML; }
+
+async function getApi(path) {
+  try { const r = await fetch(API + path, {cache:'no-store'}); return await r.json(); }
+  catch (e) { return {ok:false, error:String(e)}; }
+}
+async function api(path, body) {
+  try {
+    const r = await fetch(API + path, {method:'POST', headers:{'Content-Type':'application/json'},
+      body: JSON.stringify(body), signal: AbortSignal.timeout(60000)});
+    return await r.json();
+  } catch (e) { return {ok:false, error:String(e)}; }
+}
+function toast(msg) {
+  const d = document.createElement('div');
+  d.className = 'fixed bottom-4 right-3 bg-slate-800 border border-slate-600 rounded px-3 py-2 text-sm z-50';
+  d.textContent = msg; document.body.appendChild(d);
+  setTimeout(() => d.remove(), 2500);
+}
+
+async function fetchSlimCards() {
+  let all = [], offset = 0;
+  for (let i = 0; i < 6; i++) {
+    const r = await getApi('/cards?fields=' + SLIM_FIELDS +
+      '&comms_tail=3&limit=1000&offset=' + offset);
+    if (!r || r.ok === false || !Array.isArray(r.cards))
+      throw new Error((r && r.error) || 'slim read failed');
+    all = all.concat(r.cards);
+    if (!r.truncated) break;
+    offset += 1000;
+  }
+  return all;
+}
+
+// ---- needs-you item computation — ported verbatim from render-board2.py ----
+function askOf(c) {
+  const a = c.ask;
+  if (a && typeof a === 'object') return a;
+  if (a) return {question: String(a)};
+  return null;
+}
+function askOpen(c) {
+  const a = askOf(c);
+  return !!(a && a.question && a.status !== 'answered');
+}
+function optLabel(o) { return typeof o === 'string' ? o : (o.label || o.d || o.id || o.v || ''); }
+function optVal(o) { if (typeof o === 'string') return o; const k = o.id || o.v; return k ? k + ' — ' + (o.label || o.d || '') : (o.label || o.d || ''); }
+
+function nyItems() {
+  const items = [];
+  const covered = new Set();
+  for (const c of (DATA ? DATA.cards : [])) {
+    for (const r of c.requests || [])
+      if (r.status !== 'answered' || nyFlash[c.id + '|' + r.id]) {
+        items.push({c, r});
+        covered.add(c.id);
+      }
+    if (askOpen(c) || nyFlash[c.id + '|ask']) {
+      items.push({c, ask: true});
+      covered.add(c.id);
+    }
+    const a = c.action || {};
+    const inflight = ['queued', 'running', 'claimed', 'starting',
+                      'verifying', 'stalled'].includes(a.status || '');
+    if (c.awaiting_action && (c.column || 'backlog') !== 'done'
+        && !inflight && !covered.has(c.id))
+      items.push({c, wait: true});
+    const col = c.column || 'backlog';
+    if (col === 'review') {
+      const t = reviewSince(c);
+      if (!isVerified(c).ok && !isNaN(t) && Date.now() - t > 24 * 3600e3)
+        items.push({c, staleReview: Math.round((Date.now() - t) / 3600e3)});
+    }
+    if (col === 'doing') {
+      const cs = tsOf((c.claim || {}).since);
+      if (!isNaN(cs) && Date.now() - cs > 72 * 3600e3)
+        items.push({c, staleClaim: Math.round((Date.now() - cs) / 3600e3)});
+    }
+    const st = a.status;
+    if (st === 'failed' || st === 'error') items.push({c, failed: true});
+  }
+  return items;
+}
+
+function waitInfoAct(a) {
+  a = a || {};
+  const ex = a.executor || '', ln = a.lane || '', t = a.type || 'dispatch';
+  if (ex === 'manual' || ln === 'manual' || t === 'manual') {
+    const reason = ex === 'manual' ? 'action.executor=manual'
+      : ln === 'manual' ? 'action.lane=manual' : 'action.type=manual';
+    return {kind: 'human', owner: 'tony',
+      reason: reason + ' — Tony\'s hands, not runner-dispatchable',
+      next: 'human decision — do it manually, then close or re-spec'};
+  }
+  if (!['dispatch', 'container', 'script'].includes(t))
+    return {kind: 'unserved', owner: 'chaba',
+      reason: 'action.type=' + t + ' has no unattended executor',
+      next: 'fix action.type/executor/lane or declare a served lane'};
+  return {kind: 'triage', owner: 'tony',
+    reason: 'flagged awaiting_action — needs triage',
+    next: 'queue it, spec+arm an action, or close'};
+}
+function waitInfo(c) { return waitInfoAct(c.action); }
+
+const TRUST_RE = /verif|auto-merged|merged into|confirm|works|lgtm|tested|checks out|(?<!not )(?<!n't )pushed\b[^.\n]{0,60}\b(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/i;
+function isVerified(c) {
+  const v = (c.action || {}).verified;
+  if (v !== undefined && v !== null)
+    return {ok: v === true || v === 'true',
+             how: 'action.verified=' + v + ' (merge-guard)'};
+  const hit = (c.comms || []).find(m => TRUST_RE.test(m.text || ''));
+  return {ok: !!hit,
+          how: hit ? 'comms heuristic: ' + String(hit.text).slice(0, 80)
+                   : 'no verification entry in comms'};
+}
+const REVIEW_RE = /(?:->|→|—|–)\s*review\b/i;
+function tsOf(s) {
+  const m = String(s || '').match(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?/);
+  return m ? Date.parse(m[1] + 'T' + (m[2] || '00:00') + ':00+07:00') : NaN;
+}
+function reviewSince(c) {
+  let t = tsOf(c.updated);
+  for (const m of c.comms || [])
+    if (REVIEW_RE.test(m.text || '')) { const d = tsOf(m.at); if (!isNaN(d)) t = d; }
+  if (isNaN(t))
+    for (const m of c.comms || []) { const d = tsOf(m.at); if (!isNaN(d) && (isNaN(t) || d > t)) t = d; }
+  return t;
+}
+
+function reqAnswerHtml(c, r) {
+  const opts = r.options || [];
+  if (opts.length) {
+    let h = '<div class="flex flex-wrap gap-1.5 mt-1.5 ml-4">';
+    for (const o of opts) {
+      const lbl = optLabel(o);
+      const val = optVal(o);
+      const sug = r.suggested && (r.suggested === val || r.suggested === lbl || (typeof o !== 'string' && (r.suggested === o.id || r.suggested === o.v)));
+      h += `<button class="rq-opt text-xs ${sug?'bg-emerald-800 hover:bg-emerald-700 ring-1 ring-emerald-400 font-semibold':'bg-amber-800/70 hover:bg-amber-700'} rounded px-2 py-1" data-id="${esc(c.id)}" data-rq="${esc(r.id)}" data-val="${esc(val)}">${sug?'★ ':''}${esc(lbl)}</button>`;
+    }
+    h += `<input class="rq-in flex-1 min-w-[100px] bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-xs" data-id="${esc(c.id)}" data-rq="${esc(r.id)}" placeholder="other…">`;
+    h += `<button class="rq-btn text-xs bg-slate-700 hover:bg-slate-600 rounded px-2" data-id="${esc(c.id)}" data-rq="${esc(r.id)}">↵</button></div>`;
+    return h;
+  }
+  return `<div class="flex gap-1.5 mt-1.5 ml-4"><input class="rq-in flex-1 bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-xs" data-id="${esc(c.id)}" data-rq="${esc(r.id)}" placeholder="your answer…">` +
+         `<button class="rq-btn text-xs bg-slate-700 hover:bg-slate-600 rounded px-2" data-id="${esc(c.id)}" data-rq="${esc(r.id)}">Answer</button></div>`;
+}
+
+function askAnswerHtml(c) {
+  const a = askOf(c) || {};
+  const opts = a.options || [];
+  const sug = a.suggested || '';
+  const isSug = o => sug && (sug === optLabel(o) || (typeof o !== 'string' && (sug === o.id || sug === o.v || sug === optVal(o))));
+  let h = '<div class="flex flex-wrap gap-1.5 mt-1.5 ml-4">';
+  opts.forEach((o, i) => {
+    const s = isSug(o);
+    h += `<button class="ask-opt text-xs ${s ? 'bg-emerald-800 hover:bg-emerald-700 ring-1 ring-emerald-400 font-semibold' : 'bg-amber-800/70 hover:bg-amber-700'} rounded px-2 py-1" data-id="${esc(c.id)}" data-opt="${i}">${s ? '★ ' : ''}${esc(optLabel(o))}</button>`;
+  });
+  h += `<input class="ask-in flex-1 min-w-[100px] bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-xs" data-id="${esc(c.id)}" placeholder="other…">` +
+       `<button class="ask-btn text-xs bg-slate-700 hover:bg-slate-600 rounded px-2" data-id="${esc(c.id)}">↵</button></div>`;
+  return h;
+}
+
+function actBtnsHtml(c) {
+  const a = c.action || {};
+  const st = a.status || 'idle';
+  const id = esc(c.id);
+  const B = 'abtn text-xs rounded px-2 py-0.5';
+  let h = '';
+  if (st === 'queued')
+    h += `<button class="${B} bg-amber-700 hover:bg-amber-600" data-id="${id}" data-do="hold">⏳ queued — cancel</button> `;
+  else if (['running', 'claimed', 'starting', 'verifying'].includes(st))
+    h += `<span class="text-xs bg-sky-800/70 text-sky-200 rounded px-1.5 py-0.5">⚙ ${esc(st)}${a.task_id ? ' ' + esc(String(a.task_id).slice(0, 20)) : ''}</span> `;
+  else if (st === 'done')
+    h += `<button class="${B} bg-emerald-800 hover:bg-emerald-700 text-white" data-id="${id}" data-do="close">✔ Close</button> ` +
+         `<button class="${B} bg-slate-700 hover:bg-slate-600" data-id="${id}" data-do="retry">↺ retry</button> `;
+  else if (st === 'failed' || st === 'error' || st === 'stalled')
+    h += `<button class="${B} bg-red-800 hover:bg-red-700 text-white" data-id="${id}" data-do="retry">↺ Retry</button> `;
+  else if (a.type)
+    h += `<button class="${B} bg-sky-700 hover:bg-sky-600 text-white" data-id="${id}" data-do="queue" title="queue for dispatch — repo defaults to chaba unless action.repo is set">${esc(a.button || '▶ Start')}</button> `;
+  else if (!['doing', 'done', 'verified', 'review'].includes(c.column || 'backlog'))
+    h += `<button class="${B} bg-sky-700 hover:bg-sky-600 text-white" data-id="${id}" data-do="queue" title="queue for dispatch — repo defaults to chaba unless action.repo is set">▶ Queue</button> `;
+  return h;
+}
+
+function nyItemKey(it) {
+  const k = it.wait ? 'wait' : it.ask ? 'ask' : it.r ? it.r.id
+    : it.staleReview != null ? 'stale-review'
+    : it.staleClaim != null ? 'stale-claim' : 'failed';
+  return it.c.id + '|' + k;
+}
+
+function nyItemHtml(it) {
+  const c = it.c;
+  const head = `<button class="ny-card text-xs font-medium text-sky-300 hover:text-sky-200 underline underline-offset-2" data-id="${esc(c.id)}">${esc(c.title || c.id)}</button>` +
+    `<span class="text-[10px] text-slate-500">${esc(c.id)} · ${esc(c.column || 'backlog')}</span>`;
+  const btns = actBtnsHtml(c);
+  if (it.wait) {
+    const w = waitInfo(c);
+    const a = c.action || {};
+    const dispatchable = w.kind === 'triage' && a.type
+      && !['queued', 'running'].includes(a.status || '');
+    const act = dispatchable
+      ? `<button class="abtn text-xs bg-sky-700 hover:bg-sky-600 text-white rounded px-2 py-0.5" data-id="${esc(c.id)}" data-do="queue">▶ queue it</button>`
+      : `<span class="text-[10px] text-slate-500">${w.kind === 'triage' ? 'no action armed — spec one or triage manually' : 'not runner-dispatchable'}</span>`;
+    return `<div class="border border-sky-700/40 rounded p-2 bg-sky-950/20">` +
+      `<div class="flex items-baseline gap-2 flex-wrap">${head}` +
+      `<span class="text-[10px] text-slate-400">owner: ${esc(w.owner)}</span>${act}</div>` +
+      `<div class="text-xs text-sky-200 mt-1">⏸ ${esc(w.reason)}</div>` +
+      `<div class="text-[11px] text-slate-400 mt-0.5">next: ${esc(w.next)}</div></div>`;
+  }
+  if (it.staleReview != null)
+    return `<div class="border border-violet-700/40 rounded p-2 bg-violet-950/20">` +
+      `<div class="flex items-center gap-2 flex-wrap">${head}` +
+      `<span class="text-xs text-violet-200">in review ${it.staleReview}h — no verification entry</span>` +
+      `<button class="ny-verify text-xs bg-emerald-800 hover:bg-emerald-700 text-white rounded px-2 py-0.5" data-id="${esc(c.id)}" title="post a 'verified' comment — the merge-guard/heuristic then clears this row">✔ verify</button>` +
+      `${btns}</div></div>`;
+  if (it.staleClaim != null)
+    return `<div class="border border-slate-600/60 rounded p-2 bg-slate-800/40">` +
+      `<div class="flex items-center gap-2 flex-wrap">${head}` +
+      `<span class="text-xs text-slate-300">claim ${it.staleClaim}h old — reclaimable per doing SLA</span>` +
+      `${btns}</div></div>`;
+  if (it.failed) {
+    const res = (c.action || {}).result;
+    const st = (c.action || {}).status || 'failed';
+    return `<div class="border border-red-700/40 rounded p-2 bg-red-950/20">` +
+      `<div class="flex items-center gap-2 flex-wrap">${head}` +
+      `<span class="text-xs text-red-300">dispatch ${esc(st)}</span>` +
+      `${btns}</div>` +
+      (res ? `<div class="text-xs text-slate-400 mt-1">${esc(String(res).slice(0, 160))}</div>` : '') +
+      `</div>`;
+  }
+  const key = nyItemKey(it);
+  if (nyFlash[key])
+    return `<div class="border border-emerald-700/50 rounded p-2 bg-emerald-950/30">` +
+      `<div class="flex items-baseline gap-2 flex-wrap">${head}</div>` +
+      `<div class="text-xs text-emerald-300 mt-1">✓ ${esc(it.ask ? askOf(c).question : it.r.ask)} → ${esc((pendingAns[key] || {}).answer || '')}</div></div>`;
+  const askLine = `<div class="text-xs text-amber-200 mt-1">❓ ${esc(it.ask ? askOf(c).question : it.r.ask)}</div>`;
+  const ctrl = it.ask ? askAnswerHtml(c) : reqAnswerHtml(c, it.r);
+  return `<div class="border border-amber-700/40 rounded p-2 bg-amber-950/30">` +
+    `<div class="flex items-baseline gap-2 flex-wrap">${head}</div>${askLine}${ctrl}` +
+    (btns ? `<div class="flex flex-wrap gap-1.5 mt-1.5 ml-4">${btns}</div>` : '') +
+    `</div>`;
+}
+
+function render() {
+  const items = nyItems();
+  const n = items.filter(it => !nyFlash[nyItemKey(it)]).length;
+  document.getElementById('ny-count').textContent = n;
+  const html = items.length
+    ? items.map(nyItemHtml).join('')
+    : '<div class="text-sm text-slate-500 italic px-2 py-6 text-center">✓ no pending decisions</div>';
+  const list = document.getElementById('ny-list');
+  // markup IS the signature — identical string => skip the DOM rewrite
+  // (same trick as board2's nysig). Preserves scroll + half-typed
+  // answers across the 10s poll.
+  if (list.dataset.sig === html) return;
+  list.dataset.sig = html;
+  const st = list.scrollTop;
+  const vals = {};
+  let focus = null;
+  list.querySelectorAll('.rq-in,.ask-in').forEach(i => {
+    const k = i.dataset.id + '|' + (i.dataset.rq || 'ask');
+    vals[k] = i.value;
+    if (document.activeElement === i) focus = k;
+  });
+  list.innerHTML = html;
+  list.scrollTop = st;
+  list.querySelectorAll('.rq-in,.ask-in').forEach(i => {
+    const k = i.dataset.id + '|' + (i.dataset.rq || 'ask');
+    if (k in vals) {
+      i.value = vals[k];
+      if (focus === k) { i.focus(); i.setSelectionRange(i.value.length, i.value.length); }
+    }
+  });
+}
+
+function markAnswered(cid, rid, answer) {
+  const key = cid + '|' + rid;
+  pendingAns[key] = {answer, at: Date.now()};
+  nyFlash[key] = true;
+  const c = DATA && DATA.cards.find(x => x.id === cid);
+  if (c) {
+    if (rid === 'ask') {
+      const a = askOf(c);
+      if (a) { a.status = 'answered'; a.answer = answer; }
+    } else {
+      const r = (c.requests || []).find(x => String(x.id) === String(rid));
+      if (r) { r.status = 'answered'; r.answer = answer; }
+    }
+  }
+  toast('answer saved: ' + answer);
+  render();
+  setTimeout(() => { delete nyFlash[key]; render(); }, 1600);
+}
+
+function healPending() {
+  const t = Date.now();
+  for (const [k, v] of Object.entries(pendingAns)) {
+    const i = k.indexOf('|');
+    const c = DATA.cards.find(x => x.id === k.slice(0, i));
+    const rid = k.slice(i + 1);
+    let confirmed = false;
+    if (c) {
+      if (rid === 'ask') {
+        const a = askOf(c);
+        if (a && a.status === 'answered') confirmed = true;
+        else if (a) { a.status = 'answered'; a.answer = v.answer; }
+      } else {
+        const r = (c.requests || []).find(x => String(x.id) === rid);
+        if (r && r.status === 'answered') confirmed = true;
+        else if (r) { r.status = 'answered'; r.answer = v.answer; }
+      }
+    }
+    if (confirmed || t - v.at > 10 * 60e3) delete pendingAns[k];
+  }
+}
+
+// delegated click handler — same contract as board2 (survives re-renders)
+document.addEventListener('click', async (e) => {
+  let el = e.target.closest('.rq-opt');
+  if (el) {
+    const r = await api('/respond', {id: el.dataset.id, request_id: el.dataset.rq, answer: el.dataset.val});
+    if (r && r.ok === false) { toast(r.error || 'refused'); return; }
+    markAnswered(el.dataset.id, el.dataset.rq, el.dataset.val);
+    return;
+  }
+  el = e.target.closest('.rq-btn');
+  if (el) {
+    const inp = el.parentElement.querySelector('.rq-in');
+    if (!inp || !inp.value.trim()) return;
+    const r = await api('/respond', {id: el.dataset.id, request_id: el.dataset.rq, answer: inp.value.trim()});
+    if (r && r.ok === false) { toast(r.error || 'refused'); return; }
+    markAnswered(el.dataset.id, el.dataset.rq, inp.value.trim());
+    return;
+  }
+  el = e.target.closest('.ask-opt');
+  if (el) {
+    const r = await api('/respond', {id: el.dataset.id, option: Number(el.dataset.opt)});
+    if (r && r.ok === false) { toast(r.error || 'refused'); return; }
+    markAnswered(el.dataset.id, 'ask', el.textContent.trim().replace(/^★ /, ''));
+    return;
+  }
+  el = e.target.closest('.ask-btn');
+  if (el) {
+    const inp = el.parentElement.querySelector('.ask-in');
+    if (!inp || !inp.value.trim()) return;
+    const r = await api('/respond', {id: el.dataset.id, text: inp.value.trim()});
+    if (r && r.ok === false) { toast(r.error || 'refused'); return; }
+    markAnswered(el.dataset.id, 'ask', inp.value.trim());
+    return;
+  }
+  el = e.target.closest('.ny-card');
+  if (el) { window.open('../board2/index.html#' + el.dataset.id, '_blank'); return; }
+  el = e.target.closest('.act,.abtn');
+  if (el && el.dataset.do && el.dataset.id) {
+    const r = await api('/action', {id: el.dataset.id, do: el.dataset.do});
+    toast(r && r.ok === false ? (r.error || 'refused') : el.dataset.do + ' ok');
+    await load();
+    return;
+  }
+  el = e.target.closest('.ny-verify');
+  if (el && el.dataset.id) {
+    const r = await api('/comment', {id: el.dataset.id, from: 'tony', text: 'verified'});
+    if (r && r.ok === false) { toast(r.error || 'refused'); return; }
+    toast('marked verified');
+    await load();
+    return;
+  }
+});
+
+async function load() {
+  try {
+    DATA = {cards: await fetchSlimCards()};
+    healPending();
+    render();
+    const dot = document.getElementById('live-dot');
+    dot.className = 'w-2 h-2 rounded-full bg-emerald-400 inline-block';
+    dot.classList.remove('tick'); void dot.offsetWidth; dot.classList.add('tick');
+  } catch (e) { document.getElementById('live-dot').className = 'w-2 h-2 rounded-full bg-red-500 inline-block'; }
+}
+
+document.getElementById('gen').textContent = 'polls board-api · same rows as board2';
+load(); setInterval(load, POLL);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) load(); });
+</script>
+</body>
+</html>
