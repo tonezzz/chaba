@@ -7,6 +7,17 @@ in the originating topic. Commands (anchored whole-message forms only):
   explain|status <ref|card-id>   read-only card summary via board-api GET
   APPROVE <ref|card-id>          board-api /respond (open ask/request) or
   REJECT  <ref|card-id>          /action (review card -> close|hold)
+  RUN <ref|card-id> [host=<h>]   board-api /action do=queue — QUEUE and
+                                 DISPATCH are aliases; host= pins
+                                 action.host at queue time. Approver-only;
+                                 cards already queued/running are refused
+                                 with their live state, never re-queued.
+  KILL <ref|card-id>             board-api /action do=hold — CANCEL is an
+                                 alias; parks the card back in backlog
+                                 (live claims and done cards are refused).
+                                 Approver-only, explicit ref only.
+  dispatches                     read-only list of queued/running/held
+                                 cards with runner + host pin.
 
 After a successful explain/status the relay keeps a durable per-topic
 last-card context (STATE_DIR/card-context.json: card ref/id, timestamp,
@@ -26,13 +37,14 @@ A follow-up may also carry an explicit ref ('0959 with easy language',
 'explain 0959 in thai', 'spec ops-0905'). No/expired/wrong-sender context
 asks for a ref; the board is fetched fresh for every reply — the context
 stores only the card identity, never cached card text. Follow-ups never
-mutate: APPROVE/REJECT still require an explicit ref + approver id.
+mutate: APPROVE/REJECT/RUN/KILL still require an explicit ref + approver id.
 
 Refs normalize like the board: bare digits -> OPS-XXXX, 'ops 0905'/'ops-0905'
 -> OPS-0905, anything else must be an exact card id. Unknown or ambiguous
-refs are refused and audited (STATE_DIR/audit.jsonl). Approvals only run for
-TELEGRAM_APPROVER_IDS (default: callers labelled *tony). All board mutations
-go through board-api HTTP — never card YAML or shell execution.
+refs are refused and audited (STATE_DIR/audit.jsonl). Approvals and RUN
+only run for TELEGRAM_APPROVER_IDS (default: callers labelled *tony). All
+board mutations go through board-api HTTP — never card YAML or shell
+execution.
 
 Topic registry (STATE_DIR/topics.json): durable thread_id -> binding map.
 Permanent topics are General, Inbox, Control, Ops, Research, Education and
@@ -117,9 +129,14 @@ APPROVER_IDS = {
     if label.strip().lower().endswith("tony")
 }
 COMMAND_RE = re.compile(
-    r"^\s*(explain|status|approve|reject)\s+(.+?)\s*$", re.IGNORECASE)
+    r"^\s*(explain|status|approve|reject|run|queue|dispatch|kill|cancel)"
+    r"\s+(.+?)\s*$", re.IGNORECASE)
 BARE_VERB_RE = re.compile(
-    r"^\s*(explain|status|approve|reject)\s*$", re.IGNORECASE)
+    r"^\s*(explain|status|approve|reject|run|queue|dispatches|dispatch|"
+    r"kill|cancel)\s*$", re.IGNORECASE)
+# Canonical verbs — 'queue'/'dispatch' alias to 'run' (RUN OPS-3000 ==
+# QUEUE OPS-3000 == DISPATCH OPS-3000); 'cancel' aliases to 'kill'.
+_VERB_ALIASES = {"queue": "run", "dispatch": "run", "cancel": "kill"}
 _REF_RE = re.compile(r"^([A-Za-z]{3})-?(\d{1,4})$")
 _NUMERIC_RE = re.compile(r"^\d{1,4}$")
 _SPACED_REF_RE = re.compile(r"^([A-Za-z]{3})\s+(\d{1,4})$")
@@ -893,13 +910,15 @@ def normalize_ref(token: str) -> str | None:
 
 def parse_command(text: str) -> tuple[str, str] | None:
     """Anchored whole-message commands only — 'please explain 0905' is not
-    one. Returns (verb, raw operand) or None."""
+    one. Returns (canonical verb, raw operand) or None."""
     m = COMMAND_RE.match(text or "")
     if m:
-        return m.group(1).lower(), m.group(2)
+        verb = m.group(1).lower()
+        return _VERB_ALIASES.get(verb, verb), m.group(2)
     m = BARE_VERB_RE.match(text or "")
     if m:
-        return m.group(1).lower(), ""
+        verb = m.group(1).lower()
+        return _VERB_ALIASES.get(verb, verb), ""
     return None
 
 
@@ -950,6 +969,39 @@ def resolve_card(index: dict, operand: str) -> dict:
         raise LookupError(f"unknown ref {operand} — no card matches")
     names = ", ".join(str(c.get("id")) for c in hits[:3])
     raise LookupError(f"ambiguous ref {operand} — matches: {names}")
+
+
+# RUN operand overrides: 'RUN OPS-3000 host=tony-omen'. Only host= is
+# supported — the one field /action do=queue honors; anything else is
+# refused loudly rather than silently dropped.
+_OVERRIDE_RE = re.compile(r"^([A-Za-z_][A-Za-z0-9_-]*)=(\S*)$")
+_HOST_RE = re.compile(r"^[a-z0-9][a-z0-9.-]{0,62}$")
+
+
+def parse_run_operand(raw: str) -> tuple[str, dict, str | None]:
+    """Split a RUN operand into (ref_text, overrides, error).
+
+    'OPS-3000 host=tony-omen' -> ('OPS-3000', {'host': 'tony-omen'}, None).
+    Non key=value tokens rejoin as the ref operand so spaced refs
+    ('OPS 3000') still normalize downstream."""
+    overrides: dict[str, str] = {}
+    ref_tokens: list[str] = []
+    for tok in (raw or "").split():
+        m = _OVERRIDE_RE.match(tok)
+        if not m:
+            ref_tokens.append(tok)
+            continue
+        key = m.group(1).lower()
+        if key != "host":
+            return "", {}, (f"unsupported override {key}= — only "
+                            "host=<host> is supported")
+        val = m.group(2).strip().strip(".,;:!?").lower()
+        if not val:
+            return "", {}, "empty host= override"
+        if not _HOST_RE.match(val):
+            return "", {}, f"invalid host {val!r}"
+        overrides[key] = val
+    return " ".join(ref_tokens), overrides, None
 
 
 def _open_requests(card: dict) -> list:
@@ -1482,6 +1534,205 @@ def handle_command(update: dict, msg: dict, chat_id: int, sender: dict,
             f"{card.get('ref') or card.get('id')}: {outcome}",
             thread_id,
         )
+        return True
+
+    if parsed and parsed[0] == "run":
+        # Dispatch-queue verb (queue/dispatch canonicalize to run):
+        # approver-gated like APPROVE/REJECT — explicit ref only,
+        # never context, never follow-up phrases.
+        verb, operand_raw = parsed
+        event["command"] = verb
+        event["operand"] = operand_raw
+        ref_text, overrides, perr = parse_run_operand(operand_raw)
+        host = overrides.get("host")
+        if host:
+            event["host"] = host
+        if perr:
+            refuse(perr, verb)
+            return True
+        operand = normalize_ref(ref_text) if ref_text else None
+        event["normalized"] = operand
+        if operand is None:
+            refuse("usage: RUN <ref> [host=<host>]" if not ref_text
+                   else f"unparseable ref {ref_text!r}", verb)
+            return True
+        if sender_id not in APPROVER_IDS:
+            refuse("sender not in approver allowlist", verb)
+            return True
+        card = _board_card_or_refuse(operand, event,
+                                     lambda r: refuse(r, verb))
+        if card is None:
+            return True
+        a = card.get("action") or {}
+        st = str(a.get("status") or "idle")
+        if st in ("queued", "running", "starting", "claimed"):
+            where = f" on {a.get('runner')}" if a.get("runner") else ""
+            refuse(f"already {st}{where}", verb)
+            return True
+        body = {"id": card["id"], "do": "queue", "from": "tony"}
+        if host:
+            body["host"] = host
+        try:
+            res = _board_post("/action", body)
+        except (RuntimeError, ValueError) as exc:
+            refuse(str(exc), verb)
+            return True
+        outcome = str(res.get("message") or "queued")
+        # do=queue soft-refusals answer 200 with a reason string —
+        # re-read the card so the reply/audit reflect what landed.
+        fresh = {}
+        try:
+            fresh = (_board_get(f"/card/{card['id']}") or {}).get("card") \
+                or {}
+        except (HTTPError, URLError, TimeoutError, OSError, ValueError,
+                RuntimeError) as exc:
+            LOG.warning("post-queue card re-read failed for %s: %s",
+                        card.get("id"), exc)
+        fst = str((fresh.get("action") or {}).get("status") or "")
+        landed = fst in ("queued", "running", "starting", "claimed")
+        if not landed and not fresh:
+            # re-read failed — verify-or-loud already proved the write
+            # durable; every queue success message starts 'queued'
+            landed = outcome.lower().startswith("queued")
+        if landed:
+            event["result"] = "queued"
+            event["detail"] = outcome[:200]
+            _audit(event)
+            LOG.info("RUN %s (%s) host=%s sender=%s: %s",
+                     card.get("ref"), card.get("id"), host, sender_id,
+                     outcome)
+            shown = card.get("ref") or card.get("id")
+            pin = f" host={host}" if host else ""
+            _send_text(
+                chat_id,
+                f"[{SPEAKER}] RUN {shown}{pin}: {outcome} — "
+                "kanban-dispatch picks up within ~2 min; watch comms",
+                thread_id,
+            )
+        else:
+            refuse(f"{outcome} (action.status={fst or '?'})", verb)
+        return True
+
+    if parsed and parsed[0] == "kill":
+        # KILL/CANCEL <ref> — park the card via /action do=hold. Same
+        # approver gate as RUN; live claims are refused (board-api
+        # enforces too, relay pre-checks for a clearer state reply).
+        verb, operand_raw = parsed
+        event["command"] = verb
+        event["operand"] = operand_raw
+        ref_text, overrides, perr = parse_run_operand(operand_raw)
+        if perr:
+            refuse(perr, verb)
+            return True
+        if overrides:
+            refuse("KILL takes no overrides — only <ref>", verb)
+            return True
+        operand = normalize_ref(ref_text) if ref_text else None
+        event["normalized"] = operand
+        if operand is None:
+            refuse("usage: KILL <ref>" if not ref_text
+                   else f"unparseable ref {ref_text!r}", verb)
+            return True
+        if sender_id not in APPROVER_IDS:
+            refuse("sender not in approver allowlist", verb)
+            return True
+        card = _board_card_or_refuse(operand, event,
+                                     lambda r: refuse(r, verb))
+        if card is None:
+            return True
+        a = card.get("action") or {}
+        st = str(a.get("status") or "idle")
+        col = str(card.get("column") or "")
+        if st in ("running", "starting", "claimed"):
+            where = f" on {a.get('runner')}" if a.get("runner") else ""
+            refuse(f"already {st}{where} — live claim; let it finish "
+                   "or stop the session first", verb)
+            return True
+        if col == "done" or st == "done":
+            refuse("card is done — nothing to kill", verb)
+            return True
+        if st == "idle" and col == "backlog":
+            refuse("already idle in backlog — nothing to kill", verb)
+            return True
+        body = {"id": card["id"], "do": "hold", "from": "tony",
+                "reason": f"{verb} via devnest-tg"}
+        try:
+            res = _board_post("/action", body)
+        except (RuntimeError, ValueError) as exc:
+            refuse(str(exc), verb)
+            return True
+        outcome = str(res.get("message") or "held")
+        # do=hold soft-refusals also answer 200 — re-read the card.
+        fresh = {}
+        try:
+            fresh = (_board_get(f"/card/{card['id']}") or {}).get("card") \
+                or {}
+        except (HTTPError, URLError, TimeoutError, OSError, ValueError,
+                RuntimeError) as exc:
+            LOG.warning("post-hold card re-read failed for %s: %s",
+                        card.get("id"), exc)
+        fst = str((fresh.get("action") or {}).get("status") or "")
+        landed = fst == "idle" or (not fresh and
+                                   outcome.lower().startswith(
+                                       ("back to backlog", "held")))
+        if landed:
+            event["result"] = "killed"
+            event["detail"] = outcome[:200]
+            _audit(event)
+            LOG.info("KILL %s (%s) sender=%s: %s",
+                     card.get("ref"), card.get("id"), sender_id, outcome)
+            shown = card.get("ref") or card.get("id")
+            _send_text(
+                chat_id,
+                f"[{SPEAKER}] KILL {shown}: {outcome} — card is back "
+                "in backlog (action.status=idle)",
+                thread_id,
+            )
+        else:
+            refuse(f"{outcome} (action.status={fst or '?'})", verb)
+        return True
+
+    if parsed and parsed[0] == "dispatches":
+        # Read-only fleet snapshot — no approver gate (same visibility
+        # as explain/status).
+        event["command"] = "dispatches"
+        try:
+            cards = (_board_get("/cards") or {}).get("cards") or []
+        except (HTTPError, URLError, TimeoutError, OSError, ValueError,
+                RuntimeError) as exc:
+            refuse(f"board-api unavailable: {exc}")
+            return True
+        rank = {"running": 0, "starting": 0, "claimed": 0,
+                "queued": 1, "held": 2}
+        rows = []
+        for c in cards:
+            a = c.get("action") or {}
+            st = str(a.get("status") or "")
+            if st not in rank:
+                continue
+            bits = [st]
+            if a.get("runner"):
+                bits.append(f"on {a['runner']}")
+            pin = a.get("host") or a.get("target_host")
+            if pin:
+                bits.append(f"pin={pin}")
+            if a.get("attempts"):
+                bits.append(f"attempts={a['attempts']}")
+            rows.append((rank[st], c.get("ref") or c.get("id") or "-",
+                         str(c.get("id") or "-"), " ".join(bits)))
+        rows.sort(key=lambda r: (r[0], str(r[1])))
+        event["result"] = "listed"
+        event["detail"] = f"{len(rows)} dispatch cards"
+        _audit(event)
+        if rows:
+            lines = [f"[{SPEAKER}] dispatches ({len(rows)}):"]
+            lines += [f"- {ref} {cid} — {bits}" for _, ref, cid, bits
+                      in rows]
+            _send_text(chat_id, "\n".join(lines), thread_id)
+        else:
+            _send_text(chat_id,
+                       f"[{SPEAKER}] dispatches: none — no queued or "
+                       "running cards", thread_id)
         return True
 
     # Read-only surface: explain/status <ref>, bare explain/status on the

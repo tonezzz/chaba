@@ -51,6 +51,11 @@ Endpoints (after prefix strip):
   GET  /card/<id>[?fields=|compact=1|comms_tail=<n>] -> {"ok", card} | 404
   POST /action   {id, do, column?, host?, reason?}
       do: queue|close|hold|retry|claim|move|finish|session|archive|retire|unarchive
+      host on do=queue pins action.host (executor host) at queue time —
+      honored by every claimer (kanban-dispatch, runner-agent); on an
+      already-queued card it re-pins. Other verbs read host per their
+      own contract (claim/finish/session require it).
+      reason on do=hold appends to the 'put on hold' comms line.
       session {host, task_id} is the claiming runner's launch report
       (runner-agent.py): stamps action.task_id + claim.session so
       session delivery and merge-sweep resolve the run without the
@@ -2292,11 +2297,16 @@ def _apply_classify_at_queue(card: dict, a: dict) -> str | None:
     return None
 
 
-def do_action(card: dict, verb: str, frm: str) -> str:
+def do_action(card: dict, verb: str, frm: str,
+              host: str | None = None,
+              reason: str | None = None) -> str:
     a = _ensure_act(card)
     card.pop("awaiting_action", None)  # any deliberate action is triage
     st = a.get("status", "idle")
     if verb == "queue":
+        if host is not None and not dr.HOST_ID_RE.match(host):
+            raise ValueError(
+                "host must be a host id ([a-z0-9][a-z0-9.-], max 63)")
         if st == "queued":
             # a legacy queued manual card is reconciled here, not left
             # looking claimable; classifier-stamped lane=manual counts
@@ -2306,6 +2316,12 @@ def do_action(card: dict, verb: str, frm: str) -> str:
                 card, frm, verb, queue_wait_reason(card))
             if refused:
                 return refused
+            if host and str(a.get("host") or "") != host:
+                # do=queue&host= doubles as the re-pin door for an
+                # already-queued card — action.host is otherwise only
+                # settable at card create (/card-set doesn't admit it)
+                a["host"] = host
+                comms_add(card, frm, f"host pin -> {host}")
             return "already queued"
         if st == "running":
             return "already running"
@@ -2351,6 +2367,12 @@ def do_action(card: dict, verb: str, frm: str) -> str:
         msg = _apply_classify_at_queue(card, a)
         if msg:
             return msg
+        if host and str(a.get("host") or "") != host:
+            # /action do=queue host=<h> pins the executor host at queue
+            # time (devnest-tg RUN host=...): every claimer honors
+            # action.host — kanban-dispatch and runner-agent alike.
+            a["host"] = host
+            comms_add(card, frm, f"host pin -> {host}")
         # honest columns (dispatch-failed-cards-park-in-doing): queued
         # means claimable, and claimable work lives in backlog — not
         # doing/review/done
@@ -2418,18 +2440,19 @@ def do_action(card: dict, verb: str, frm: str) -> str:
         # completion into a worktree nobody closes out. Refuse while a
         # claim is live; the session must finish or be stopped first.
         if a.get("status") in ("running", "starting", "claimed"):
-            reason = (f"hold refused — action.status="
-                      f"{a.get('status')} has a live claim; let the "
-                      "session finish or stop it first")
-            comms_add(card, frm, reason)
-            return reason
+            msg = (f"hold refused — action.status="
+                   f"{a.get('status')} has a live claim; let the "
+                   "session finish or stop it first")
+            comms_add(card, frm, msg)
+            return msg
         a["status"] = "idle"
         card["column"] = "backlog"
-        comms_add(card, frm, "put on hold")
-        reason = queue_wait_reason(card)
-        if reason:
+        comms_add(card, frm,
+                  "put on hold" + (f" — {reason}" if reason else ""))
+        wait = queue_wait_reason(card)
+        if wait:
             card["awaiting_action"] = True
-            comms_add(card, "chaba", reason)
+            comms_add(card, "chaba", wait)
         return "back to backlog"
     raise ValueError(f"unknown verb {verb}")
 
@@ -3134,7 +3157,8 @@ def _reapply_action(v: dict) -> bool:
         if _action_fp(card) != v["before"]:
             return False
         try:
-            do_action(card, v["verb"], v["frm"])
+            do_action(card, v["verb"], v["frm"], host=v.get("host"),
+                      reason=v.get("reason"))
             card["updated"] = now()
             save(v["path"], card)
         except Exception as e:  # noqa: BLE001 — verify reports, not 500s
@@ -10805,11 +10829,16 @@ class H(BaseHTTPRequestHandler):
                     else:
                         frm = actor(body)
                         vbefore = _action_fp(card)
-                        msg = do_action(card, verb, frm)
+                        host = str(body.get("host") or "").strip() or None
+                        reason = str(body.get("reason") or "").strip()[:200] \
+                            or None
+                        msg = do_action(card, verb, frm, host=host,
+                                        reason=reason)
                         card["updated"] = now()
                         save(p, card)
                         resp_extra["_verify"] = {
                             "path": p, "verb": verb, "frm": frm,
+                            "host": host, "reason": reason,
                             "before": vbefore, "after": _action_fp(card)}
                 elif path == "/respond":
                     frm = actor(body)
