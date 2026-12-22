@@ -1,7 +1,7 @@
 # ada-voice drop-ins
 
 Staged files for the **ada-voice repo** (`tonezzz/ada-voice`), produced by
-chaba dispatches. Twenty-two drops live here:
+chaba dispatches. Thirty-one drops live here:
 
 **Patch currency (audited 2026-11-13 vs ada-voice `main` @ `8223b56`,
 card `chaba-merge-gate-ada-drops-rot-audit`):** a staged `.patch` has
@@ -2370,3 +2370,71 @@ verification caveat; job doc
 `git apply --check` clean vs `origin/main` @ `f4d42243`; patched file
 parses (`ast.parse`). Patch staged from the chaba dispatch worktree —
 not yet applied upstream.
+
+## Drop 31 — live-figure grounding guard (degraded web_search invented gold price)
+
+**Status (2026-12-22): STAGED** — card
+`ada-grounding-gap-degraded-web-search-invented-gold-price` (ADA-2912),
+verified evidence idc03 journal + transcript 2026-12-20-b3c1d4258b;
+job doc `docs/ssot/jobs/voice/2026-12-22-ada-grounding-figure-guard.yml`.
+
+### What the drop does
+
+- **`backend/tool_runner/web.py`
+  (`tool_runner.web.figure-grounding.patch`)** — degraded (auto
+  gemini→duckduckgo fallback) or duckduckgo-provider `web_search`
+  results now carry `grounding: "unverified_fallback"` + a `speech_rule`
+  inside the payload: do NOT state specific numbers/prices/amounts as
+  fact; only figures literally present in the result may be mentioned,
+  hedged as unverified; a live-figure ask gets "could not be retrieved
+  or verified, retry?" — never remembered numbers. The contract travels
+  with the result so every lane (voice, text, opencode) sees it.
+- **`backend/tool_guide.yml` (`tool_guide.figure-grounding.patch`)** —
+  the `web_search` entry's degraded sentence now carries the same
+  no-invented-figures rule.
+- **`backend/realtime_provider.py`
+  (`realtime_provider.figure-grounding.patch`)** — three parts:
+  - `DEFAULT_ADA_INSTRUCTIONS` gains a `LIVE-FIGURE CLAIMS` line
+    (live-data answers state numbers only when a tool result THIS turn
+    carried them; degraded/failed/unverified results ground no figures);
+  - `_figure_grounding_problems` — a turn-close guard armed ONLY when a
+    live-data tool (`web_search`, `ada_market_quote`, `weather_station`,
+    `get_rk600_weather`) returned degraded/ok:false/duckduckgo this
+    turn; every figure token in the narration (>=10, decimals,
+    %-suffixed; times/dates/years masked; Thai digits normalized) must
+    appear in the turn's scrubbed tool evidence or the user's own words.
+    Violations emit an `ungrounded_figures` ops event;
+  - `_send_figure_correction` — the phantom-claim-gate re-voice channel
+    forces an out-loud correction ("live figure could not be verified,
+    don't repeat the numbers, offer retry"), one per boundary, standing
+    down on the correction's own turn.
+- **`tests/scenario_engine.py`
+  (`tests/scenario_engine.figure-grounding.patch`)** — new `web_search:`
+  fixture stubs `_web_search_gemini`/`_web_search_ddg` per provider so
+  the REAL wrapper (degraded annotation, contract payload) runs
+  deterministically offline.
+- **Tests (full-file drops)** — `tests/test_ungrounded_figures.py`
+  (25 tests: token extraction, arm conditions, guard verdicts, web
+  contract, provider re-voice incl. the incident claim verbatim) and
+  `tests/scenarios/web_search_degraded.yaml` (degraded fixture ->
+  annotated result).
+
+### Install (ada-voice worktree)
+
+1. `cd <ada-voice> && git apply <chaba>/integrations/ada-voice/backend/tool_runner.web.figure-grounding.patch`
+2. `git apply <chaba>/integrations/ada-voice/backend/tool_guide.figure-grounding.patch`
+3. `git apply <chaba>/integrations/ada-voice/backend/realtime_provider.figure-grounding.patch`
+4. `git apply <chaba>/integrations/ada-voice/tests/scenario_engine.figure-grounding.patch`
+5. `cp <chaba>/integrations/ada-voice/tests/test_ungrounded_figures.py tests/`
+6. `cp <chaba>/integrations/ada-voice/tests/scenarios/web_search_degraded.yaml tests/scenarios/`
+7. Gates: `python3 scripts/tool-lint.py`, `.venv/bin/python -m pytest tests/ -x -q`;
+   deploy via `deploy-ada.sh` (idc02 staging first).
+
+### Verified
+
+All four patches `git apply --check` clean vs `origin/main` @ `41e2e1a`;
+patched tree (scratch materialization of origin/main + patches):
+`pytest tests/test_ungrounded_figures.py` 25/25, `pytest
+tests/test_scenarios.py tests/test_provider_events.py` 98/98,
+`scripts/tool-lint.py` clean. Patch staged from the chaba dispatch
+worktree — not yet applied upstream.

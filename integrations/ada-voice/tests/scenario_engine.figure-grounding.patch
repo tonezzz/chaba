@@ -1,0 +1,30 @@
+diff --git a/tests/scenario_engine.py b/tests/scenario_engine.py
+index b69cfcc..d828a28 100644
+--- a/tests/scenario_engine.py
++++ b/tests/scenario_engine.py
+@@ -730,6 +730,25 @@ async def run_scenario(path: str | Path) -> dict[str, Any]:
+                 return dict(resp)
+             return resp if resp is not None else {}
+         runner._vcast_api = _fake_vcast
++    # `web_search:` stubs ToolRunner._web_search_gemini/_web_search_ddg —
++    # {gemini|duckduckgo: {result: {...} | error: "..."}} per provider, so
++    # the REAL web_search() wrapper (provider selection, degraded
++    # annotation, grounding/speech_rule payload) runs against canned
++    # upstreams. Card ada-grounding-gap-degraded-web-search-invented-
++    # gold-price needs the degraded path deterministic offline.
++    ws_spec = data.get("web_search")
++    if isinstance(ws_spec, dict):
++        async def _fake_ws_gemini(query, _spec=ws_spec.get("gemini") or {}):
++            if "error" in _spec:
++                raise RuntimeError(str(_spec["error"]))
++            return dict(_spec.get("result") or {})
++
++        async def _fake_ws_ddg(query, _spec=ws_spec.get("duckduckgo") or {}):
++            if "error" in _spec:
++                raise RuntimeError(str(_spec["error"]))
++            return dict(_spec.get("result") or {})
++        runner._web_search_gemini = _fake_ws_gemini
++        runner._web_search_ddg = _fake_ws_ddg
+     # `board:` in-memory kanban board — every board-api call in the
+     # codebase funnels through board_client.request, so patching that one
+     # seam runs the real tool code (kanban, ada_opencode*, ada_sweep,

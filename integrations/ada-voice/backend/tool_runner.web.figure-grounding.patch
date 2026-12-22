@@ -1,0 +1,49 @@
+diff --git a/backend/tool_runner/web.py b/backend/tool_runner/web.py
+index aaa0cd3..cabdad6 100644
+--- a/backend/tool_runner/web.py
++++ b/backend/tool_runner/web.py
+@@ -25,6 +25,23 @@ def _cache_key(query: str) -> str:
+     return re.sub(r"\s+", " ", str(query or "").strip().lower())
+ 
+ 
++# Grounding contract for unverified results (card
++# ada-grounding-gap-degraded-web-search-invented-gold-price, session
++# b3c1d4258b 2026-12-20): the degraded duckduckgo fallback returned a
++# numberless snippet dump and Ada still spoke GTA buy/sell figures
++# (~26% off the real fixing) from parametric memory. The degraded flag
++# was advisory text the model could talk past — the rule now travels
++# inside the result itself so every lane (voice, text, opencode) sees
++# it attached to the data it describes.
++_WEB_UNVERIFIED_SPEECH_RULE = (
++    "UNVERIFIED FALLBACK RESULT — not verified live data. Do NOT state "
++    "specific numbers, prices, or amounts as fact; the only figures you "
++    "may mention are ones literally present in this result, hedged as "
++    "unverified snippets. If the user asked for a live figure, say it "
++    "could not be retrieved or verified and offer to retry — never "
++    "fill the gap from memory.")
++
++
+ class WebMixin:
+ 
+     async def web_search(self, query: str, provider: str | None = None) -> dict[str, Any]:
+@@ -44,7 +61,9 @@ class WebMixin:
+         Every result carries provider_used + quota_exhausted; a fallback
+         answer additionally carries degraded + fallback_error so Ada can
+         tell the user live search is degraded instead of silently
+-        passing stale or shallower hits off as grounded.
++        passing stale or shallower hits off as grounded. Degraded or
++        duckduckgo-provider results also carry grounding + speech_rule —
++        the no-invented-figures contract attached to the payload.
+         """
+         want = (provider or "auto").lower()
+         if want not in ("auto", "gemini", "duckduckgo"):
+@@ -96,6 +115,9 @@ class WebMixin:
+             out = await self._web_search_ddg(query)
+         out["provider_used"] = out.get("provider") or want
+         out["quota_exhausted"] = quota_hit
++        if out.get("degraded") or out["provider_used"] == "duckduckgo":
++            out["grounding"] = "unverified_fallback"
++            out["speech_rule"] = _WEB_UNVERIFIED_SPEECH_RULE
+         # Save-back standard — every outside-source answer carries the
+         # reminder so the finding lands back in CMS and repeat questions
+         # never need a re-search (card ada-cms-first-answers).
