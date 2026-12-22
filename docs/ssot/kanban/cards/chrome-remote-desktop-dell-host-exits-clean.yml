@@ -1,7 +1,7 @@
 id: chrome-remote-desktop-dell-host-exits-clean
 title: chrome-remote-desktop@tony on tony-dell exits ~1min after start, Restart=no — remote access drops
 column: doing
-updated: 2026-12-22 15:06
+updated: 2026-12-22 15:23
 tags:
 - tony-dell
 - chrome-remote-desktop
@@ -122,6 +122,13 @@ comms:
 - at: 2026-12-22 15:06
   from: devin
   text: dispatch started — investigating CRD host clean-exit cause on tony-dell
+- at: 2026-12-22 15:23
+  from: devin
+  text: 'ROOT CAUSE FOUND + FIX APPLIED: not a CRD crash — GDM on_stop_conflicting_session kills every same-user
+    x11/wayland/mir session on local login; CRD session was type=x11 so each gdm-password login SIGTERMed session-cN.scope
+    (whole CRD tree). Fix: drop-in session-type.conf sets XDG_SESSION_TYPE=unspecified (logind session survives,
+    leaves GDM kill list; CRD re-forces x11 for desktop children). Applied via ansible playbook chrome-remote-desktop-session-type.yml,
+    service restarted 15:19:53, session '
 ref: SYS-3023
 spec_verified: '2026-12-22'
 claim:
