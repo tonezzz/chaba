@@ -1,6 +1,6 @@
 id: embed-pool-shim-dead-upstream-marks-neve-ba5d78
 title: 'embed-pool-shim: dead-upstream marks never recover — pool wedged 10h on saturated primary'
-column: doing
+column: done
 updated: 2026-12-23 06:28
 brief: '2026-12-23 ~06:00-06:15: ada_memory_search degraded 11x/3h (vector_leg timeout, ~5s, 0 hits). Root cause:
   embed-pool-shim on idc03 (:11436) marked upstreams dead in-memory; sole active upstream tony-omen ollama saturated
@@ -20,7 +20,7 @@ spec: 'Evidence: journalctl -u mddb shows ''ollama API error (status 504): no up
   After restart, race resolved via idc02 in 5.1s.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797981411
   lane: free_lane
   lane_source: kw
@@ -31,6 +31,7 @@ action:
   task_id: 20261223-061757-evidence-journalctl-u-mddb-sho
   sweep:
     stale_running: 2026-12-23 06:28
+  verified: true
 comms:
 - at: 2026-12-23 06:16
   from: chaba
@@ -120,4 +121,7 @@ comms:
 ref: MEM-3093
 claim:
   since: 2026-12-23 06:17
-  session: 20261223-061757-evidence-journalctl-u-mddb-sho
+auto_close:
+  by: merge-sweep
+  at: 2026-12-23 06:28
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261223-061757-evidence-journalctl-u-mddb-sho.md
