@@ -1,0 +1,83 @@
+id: xrdp-consumer-failure-readonly-diagnosis
+title: 'xrdp consumer failure after tailnet hardening: read-only diagnosis on tony-dell'
+column: backlog
+updated: 2026-12-22 07:10
+brief: Tony reports post-hardening RDP connects but the desktop/session is broken; collect read-only evidence only
+  before any repair or rollback decision.
+priority: high
+program: chaba-phone
+tags:
+- phone
+- remote-access
+- xrdp
+- tony-dell
+spec: 'Run on tony-dell. READ-ONLY diagnosis only: do not mutate, restart services, kill sessions, roll back, or
+  change firewall/session state. Focus on the window since OPS-2947 (~2026-12-21 21:43 +07) and Tony’s later reconnect
+  attempt. Collect concise evidence for: xrdp/xrdp-sesman service state and recent journal errors/warnings; active/inactive
+  xrdp sessions, display numbers, processes (Xorg/Xvnc/xrdp/xrdp-sesman/desktop/session processes), stale or duplicate
+  sessions; relevant /var/log/xrdp*.log, ~/.xsession-errors*, LXQt/openbox/session logs if present; whether connection
+  reaches authentication/session setup then drops or spawns broken desktop; confirm UFW posture is still only tailscale0
+  for 3389 and broad LAN rule absent, read-only; identify exact rollback evidence readiness but DO NOT execute rollback.
+  Test hypothesis rather than assume it: UFW hardening should not alter established session desktop internals, so
+  this may be reconnect/new-xrdp-session behavior rather than firewall delta. Return concise evidence plus recommendation
+  among: (a) targeted session/service repair, (b) rollback of xrdp_tailnet_only, or (c) no host action until Tony
+  supplies exact visual symptom. No improvisation.'
+ref: OPS-2966
+comms:
+- at: 2026-12-22 07:10
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 07:10
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 07:10
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 07:10
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 07:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares display,
+    duplicate, number)'
+- at: 2026-12-22 07:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares back, number, present)'
+- at: 2026-12-22 07:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares drop, inactive, rollback)'
+- at: 2026-12-22 07:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares confirm, display)'
+- at: 2026-12-22 07:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-remote-access-tailscale-rdp'' (backlog/idle shares access,
+    rdp, remote)'
+- at: 2026-12-22 07:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene'' (backlog/idle shares access,
+    connect)'
+- at: 2026-12-22 07:10
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-revert-fix-loss-detector'' (review/done shares later, symptom)'
+- at: 2026-12-22 07:10
+  from: chaba
+  text: classified as free_lane (kw:report* conf 1.00)
+- at: 2026-12-22 07:10
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-22 07:10
+  from: devin
+  text: queued for processing
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797898209
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+claim: {}
