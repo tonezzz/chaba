@@ -1,7 +1,7 @@
 id: kanban-spec-freshness-scheduled-sweep
 title: spec-freshness scheduled sweep — verify+stamp live cards via spec-refs-verify
 column: doing
-updated: 2026-12-22 12:09
+updated: 2026-12-22 12:10
 brief: The spec_freshness lint warns on every live card whose spec cites infra but lacks spec_verified — baseline
   is now 401 (all 'missing', zero stale as of 2026-12-22). It regenerates faster than humans stamp. Wire the existing
   scripts/spec-refs-verify.py into a scheduled sweep so verification is mechanical and stamps are auditable.
@@ -80,6 +80,16 @@ comms:
 - at: 2026-12-22 12:09
   from: tony-omen
   text: claimed
+- at: 2026-12-22 12:10
+  from: chaba
+  text: started devin-task-20261222-121013-context-lint-rule-spec-freshne on tony-omen (dispatch executor=claude)
+- at: 2026-12-22 12:10
+  from: chaba
+  text: 'primer injected 8 lesson(s): board-api `/card` create warns when spec cites live infra without `spec_verified;
+    render-jobs.py --check is the ground truth for systemd/generated/: run it after ; "Stale ansible/systemd/*.service|timer
+    copies are a recurring drift class: once ; "ssot.jobs.yml `enabled:false` renders no units, but render-jobs.py
+    never delete; ansible playbook conformance: check BOTH the declaring SSOT (ssot.jobs.yml for s; systemd/generated/
+    + docs/ssot/generated are committed render'
 action:
   type: dispatch
   status: running
@@ -90,5 +100,7 @@ action:
   runner: tony-omen
   repo: chaba
   attempts: 1
+  task_id: 20261222-121013-context-lint-rule-spec-freshne
 claim:
   since: 2026-12-22 12:09
+  session: 20261222-121013-context-lint-rule-spec-freshne
