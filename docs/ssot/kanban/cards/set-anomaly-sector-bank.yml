@@ -2,7 +2,7 @@ id: set-anomaly-sector-bank
 title: 'SET anomaly 2026-12-22: sector-momfit-cluster — 5 momentum-fit (mom6>0) gainers in sector BANK across 2
   runs since 2026-12-15'
 column: doing
-updated: 2026-12-22 21:38
+updated: 2026-12-22 21:44
 brief: 'Auto-filed by the daily set-anomaly-scan job: a gainer/loser pattern REPEATED across runs (not single-day
   noise). Evaluate whether it carries forward-return edge; close with verdict if already adjudicated.'
 priority: low
@@ -61,6 +61,8 @@ action:
   runner: mn01
   attempts: 1
   task_id: 20261222-212735-recurring-set-anomaly-detected
+  sweep:
+    stale_running: 2026-12-22 21:44
 ref: OPS-3071
 comms:
 - at: 2026-12-22 20:34
@@ -157,6 +159,10 @@ comms:
     -8.4%). BANK sec fwd21 +2.55% vs +1.53% top-terc baseline (n=100). Dead-cat leg already REJECTED (OPS-2638).
     No registry change. Deliverables: docs/reports/set-sector-momfit-cluster-2026-12-22.{md,json} + research/set_sector_momfit_cluster_eval.py;
     outcome doc dispatch-outcome-20261222-'
+- at: 2026-12-22 21:44
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-212735-recurring-set-anomaly-detected no longer active on mn01 but card
+    still says running — sweeping its branch'
 claim:
   since: 2026-12-22 21:26
   session: 20261222-212735-recurring-set-anomaly-detected
