@@ -1,7 +1,7 @@
 id: phone-remote-screen-icon-tony-dell
 title: Add chaba-phone remote-screen icon on tony-dell desktop
 column: backlog
-updated: 2026-12-22 10:17
+updated: 2026-12-22 10:21
 brief: Tony wants a desktop icon on tony-dell to open the Honor phone remote screen so phone recovery/actions can
   be done remotely.
 priority: high
@@ -95,6 +95,13 @@ comms:
 - at: 2026-12-22 10:17
   from: chaba
   text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 10:21
+  from: devin
+  text: 'Implementation note before claim: do not conclude adb is unavailable from tailnet alone. chaba-phone tailnet
+    ports are closed from the Devin VM, but wireless adb may still be listening only on the phone wifi/LAN interface.
+    On tony-dell probe the last known LAN IP 192.168.2.78 ports 5555/35189/38321 plus adb mDNS or a bounded local-subnet
+    discovery. The wrapper should try tailnet first, then discovered LAN endpoint, so it can still work when Tailscale
+    routing is degraded. No phone mutation.'
 action:
   type: dispatch
   status: queued
