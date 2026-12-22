@@ -1,0 +1,76 @@
+title: tony-dell :8080 bind-ownership post-restart check
+subtitle: spec-gap remainder — automate the EADDRINUSE regression assertion
+icon: shield-check
+version: 1
+
+card: tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap
+parent_card: tony-dell-caddy-8080-vs-tailscale-serve-race
+date: 2026-12-22
+dispatch: 25691222-104546-remainder-of-tony-dell-caddy-8
+
+summary: |
+  The parent card's fix (option a, dispatch 20261222-100831) restored the
+  documented owner split: web caddy binds http://127.0.0.1:8080 only,
+  tailscale-serve-8080.service owns tailnet-IP:8080. The remaining spec item
+  was "post-reboot verify shows no EADDRINUSE crash-loop". No post-fix host
+  reboot has occurred yet (current boot 9c0efe34 started 09:48:56, pre-fix;
+  fix landed ~10:14-10:28). This pass makes the verify permanent: a new
+  must-severity `command` check `caddy-8080-bind-owner` in
+  docs/ssot/infrastructure/ssot.operations.yml host_notes.tony_dell
+  .post_restart_checks asserts the exact bind invariant on every
+  post-restart-verify run (host-postboot.yml procedure / manual).
+
+check_added:
+  id: caddy-8080-bind-owner
+  type: command
+  severity: must
+  asserts:
+    - "every :8080 listener is in the whitelist {127.0.0.1, ::1, 100.68.142.13, fd7a:* (tailscale ULA)} — wildcard/LAN/foreign binds fail"
+    - "100.68.142.13:8080 present (tailscaled serve bound)"
+    - "127.0.0.1:8080 present (web caddy bound)"
+  runs_via: >-
+    scripts/post-restart-verify.py reading ssot.operations.yml
+    automation.post_restart_verify + host_notes.tony_dell
+    .post_restart_checks; invoked by ansible/playbooks/host-postboot.yml
+    (--limit tony-dell) and manually. NOTE: on tony-dell nothing chains it
+    per-boot automatically (the runbook's mcp-health-snapshot chain claim is
+    stale — that job lives on tony_omen); it is procedure-driven.
+
+live_evidence_2026-12-22:
+  disjoint_binds: >-
+    ss -tlnH 'sport = :8080' -> 127.0.0.1:8080 (caddy pid),
+    100.68.142.13%tailscale0:8080 + [fd7a:115c:a1e0::c701:8ec5]%tailscale0:8080
+    (tailscaled). EADDRINUSE impossible — different local addresses.
+  both_orders_proven: >-
+    serve->caddy: tailscale-serve-8080 bound tailnet-IP:8080 at 10:14:21
+    while loopback-only caddy was already live (journal: clean start, no
+    EADDRINUSE). caddy->serve: podman web container cold-started 10:19:45
+    alongside tailscaled's held bind; caddy adapted clean, all probes 200.
+  journal_since_fix: >-
+    journalctl -b --since 10:20 | grep -ciE 'eaddrinuse|address already in
+    use' = 0.
+  automated_verify_this_boot: >-
+    ~/var/chaba/health/post-restart-verify-tony_dell-9c0efe34.json finished
+    10:48:14 +07 (post-fix): caddy-tailnet https :8080 -> HTTP 200.
+  dry_run: >-
+    post-restart-verify.py --host tony-dell --force --dry-run from this
+    worktree: caddy-8080-bind-owner PASS with evidence
+    "listening :8080 -> 100.68.142.13:8080 127.0.0.1:8080
+    [fd7a:115c:a1e0::c701:8ec5]:8080".
+
+config_truth_verified:
+  - "stacks/web/Caddyfile (origin/master): http://127.0.0.1:8080 { bind 127.0.0.1"
+  - "~/CascadeProjects/chaba-tony-dell/stacks/web/Caddyfile (podman bind-mount source for /etc/caddy/Caddyfile): same"
+  - "scripts/render-routes.py CADDY_PREAMBLE + tony-omen-web surface: per prior dispatch"
+
+pending:
+  literal_post_fix_boot: >-
+    A boot that STARTED under the fixed config has not happened. Next
+    tony-dell reboot (fleet OS-update cadence — last was 2026-12-22 09:48)
+    produces the literal evidence automatically: journalctl -b | grep -i
+    eaddrinuse should be empty AND host-postboot/post-restart-verify
+    caddy-8080-bind-owner + caddy-tailnet must pass. Any regression also
+    fires a focus-inbox finding (must severity).
+
+related:
+  - "card postboot-verify-stale-expectations-tony-dell (backlog): master's tony_dell post_restart_checks still expect retired mddb/weaviate/ha-live surfaces — separate drift, not touched here"
