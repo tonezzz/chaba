@@ -1,7 +1,7 @@
 id: embed-pool-shim-dead-upstream-marks-neve-ba5d78
 title: 'embed-pool-shim: dead-upstream marks never recover — pool wedged 10h on saturated primary'
 column: doing
-updated: 2026-12-23 06:22
+updated: 2026-12-23 06:28
 brief: '2026-12-23 ~06:00-06:15: ada_memory_search degraded 11x/3h (vector_leg timeout, ~5s, 0 hits). Root cause:
   embed-pool-shim on idc03 (:11436) marked upstreams dead in-memory; sole active upstream tony-omen ollama saturated
   (load 9.3, LLM-bound) -> every /api/embed raced to 16s timeout -> 504 ''no upstream answered in time'' even though
@@ -29,6 +29,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261223-061757-evidence-journalctl-u-mddb-sho
+  sweep:
+    stale_running: 2026-12-23 06:28
 comms:
 - at: 2026-12-23 06:16
   from: chaba
@@ -111,6 +113,10 @@ comms:
     Fix on dispatch branch (9aeb6b1f24a): (1) _probe_loop/_probe_pass — one tiny /api/embed per 30s against a parked
     upstream round-robin, 2xx clears all marks, failure re-parks; (2) when capacity marks EVERY alive primary penalized,
     deferred upstreams join at t=0 (saturated primary yield'
+- at: 2026-12-23 06:28
+  from: chaba
+  text: 'merge-sweep: devin-task-20261223-061757-evidence-journalctl-u-mddb-sho no longer active on mn01 but card
+    still says running — sweeping its branch'
 ref: MEM-3093
 claim:
   since: 2026-12-23 06:17
