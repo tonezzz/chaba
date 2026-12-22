@@ -1,7 +1,7 @@
 id: board2-needs-you-parity
 title: 'Board2: Needs-Tony panel — classic-parity details/actions + stop poll flash'
 column: doing
-updated: 2026-12-22 14:46
+updated: 2026-12-22 14:53
 brief: 'Tony 2026-12-22: board2 needs-you rows show less detail and fewer buttons than the classic board page, and
   the panel flashes on every 10s poll. Port classic.html needsYou() item kinds + actBtns into render-board2.py''s
   dock panel, and make renderNeedsYou() skip unchanged re-renders.'
@@ -269,6 +269,13 @@ comms:
     true` does not stop the dispatcher from re-firing t; `answers.jsonl`/`kind:"answer"` lines can carry junk UI
     echoes ("answer — Answer; [disk-auto-idc03-root] primer injected 8 lesson(s): Board request answers do NOT;
     runbook docs/kb/auto-kb-20261124-card-pick-manual-human-only.'
+- at: 2026-12-22 14:53
+  from: devin
+  text: 'VERIFIED LIVE (dispatch 20261222-144556, commit e7383b41a72 docs-only). Prior run''s code (45e9a47c3bb)
+    already merged 14:39 — this run proved it end-to-end on the live edges via headless Chromium: (1) flash FIXED
+    — 0 DOM mutations inside #needs-you across a full 10s poll, scrollTop preserved; (2) rows carry classic parity
+    — 16 wait rows w/ owner+reason+next, ▶ queue it / not-dispatchable notes, 3 failed rows w/ Retry+result snippet,
+    8 action buttons; (3) wiring proven — queue-it click -> POST /a'
 action:
   type: dispatch
   status: running
