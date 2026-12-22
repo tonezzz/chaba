@@ -1,0 +1,25 @@
+{
+  "unit": "ansible/playbooks/lane-cost-guard.yml",
+  "purpose": "Dispatch-routing cost audit + gated re-route + verify: classifies every open dispatch card's resolved executor/model as free|paid|unpinned|n/a, optionally pins paid/unpinned cards to Free models via board-api /card-set (cost_apply), then re-fetches the board to verify. Optional runner probe reads last-5 dispatch task meta.json per host.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Read-only by default and the only mutation path goes through board-api /card-set — the sanctioned write door (ssot change-procedure excludes 'board-api-owned mutations' from Ansible's scope; this playbook correctly treats the board as API-owned, not file-owned). /card-set endpoint verified present in scripts/board/board-api.py.",
+    "Verify stage re-fetches the board and diffs actual action.executor/model against intended set — real consumer proof, matching verification_standard.",
+    "Artifacts land in reports/ansible-benchmark/lane-cost-guard/<ts>/ (summary.json, cards.json, report.md, verify.json, runner-probe.json) — conforms to artifact_contract canonical_root; run summary optionally posts to a tracking card via /comment.",
+    "Timestamp frozen once per host (cost_ts set_fact) so all run_once delegated tasks share one output dir — a real concurrency bug avoided and commented.",
+    "Routing-resolution logic mirrors runner-agent's tables and the header documents the mirror + verification date (2026-12-07); paid/unpinned/running-card refusals are handled (running cards skipped; door itself refuses)."
+  ],
+  "drift_or_risk": [
+    "MINOR: routing tables (DEVIN_LANE_MODELS, LITELLM_LANE_MODELS, LANE_PROFILES, PAID_RE) are hand-mirrored copies of runner-agent internals inside the playbook's embedded Python — they can silently drift when runner-agent routing changes; no shared import or drift check exists.",
+    "MINOR: cost_apply does not assert card_id/card_ref (var_contract gated_apply); cost_card_ref is optional and only used for the summary comment, so a gated re-route run is not traceability-bound to a card.",
+    "MINOR: board_api_base hardcoded to idc03 tailnet URL — correct today, but a second board-api endpoint would need a var; also /cards?limit=1000 assumes the board stays under one page (comment acknowledges the pagination-drift reason).",
+    "MINOR: hosts: all:!macos:!disabled is broader than needed — all real work is delegate_to localhost run_once, so the play only needs to run once from the controller; harmless but wider than target_policy's spirit."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "evidence": "read playbook in full; YAML safe_load OK; verified /card-set + /comment endpoints in scripts/board/board-api.py; embedded Python heredocs reviewed for correctness (resolve/cost_of/pick_model logic); ansible-playbook --syntax-check unavailable on this host (no vault password file)"
+}

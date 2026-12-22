@@ -1,0 +1,26 @@
+{
+  "unit": "ansible/playbooks/lib-bench.yml",
+  "purpose": "Fleet library benchmark runner (BEN-2520): stages ansible/lib-bench/lib_bench.py + pinned fixture matrices to ~/lib-bench on tony-dell/tony-macbook/tony-omen, ensures a uv-managed py3.12 venv, runs the bench niced, fetches per-host results JSON to the controller. Gated by lib_bench_apply (default false).",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Explicit host list limited to the three intended bench hosts; versioned bench script + pinned fixtures in ansible/lib-bench/ (lib_bench.py and all four assets verified present) so cross-host/cross-time comparisons stay valid.",
+    "Bench run, venv creation, and fetch are gated behind lib_bench_apply; header documents usage via --check --diff and scripts/ansible-run.sh (the ledger door).",
+    "Honest timing design: --stress mode records contended timings and results JSON records loadavg/stress_workers so contended runs can't be mistaken for idle; GPU-sharing caveat documented.",
+    "Results ledger + snapshot procedure documented (lib_bench_report.py --snapshot into docs/reports/lib-bench/<date>-<tag>/)."
+  ],
+  "drift_or_risk": [
+    "DECLARED CONTRACT VIOLATED — the header says 'Mutating steps ... are gated behind lib_bench_apply — default run is a read-only report', but 'ensure bench dirs exist' and 'stage bench script + assets' tasks carry NO when: gate. A plain run (no -e lib_bench_apply) still creates ~/lib-bench/{,assets,results} and copies 5 files onto all three remote hosts — the default run is NOT read-only, contradicting both the playbook's own header and the change-procedure 'read-only by default' gate.",
+    "Remote command uses controller-side lookup('env','HOME') for the uv binary and venv path ({{ lookup('env','HOME') }}/.local/bin/uv) — evaluates the CONTROLLER's HOME inside a task that runs on the REMOTE host. Works only because every target happens to be user tony with /home/tony; breaks silently if controller and target homes diverge (should use ansible_env.HOME or the remote user's home).",
+    "MINOR: bench_home/bench_venv hardcode /home/tony — same fragility class; bench results fetched to controller ~/lib-bench/results which is outside the repo (documented, snapshot flow covers it).",
+    "MINOR: venv pip install list is unpinned (numpy pandas scipy scikit-learn xgboost polars faiss-cpu bottleneck) while fixtures are pinned — bench scores could drift across venv rebuilds; extract_assets.py documents fixture provenance but nothing pins the python deps."
+  ],
+  "verdict": "debt",
+  "followups": [
+    {"kind": "card", "ref": "conformance-lib-bench-ungated-staging", "note": "Gate 'ensure bench dirs' + 'stage bench script + assets' behind lib_bench_apply (or fix the header to admit default runs stage files), and replace controller-side lookup('env','HOME') with the remote user's home (ansible_env.HOME / /home/{{ ansible_user }}) in the venv task."}
+  ],
+  "evidence": "read playbook in full; YAML safe_load OK; verified ansible/lib-bench/lib_bench.py + assets/*.npz/csv exist; confirmed staging tasks lack when: gates by inspection (lines ~851-878); ansible-playbook --syntax-check unavailable on this host (no vault password file)"
+}

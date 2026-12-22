@@ -1,0 +1,26 @@
+{
+  "unit": "ansible/playbooks/converge-fleet-services.yml",
+  "purpose": "Fleet converge of ssot.audit.hosts.yml expected_services/expected_absent via a rendered per-host fleet-converge.sh (audit-only default, -e apply=true to enforce), plus mcp_config-tagged tasks that re-point the mcp-health wrapper after the Postgres migration off tony-dell.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Correct gated-apply shape: apply_flag defaults false, convergence run with failed_when:false so audit mode cannot hard-fail; hosts: all:!macos:!disabled respects group exclusions.",
+    "Driven by ssot.audit.hosts.yml loaded from the checkout (SSOT<->Ansible parity direction is right), with a consumer-flagging task for retired services — the exact failure mode (mcp-health break 2026-11-24) the playbook was built to prevent.",
+    "Commit message documents intent and the OPS-0725 Postgres migration context."
+  ],
+  "drift_or_risk": [
+    "PLAYBOOK IS BROKEN — ansible/playbooks/templates/fleet-converge.sh.j2 does not exist anywhere in the repo (verified: find ansible -name '*.j2' shows only ocb-converge.sh.j2 and service-audit-deltas.j2; git log --all for the path returns nothing — it was never committed). The 'Render the per-host convergence script' task fails on every run, so the play cannot complete in audit OR apply mode.",
+    "Commit 8b8eb15f4bd states 'The converge playbook builds on uncommitted fleet-converge work; only my SSOT change to that file is included' — the base converge work (template + presumably the script logic) never landed, same failure class as the earlier converge-ocb-services missing-template verdict.",
+    "mcp_config tasks reference vars defined nowhere in the current tree: mcp_health_enabled, mcp_health_wrapper_path, mcp_health_target_host, mcp_health_opencode_config, mcp_health_legacy_wrapper, chaba_db_host, chaba_db_port. They were added to ansible/inventory/group_vars/all.yml in 8b8eb15 but dropped when ef335305c99 moved all.yml -> all/main.yml (verified: block absent from both revisions of main.yml). `mcp_health_enabled | bool` on an undefined var errors when the mcp_config-tagged tasks run.",
+    "Superseded-in-practice: converge-ocb-services.yml header calls itself 'Port of chaba/ansible/playbooks/converge-fleet-services.yml (verify+fix pattern)' and is the registered, maintained variant — converge-fleet-services is unregistered, broken, and redundant unless restored as the canonical fleet converge."
+  ],
+  "verdict": "drift",
+  "followups": [
+    {"kind": "card", "ref": "conformance-fleet-converge-broken", "note": "Restore ansible/playbooks/templates/fleet-converge.sh.j2 + the mcp_health_*/chaba_db_* vars into group_vars/all/main.yml, OR retire converge-fleet-services.yml in favor of the maintained converge-ocb-services.yml port and drop the dead playbook + its playbook_registry absence stays as-is."}
+  ],
+  "children": ["ansible/playbooks/templates/fleet-converge.sh.j2"],
+  "evidence": "read playbook; find/git log prove template never existed; grep proves mcp_health vars absent from all of ansible/; git show ef335305c99 + 8b8eb15f4bd diffs prove the vars were dropped in the group_vars file->dir move; YAML safe_load OK"
+}
