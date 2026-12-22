@@ -1,7 +1,7 @@
 id: job-auto-health-con01
 title: Job health sweep — declared-job failures on con01
 column: review
-updated: 2026-12-22 20:28
+updated: 2026-12-22 21:29
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -19,11 +19,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: con01.'
 ref: OPS-2002
 comms:
-- at: 2026-12-12 20:23
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on con01: runner-tools-converge — was failing (consecutive-failures:3), now
-    green.'
-  req: jhs-con01-runner-tools-converge-rec-e3
 - at: 2026-12-12 21:27
   from: chaba
   text: '[job-health-sweep] NEW failure on con01: doc-mirror (Hourly doc-archive -> HA www mirror (runs on con01
@@ -1130,5 +1125,9 @@ comms:
     — journal: 168 attempt(s), 136 success(es), consec-fail=3 — last error: ''con01: 0 shipped (137 lines matched,
     373 dups capped, 1 failed)'''
   req: jhs-con01-log-shipper-severe-new-e3
+- at: 2026-12-22 21:29
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on con01: log-shipper — was failing (consecutive-failures:3), now green.'
+  req: jhs-con01-log-shipper-rec-e3
 action:
   status: done
