@@ -1,7 +1,7 @@
 id: ada-memory-search-fts-leg
 title: Add FTS/bm25f leg to memory_search — benchmark-proven recall win
 column: backlog
-updated: 2026-12-22 17:54
+updated: 2026-12-22 19:07
 brief: 'memory_recall_bench baseline (BEN-3010, ada-voice ab8b7d24): bank=''all'' recall@5 vector=0.673 vs fts=0.885
   vs hybrid-RRF=0.904; FP rate 1.0->0.0; p50 latency 2.8s->30ms (fts-only). Per-collection /v1/eval: vector r@10=0.0
   on devin-handoff 250k docs, 0.33 home; bm25f perfect. memory_ops.memory_search only calls /v1/vector-search —
@@ -73,4 +73,11 @@ comms:
     fan-out: FTS-first, vector+RRF(k=60) fallback on weak FTS. Scores normalized via _fts_norm so thr maps to 0.6
     = recall-gate bar (the score-scale caveat from ADA-3052 handled); confident hits carry per-bank _rrf so merge
     orders by within-bank rank (bench parity — absolute bm25f norm'
+- at: 2026-12-22 19:07
+  from: devin
+  text: 'DEPLOYED to idc03 prod (455c7d5e, deploy-ada.sh gates green 2153 tests). ADA_MEMORY_SEARCH_MODE=fts-first
+    set in ~/.config/secrets/tony-ha/backend.env (tony instance only — other instances still vector default; flip
+    per-instance env to roll out). Live /api/tools/call verification: confident query 1.3s mode=fts-first; weak-FTS
+    queries now return degraded FTS hits at ~6s (vector_leg=timeout, 5s budget) instead of 8s empty error — embed-pool
+    outage resilience added in 455c7d5e. Telemetry propagated'
 spec_verified: '2026-12-22'
