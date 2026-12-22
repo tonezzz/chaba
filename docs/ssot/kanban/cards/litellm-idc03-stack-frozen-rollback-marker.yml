@@ -1,0 +1,74 @@
+id: litellm-idc03-stack-frozen-rollback-marker
+title: Mark stacks/idc03/litellm + deploy-litellm-gateway.yml as frozen rollback (post MEM-1879)
+column: backlog
+updated: 2026-12-22 18:55
+priority: low
+tags:
+- ops
+- litellm
+- hygiene
+spec: 'Post MEM-1879 litellm serves fleet-wide from idc02; stacks/idc02/litellm/config.yaml is canonical (736 lines)
+  while stacks/idc03/litellm/config.yaml is a stale 687-line pre-migration copy kept as disabled rollback. ansible/playbooks/deploy-litellm-gateway.yml
+  is still idc03-only and would push the STALE config.yaml to idc03 ~/.config/litellm/ if run — a trap (this exact
+  stale-copy confusion caused the opencode-models-sync chronic failures, card fix-models-sync-route-truth-idc02).
+  DONE-WHEN: either (a) deploy-litellm-gateway.yml header + stacks/idc03/litellm/stack.yml clearly marked FROZEN-ROLLBACK-DO-NOT-CONVERGE,
+  or (b) playbook retired/renamed rollback-only. Also decide whether litellm-ledger/kkmac-* units it manages still
+  belong on idc03 or moved to idc02. Verify: grep shows no live job/playbook path treats stacks/idc03/litellm/config.yaml
+  as route truth.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797940531
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-22 18:55
+  from: chaba
+  text: classified as devin (fallback conf 0.18)
+- at: 2026-12-22 18:55
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 18:55
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-22 18:55
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 18:55
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 18:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-models-sync-route-truth-idc02'' (doing/running shares 1879,
+    copy, mem, migration, moved, route)'
+- at: 2026-12-22 18:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares retired, rollback)'
+- at: 2026-12-22 18:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    copy, header)'
+- at: 2026-12-22 18:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-coldcopy-delete-20261227'' (backlog/idle shares retired,
+    rollback)'
+- at: 2026-12-22 18:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares mark,
+    marker)'
+- at: 2026-12-22 18:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares either)'
+- at: 2026-12-22 18:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares treat)'
+- at: 2026-12-22 18:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hw-auto-tony-dell-sdb'' (review/done shares moved)'
+ref: OPS-3056
