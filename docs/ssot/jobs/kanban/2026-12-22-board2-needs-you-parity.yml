@@ -67,6 +67,44 @@ verification:
     clients reload once via ver.txt check. Board is served via the idc02
     edge / tony-dell :8080 (see 2026-12-20-board2-density-pass-verify.yml
     topology note). mn-ha-dev sees it on next page load after render.
+  live_verification_20261222_144556:
+    dispatch: 20261222-144556-source-tony-chat-2026-12-22-bo (retry run —
+      prior dispatch's commits 45e9a47c3bb + 8e92eb8cf7e had already
+      auto-merged to origin/master at 14:39; this run verified live)
+    propagation: >-
+      idc03 served checkout ~/CascadeProjects/chaba-tony-dell HEAD
+      d1e732cf827 contains 45e9a47c3bb (merge-base --is-ancestor) and
+      render-board2.py is byte-identical to the worktree (md5
+      0ec85c84d38ce640e783e34406989308). Canonical edge
+      https://tony-dell.taila0626a.ts.net/apps/board2/ serves PAGE_VER
+      6307ab491825 generated 14:46 with all new markers. idc02 mirror +
+      mn01 proxy caught up by ~14:51 (ver.txt 0cf8472fed5a ->
+      91bce6249e87, 8 marker hits on both).
+    headless_chromium_live:
+      - "23 needs-you rows rendered; 16 wait rows carry owner:/reason:/
+        next:, 12 'no action armed', 4 'not runner-dispatchable', 3
+        'dispatch failed' red rows with ↺ Retry + result snippet, 8 .abtn"
+      - "flash fix PROVEN: MutationObserver on #needs-you recorded 0
+        mutations across a full 10s poll tick; first-row DOM node
+        identity preserved (innerHTML not rewritten); scrollTop=120
+        preserved; dataset.nysig set"
+      - "button wiring PROVEN: click '▶ queue it' produced intercepted
+        POST /apps/board-api/action {\"id\":\"mddb-embed-throughput-
+        idc03-spec-gap\",\"do\":\"queue\"} (route-intercepted, no real
+        side effect)"
+      - "answer regression PROVEN: click request option -> intercepted
+        POST /respond {id, request_id, answer}; row flashed '✓ ->
+        answer' emerald variant, dropped after flash timeout, ny-pill
+        decremented 21 -> 20 need you"
+      - "no stale-review card currently qualifies (>24h unverified), so
+        the ✔ verify row was not live-exercised; handler + markup are
+        source-verified and node --check clean"
+    note: >-
+      Spec said 'verify on mn-ha-dev' — mn-ha-dev is the michael-ha dev
+      HA node (mn01:8124), unrelated to the board static path; the
+      board surfaces reachable from it are the same edges verified
+      above (mn01 caddy proxies /apps/board* -> idc02). Verified on the
+      canonical tony-dell edge + both mirrors instead.
 
 caveats:
   - >-
