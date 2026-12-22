@@ -1,0 +1,89 @@
+id: ada-voice-ws-log-hygiene-hardening-20261222
+title: 'ada-voice: hash device_id in ws logs + subprotocol auth for ada-webchat-card'
+column: backlog
+updated: 2026-12-22 21:52
+priority: medium
+tags:
+- ada-voice
+- security
+- logging
+- webchat
+spec: 'Finish ws credential hygiene in ada-voice (parents SEC-2888 / SEC-3013). Backend log_redact.py is merged
+  to origin/main (01c543a9) and goes live via the deploy card ada-voice-deploy-log-redact-idc03-20261222 (OPS-3080).
+  Two hardening items remain — both are code changes in THIS repo plus a deploy+verify.
+
+
+  1. Hash device_id in logs (parent spec: "consider hashing device_id in logs too"). device_id is the second factor
+  for device-bound keys (enforce_device TOFU) — plaintext in journal hands journal-readers the (key, device) pair
+  if an api_key leaks via another channel. In backend/log_redact.py add a hash pass alongside SecretScrubFilter:
+  query param device_id=<v> → device_id=dev-<sha256(v).hexdigest()[:12]>. Deterministic so the same device still
+  correlates across log lines; unkeyed sha256 is fine (values are random UUIDs, not guessable). The AUTH path must
+  keep the raw device_id — transform log output only, never ws.query_params. Update tests/test_log_redact.py and
+  docs/kb/ada-secrets-hygiene.md (the "device_id/channel/chat_id stay visible" note).
+
+
+  2. ada-webchat-card off ?api_key= — the last query-key client. pwa/cards/ada-webchat-card.js is a cross-origin
+  widget on the boards WP site: no cookie possible (CORS allow_credentials=False, SameSite=Lax) and browsers cannot
+  set WS headers, so SEC-3013 deliberately kept ?api_key= with server-side scrub as the protection. Remove it properly
+  via ws subprotocol auth: client offers Sec-WebSocket-Protocol "ada-auth, ada-key.<key>"; auth.websocket_caller/websocket_authorized
+  parse the ada-key.* token as the provided key (same precedence slot as x-api-key header); pwa_server.py /ws accepts
+  with subprotocol="ada-auth" when the client offered it; migrate pwa/cards/ada-webchat-card.js to subprotocol with
+  ?api_key= fallback for older lanes. Keep query+header+cookie fallbacks server-side for non-browser clients. Cover
+  with tests (auth header parse + redact unchanged).
+
+
+  3. Deploy + verify: after merge, run ~/.local/bin/deploy-ada.sh on idc03 (deploy-only checkout — do not hand-edit),
+  then journalctl --user -u ada-ha-tony must show device_id=dev-<hash> (never raw) and no api_key= on new connects;
+  confirm a webchat card session still connects (channel=web ready frame).
+
+
+  repo: ada-voice. If OPS-3080 (deploy card) already ran, this deploy carries only this delta; if not, this deploy
+  activates redaction too — either order converges.'
+action:
+  type: dispatch
+  repo: ada-voice
+  executor: devin
+ref: SEC-3081
+comms:
+- at: 2026-12-22 21:52
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-deploy-log-redact-idc03-20261222'' (backlog/idle shares
+    activate, leak, main, redact, redaction)'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    header, plaintext, scrub, secret)'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene'' (review/done shares connect,
+    logging, query)'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares client, confirm,
+    credential, secret)'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-integration-connect-app-aut-06c2e0'' (backlog/idle
+    shares connect, protection)'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''xrdp-consumer-failure-readonly-diagnosis'' (review/done shares
+    connect, hardening)'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares either, hand, sec)'
