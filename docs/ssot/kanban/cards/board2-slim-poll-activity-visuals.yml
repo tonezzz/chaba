@@ -1,0 +1,95 @@
+id: board2-slim-poll-activity-visuals
+title: 'Board2 webui: slim-poll data path + per-card activity visuals'
+column: backlog
+updated: 2026-12-22 09:05
+brief: cards.json is ~9MB polled every 10s; switch board2 to slim /cards projection + lazy /card/<id>, add per-card
+  activity chip + rich detail popup
+priority: medium
+program: chaba-ci
+tags:
+- webui
+- board2
+- kanban
+- performance
+spec: 'Source: Tony chat 2026-12-20/22 — "kanban web ui seems lagging, recently shows ''still working on previous
+  action...''. assess the issue and suggest how can it be more responsive, add more client visual for me to have
+  an idea what each card is doing, maybe only active the visual when the card is showing, and show more when pop
+  up."
+
+
+  ASSESSMENT (verified 2026-12-22, scripts/render-board2.py + board-api.py):
+
+  - Live UI is /apps/board2/ (apps/board/index.html redirects). It polls static cards.json every 10s — file is ~8.9MB
+  / ~1066 cards with full comms+spec+brief bodies. Each tick = multi-MB transfer + JSON parse + full DOM rebuild
+  = visible jank, worst over tailnet.
+
+  - Classic view (classic.html) has a global `busy` flag: one slow action toasts ''still working on previous action…''
+  for up to the 90s api() timeout and blocks every other action.
+
+  - Server side is already decent: writes hold the card flock briefly, git commit is off-lock/coalesced, render
+  is async (KNB-0769). Residual lag is client payload + re-render, not the API.
+
+  - GET /cards?<query> already exists (AUD-1033): compact=1/2, summary=1, fields=, comms_tail=, since=, gzip. The
+  UI does not use it — it fetches the static dump.
+
+
+  SCOPE (Tony approved defaults 2026-12-22): board2 only; slim-poll + lazy detail; new card (this one).
+
+
+  WORK:
+
+  1. Data path: poll a slim projection via board-api GET /cards (e.g. compact=2 or fields= incl. id,title,column,updated,priority,ref,tags,brief,action_status,claim)
+  on ~5-10s cadence; fetch full card body lazily via GET /card/<id>?comms_tail=N only when the detail panel opens;
+  keep static cards.json as first-load/fallback path. Skip re-render when payload unchanged (version/count/updated-max
+  check).
+
+  2. On-card activity chip: render only for non-idle action.status / active columns (doing/review) — queued / running
+  <task_id> / failed / claim host. Idle backlog+done cards show nothing.
+
+  3. Viewport-gated animation: pulse only for cards in viewport (IntersectionObserver) and respect prefers-reduced-motion.
+
+  4. Detail popup: action status + attempts, runner/host, task_id, lane/executor, comms tail, elapsed since updated,
+  linked /jobs evidence where useful.
+
+  5. Classic board (classic.html): same slim-poll treatment ONLY if cheap; at minimum scope the busy flag per-action
+  or replace with per-button spinner (do NOT keep the global 90s block).
+
+
+  DONE WHEN: board2 initial load + steady-state poll transfer drops from ~9MB/tick to tens of KB; card activity
+  is glanceable on the board and detailed in the popup; no regression in needs-you band, ticker, drag-drop, or hash
+  deep-links; render-board2.py --if-changed still emits board2/index.html + cards.json.'
+ref: KNB-2976
+comms:
+- at: 2026-12-22 09:05
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 09:05
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2026-12-22 09:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-lanes-panel-single-pane-for-queue-aa9eed'' (backlog/idle
+    shares board2, panel, webui)'
+- at: 2026-12-22 09:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-pairs-hedged-groups-explore'' (backlog/idle shares reduced,
+    residual, version)'
+- at: 2026-12-22 09:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares fallback, web)'
+- at: 2026-12-22 09:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (backlog/idle shares max, switch)'
+- at: 2026-12-22 09:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares approved, field,
+    respect)'
+- at: 2026-12-22 09:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    assess, git)'
+- at: 2026-12-22 09:05
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares max, side)'
