@@ -1,0 +1,84 @@
+---
+job: 2026-12-01-sync-to-hdd-clone-retarget
+title: Retarget sync-to-hdd NVMe clone to sdb1 subdir + disable service
+area: infrastructure
+created: '2026-12-01'
+status: done
+host: tony-dell
+targets: [tony-dell]
+card: sync-to-hdd-nvme-hdd-clone-fails-daily-t-95f176
+ref: OPS-1587
+related:
+  playbook: ansible/playbooks/tony-dell-base.yml
+  script: ansible/files/tony-dell/local-bin/nvme-hdd-clone.sh
+  ssot:
+    - docs/ssot/infrastructure/ssot.audit.hosts.yml
+    - docs/ssot/infrastructure/ssot.disaster-recovery.yml
+    - docs/ssot/infrastructure/tony-dell-drain-plan.md
+
+goal: >
+  sync-to-hdd.service failed every run (timer weekly + stray boot enable)
+  because nvme-hdd-clone.sh mounted UUID=565f7f54-9eec-47ba-8ea3-fd44a98cba78
+  which no longer exists. Pick the new clone target, update the script,
+  redeploy, verify a clean run, and stop the unintended boot-time run.
+
+diagnosis:
+  - "Old target UUID 565f7f54 = /dev/sda5, the untouched pre-migration
+    rollback root kept since the 2026-10-20 HDD->NVMe rsync clone
+    (ssot.audit.hosts.yml storage.rollback; Boot0002 'Ubuntu' F12
+    fallback). It was DESTROYED by the 2026-11-18 sda repartition into
+    rescue-efi (sda1) + rescue-root (sda2 79G minimal Ubuntu rescue OS,
+    UEFI Boot0004) + timeshift (sda3 386G). Content archived to restic
+    tag sda5-archive."
+  - "Live df: / = 156G used on nvme0n1p3. sda2 rescue-root is only 79G
+    AND is the live rescue OS — not a clone target. sdb1 (/dell-backup,
+    931G, 804G free) is the only viable filesystem."
+  - "sdb1 fs root holds restic/, restic-fleet/, models/ — rsync --delete
+    onto the fs root would wipe the backup repos. Clone therefore goes
+    to the dedicated subdir /dell-backup/nvme-root-clone/ (mounted at
+    /mnt/hdd-root by UUID, mount UUID verified via findmnt before rsync)."
+  - "Coverage note: the clone is the ONLY backup of container volume data
+    (~/.local/share/containers — postgres/weaviate/mddb) which restic
+    home-tier explicitly excludes and timeshift excludes /home entirely.
+    Keeping the job preserves that layer; it is now a restore IMAGE, not
+    a bootable partition (/etc/fstab stays excluded)."
+  - "sync-to-hdd.service was enabled via a stray
+    /etc/systemd/system/multi-user.target.wants/ symlink (unit file has
+    no [Install]) — ran at every boot AND weekly. Timer has
+    Persistent=true so missed runs catch up; service enablement removed."
+
+decision:
+  - "Target = sdb1 subdir nvme-root-clone/ rather than retiring the job:
+    dispatch delegated the target choice; sdb is the only fs with room;
+    repointing is reversible (new subdir, --delete confined); retiring
+    would drop the only container-volume backup. Tony can still retire
+    it later if the rescue-OS+restic design is judged sufficient."
+
+changes:
+  - "ansible/files/tony-dell/local-bin/nvme-hdd-clone.sh — mount
+    UUID=88d73722-7d55-4c22-bce8-18dad157caa5 (sdb1) at /mnt/hdd-root,
+    verify mounted UUID via findmnt, rsync / -> /mnt/hdd-root/
+    nvme-root-clone/, propagate rsync rc."
+  - "ansible/files/tony-dell/units/sync-to-hdd.service — description
+    updated (sda5 -> sdb1 subdir)."
+  - "ansible/playbooks/tony-dell-base.yml — dell_unit_enable
+    sync-to-hdd.service: false; new task removes the stray
+    multi-user.target.wants symlink (systemctl disable can't drop it —
+    no [Install] section); KNOWN LIVE ISSUE comment updated."
+  - "SSOT: audit.hosts.yml storage.rollback rewritten for the sda
+    rescue layout; sync-to-hdd.timer note updated; stale
+    known_failed entry removed; disaster-recovery.yml gained NVMe Clone
+    Image item; drain-plan.md + host-reboot-verification.md updated."
+
+verify: >
+  ansible-playbook tony-dell-base.yml --limit tony-dell -e
+  tony_dell_base_apply=true from staged copy on tony-dell; then
+  systemctl start sync-to-hdd.service and confirm oneshot succeeds
+  (first seed rsyncs ~150G to USB HDD — long-running; weekly deltas
+  after that).
+
+rollback: >
+  git revert the worktree commit; on-host revert = restore prior
+  /usr/local/bin/nvme-hdd-clone.sh + unit files and re-create the
+  multi-user.target.wants symlink. The nvme-root-clone/ dir on sdb1 is
+  inert data — delete to reclaim ~150G.
