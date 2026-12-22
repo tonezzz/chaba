@@ -332,6 +332,16 @@ http://127.0.0.1:8080 {
 		reverse_proxy 127.0.0.1:4533
 	}
 
+	# Immich API proxy for the ada-hub Photos tab — Immich has no CORS
+	# headers, so the https hub must reach it same-origin (ada-hub-
+	# persona-media-pwa). API key stays client-side; tailnet-only.
+	handle /apps/immich {
+		redir * /apps/immich/ 308
+	}
+	handle_path /apps/immich/* {
+		reverse_proxy 100.72.146.39:2283
+	}
+
 	handle /apps/vms-snap {
 		redir * /apps/vms-snap/ 308
 	}
