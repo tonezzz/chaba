@@ -1,0 +1,94 @@
+id: set-anomaly-sector-food
+title: 'SET anomaly 2026-12-22: sector-momfit-cluster — 3 momentum-fit (mom6>0) gainers in sector FOOD across 2
+  runs since 2026-12-15'
+column: backlog
+updated: 2026-12-22 20:34
+brief: 'Auto-filed by the daily set-anomaly-scan job: a gainer/loser pattern REPEATED across runs (not single-day
+  noise). Evaluate whether it carries forward-return edge; close with verdict if already adjudicated.'
+priority: low
+program: chaba-ci
+tags:
+- trading-strategy-eval
+- set
+- anomaly-scan
+- hypothesis
+spec: 'Recurring SET anomaly detected by set-anomaly-scan on 2026-12-22.
+
+  - sector-momfit-cluster: 3 momentum-fit (mom6>0) gainers in sector FOOD across 2 runs since 2026-12-15
+
+
+  Context (regime6m gate / dual-momentum): FLAT (SET mom6 -8.4%), dual-mom long=False
+
+
+  Today''s top gainers:
+
+  - THRE THAI REINSURANCE PUBLIC COMPANY LIMITED +28.6% sector=INSUR sec_rank=15/17 mom6=25.0 mom12=15.4 pheno=sector_laggard
+
+  - TFI THAI FUTURE INCORPORATION PUBLIC COMPANY LIMITED +25.0% sector=PKG sec_rank=None/17 mom6=25.0 mom12=0.0
+  pheno=sector_laggard
+
+  - STPI STP&I PUBLIC COMPANY LIMITED +4.7% sector=CONS sec_rank=1/17 mom6=-20.7 mom12=13.3 pheno=dead_cat
+
+  - VNG VANACHAI GROUP PUBLIC COMPANY LIMITED +3.5% sector=CONMAT sec_rank=12/17 mom6=-4.3 mom12=-1.1 pheno=dead_cat
+
+  - AMATA AMATA CORPORATION PUBLIC COMPANY LIMITED +3.2% sector=PROP sec_rank=11/17 mom6=-4.4 mom12=55.4 pheno=dead_cat
+
+  - SOLAR SOLARTRON PUBLIC COMPANY LIMITED +3.1% sector=CONS sec_rank=1/17 mom6=37.5 mom12=57.1 pheno=continuation
+
+  - RCL REGIONAL CONTAINER LINES PUBLIC COMPANY LIMITED +3.0% sector=TRANS sec_rank=16/17 mom6=28.5 mom12=51.1 pheno=sector_laggard
+
+  - BBL BANGKOK BANK PUBLIC COMPANY LIMITED +2.8% sector=BANK sec_rank=5/17 mom6=4.6 mom12=13.3 pheno=continuation
+
+  - PRM PRIMA MARINE PUBLIC COMPANY LIMITED +2.5% sector=TRANS sec_rank=16/17 mom6=3.4 mom12=42.6 pheno=sector_laggard
+
+  - BLAND BANGKOK LAND PUBLIC COMPANY LIMITED +2.2% sector=PROP sec_rank=11/17 mom6=6.8 mom12=6.8 pheno=sector_laggard
+
+
+  Full data: docs/reports/set-anomaly-scan-2026-12-22.{json,md}; run history in the JSON ''anomalies'' block.
+
+
+  Suggested eval: extend the OPS-2601 event-study machinery (research/set_daily_gainer_eval.py loaders) to this
+  recurring pattern — does the clustered sector or dominant phenotype carry forward-return edge net of 0.15%/leg?
+  If the pattern already has a verdict (e.g. dead-cat reversion REJECTED 2026-12-18, card dead-cat-gainer-reversion-v2),
+  say so and close.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: queued
+  queued_at: 1797946468
+ref: OPS-3072
+comms:
+- at: 2026-12-22 20:34
+  from: chaba
+  text: 'auto-card from set-anomaly-scan (trigger: sector-food)'
+- at: 2026-12-22 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-anomaly-sector-trans'' (backlog/queued shares adjudicated,
+    carry, cluster, evaluate, fit, gainer)'
+- at: 2026-12-22 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-anomaly-sector-bank'' (backlog/queued shares adjudicated, carry,
+    cluster, evaluate, fit, gainer)'
+- at: 2026-12-22 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares bangkok, solar)'
+- at: 2026-12-22 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-shared-purged-wf-harness'' (backlog/idle shares block,
+    future, mom, mom6)'
+- at: 2026-12-22 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (review/done
+    shares none)'
+- at: 2026-12-22 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ansible-runner-tools-drift'' (backlog/idle shares detected)'
+- at: 2026-12-22 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-rate-limit-governance'' (backlog/queued shares limited)'
+- at: 2026-12-22 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares limited)'
