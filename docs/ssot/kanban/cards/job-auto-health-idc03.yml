@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-22 16:24
+updated: 2026-12-22 17:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,14 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-20 04:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: board-janitor — was failing (consecutive-failures:5), now green.'
-  req: jhs-idc03-board-janitor-rec-e8
-- at: 2026-12-20 04:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: mddb-backup — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-mddb-backup-rec-e8
 - at: 2026-12-20 04:27
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: wp-news-digest — was failing (timer-no-next-elapse), now green.'
@@ -1052,5 +1044,16 @@ comms:
 
     - mddb-backup: zero-successes:2 attempt(s), 0 succ'
   req: jhs-idc03-summary-2026-12-22
+- at: 2026-12-22 17:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: nlm-queue-watch (NotebookLM deep-tier watch (dead-queue growth
+    + RPC 502 rate)) — zero-successes:2 attempt(s), 0 success(es) in journal window — journal: 2 attempt(s), 0 success(es),
+    consec-fail=2 — last error: ''    "notebooklm_failed_lines": 0'''
+  req: jhs-idc03-nlm-queue-watch-new-e2
+- at: 2026-12-22 17:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: mddb-restart — was failing (zero-successes:1 attempt(s), 0 success(es)
+    in journal window), now green.'
+  req: jhs-idc03-mddb-restart-rec-e1
 action:
   status: done
