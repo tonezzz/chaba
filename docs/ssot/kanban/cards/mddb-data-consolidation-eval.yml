@@ -1,0 +1,63 @@
+id: mddb-data-consolidation-eval
+title: MDDB data distillation/consolidation — storage+perf arms benchmarked via recall eval
+column: backlog
+updated: 2026-12-22 13:19
+brief: Evaluate consolidation arms for mddb storage/perf (quantization tiers, dedup, embedding-skip on cold docs,
+  tiering) using the new recall benchmark as the regression gate. ops plane +70G/wk growth; devin-handoff bank alone
+  has 250k docs/261k chunks on float32. CMS plane already int8 fleet-wide (MEM-2971 decision pending) — this extends
+  the same measured approach to the memory plane and content tiering.
+priority: medium
+tags:
+- mddb
+- benchmark
+- memory
+spec: 'Research done 2026-12-22 (GitHub+papers+mddb docs). Arms to evaluate, each gated by recall benchmark: (1)
+  QUANT-TIER: per-collection vectorAlgorithm — keep float32/hot banks, sq4/sq on cold bulk (devin-handoff 250k docs,
+  devin session dumps, chaba-archive); mddb supports flat/hnsw/ivf/pq/opq/sq/sq4/bq per collection-config + /v1/eval
+  built-in (recall@k/nDCG@k/MRR/latency/tokens across up to 8 configs). CMS int8 rollout measured ~14pt r@5 regression,
+  oversample=10 mitigation -> ~3-5pt residual (card mddb-cms-int8-recall-tradeoff-decision). (2) DEDUP-MERGE: near-dup
+  doc merge (cosine>=0.95) on devin-handoff/devin banks; memory-merge-proposals.py exists; prior-art says merges
+  must be reversible + threshold from stated error budget (arxiv 2612.15556 MAC criteria; Graphiti expired_at-not-delete).
+  (3) EMBED-SKIP: strip vectors from cold docs -> keyword/FTS-only stubs (devin-kb precedent: search_mode=keyword
+  meta-only stubs stamped 2026-11-25); card mddb-fork-vector-skip-embed-skip-collections exists. (4) TIERING: hot
+  float32 / warm sq / cold embed-skip or archive-plane move; Routing-Memory paper shows VQ tiered hot/cold = 14.4x
+  RAM cut at 99%+ recall. (5) CHUNK/HYGIENE: devin-handoff 261k chunks vs 250k docs; FTS dead-posting purge precedent
+  (job-runs 586k). Benchmark layers: A) per-collection /v1/eval query sets; B) cross-bank bank=all bench (card memory-recall-bench-v1);
+  C) global-fidelity theme-drift check per LAQ paper (arxiv 2611.08341) so compression that preserves local recall
+  but scrambles global structure is caught. Evidence bar: same golden set before/after each arm, >=3 seeds, report
+  deltas.'
+ref: MEM-3012
+comms:
+- at: 2026-12-22 13:19
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares bench, benchmark,
+    golden, latency, mrr, recall)'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-cms-int8-recall-tradeoff-decision'' (backlog/idle shares int8,
+    recall, residual, tradeoff)'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares move, stamped)'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares alone, fork,
+    vector)'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene'' (backlog/idle shares hygiene,
+    query)'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares arm, warm)'
+- at: 2026-12-22 13:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares mode, warm)'
