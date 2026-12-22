@@ -1,5 +1,5 @@
 /* Ada Hub — unified persona + media shell (OPS card ada-hub-persona-media-pwa)
-   Tabs: Voice | Chat | Music | Photos | Personas.
+   Tabs: Voice | Chat | Music | Photos | Personas | Board (phoneapp kanban via /apps/phoneapp proxy).
    Personas are separate ada-voice backends — the hub routes, never merges. */
 "use strict";
 
@@ -81,7 +81,7 @@ function syncPersona() {
 }
 
 /* ---------- tabs ---------- */
-const TABS = ["voice", "chat", "music", "photos", "personas"];
+const TABS = ["voice", "chat", "music", "photos", "personas", "board"];
 $("#tabs").querySelectorAll("button").forEach((b) => {
   b.onclick = () => {
     $("#tabs").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));

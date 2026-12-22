@@ -353,6 +353,19 @@ http://127.0.0.1:8080 {
 		reverse_proxy 100.72.146.39:2283
 	}
 
+	# chaba-phone kanban PWA proxy for the ada-hub Board tab — the phone
+	# serves plain http on tailnet :8000, so a direct iframe is
+	# mixed-content-blocked on the https hub; same-origin proxy fixes it
+	# (ada-hub-persona-media-pwa). handle_path strips the prefix so the
+	# phoneapp sees native /kanban and /api/* paths; its JS uses
+	# API=/apps/phoneapp/api when served under the prefix.
+	handle /apps/phoneapp {
+		redir * /apps/phoneapp/kanban 308
+	}
+	handle_path /apps/phoneapp/* {
+		reverse_proxy 100.92.65.6:8000
+	}
+
 	handle /apps/vms-snap {
 		redir * /apps/vms-snap/ 308
 	}
