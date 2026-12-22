@@ -1,0 +1,115 @@
+title: 'Lab: news_sentiment live scorer flip lexicon -> LLM (NEWS_SENTIMENT_SCORER=llm on gold-thb-usd-lab)'
+subtitle: Card lab-flip-live-thb-sentiment-scorer-to-ll-ced026 (OPS-2827) — construct upgrade, accumulates from flip date, lexicon fallback preserved
+icon: flask
+
+decision:
+  summary: >
+    The live news_sentiment_thb/set/xau series showed ~0 correlation with
+    USD/THB returns on the lexicon construct (OPS-2456 context-only
+    verdict was on that construct). news_sentiment.py already ships the
+    designed upgrade: NEWS_SENTIMENT_SCORER=llm scores each asset's
+    headline pool via OpenAI-compatible /chat/completions on the
+    LiteLLM gateway, falling back to lexicon per asset on any failure.
+    This change flips the daily gold-thb-usd-lab job (tony-dell, 06:30)
+    to the LLM scorer. No backfill needed — the series accumulates from
+    the flip date; OPS-2742 owns the Colab corpus re-score for history.
+  changes: >
+    docs/ssot/infrastructure/ssot.jobs.yml — gold-thb-usd-lab gains
+      env: {NEWS_SENTIMENT_SCORER: llm,
+            NEWS_SENTIMENT_LLM_MODEL: gemini-2.5-flash-lite}; note
+      updated. systemd/generated/tony_dell/gold-thb-usd-lab.service
+      re-rendered (+2 Environment= lines). No script changes —
+      news_sentiment.py untouched (OPS-3066 owns the score_with_llm
+      timeout/break defect + summary-default trap separately).
+    set-market-expansion does NOT run news_sentiment.py — checked its
+    exec: four set.or.th/bot collectors only. gold-thb-usd-lab is the
+    sole owner of the daily run.
+  model_choice: >
+    NEWS_SENTIMENT_LLM_MODEL=gemini-2.5-flash-lite per the 2026-12-22
+    live verification on this card: the script default `summary`
+    resolves to ollama_chat/qwen3:14b @ tony-omen (timeout:180 upstream
+    vs client LLM_TIMEOUT=120) and timed out twice on the real
+    30-headline THB prompt. gemini-2.5-flash-lite is a DEAD upstream
+    name (Google retired 2.5 family) whose router fallback chain is
+    $0-first: gemini-3.5-flash-lite-free -> cf-qwen38-27b ->
+    cf-gpt-oss-120b -> or-gemini-2.5-flash-lite -> local legs — live
+    calls landed on gemini-3.5-flash-lite in 1.3-5.7s.
+  secrets_resolution: >
+    Confirmed on tony-dell: script load_env() reads
+    ~/.config/secrets/{gemini-api-key,litellm-chaba,litellm-keys,
+    mddb-gemini}.env itself — no env_file needed in the unit.
+    Resolved key order dedups to TWO unique virtual keys: the chaba
+    key (GEMINI_API_KEY == LITELLM_KEY_CHABA == LITELLM_KEY, same
+    sha256) tried first, LITELLM_KEY_BENCH as fallback;
+    LITELLM_KEY_MDDB unset. Base URL GEMINI_BASE_URL=
+    http://100.102.134.91:4000 from gemini-api-key.env. All three
+    live calls below authenticated as the chaba key.
+  cost_check: >
+    One real day's workload measured live 2026-12-22 ~22:5x +07
+    (instrumented run of the script's own fetch+score path, all three
+    assets, real Google News RSS pools): xau n=30, thb n=30, set n=29 —
+    all used=llm. Per-call usage 1170-1456 prompt + 61-90 completion
+    tokens (~1.3-1.5k in / ~60-90 out per asset; ~4.0k in / ~240 out
+    per day total). Served model gemini-3.5-flash-lite. Even at paid
+    flash-lite list prices (~$0.10-0.30/Mtok in) one day costs
+    <<$0.01 — ~$0.10-0.40/yr worst case, likely $0 when the free-pool
+    leg serves. Trivially inside the chaba key's $40/30d budget.
+    Spend lands in LiteLLM_SpendLogs -> scripts/litellm/daily-ledger.py
+    (CMS page llm-gateway-spend-ledger) for audit.
+  comparison_lane: >
+    Lexicon path is NOT removed: any LLM failure (gateway down, timeout,
+    unparseable reply) falls back to lexicon_scores per asset and the
+    CSV still writes — the daily chain can never stall on the scorer.
+    scorer=llm|lexicon is recorded per asset in the MDDB
+    market-sentiment docs and on stdout. Caveat vs the card's parenthetical:
+    the CSV itself (date,score,n_headlines) has NO scorer column and
+    the JSONL records only the used scorer's per-headline scores — on
+    LLM-success days no parallel lexicon score is persisted, so
+    same-day llm-vs-lexicon comparison comes from the pre-flip lexicon
+    history + OPS-2742 corpus re-score, not a live dual-write. The CSV
+    series is a construct seam at the flip date (same pattern as the
+    documented en->en+th seam); the ~2027-01 sentiment eval must split
+    there.
+  install: >
+    Standard job-change path — merged manifest + re-render is the
+    deliverable; live unit install lands via jobs-units-converge
+    (converge-check auto-apply, COPY ungated) after merge +
+    chaba-repo-sync on tony-dell, or immediately via
+    scripts/render-jobs.py --host tony_dell --ids gold-thb-usd-lab
+    --install. Dispatch close-out does not install units; the flip
+    date = first 06:30 run after the unit carries the env.
+
+verification:
+  - >-
+    Live one-day measurement on tony-dell 2026-12-22: instrumented
+    run of news_sentiment.py fetch+score path with
+    NEWS_SENTIMENT_SCORER=llm NEWS_SENTIMENT_LLM_MODEL=gemini-2.5-flash-lite
+    — xau -0.333 n=30, thb -0.033 n=30, set +0.621 n=29, all used=llm,
+    3 gateway calls 1.3-5.7s each, usage + resp_model captured above.
+    Nothing written (score path only — no CSV/JSONL/MDDB side effects).
+  - >-
+    Key resolution: merged ~/.config/secrets env in script order —
+    GEMINI_API_KEY/LITELLM_KEY_CHABA/LITELLM_KEY identical (chaba
+    virtual key), LITELLM_KEY_BENCH distinct fallback,
+    LITELLM_KEY_MDDB unset; llm_keys() yields 2 unique keys.
+  - >-
+    render-jobs.py --check OK (570 jobs); --host tony_dell --ids
+    gold-thb-usd-lab re-render wrote gold-thb-usd-lab.service with
+    Environment="NEWS_SENTIMENT_SCORER=llm" +
+    Environment="NEWS_SENTIMENT_LLM_MODEL=gemini-2.5-flash-lite".
+  - >-
+    First scheduled proof: next gold-thb-usd-lab run after unit
+    install should log "scorer=llm" per asset in the journal
+    (journalctl --user -u gold-thb-usd-lab.service) and the MDDB
+    market-sentiment-YYYY-MM-DD doc should carry scorer:"llm".
+
+followups:
+  - >-
+    OPS-3066 (card lab-news-sentiment-score-with-llm-fails-3c461b) —
+    score_with_llm breaks on first timeout before trying remaining
+    keys, and the `summary` default stays a trap for ad-hoc callers —
+    the env override masks it for this job only.
+  - >-
+    If gemini-3.5-flash-lite-free pool exhausts and calls start
+    falling to paid or-* legs, revisit the model env — watch the
+    spend ledger for model=or-gemini-2.5-flash-lite rows.

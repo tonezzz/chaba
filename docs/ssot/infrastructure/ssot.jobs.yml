@@ -6650,6 +6650,9 @@ jobs:
   on_calendar: '*-*-* 06:30:00'
   persistent: true
   timeout: 1h
+  env:
+    NEWS_SENTIMENT_SCORER: llm
+    NEWS_SENTIMENT_LLM_MODEL: gemini-2.5-flash-lite
   exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && python3 collect.py && python3 collect_intraday.py && python3 news_sentiment.py && .venv/bin/python analyze.py > /dev/null && .venv/bin/python score_window.py > /dev/null && .venv/bin/python walkforward.py > /dev/null && .venv/bin/python tech_snapshot.py && python3 intraday.py; .venv/bin/python collect_gld.py || true; python3 load_bars.py || true; python3 benchmark.py > /dev/null || true; .venv/bin/python research/jump_hazard.py --label up >> %h/gold-eval/jump-hazard.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --label dn >> %h/gold-eval/jump-hazard.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --label abs2 >> %h/gold-eval/jump-hazard.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --leg thb --label up >> %h/gold-eval/jump-hazard-thb.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --leg thb --label dn >> %h/gold-eval/jump-hazard-thb.log 2>&1 || true; .venv/bin/python research/jump_hazard.py --leg thb --label abs2 >> %h/gold-eval/jump-hazard-thb.log 2>&1 || true; python3 %h/CascadeProjects/chaba/scripts/lesson-add.py --topic Gold-Morning-Review --level working --source link --content-file %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data/brief_lesson.wikitext --format wikitext || true"
   note: 'lab-gold-thb-causality — daily refresh of XAU(GC=F)/USDTHB/
     USD-EUR/XAG/WTI/Brent bars via collect.py (Yahoo chart API,
@@ -6664,9 +6667,24 @@ jobs:
     missing). xau_usd.csv history is Alpha Vantage spot through
     2026-08-25, GC=F futures after — returns-level seam, documented
     in collect.py header. Research-only; not a trading signal. news_sentiment.py scores
-daily gold headlines (Google News RSS -> lexicon; LLM scorer via
-NEWS_SENTIMENT_SCORER=llm once the gemini proxy is healthy) into
+daily gold headlines (Google News RSS -> lexicon or LLM) into
 data/news_sentiment.csv — signal evaluation needs ~30d of history.
+    LLM scorer ENABLED 2026-12-22 (card lab-flip-live-thb-sentiment-
+    scorer-to-ll-ced026 / OPS-2827): env NEWS_SENTIMENT_SCORER=llm +
+    NEWS_SENTIMENT_LLM_MODEL=gemini-2.5-flash-lite — the bare `summary`
+    default resolves to qwen3:14b@tony-omen which timed out at
+    LLM_TIMEOUT=120s on the real 30-headline prompt (verified
+    2026-12-22); the 2.5-flash-lite name rides its $0-first fallback
+    chain onto gemini-3.5-flash-lite legs (~4-6s/call live-verified,
+    ~1.3-1.5k prompt + ~60-90 completion tokens per asset — measured
+    one-day spend <<$0.01, see docs/ssot/jobs/lab/2026-12-22-
+    news-sentiment-llm-scorer-flip.yml). LLM failure still falls back
+    to lexicon per asset, so the chain never stalls; scorer=llm vs
+    lexicon is marked in the MDDB market-sentiment docs + stdout —
+    the CSV series itself is a construct seam at the flip date (pre-flip
+    rows lexicon, post-flip rows llm unless fallback fired). Series
+    accumulates from flip date; no backfill needed (OPS-2742 covers the
+    Colab corpus re-score).
     collect.py also pulls FRED macro (DFII10 real10y, DGS10, DFF, T10YIE
     via fredgraph.csv — requests lib required, stdlib urllib is
     tarpit-dropped). tech_snapshot.py emits data/tech_snapshot.json +
