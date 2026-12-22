@@ -237,6 +237,76 @@ TermuxActivity may be left frontmost after pokes run while asleep — on
 unlock the user can land on Termux once per sleep cycle until the Honor
 exemption below lands and the node moves to probe mode.
 
+## Update 2026-12-21 (v3.8) — launcher reset after receiver pokes
+
+The remaining v3.5/v3.7 residual was task ordering, not a renewed freeze:
+FileReceiver pokes kept ssh/phoneapp alive but left `TermuxActivity`
+frontmost behind the secure keyguard, so unlocking could land on Termux
+once per sleep cycle.
+
+Verified negative/positive reset evidence:
+
+- `KEYCODE_HOME` does not reorder tasks behind the secure keyguard.
+- The exported foreground broadcast path is permission-denied or hits the
+  wrong process/cgroup.
+- A generic launcher HOME intent **does** reorder tasks behind the secure
+  keyguard without dismissing it:
+
+      am start -f 0x10000000 -a android.intent.action.MAIN \
+        -c android.intent.category.HOME
+
+- Stress test OPS-2917 ran 44 cycles of exact v3.7 FileReceiver thaw +
+  ~2s delay + generic HOME reset at ~4.8s cadence behind the keyguard.
+  Launcher focus dominated, `mDreamingLockscreen=true` stayed engaged,
+  uid_10218 and node-critical pid_5347 remained `cgroup.freeze=0` in all
+  79 samples, ssh passed 16/16, and phoneapp returned 200 sixteen times.
+
+v3.8 therefore appends the launcher reset to routine receiver pokes,
+except when the phone is actively Awake+unlocked. It also treats
+`POKE_SLEEP` as total cadence rather than extra idle time because the
+reset intentionally adds about two seconds inside the adb shell call.
+
+## Update 2026-12-21 (v3.9) — Termux:Widget invisible thaw production path
+
+OPS-2919 proved the official signature-matched Termux:Widget
+`TermuxLaunchShortcutActivity` is the first genuinely invisible thaw path:
+`Theme.NoDisplay`, `noHistory`, background runner, no focus/task artifact.
+Over 180s behind the secure keyguard it kept the node-critical cgroup
+unfrozen, ssh 33/33, phoneapp 32/32, and never held focus.
+
+Production v3.9 prefers a shortcut named
+`~/.shortcuts/tasks/watchdog-thaw` through that widget activity. The
+execution token is a device-local UUID. Do **not** pass it inline in adb
+shell commands: raw adbd logcat records command lines. The provisioning
+helper is `scripts/host/idc03/phone-watchdog-widget-token-bootstrap.sh`;
+it writes the token only on the phone as chmod-600
+`/data/local/tmp/.config/secrets/phone-watchdog-widget.env` and adb-pushes
+a separate chmod-600 helper to `/data/local/tmp/chaba-termux-widget-thaw`.
+The helper contains no inline token, reads the env file at runtime, and no
+host-side backup is kept. Runtime executes only:
+
+    sh /data/local/tmp/chaba-termux-widget-thaw
+
+so the token is not exposed in watchdog logs or adb command lines. The
+shortcut writes a unique execution stamp under
+`/sdcard/Android/media/com.termux`; live Honor/Android 15 evidence showed
+Termux's app-specific external-files directory was not writable even to
+the app uid, while the Android/media path was writable by Termux and
+readable by shell. If the token is stale, the shortcut is missing,
+or the helper cannot verify execution, it exits nonzero and v3.9
+automatically falls back to the v3.8 FileReceiver+launcher-reset path.
+`PHONE_WATCHDOG_WIDGET=off` plus a service restart is the non-destructive
+runtime rollback; sustained ssh failure still escalates to
+`TermuxActivity` regardless.
+
+Production verification passed during a natural lock window on 2026-12-21
+21:42:35-21:55:31 +07: 48/48 samples kept the keyguard engaged, focus on
+NotificationShade, ssh and phoneapp healthy, and uid_10218 unfrozen; 14
+samples were Asleep, the widget stamp was never older than 8s, and neither
+Termux nor Termux:Widget took focus. Earlier same-evening transport loss
+coincided with the phone being on the external `TONY-IP` network rather
+than home wifi and is not attributed to the widget thaw path.
+
 ## Durable fix (Tony-only, UI)
 
 Honor Settings → Battery → App launch → com.termux → **Manage manually** with

@@ -73,7 +73,7 @@ def is_placeholder(ref):
 def normalize_target(target, source_rel):
     if not target:
         return source_rel
-    if target.startswith("/") or target.startswith(".."):
+    if target.startswith("/") or target.startswith("..") or target.startswith("~"):
         return None  # external, not validated
     if target.startswith("./"):
         target = target[2:]
@@ -91,6 +91,11 @@ def resolve_ref(ref, source_rel, all_files):
     if not isinstance(ref, str):
         return None
     if is_placeholder(ref):
+        return None
+    if any(c.isspace() for c in ref):
+        # refs are also used for prose cross-references ("OPS-123 ...");
+        # repo paths are whitespace-free, so only whitespace-free values are
+        # treated as machine-checkable file pointers.
         return None
     if ".yml" in ref:
         if "#" in ref:
