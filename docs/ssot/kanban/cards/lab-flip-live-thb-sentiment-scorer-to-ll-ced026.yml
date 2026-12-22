@@ -1,7 +1,7 @@
 id: lab-flip-live-thb-sentiment-scorer-to-ll-ced026
 title: 'lab: flip live THB sentiment scorer to LLM (NEWS_SENTIMENT_SCORER=llm) — construct upgrade, backfill-independent'
 column: doing
-updated: 2026-12-22 22:47
+updated: 2026-12-22 22:58
 priority: medium
 tags:
 - gold-thb-usd
@@ -107,6 +107,13 @@ comms:
     — set-market-expansion does not call it. Secrets files present on host (litellm-chaba/litellm-keys/mddb-gemini/gemini-api-key.env
     all carry the LLM_KEY_* vars the script reads). Running one live dry-run measurement (3 assets, real RSS+gateway
     calls) for the cost check before editing ssot.jobs.yml.
+- at: 2026-12-22 22:58
+  from: devin
+  text: 'DONE + applied live. gold-thb-usd-lab (sole owner of the daily news_sentiment run; set-market-expansion
+    does not call it) now carries env NEWS_SENTIMENT_SCORER=llm + NEWS_SENTIMENT_LLM_MODEL=gemini-2.5-flash-lite
+    in ssot.jobs.yml + rendered unit, installed on tony-dell via render-jobs --install (identity verified; systemctl
+    show confirms both vars; next run 2026-12-23 06:30 +07). Cost gate passed: live one-day measurement scored all
+    3 assets used=llm in 1.3-5.7s/call, ~4k in/~240 out tokens/day '
 action:
   type: dispatch
   status: running
