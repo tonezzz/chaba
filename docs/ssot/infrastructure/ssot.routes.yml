@@ -13,9 +13,15 @@ purpose: >-
 edges:
   # an edge = a reverse-proxy surface that serves `routes` entries
   tony-dell-web:
-    kind: caddy-container          # stacks/web/Caddyfile, `web` container
-    listen: "http://:80 (lan), tailnet via host"
+    kind: caddy-container          # stacks/web/Caddyfile, `web` container (host net)
+    listen: "http://:80 (lan+tailnet-IP), app site http://127.0.0.1:8080 loopback-only (bind 127.0.0.1)"
     serves: [lan, tailnet]
+    note: "app site MUST stay loopback-bound — tailscale-serve-8080.service owns tailnet-IP:8080 (https); wildcard :8080 raced it at boot (card tony-dell-caddy-8080-vs-tailscale-serve-race, fixed 2026-12-22)"
+  tony-omen-web:
+    kind: caddy-container          # `web` container in ~/chaba-bench (bridge net)
+    listen: "container :80/:8080 wildcard; host publishes 127.0.0.1:8080-8081 only"
+    serves: [local]
+    note: "same route surface, wildcard :8080 head REQUIRED — bridge-networked publish forwards to container-IP, so the dell loopback bind would be unreachable (render-routes.py surface tony-omen-web -> ansible/files/tony-omen/web/Caddyfile)"
   mn01-web:
     kind: caddy                    # mn01 :8080 behind tailscale-serve /
     listen: "http://127.0.0.1:8080 via tailscale-serve /"
@@ -51,6 +57,12 @@ edges:
       #   :8124 mn-ha-dev -> mn01 tailscale serve :8124 (moved 2026-10-26 -> mn01 2026-11-25)
       #   :8444 ha-live     -> tony-omen :8444 (-> :9005)
       #   :8448 go2rtc      -> tony-omen :1984 direct (no serve port)
+      # :8080 is owned by tailscale-serve-8080.service — a FOREGROUND
+      #   `tailscale serve --https=8080` unit, not a persistent serve-config
+      #   mount, so it never appears in `tailscale serve status` and is
+      #   deliberately NOT a mounts: entry (check-serve-config would
+      #   false-positive). Declared in ssot.security.tony-dell.yml;
+      #   requires the web caddy :8080 site to stay loopback-bound.
       # Watchdog: check-serve-config.timer alerts when this edge has no config
       #   while a mount is declared here (this file is the expectation).
   idc03-serve:

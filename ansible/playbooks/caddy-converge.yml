@@ -49,12 +49,14 @@
         runtime: podman
         container: caddy-edge
       tony-omen:
-        # Canonical = the rendered web-stack Caddyfile (ssot.routes.yml ->
-        # render-routes.py -> stacks/web/Caddyfile, same file tony-dell's
-        # web container mounts). The chaba-bench local /health+/bind patch
-        # was upstreamed into the generator preamble + committed file
-        # 2026-12-06, so deploying this also retires that drift.
-        src: '{{ playbook_dir }}/../../stacks/web/Caddyfile'
+        # Canonical = the rendered tony-omen-web surface (ssot.routes.yml ->
+        # render-routes.py -> ansible/files/tony-omen/web/Caddyfile). It
+        # keeps the wildcard :8080 head because this container is
+        # bridge-networked and publishes 127.0.0.1:8080 -> container-IP:8080
+        # — the loopback-bound head used for tony-dell/idc02 would be
+        # unreachable through the published port (card
+        # tony-dell-caddy-8080-vs-tailscale-serve-race, 2026-12-22).
+        src: '{{ playbook_dir }}/../files/tony-omen/web/Caddyfile'
         dest: /home/tony/chaba-bench/stacks/web/Caddyfile
         runtime: docker
         container: web
