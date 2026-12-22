@@ -1,0 +1,153 @@
+title: devin sessions.db prune/vacuum audit — why 5.7-6.7G never shrinks + the idle-window fix
+subtitle: AUD-1944 finding #5 (card devin-sessions-db-prune) — census of both live DBs, root cause, and the codified fix
+icon: database
+
+card: devin-sessions-db-prune
+date: 2026-12-07
+dispatch: 20261207-172740-nesttools-audit-local-share-de (con01)
+status: repo-side fix landed in dispatch worktree — takes effect on merge + next render/install cycle
+
+# ------------------------------------------------------------- question
+question: |
+  ~/.local/share/devin/cli/sessions.db measured 6.0G (tony-dell) and 6.6G
+  (tony-macbook) at audit time, both actively written (mtime <3h). It is
+  the utilization-census source (tool_call_state table). Does Devin CLI
+  have a prune/vacuum command? If not: sqlite VACUUM during idle +
+  retention policy for old sessions — carefully, the DB is live,
+  backup before vacuum.
+
+# ------------------------------------------------------------- findings
+findings: |
+  1. NO native command. Devin CLI docs (3000.16.16) show only
+     `/rm-session <id>` (interactive, one session, irreversible),
+     `devin plugins prune` (unrelated — plugin content), and
+     `devin uninstall --clean` (nukes everything). `devin list` is
+     read-only. No batch prune/vacuum exists — the sqlite path is correct.
+
+  2. LIVE CENSUS (read-only probes, 2026-12-07 ~17:30 +07):
+     - tony-dell: file 5.7G, page_count 1,471,185 x 4KiB, freelist
+       1,031,757 pages = ~4.2G FREE. Real data only ~1.5G
+       (message_nodes 660MiB, tool_call_state 648MiB,
+       message_search_data 353MiB FTS). 387 sessions; ALL message_nodes
+       belong to <7d sessions — Sunday's prune already deleted the rest.
+       auto_vacuum=0 (none). 43G free on /.
+     - tony-macbook: file 6.7G, page_count 1,735,465 x 4KiB, freelist=0 —
+       NO free pages; the bulk is REAL data: message_nodes 6,154MiB in
+       449,486 rows. tool_call_state only 557MiB. 293 sessions
+       (31 <7d, 231 7-30d, 31 30-90d). Interactive sessions hold 5,755MiB
+       of chat_message bytes vs 9MiB dispatch-era. Top single session
+       "AI Short Documentary" = 1,755MiB alone. auto_vacuum=1 (FULL) —
+       deletes reclaim file space WITHOUT an explicit VACUUM.
+       105G free on /.
+
+  3. ROOT CAUSE — every existing path was starved or dead-gated:
+     - session-prune.py (weekly, dispatch-era >14d) DOES delete rows —
+       verified in journals (dell pruned ~35 sessions Sun 12-06 18:09,
+       macbook 36 sessions Sun 12-06 03:00) — but its guarded vacuum
+       logged "vacuum: skipped (devin/db still open after wait)" EVERY
+       run. The gate requires zero devin-desktop/devin-acp processes AND
+       zero fuser — unattainable on hosts where the desktop's acp agents
+       (main+summarizer+codemap) hold sessions.db ~24/7 (verified via
+       fuser: dell 5 PIDs incl. 6h-old desktop acp trio, macbook 3 PIDs
+       all desktop acp).
+     - devin-cleanup.py (weekly, ALL sessions >7d + VACUUM) was DEAD
+       CODE fleet-wide: condition_path '!~/.config/Devin/code.lock' on
+       dell+omen, and on macbook the hand-installed unit had the same
+       condition AND exec'd ~/.local/bin/prune-devin-sessions.sh which
+       needs GNU sqlite3/fuser/stat — none exist on macOS (verified:
+       `sqlite3: command not found`). Journal shows macbook cleanup
+       "skipped, unmet condition" every week; it NEVER ran.
+     - On dell the one time the gate coincidentally passed (Sun 18:09,
+       desktop briefly down) devin-cleanup.service was SIGTERM-killed
+       after 11min at 3.7G RSS — likely earlyoom during the single
+       giant-transaction delete+vacuum. Deletes rolled back; nothing
+       shrank.
+     - disk-remediate.yml HAS a sessions.db VACUUM handler (added
+       2026-12-06) but it only fires under disk pressure AND shared the
+       same never-true fuser-idle gate AND did wal_checkpoint+VACUUM
+       with NO backup — violating this card's backup-first caution.
+     - devin-vacuum-when-closed.sh exists only as a host-local script
+       (~/.local/bin on dell+macbook), waits max 6h for a fully-closed
+       Devin, and is scheduled NOWHERE.
+
+  4. CENSUS CAVEAT: tool_call_state is the utilization-census source.
+     Both prune paths delete it for expired sessions — the declared
+     retention (dispatch >14d via session-prune; ALL sessions >7d via
+     devin-cleanup) already accepts that census history is bounded.
+     message_nodes (the actual space hog on macbook) is NOT read by the
+     census (parity-scorecard reads tool_call_state only) — but it IS
+     the resume context, so whole-session deletion is the honest unit.
+
+# ------------------------------------------------------------- shipped
+shipped: |
+  1. scripts/devin/session-prune.py — new `--vacuum-only` mode: skips
+     classification/deletes/quick_check-snapshot, runs only the guarded
+     vacuum (wait_for_clear + watchdog-flag dance + vacuum-devin-db.sh
+     which does consistent .backup -> VACUUM -> integrity_check ->
+     KEEP_BACKUPS=2 rotation). Verified live on con01: waits, skips
+     cleanly while devin acp holds the db, rc=0, JSON clean.
+  2. ssot.jobs.yml — new `devin-vacuum-idle` job for tony_dell,
+     tony-macbook, tony_omen: OnCalendar 4x/day (00/06/12/18:10), each
+     run waits up to 5.5h (19800s) for two consecutive clear checks then
+     vacuums; timeout 8h; emit_run on. Windows cover ~22h/day — the
+     first real idle gap triggers compaction instead of never.
+  3. ssot.jobs.yml — REMOVED `condition_path: '!.../code.lock'` from
+     devin-cleanup on tony_dell + tony_omen. Deletes are ordinary WAL
+     transactions, safe under a live desktop; the lock only ever
+     protected the VACUUM, which is now best-effort. This un-deads the
+     >7d retention fleet-wide (it had literally never completed a pass).
+  4. ssot.jobs.yml — macbook codification (was hand-installed drift):
+     devin-session-prune Sun 03:00 (spec mirrors live), devin-cleanup
+     Sun 04:00 exec'ing devin-cleanup.py (NOT the GNU-only shell
+     script), devin-session-hide hourly (parity add — macbook runs
+     dispatches but lacked the job). timeout 2h for the ~5.5G first
+     delete.
+  5. scripts/devin/devin-cleanup.py — removed the in-script code.lock
+     abort (same dead gate); deletes now cover ALL FIVE child tables
+     (was 3 — orphaned prompt_history/rendered_commits/subagent_heads);
+     chunked deletes (25 sessions/commit, busy_timeout=30s) so a
+     timeout/kill resumes next run instead of rolling back; VACUUM is
+     best-effort try/except — busy db logs "skipped" and rc stays 0
+     because devin-vacuum-idle owns compaction. Unit-tested on a
+     synthetic db: 31 old sessions + all child rows deleted, latest
+     kept, vacuum ran, rc=0.
+  6. ansible/playbooks/disk-remediate.yml — the reactive VACUUM now
+     writes a consistent sqlite `.backup()` to sessions.db.pre-vacuum
+     immediately before VACUUM (was: no backup at all), busy_timeout
+     120s, timeout 900->1800 for backup+vacuum on multi-GB dbs.
+  7. Regenerated systemd/generated units for all touched jobs
+     (render-jobs.py --check: OK 402 jobs, 8 hosts).
+
+# ------------------------------------------------------------- expected
+expected: |
+  - tony-dell: next devin-cleanup run deletes >7d sessions' rows;
+    freelist already 4.2G so file stops growing immediately; the first
+    devin-vacuum-idle idle-window hit compacts 5.7G -> ~1.5G.
+  - tony-macbook: Sunday devin-cleanup deletes ~262 sessions' rows
+    (~5.5G of message_nodes); auto_vacuum=FULL reclaims file space on
+    commit — expect 6.7G -> ~1-2G WITHOUT needing an idle window.
+    devin-vacuum-idle is the belt-and-suspenders compactor.
+  - tony-omen: same un-deaded cleanup + new vacuum-idle waiter.
+  - If NO host ever shows an idle window, vacuum simply never runs —
+    same as today, no regression; deletes alone cap growth via freelist
+    reuse (and auto_vacuum on macbook).
+
+# ------------------------------------------------------------- residual
+residual: |
+  - macOS has no fuser: session-prune.py's clear-check treats missing
+    fuser as "clear" — the pgrep devin-desktop/devin-acp probe remains
+    the real gate (vacuum-devin-db.sh re-checks pgrep and sqlite refuses
+    a locked VACUUM anyway). Verify first live devin-vacuum-idle run on
+    macbook.
+  - message_search* FTS shadow tables are not cleaned by either prune
+    path (pre-existing gap shared with session-prune.py) — orphaned FTS
+    entries may ghost-hit session search; separate card if it matters.
+  - Macbook timer drift beyond this card's scope: devin-dispatch-watch
+    (5min) and devin-dispatch-prune (Sun 05:00) are live on macbook but
+    still absent from jobs.yml — flagged for the next timer-catalog pass.
+  - Census history is now hard-bounded at 7d (devin-cleanup) — if the
+    utilization census needs longer tool_call_state retention, that is
+    a policy decision for Tony (raise via card comms).
+  - prune-devin-sessions.sh (repo + macbook ~/.local/bin) is now
+    unreferenced by any job — left in place; its cp -a backup is
+    WAL-blind (stale snapshot) if anyone runs it by hand.
