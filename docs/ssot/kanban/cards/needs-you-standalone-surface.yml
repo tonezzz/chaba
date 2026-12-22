@@ -1,0 +1,92 @@
+id: needs-you-standalone-surface
+title: Needs-Tony standalone surface — web page + chaba-phone native + PWA iframe eval
+column: backlog
+updated: 2026-12-22 19:58
+brief: 'Tony 2026-12-22: needs-you should be a first-class surface beyond the board2 rail — native module in the
+  chaba-phone Android app, and the phone PWA evaluates the iframe-embed method with the same UX/UI/functionality.'
+priority: high
+program: chaba-ci
+tags:
+- webui
+- board2
+- phone
+- pwa
+spec: 'Source: Tony chat 2026-12-22 — "expand needs tony to fill the vertical space. how will we integrate this
+  into the chaba app?" -> confirmed Android app + PWA iframe eval, same UX/UI & functionality.
+
+
+  DONE ALREADY: board2 #needs-you rail now fills vertical space when detail panel closed (render-board2.py CSS,
+  live 2026-12-22 ~19:20).
+
+
+  WORK ITEMS:
+
+
+  1. CANONICAL WEB SURFACE — stacks/web/public/apps/needs-you/index.html (static, live client; no render script
+  needed). Reuse the board2 needs-you logic verbatim: nyItems() kinds (open requests, open asks, awaiting_action
+  waits, stale-review >24h, stale-claim >72h, failed/error), nyItemHtml rows, actBtnsHtml action buttons, ask/req
+  answer inputs posting /respond, verify button posting /comment, ny-card linking to board2#id. Data: GET /apps/board-api/cards?fields=<SLIM_FIELDS>
+  on the same 10s poll cadence; writes via /respond /action /comment same-origin relative API (works on tony-dell
+  :8080 tailnet + tony-ha.surf-thailand.com edges — both proxy /apps/board-api to idc03:10000). Mobile-first single
+  column; dark theme matching board2.
+
+
+  2. PWA IFRAME EVAL — embed apps/needs-you/ in the phoneapp kanban PWA (phone :8000, Termux ~/phoneapp.py) as a
+  tab/view; eval whether iframe UX is good enough vs native. Absolute iframe src https://tony-dell.taila0626a.ts.net:8080/apps/needs-you/
+  (tailnet; https iframe inside http page is fine).
+
+
+  3. ANDROID NATIVE MODULE — chaba-phone repo (~/CascadeProjects/chaba-phone): extend data/BoardApi.kt + ui/InboxScreen.kt
+  (or new NeedsYouScreen) to cover ALL needs-you kinds, not just pending_requests: wait rows (awaiting_action w/
+  owner+reason+next), stale-review, stale-claim, failed/error rows, ask items; action buttons queue/hold/retry/close
+  via /action, verify via /comment. Data problem to solve first: /board/attention?oldest=N only returns pending_requests
+  — either extend board-api attention payload to emit the full needs-you item set (preferred: single source of truth,
+  web page could consume it later) or fetch /cards slim and compute in Kotlin (duplicates nyItems logic — avoid).
+
+
+  Done when: (a) apps/needs-you/ live on both edges, all 6 item kinds render with working respond/action/verify;
+  (b) phone PWA shows it in an iframe tab; (c) Android app has a Needs You screen answering all kinds natively;
+  verified on the actual phone.'
+ref: OPS-3063
+comms:
+- at: 2026-12-22 19:58
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-slim-poll-activity-visuals'' (backlog/idle shares 10s, board2,
+    poll, slim, webui)'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares boardapi,
+    respond, wait)'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''immich-public-edge-photos'' (backlog/idle shares com, http, proxy,
+    public, surf)'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (backlog/idle shares com, http, public,
+    surf)'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (backlog/queued shares android, app, native)'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ncm-code-blocks-detail-composer'' (lab/idle shares fine, module)'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares
+    8080, http, proxy, tailnet, web)'
+- at: 2026-12-22 19:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-hub-persona-media-pwa'' (review/done shares app, chat, pwa,
+    tab)'
