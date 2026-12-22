@@ -34,6 +34,19 @@ def baht(v):
     return f"{v:,.0f}" if v == v else "n/a"
 
 
+def bank_cash():
+    """Net cash across bank accounts from cash_positions.py's
+    cash_summary.json (same BANK_HARVEST_DIR). None when absent —
+    the Money map then omits the bank leg."""
+    try:
+        d = json.loads((HERE / "cash_summary.json").read_text())
+        t = d.get("totals") or {}
+        v = t.get("net_cash_thb", t.get("cash_thb"))
+        return float(v) if v is not None else None
+    except Exception:
+        return None
+
+
 def render(s):
     gen = s.get("generated", "?")
     ea, eb = s.get("era_a", {}), s.get("era_b", {})
@@ -48,10 +61,11 @@ def render(s):
     as_of = eb.get("as_of") or "?"
     p(f"_as of statement {as_of}_")
     order = ["K-TREASURY", "K-WPBALANCED", "K-FIXED-A", "K-FIXEDPRO"]
+    tot_val = tot_mv = 0.0
     if latest:
         p("{| class='wikitable'")
         p("! fund !! units !! NAV !! value (฿) !! cost (฿) !! unrealized (฿)")
-        tot_val = tot_cost = tot_unr = 0.0
+        tot_cost = tot_unr = 0.0
         for f in sorted(latest, key=lambda x: (order.index(x)
                                                if x in order else 99, x)):
             d = latest[f]
@@ -75,7 +89,7 @@ def render(s):
         p(f"== Daily mark ({mark_date} — latest published NAV) ==")
         p("{| class='wikitable'")
         p("! fund !! NAV !! marked value (฿) !! unrealized (฿)")
-        tot_mv = tot_mu = 0.0
+        tot_mu = 0.0
         for f in sorted(mark, key=lambda x: (order.index(x)
                                              if x in order else 99, x)):
             m = mark[f]
@@ -88,6 +102,70 @@ def render(s):
         p("|}")
         p("_Same units/cost as the statement table above, revalued at "
           "today's NAV — intramonth drift vs the month-end statement._")
+
+    # ---- in-transit settlement watch (kasset_summary.pending_settlements)
+    ps = s.get("pending_settlements") or []
+    open_ps = [r for r in ps
+               if r.get("status") in ("pending", "awaiting_evidence")]
+    if ps:
+        p("")
+        p("== In transit — orders awaiting settlement ==")
+        if open_ps:
+            pend = sorted((r for r in open_ps
+                           if r.get("status") == "pending"),
+                          key=lambda x: x.get("expected_settle") or "")
+            await_ = sorted((r for r in open_ps
+                             if r.get("status") != "pending"),
+                            key=lambda x: x.get("expected_settle") or "",
+                            reverse=True)
+            shown = pend + await_[:15]
+            p("{| class='wikitable'")
+            p("! ordered !! type !! route !! amount (฿) !! expected !! "
+              "biz days !! status")
+            for r in shown:
+                route = f"{r.get('from_fund')}→{r.get('to_fund')}"
+                amt = (baht(r["amount_thb"])
+                       if r.get("amount_thb") is not None else "n/a")
+                dr = r.get("days_remaining")
+                left = f"{dr:+d}" if dr is not None else "?"
+                st = {"pending": "pending",
+                      "awaiting_evidence": "awaiting confirm"}.get(
+                          r.get("status"), r.get("status") or "?")
+                p(f"| {r.get('order_date')} || {r.get('type')} || "
+                  f"{route} || {amt} || {r.get('expected_settle')} || "
+                  f"{left} || {st}")
+            p("|}")
+            if len(open_ps) > len(shown):
+                p(f"_…and {len(open_ps) - len(shown)} older orders "
+                  "still awaiting evidence._")
+            p("_biz days = Thai business days to expected settle "
+              "(negative = past due, awaiting statement/confirm "
+              "evidence); 'awaiting confirm' rows are past their "
+              "expected settle — the monthly statement or next "
+              "harvest will resolve them._")
+        else:
+            p("_Nothing in flight._")
+        n_settled = sum(1 for r in ps if r.get("status") == "settled")
+        if n_settled:
+            p(f"_{n_settled} earlier orders auto-resolved via confirm "
+              "email, bank credit, or statement unit delta._")
+        # Money map: marked fund value + cash committed in-flight +
+        # bank cash (cash_summary.json when present)
+        in_transit = sum(r.get("amount_thb") or 0 for r in open_ps
+                         if r.get("status") == "pending")
+        bank = bank_cash()
+        funds_val = tot_mv or tot_val
+        parts = [f"funds ฿{baht(funds_val)}",
+                 f"in-transit ฿{baht(in_transit)}"]
+        if bank is not None:
+            parts.append(f"bank ฿{baht(bank)}")
+            total = funds_val + in_transit + bank
+        else:
+            total = funds_val + in_transit
+        p(f"**Money map:** {' + '.join(parts)} = **฿{baht(total)}**")
+        p("_approximate — statement units and cash balances are "
+          "month-stale, so pending sell/switch legs can still sit "
+          "inside the fund mark (possible overlap ~order amount)._")
     p("")
     p("== Settlement lag (KAsset T+n) ==")
     p("Units and cash settle on different clocks: redemption cash "
