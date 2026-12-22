@@ -1,7 +1,7 @@
 id: honor-phone-native-app
 title: Chaba Phone — native Android app for Honor X5d (voice endpoint + background services + biometric ID)
 column: backlog
-updated: 2026-12-22 19:28
+updated: 2026-12-22 19:34
 spec: 'Parent eval: OPS-0061 (honor-phone-devnest-edge-eval). Build a native Kotlin Android app (''Chaba Phone'')
   for the Honor NAA-LX2 pilot. Goal: beat the PWA on the metrics that matter for a grab-and-ask comms device, and
   unlock what Termux/PWA cannot do.
@@ -138,4 +138,11 @@ comms:
     vision/photo attach to cards, news card, viz send+phone-play, status.json, PWA install, LAN+tailnet.
 
     KANBAN PWA CANNOT: realtime voice w/ Ada (no ws audio loop), chat UI, music/photos browse, background op (Term'
+- at: 2026-12-22 19:34
+  from: devin
+  text: "can/cannot eval progress — interfaces now matched: ada-hub gained a \U0001F4CB Board tab iframe-ing the
+    phoneapp kanban PWA same-origin via new /apps/phoneapp/* proxy (strip -> native /kanban+/api/*; phone serves
+    plain http so direct iframe was mixed-content-blocked). phoneapp.py detects the prefix and uses API=/apps/phoneapp/api.
+    Verified live: /apps/phoneapp/kanban 200 + /api/viznow proxy OK. Commit 3ebcf5bed7b. This makes the overlap
+    concrete: hub now HAS board read/comment/capture/voice/vision/viz — "
 spec_verified: '2026-12-19'
