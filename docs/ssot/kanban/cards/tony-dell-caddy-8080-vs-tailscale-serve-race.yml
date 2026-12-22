@@ -1,7 +1,7 @@
 id: tony-dell-caddy-8080-vs-tailscale-serve-race
 title: tony-dell :8080 port conflict — tailscale-serve-8080 vs caddy wildcard bind, boot-order race
 column: doing
-updated: 2026-12-22 10:21
+updated: 2026-12-22 10:28
 brief: 'Found during 2026-12-22 fleet reboot verify: tailscale-serve-8080.service (foreground tailscale serve proxy
   -> 127.0.0.1:8080) binds 100.68.142.13:8080; caddy :8080 site block binds wildcard :8080. They cannot coexist
   (verified EADDRINUSE both directions). Whoever binds first wins — this boot serve won at 09:49:13 before web.service
@@ -35,6 +35,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261222-100831-resolve-the-8080-ownership-con
+  sweep:
+    stale_running: 2026-12-22 10:28
 comms:
 - at: 2026-12-22 09:58
   from: chaba
@@ -140,6 +142,10 @@ comms:
     owns tailnet-IP:8080 https. SSOT declares it (ssot.security.tony-dell.yml :8080 note + ssot.routes.yml edge
     notes; deliberately NOT a mounts: entry — foreground serve is invisible to serve status, watchdog would false-positive).
     NEW render surface tony-omen-web keeps wildcard :80'
+- at: 2026-12-22 10:28
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-100831-resolve-the-8080-ownership-con no longer active on con01 but card
+    still says running — sweeping its branch'
 ref: SYS-2984
 claim:
   since: 2026-12-22 10:07
