@@ -1,8 +1,8 @@
 id: idc03-zram-swap-dead-kernel-6-8-0-155
 title: 'idc03: zram-swap.service crash-looping since 09:40 reboot — kernel 6.8.0-155 lacks zram module, swap down
   ~12GB->4GB'
-column: backlog
-updated: 2026-12-22 14:04
+column: doing
+updated: 2026-12-22 14:07
 brief: 'idc03 rebooted 2026-12-22 09:40 onto kernel 6.8.0-155. Since then zram-swap.service fails every ~5s (restart
   counter >2900): zram-swap-setup.sh exits 1 with zramctl: no free zram device found because modinfo zram -> Module
   zram not found (kernel extras for 6.8.0-155 not installed). /proc/swaps now shows only /swapfile 4GB; earlyoom
@@ -26,11 +26,14 @@ spec: 'Goal: restore zram swap on idc03 under kernel 6.8.0-155. Verified live 20
   restart counter stops climbing, swap total back to ~12GB.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797922489
   lane: free_lane
   lane_source: kw
   executor: devin
+  runner: idc02
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-22 13:54
   from: chaba
@@ -117,4 +120,9 @@ comms:
 - at: 2026-12-22 14:04
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 14:07
+  from: idc02
+  text: claimed
 ref: OPS-3018
+claim:
+  since: 2026-12-22 14:07

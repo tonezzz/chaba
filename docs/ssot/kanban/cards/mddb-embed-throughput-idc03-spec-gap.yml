@@ -1,7 +1,7 @@
 id: mddb-embed-throughput-idc03-spec-gap
 title: 'mddb-embed-throughput-idc03: spec-gap remainder (2 item(s))'
-column: doing
-updated: 2026-12-22 14:00
+column: review
+updated: 2026-12-22 14:06
 brief: 'Auto-carded by merge-sweep: dispatch 20261219-212613-goal-make-mddb-cms-embed-path- covered only part of
   mddb-embed-throughput-idc03''s spec — these items were declared not-done/partial in its outcome doc.'
 tags:
@@ -36,13 +36,14 @@ spec: 'REMAINDER of mddb-embed-throughput-idc03 — spec_coverage gap declared b
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   queued_at: 1797919476
   lane: devin
   lane_source: fallback
   attempts: 1
-  result: 'exit=0 re/devin-dispatch/tasks/20261220-003212-remainder-of-mddb-embed-throug/transcript.json | devin-task-20261220-003212-remainder-of-mddb-embed-throug.service:
-    Consumed 1min 1.473s CPU time over 7min 30.284s wall clock time, 906.2M memory peak.'
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261222-135023-remainder-of-mddb-embed-throug/transcript.json
+    | devin-task-20261222-135023-remainder-of-mddb-embed-throug.service: Consumed 3min 47.395s CPU time, 464.8M
+    memory peak, 0B memory swap peak.'
   sweep:
     close_held: 2026-12-20 00:50
     spec_cov_carded: mddb-embed-throughput-idc03-spec-gap-spec-gap
@@ -50,6 +51,7 @@ action:
     apply_hold: 2026-12-20 10:35
   runner: idc02
   task_id: 20261222-135023-remainder-of-mddb-embed-throug
+  verified: true
 comms:
 - at: 2026-12-19 21:50
   from: chaba
@@ -375,10 +377,36 @@ comms:
     /v1/health writeAdmission{limit:16} + 78x503 fast-fails in 24h journal. Verify item MEASURED over trailing 24h
     via watchdog canary journal (659 /v1/add samples): FAIL — p95(all)=10s (27% writes failed), embed queue >100
     ~6h peaking 994, 2 watchdog restarts (Dec21 23:06 fts-reindex fa'
+- at: 2026-12-22 14:06
+  from: idc02
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261222-135023-remainder-of-mddb-embed-throug/transcript.json
+    | devin-task-2'
+- at: 2026-12-22 14:06
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 14:06
+  from: chaba
+  text: pushed dispatch/20261222-135023-remainder-of-mddb-embed-throug to origin
+- at: 2026-12-22 14:06
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 14:06
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 14:06
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 14:06
+  from: chaba
+  text: auto-merged c43c7b29 (dispatch/20261222-135023-remainder-of-mddb-embed-throug) → origin/master
+- at: 2026-12-22 14:06
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-135023-remainder-of-mddb-embed-throug,
+    branch dispatch/20261222-135023-remainder-of-mddb-embed-throug'
 ref: OPS-2769
 claim:
   since: 2026-12-22 13:49
-  session: 20261222-135023-remainder-of-mddb-embed-throug
 requests:
 - id: verify-bar-p95-5s-queue-100-zero-watchdo-b616cf
   ask: 'Verify bar (p95<5s, queue<100, zero watchdog restarts over 24h) cannot pass while idc03 stays CPU-saturated:
