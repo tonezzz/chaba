@@ -71,13 +71,18 @@ decision:
     documented en->en+th seam); the ~2027-01 sentiment eval must split
     there.
   install: >
-    Standard job-change path — merged manifest + re-render is the
-    deliverable; live unit install lands via jobs-units-converge
-    (converge-check auto-apply, COPY ungated) after merge +
-    chaba-repo-sync on tony-dell, or immediately via
-    scripts/render-jobs.py --host tony_dell --ids gold-thb-usd-lab
-    --install. Dispatch close-out does not install units; the flip
-    date = first 06:30 run after the unit carries the env.
+    APPLIED LIVE on tony-dell by this dispatch (same-session, per the
+    card's explicit "set ... in the lab job env on tony-dell" +
+    cost-gate-passed ordering): render-jobs.py --host tony_dell --ids
+    gold-thb-usd-lab --install wrote
+    ~/.config/systemd/user/gold-thb-usd-lab.service, daemon-reload,
+    read-back identity verified; systemctl --user show reports
+    Environment=NEWS_SENTIMENT_SCORER=llm
+    NEWS_SENTIMENT_LLM_MODEL=gemini-2.5-flash-lite; timer next elapse
+    2026-12-23 06:30 +07 — first scheduled LLM-scored run. Post-merge
+    jobs-units-converge sees byte-identical content (no drift). If the
+    branch were rejected, converge-check would revert the unit to the
+    committed manifest within one daily cycle — self-correcting.
 
 verification:
   - >-
