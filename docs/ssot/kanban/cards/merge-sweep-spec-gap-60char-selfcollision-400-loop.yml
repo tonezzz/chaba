@@ -1,8 +1,8 @@
 id: merge-sweep-spec-gap-60char-selfcollision-400-loop
 title: 'merge-sweep spec-gap auto-card: 60-char id self-collision + HTTPError dedupe miss -> infinite 400 retry
   spam'
-column: doing
-updated: 2026-12-22 22:34
+column: review
+updated: 2026-12-22 22:40
 brief: Cards whose id is already 60 chars get child=(cid+'-spec-gap')[:60]==cid, so merge-sweep POSTs /card with
   the parent's own id forever; board-api 400s and the 'already exists' dedupe never matches because api_post surfaces
   HTTPError text, not the body. Live spam on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe every
@@ -34,7 +34,7 @@ spec: 'Bug in scripts/board/merge-sweep.py _maybe_card_spec_gap (~line 2327): ch
 action:
   type: dispatch
   repo: chaba
-  status: running
+  status: done
   queued_at: 1797952430
   lane: devin
   lane_source: fallback
@@ -43,12 +43,14 @@ action:
     stale_running: 2026-12-22 22:13
     zero_commit: 2026-12-22 22:13
     zero_commit_streak: 1
-  verified: false
+  verified: true
   last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: unit ExecMainStatus=0 Result=success;
     retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced
     nothing'
   runner: tony-omen
   task_id: 20261222-221529-bug-in-scripts-board-merge-swe
+  result: 'exit=0 1222-221529-bug-in-scripts-board-merge-swe/transcript.json | devin-task-20261222-221529-bug-in-scripts-board-merge-swe.service:
+    Consumed 2min 22.990s CPU time over 17min 15.847s wall clock time, 1022.5M memory peak, 772.7M memory swap peak.'
 comms:
 - at: 2026-12-22 21:20
   from: chaba
@@ -181,7 +183,30 @@ comms:
     mints deterministic cid[:53]-sha1[:6] ids past 60 chars — child can never equal cid; (3) _live_spec_gap_cover
     dedupes by uncovered-item signature against live spec-gap cards (by_id threaded through drain_verified). Verified:
     live replay on the real -spe card '
+- at: 2026-12-22 22:40
+  from: tony-omen
+  text: 'finished (ok): exit=0 1222-221529-bug-in-scripts-board-merge-swe/transcript.json | devin-task-20261222-221529-bug-in-scripts-board-merg'
+- at: 2026-12-22 22:40
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 22:40
+  from: chaba
+  text: pushed dispatch/20261222-221529-bug-in-scripts-board-merge-swe to origin
+- at: 2026-12-22 22:40
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 22:40
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 22:40
+  from: chaba
+  text: auto-merged ea81b580 (dispatch/20261222-221529-bug-in-scripts-board-merge-swe) → origin/master
+- at: 2026-12-22 22:40
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-221529-bug-in-scripts-board-merge-swe,
+    branch dispatch/20261222-221529-bug-in-scripts-board-merge-swe'
 ref: OPS-3074
 claim:
   since: 2026-12-22 22:14
-  session: 20261222-221529-bug-in-scripts-board-merge-swe
+review_kind: verify
