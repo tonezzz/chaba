@@ -2332,3 +2332,41 @@ card `audit-fail-ada-market-quote`. Session-audit signature
 - Reproduced the audit failure live: `curl
   https://tony-dell.taila0626a.ts.net/apps/trade/api/...` -> bare Caddy
   404 empty body for every kind.
+
+## Drop 30 — propagate rerank flags through ada_memory_search (rerank-flags observability)
+
+**Status (2026-12-22): STAGED** — card
+`ada-memory-search-propagate-rerank-flags`, found during the Drop 28
+lab verification (`docs/kb/async-rerank-memory-search.md` §Lab
+verification caveat; job doc
+`docs/ssot/jobs/voice/2026-12-20-async-rerank-memory-search.yml`
+`lab_verification_2026-12-20.caveat`).
+
+### What the drop does
+
+- **`backend/tool_runner/memory.py`
+  (`tool_runner.memory.rerank-flags.patch`)** — `memory_ops.memory_search`
+  returns `reranked: true` + `refined_age_s` when it serves a
+  refine-cache hit (both the bank='all'/comma fan-out and the
+  single-bank path return the same `res` dict), but the tool reshaped
+  the response and dropped the flags — the model and any consumer of
+  the tool output could not tell a refined result from a dense one.
+  The patch captures `res.get("reranked")` / `res.get("refined_age_s")`
+  in the banks branch and adds `reranked: true` (+ `refined_age_s`
+  when present) to the `ada_memory_search` result — only on a refine
+  hit, so the default output shape is unchanged. Cosmetic/observability
+  only: refined hits were already distinguishable via per-hit
+  `rerank_score` and `banks_ms=0` in the `memory_search tool timing`
+  log line.
+
+### Install (ada-voice worktree)
+
+1. `cd <ada-voice> && git apply <chaba>/integrations/ada-voice/backend/tool_runner.memory.rerank-flags.patch`
+2. Gates: `python3 scripts/tool-lint.py`, `.venv/bin/python -m pytest tests/ -x -q`;
+   deploy via `deploy-ada.sh` (idc02 staging first).
+
+### Verified
+
+`git apply --check` clean vs `origin/main` @ `f4d42243`; patched file
+parses (`ast.parse`). Patch staged from the chaba dispatch worktree —
+not yet applied upstream.

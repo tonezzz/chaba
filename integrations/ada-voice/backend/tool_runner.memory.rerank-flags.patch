@@ -1,0 +1,31 @@
+--- a/backend/tool_runner/memory.py
++++ b/backend/tool_runner/memory.py
+@@ -250,6 +250,8 @@
+         degraded = False
+         t_start = time.perf_counter()
+         banks_ms = sessions_ms = guest_ms = -1
++        reranked = False
++        refined_age_s = None
+ 
+         # Bank-router specialist (nest-bank-router, Phase 3). Verdict
+         # source: an explicit routed_banks hint arg wins; otherwise the
+@@ -331,6 +333,8 @@
+             if res.get("error"):
+                 hits_error = res["error"]
+             degraded = bool(res.get("degraded"))
++            reranked = bool(res.get("reranked"))
++            refined_age_s = res.get("refined_age_s")
+         if scope_s in ("all", "sessions") and self.mddb is not None:
+             t = time.perf_counter()
+             try:
+@@ -405,6 +409,10 @@
+             "hits": hits,
+             "degraded": degraded,
+         }
++        if reranked:
++            out["reranked"] = True
++            if refined_age_s is not None:
++                out["refined_age_s"] = refined_age_s
+         if hits_error:
+             out["error"] = hits_error
+         if suppressed:
