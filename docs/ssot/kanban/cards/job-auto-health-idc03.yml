@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-22 21:24
+updated: 2026-12-22 22:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,17 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-20 05:29
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: news-flood — was failing (consecutive-failures:7), now green.'
-  req: jhs-idc03-news-flood-rec-e7
-- at: 2026-12-20 06:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: chaba-cms-regen (CMS registry command-generator sweeper (the missing
-    regen lane)) — consecutive-failures:3 — journal: 46 attempt(s), 38 success(es), consec-fail=3 — last error:
-    ''{"ok": true, "job": "chaba-cms-regen", "service_result": "timeout", "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "mddb_erro'''
-  req: jhs-idc03-chaba-cms-regen-new-e3
 - at: 2026-12-20 06:24
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: jev-lane-probe (Jev lane-classify probe — hourly jevos accuracy/drift
@@ -1054,5 +1043,15 @@ comms:
   text: '[job-health-sweep] RECOVERED on idc03: devin-session-mining — was failing (zero-successes:1 attempt(s),
     0 success(es) in journal window), now green.'
   req: jhs-idc03-devin-session-mining-rec-e1
+- at: 2026-12-22 22:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: deploy-preflight (Deploy-preflight gate (merged cards -> Tony
+    approval -> prod deploy)) — timer-no-next-elapse — journal: 594 attempt(s), 594 success(es), consec-fail=0'
+  req: jhs-idc03-deploy-preflight-new-e24
+- at: 2026-12-22 22:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: kanban-sync (Kanban <-> CMS sync (xmatch)) — timer-no-next-elapse
+    — journal: 216 attempt(s), 116 success(es), consec-fail=0'
+  req: jhs-idc03-kanban-sync-new-e28
 action:
   status: done
