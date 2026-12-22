@@ -580,6 +580,7 @@ poke_daemon &
 POKE_PID=$!
 NEXT_TEST=$(( $(epoch) + 300 ))
 log "v3.10 daemon start (tick=${TICK}s poke_sleep=${POKE_SLEEP}s ssh_every=${SSH_EVERY}s probe_every=${PROBE_EVERY}s test_every=${TEST_EVERY}s test_secs=${TEST_SECS}s fg_after=${FG_AFTER}s inuse_gate=on routine_thaw=${THAW_MODE} probe_default=off immunity_test=${IMMUNITY_TEST} outage_alert_after=${OUTAGE_ALERT_AFTER}s outage_alert_card=${OUTAGE_ALERT_CARD})"
+refresh_tailnet_state
 write_status "$(epoch)"
 
 while :; do
@@ -710,7 +711,7 @@ while :; do
   # OPS-3050: alerting/status only. This never changes poke/thaw policy;
   # it reports the tailnet-up/Termux-down blind spot once per outage.
   maybe_outage_alert
-  if [ $((TICKN % 5)) -eq 0 ]; then write_status "$NOW"; fi
+  if [ $((TICKN % 5)) -eq 0 ]; then refresh_tailnet_state; write_status "$NOW"; fi
 
   # v3.4: routine pokes do not move focus. Escalate to TermuxActivity only
   # after ssh stays down long enough to show receiver-activity pokes are not
