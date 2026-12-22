@@ -1,7 +1,7 @@
 id: tg-relay-dispatch-command
 title: 'devnest-tg-relay: add RUN/QUEUE command so Tony can dispatch cards from Telegram'
-column: doing
-updated: 2026-12-23 02:00
+column: review
+updated: 2026-12-23 02:01
 brief: 'Tony 2026-12-22: asked how the phone works with Devin Cloud and whether the same works for Devin on dell/macbook/omen.
   Answer: cloud sessions are reachable via app.devin.ai/mobile/iMessage, but local CLI/Desktop sessions are not
   — except through our own plumbing. Chaba already has the whole pipeline: kanban-dispatch.timer drains action.status=queued
@@ -75,11 +75,13 @@ action:
   repo: chaba
   host: idc03
   executor: devin
-  status: running
+  status: done
   queued_at: 1797921078
   runner: idc03
   attempts: 1
   task_id: 20261223-013558-goal-from-the-devnest-telegram
+  result: 20261223-013558-goal-from-the-devnest-telegram finished (inactive) — see `devin-dispatch logs 20261223-013558-goal-from-the-devnest-telegram`
+  merge_pending: true
 ref: OPS-3009
 comms:
 - at: 2026-12-22 13:14
@@ -166,7 +168,10 @@ comms:
   text: 'DONE: RUN|QUEUE|DISPATCH -> /action do=queue (+host= pin, verified via card re-read); stretch done — KILL|CANCEL
     -> do=hold w/ reason, bare DISPATCHES lists active dispatches. Tests green; outcome doc in worktree. Deploy
     note: idc03 devnest-tg-relay.service needs restart after merge+repo-sync (Tony approval per host-hygiene).'
+- at: 2026-12-23 02:01
+  from: chaba
+  text: run finished (inactive) → review
 spec_verified: '2026-12-22'
 claim:
   since: 2026-12-23 01:35
-  session: 20261223-013558-goal-from-the-devnest-telegram
+review_kind: verify
