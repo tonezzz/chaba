@@ -6,8 +6,9 @@ date: 2026-12-22
 status: implemented and locally verified; deployment follows normal merge -> idc03 exec checkout sync
 
 scope: |
-  Alerting only. No poke, thaw, launcher-reset, foreground-escalation, or
-  in-use gate policy was changed.
+  Alerting plus read-only machine-readable status for Chaba App integration.
+  No poke, thaw, launcher-reset, foreground-escalation, or in-use gate policy
+  was changed.
 
 implementation: |
   scripts/host/idc03/phone-watchdog.sh v3.10 adds:
@@ -23,6 +24,14 @@ implementation: |
     http://100.92.65.6:8000/status.json (LAN fallback) logged as phoneapp
     consumer proof ok/FAIL.
   - Manual alert-path test mode: phone-watchdog.sh --test-alert.
+  - Atomic status snapshots in ~/.local/state/phone-watchdog-status.json at
+    daemon start and then roughly every 30s. Fields cover watchdog_version,
+    device, updated_at, mode, locked, adb_endpoint, ssh, ssh_fail_since,
+    ssh_fail_age_s, tailnet_up, outage_active, outage_alerted,
+    outage_alert_after_s, and post-recovery phoneapp proof state.
+  - board-api GET /phone-status wraps that file for Chaba App: read-only,
+    no active adb/ssh probing, adds age_s/stale, and reserves an app section
+    for the future Chaba App heartbeat ingest.
 
 verification:
   bash_syntax: bash -n scripts/host/idc03/phone-watchdog.sh -> OK
@@ -34,14 +43,24 @@ verification:
     command: PHONE_WATCHDOG_OUTAGE_ALERT_CARD=phone-watchdog-prolonged-outage-alert bash scripts/host/idc03/phone-watchdog.sh --test-alert
     result: test alert posted to phone-watchdog-prolonged-outage-alert, RC0
     landed_comment: '2026-12-22 18:45 chaba: chaba-phone watchdog test alert: board-api alerting path verification only; no outage is active.'
+  status_writer_simulation: extracted write_status with simulated outage -> valid JSON, outage_active=true, outage_alerted=true, phoneapp_post_recovery=ok
+  board_api_selftest: python3 scripts/board/board-api.py --selftest -> selftest ok, including missing/fresh/stale /phone-status cases
+  phone_status_http: temporary board-api on 127.0.0.1:18991 with fixture status -> GET /phone-status ok=true, outage_active=true, stale=false, age_s=1.0
+  preexisting_repair: scripts/board/publication.py had a master-inherited multiline f-string syntax error that blocked board-api imports; normalized the source expression without behavior change
 
 code_decision:
   winner: mainloop-state-file
   verdict: gates-ood-suspect
   choice_backend: jevos
   note: jev-student noul gates collapsed out-of-domain; jevos choice winner matched the agent design and was applied.
+  integration_winner: local-status-file
+  integration_verdict: gates-ood-suspect
+  integration_note: jevos chose same-host status-file plus read-only board-api wrapper over POST heartbeat, active probing, or card-comms-only.
 
 rollback: |
-  Revert the phone-watchdog.sh change or redeploy the prior v3.9 copy. The
-  alert state file ~/.local/state/.phone-watchdog-outage-alerted is harmless
-  and can be removed; it contains only an epoch timestamp.
+  Revert the phone-watchdog.sh and board-api changes or redeploy the prior
+  v3.9 watchdog copy plus prior board-api. The state files
+  ~/.local/state/.phone-watchdog-outage-alerted,
+  ~/.local/state/phone-watchdog-status.json, and
+  ~/.local/state/.phone-watchdog-phoneapp-result are harmless and can be
+  removed; they contain no secrets.
