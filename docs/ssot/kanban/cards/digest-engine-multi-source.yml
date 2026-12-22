@@ -1,6 +1,6 @@
 id: digest-engine-multi-source
 title: Digest engine — multi-source rollups (fleet health first non-mail tenant)
-column: backlog
+column: doing
 updated: 2026-12-22 11:47
 brief: 'Generalize the mail-digest pattern (OPS-1733 netdata lane, OPS-2680 tier-C) into a source-agnostic digest
   engine: any noisy stream -> cadence rollups -> email+Telegram. First non-mail tenant: fleet-health digest over
@@ -65,11 +65,18 @@ comms:
 - at: 2026-12-22 11:47
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 11:47
+  from: tony-omen
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797914804
   task_class: report_triage
   executor: claude
   executor_source: queue
-claim: {}
+  runner: tony-omen
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-22 11:47
