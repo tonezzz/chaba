@@ -1,7 +1,7 @@
 id: opencode-lane-con01-consumer-proof
 title: con01 free_lane consumer proof — read-only host health report
 column: backlog
-updated: 2026-12-22 19:49
+updated: 2026-12-22 20:17
 brief: 'Queued free_lane card pinned to con01: once the con01 opencode lane reaches S3 this claims through the normal
   runner path and lands a verified ops-readonly artifact — the consumer proof and second serving host for opencode-lane-enable-opencode-lanes-1-on-16be2f.'
 priority: low
@@ -59,6 +59,10 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
+  lane_stall:
+    qts: 1797943645
+    parked: true
+    at: 1797945445
 comms:
 - at: 2026-12-22 19:47
   from: chaba
@@ -112,4 +116,17 @@ comms:
   text: 'con01 defers: staged lane_envelope cannot be admitted by this host''s lane right now (supervised_required:stage
     admits supervised runs only (unattended:false)) — the card stays queued until the lane stage/quota admits it
     (promotion or requalification); no attempt burned'
+- at: 2026-12-22 20:17
+  from: chaba
+  text: 'lane stall: envelope opencode-lane-con01-consumer-proof unserved — queued >30m targeting con01 executor=opencode'
+- at: 2026-12-22 20:17
+  from: chaba
+  text: 'lane stall: model=litellm/gemini-3.5-flash-lite is opencode-namespace evidence — parked for triage (/action
+    do=retry re-arms; /card-set re-routes)'
+- at: 2026-12-22 20:17
+  from: local
+  text: 'pub alert: card stalled: opencode-lane-con01-consumer-proof on idc03 — lane stall parked — model=litellm/gemini-3.5-flash-lite
+    is opencode-namespace evidence — lane stall parked — model=litellm/gemini-3.5-flash-lite is opencode-namespace
+    evidence [evt-8c0ebd43b51212ea]'
 ref: OPS-3061
+awaiting_action: true
