@@ -1,7 +1,7 @@
 id: ada-memory-stale-draft-backlog-triage-20261222
 title: Triage & clear 71-83d stale Ada memory draft backlog across 10+ banks
 column: doing
-updated: 2026-12-22 07:22
+updated: 2026-12-22 07:25
 priority: medium
 spec_verified: '2026-12-22'
 action:
@@ -77,6 +77,13 @@ comms:
 - at: 2026-12-22 07:22
   from: devin
   text: dispatch started — reading card spec + memory-staleness-sweep code
+- at: 2026-12-22 07:25
+  from: devin
+  text: 'DIAGNOSIS: 522 status=draft docs live across 13 writable banks (421 conversation_memory extracts 65-86d,
+    78 devin-handoff, rest distill/gap/lane-retention). Root cause: (1) only promote path is manual vault-inbox
+    review (~900 files backlogged, last batch-triage was 2026-10-04); (2) memory-merge-proposals only scans drafts
+    <=14d so old drafts never get proposals; (3) memory-staleness-sweep only touches status=active — drafts have
+    NO expiry actuator; (4) leak: merge-proposals reject leaves status='
 claim:
   since: 2026-12-22 07:21
   session: 20261222-072213-triage-clear-71-83d-stale-ada-
