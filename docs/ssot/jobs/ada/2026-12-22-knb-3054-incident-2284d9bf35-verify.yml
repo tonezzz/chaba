@@ -1,0 +1,52 @@
+title: KNB-3054 incident 2284d9bf35 — verify kanban URL-clip + chat_send notify + tg /send logging fixes live
+subtitle: >
+  Dispatch re-verified the three defect fixes already shipped in ada-voice
+  503b3a4 (same-day session, focus-log KNB-3054 entry) — confirmed merged to
+  origin/main, deployed on idc03 prod checkout, services restarted, new
+  tests green. No chaba-side code change required.
+icon: check-circle
+id: 2026-12-22-knb-3054-incident-2284d9bf35-verify
+status: done
+owner: devin-dispatch
+project: chaba
+started: "2026-12-22"
+completed: "2026-12-22"
+card: ada-voice-session-2284d9bf35-chat-send-p-2c2116
+
+context: >
+  Card spec'd three defects from ada-ha-tony voice session 2284d9bf35
+  (2026-12-22 ~15:05-15:20 +07, Termux spike client): (1) kanban
+  next/list clipped requests[].ask at 100 chars mid-URL -> model
+  hallucinated kanban.chaba.ai and sent a literal "(URL ของลิงก์)"
+  placeholder to LINE; (2) chat_send job-completion notify used a 10s
+  urllib timeout while /api/notify's notify_or_defer loop outlasts it
+  during Gemini Live reconnect flaps -> 6 duplicate sends + phantom
+  success claims; (3) ada-tg-relay /send had no success logging (LINE
+  relay logs every send) -> Telegram delivery unverifiable.
+
+finding: >
+  All three fixes were already committed to ada-voice origin/main as
+  503b3a4 "fix(voice): KNB-3054 — kanban URL-safe clip, chat_send notify
+  resilience, tg /send logging" (2026-12-22 19:56 +07, earlier Devin
+  session — recorded in ssot.focus.sessions.yml 2026-12-22
+  devin-ada-voice-memory-audit entry). This dispatch verified rather
+  than re-implemented.
+
+verification:
+  - "ada-voice origin/main contains 503b3a4 touching backend/tools.d/kanban.py, backend/tool_runner/chat.py, backend/tg_relay.py, tests/test_kanban.py"
+  - "idc03 prod checkout ~/CascadeProjects/ada-voice HEAD = 503b3a4; deployed file contents confirmed: _clip_keep_urls at kanban.py:261 used at :415/:449-450, chat.py notify timeout=45 with one retry + session-targeted payload, tg_relay.py:1338 '/send ok' INFO log + '/send failed' WARNING"
+  - "systemctl --user: ada-ha-tony, ada-tg-relay, ada-line-relay all active, ExecMainStartTimestamp 2026-12-22 20:04:09 +07 (post-commit deploy restart)"
+  - "idc03: .venv/bin/python -m pytest tests/test_kanban.py -k ClipKeepUrls -x -q -> 5 passed, 90 deselected"
+
+fix_summary:
+  defect_1: "_clip_keep_urls(text, max_len) replaces bare [:100] slicing on ask/answer fields — a clip landing inside a URL extends to the URL end (bounded by _ASK_URL_MAX=600) and every clip is ellipsis-marked so the model knows text was dropped"
+  defect_2: "notify POST timeout 10s -> 45s with one retry; payload now carries session=<originating session_id> so /api/notify targets the right session instead of newest-live heuristic during flaps"
+  defect_3: "tg_relay /send logs INFO '/send ok: chat=%s text=%d photo=%s video=%s audio=%s' on success and WARNING '/send failed: chat=%s %s' on exception — parity with line_relay's per-send INFO line"
+
+residual:
+  - "Server-side parked/deferred notify delivery (flush on provider reconnect) was NOT implemented — the fix chose the spec's 'longer timeout' branch. A Gemini Live flap exceeding ~95s (45s x 2 attempts) can still drop a job-completion note; the session-targeted payload reduces misdelivery but not total loss. Acceptable per spec's and/or; revisit if phantom-sent recurs."
+  - "Defect-1 alternative (canonical card URL in tool output) not needed — URL-preserving clip removes the truncation root cause; model still must not invent domains, covered by existing grounding rules."
+
+lessons:
+  - "Before implementing an incident card, check ssot.focus.sessions.yml + git log on the target repo — this card's fixes had already shipped ~15min before the dispatch ran; the correct deliverable was verification, not a duplicate patch drop."
+  - "ada-voice deploy evidence = idc03 checkout HEAD + ExecMainStartTimestamp after the commit + grep of the deployed file; 'merged to main' alone does not prove the running service has the fix."
