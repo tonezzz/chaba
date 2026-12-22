@@ -1,7 +1,7 @@
 id: xrdp-consumer-failure-readonly-diagnosis
 title: 'xrdp consumer failure after tailnet hardening: read-only diagnosis on tony-dell'
-column: doing
-updated: 2026-12-22 07:22
+column: review
+updated: 2026-12-22 07:27
 brief: Tony reports post-hardening RDP connects but the desktop/session is broken; collect read-only evidence only
   before any repair or rollback decision.
 priority: high
@@ -126,9 +126,25 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261222-071612-run-on-tony-dell-read-only-dia no longer active on tony-omen but
     card still says running — sweeping its branch'
+- at: 2026-12-22 07:27
+  from: tony-omen
+  text: 'finished (ok): exit=0 al/share/devin-dispatch/tasks/20261222-071612-run-on-tony-dell-read-only-dia/transcript.json
+    | devin-task-2026122'
+- at: 2026-12-22 07:27
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-22 07:27
+  from: chaba
+  text: pushed dispatch/20261222-071612-run-on-tony-dell-read-only-dia to origin
+- at: 2026-12-22 07:27
+  from: chaba
+  text: 'test gate failed — merge held: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers'
+- at: 2026-12-22 07:27
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797898209
   lane: free_lane
   lane_source: kw
@@ -139,6 +155,10 @@ action:
   task_id: 20261222-071612-run-on-tony-dell-read-only-dia
   sweep:
     stale_running: 2026-12-22 07:22
+  result: 'exit=0 al/share/devin-dispatch/tasks/20261222-071612-run-on-tony-dell-read-only-dia/transcript.json |
+    devin-task-20261222-071612-run-on-tony-dell-read-only-dia.service: Consumed 57.629s CPU time over 1min 44.390s
+    wall clock time, 1.2G memory peak.'
+  verified: false
 claim:
   since: 2026-12-22 07:14
-  session: 20261222-071612-run-on-tony-dell-read-only-dia
+review_kind: verify
