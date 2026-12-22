@@ -1,0 +1,47 @@
+id: 2026-12-22-phone-watchdog-outage-alert
+title: phone-watchdog v3.10 — prolonged tailnet-up/Termux-down outage alerting
+card: phone-watchdog-prolonged-outage-alert
+ref: OPS-3050
+date: 2026-12-22
+status: implemented and locally verified; deployment follows normal merge -> idc03 exec checkout sync
+
+scope: |
+  Alerting only. No poke, thaw, launcher-reset, foreground-escalation, or
+  in-use gate policy was changed.
+
+implementation: |
+  scripts/host/idc03/phone-watchdog.sh v3.10 adds:
+  - OUTAGE_ALERT_AFTER default 1800s, env-tunable.
+  - OUTAGE_ALERT_CARD default phone-node-chaba, env-tunable.
+  - A throttled tailnet reachability check using tailscale pong output with
+    ICMP fallback.
+  - One board-api /comment alert per continuous ssh :8022 outage when the
+    tailnet path is up but ssh has failed past the threshold.
+  - Dedupe through ~/.local/state/.phone-watchdog-outage-alerted, cleared on
+    ssh recovery.
+  - An asynchronous post-recovery consumer-proof check of
+    http://100.92.65.6:8000/status.json (LAN fallback) logged as phoneapp
+    consumer proof ok/FAIL.
+  - Manual alert-path test mode: phone-watchdog.sh --test-alert.
+
+verification:
+  bash_syntax: bash -n scripts/host/idc03/phone-watchdog.sh -> OK
+  live_tailnet_check: extracted tailnet_up helper against 100.92.65.6 -> TS_UP_OK
+  live_phoneapp_check: extracted phoneapp_ok helper against :8000/status.json -> PHONEAPP_OK
+  dedupe_simulation: two consecutive outage-alert evaluations with a 1900s simulated failure -> POSTS_AFTER_TWO_CALLS:1, DEDUPE_FLAG_OK
+  recovery_clear_simulation: ssh recovery evaluation removed the outage dedupe flag -> RECOVERY_CLEAR_OK
+  board_api_test:
+    command: PHONE_WATCHDOG_OUTAGE_ALERT_CARD=phone-watchdog-prolonged-outage-alert bash scripts/host/idc03/phone-watchdog.sh --test-alert
+    result: test alert posted to phone-watchdog-prolonged-outage-alert, RC0
+    landed_comment: '2026-12-22 18:45 chaba: chaba-phone watchdog test alert: board-api alerting path verification only; no outage is active.'
+
+code_decision:
+  winner: mainloop-state-file
+  verdict: gates-ood-suspect
+  choice_backend: jevos
+  note: jev-student noul gates collapsed out-of-domain; jevos choice winner matched the agent design and was applied.
+
+rollback: |
+  Revert the phone-watchdog.sh change or redeploy the prior v3.9 copy. The
+  alert state file ~/.local/state/.phone-watchdog-outage-alerted is harmless
+  and can be removed; it contains only an epoch timestamp.
