@@ -1,0 +1,80 @@
+id: git-reflog-pruned-commits-24h-soak-recheck
+title: git-reflog-pruned-commits 24h soak re-check (time-gated >=2026-12-23 14:30 ICT)
+column: backlog
+updated: 2026-12-22 17:33
+brief: 'Safety-net re-check for the reflog pruned-commits warning storm soak. Filed unarmed because it is time-gated:
+  the 24h window only completes 2026-12-23 ~14:30 ICT. If the parent card close-out already recorded a clean count,
+  close this as done citing that comms.'
+priority: low
+tags:
+- git
+- verification
+- time-gated
+- idc03
+spec: 'TIME-GATED VERIFY — do not treat as runnable before 2026-12-23 14:30 ICT (24h after the last pruned-commits
+  warning at 2026-12-22 14:21:22 ICT on idc03). If dispatched earlier: run the count anyway, record it, and leave
+  the card un-done with a comms note that the window has not elapsed — do NOT mark done on a partial window.
+
+
+  Check: ssh idc03 ''journalctl --user --since "2026-12-22 14:21" 2>/dev/null | grep -c "pruned commits"'' — expect
+  0. Cross-check per-unit: kanban-commit.service, kanban-sync.service, chaba-repo-sync.service, merge-sweep.service
+  since the same timestamp.
+
+
+  Context: parent card git-reflog-pruned-commits-warning-storm-idc03 (OPS-3038 follow-up). Storm = reflog entries
+  referencing objects deleted outside git reachability during the 12-15→12-18 divergence+disk-full window; interim
+  `git reflog expire --expire=now --all` ~14:2x-15:45 ICT 12-22 stopped warnings; durable fix = _gc_hygiene tail
+  step in scripts/git-safe-pull.sh (stale gc.log reaper + scripts/ops/git-reflog-prune-missing.py surgical healer)
+  merged 0e776ffa. Interim verify 2026-12-22 17:28 ICT: 0 warnings in ~3.1h across 51 unit runs; hygiene live on
+  idc03 served+exec checkouts.
+
+
+  Trail docs: docs/ssot/jobs/infrastructure/2026-12-22-git-reflog-pruned-commits.yml and docs/ssot/jobs/infrastructure/2026-12-22-git-reflog-pruned-commits-soak-verify.yml.
+
+
+  Done-when: count is 0 at/after the gate → close done with the number + window in comms. If >0: check whether git-reflog-prune-missing.py
+  logged heal activity in the same window first (it should auto-repair within one 15-min pull tick); persistent
+  warnings = NEW objects deleted outside git reachability = host-integrity issue — escalate on the parent card,
+  do not just re-expire reflogs.'
+ref: OPS-3051
+comms:
+- at: 2026-12-22 17:33
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 17:33
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 17:33
+  from: chaba
+  text: 'spec-refs: 5 refs — 4 ok, 0 stale, 1 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 17:33
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2026-12-22 17:33
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 17:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares complete, outside, treat)'
+- at: 2026-12-22 17:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-warning-storm-idc03'' (review/done shares
+    git, pruned, reflog, served, storm, warning)'
+- at: 2026-12-22 17:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-warning-storm-idc03-spec-gap'' (doing/running
+    shares git, pruned, reflog, storm, warning)'
+- at: 2026-12-22 17:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (backlog/idle shares min, treat)'
+- at: 2026-12-22 17:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-breadth-momentum-nb10'' (backlog/idle shares divergence, net)'
+- at: 2026-12-22 17:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares number)'
