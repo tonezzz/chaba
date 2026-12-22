@@ -2,7 +2,7 @@ id: ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222
 title: 'mddb-ops host-logs: 626k expired-doc backlog on 33GB bloat — delete path ~0.5 docs/s, prune-old-docs cannot
   drain'
 column: backlog
-updated: 2026-12-22 13:55
+updated: 2026-12-22 16:43
 priority: high
 tags:
 - mddb
@@ -92,6 +92,13 @@ comms:
 
     card ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222 (backlog, MEM-2967) — judge, then stamp spec_verified
     via /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 16:43
+  from: devin
+  text: 'EVIDENCE 2026-12-22 ~16:45 ICT (from host-logs-inflow spec-gap verify dispatch): a manual catch-up drain
+    already ran — prune-old-docs-manual.service 15:18:19→16:14:42 on idc03. Result: host-logs bulk sweep FAILED
+    — /v1/export timed out on all attempts (956k docs / 38G mddb.db exceeds server-side materialization + 900s write
+    timeout); deleteWhere fallback only swept the leader 14d residue copy (deleted 0). Other collections fine (ada-ha-bank-devin-handoff
+    -4925). Net effect: host-logs now 956,131'
 requests:
 - id: mddb-ops-host-logs-delete-path-is-collap-efac3c
   ask: mddb-ops host-logs delete path is collapsed (~0.5 docs/s on the 33GB bloated DB; 626k expired backlog; prune-old-docs
