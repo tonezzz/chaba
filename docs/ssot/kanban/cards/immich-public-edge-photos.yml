@@ -1,7 +1,7 @@
 id: immich-public-edge-photos
 title: Public HTTPS endpoint for Immich photos (photos.surf-thailand.com)
 column: backlog
-updated: 2026-12-22 19:09
+updated: 2026-12-22 19:18
 brief: Expose Immich on con01 to the public internet at https://photos.surf-thailand.com so Tony/KK can reach the
   photo library from anywhere without Tailscale. Sibling of kk-music-public-edge (musics.surf-thailand.com) — same
   edge pattern, shares the oauth2-proxy deployment.
@@ -123,6 +123,12 @@ comms:
     CNAMEs (musics, photos -> edge.surf-thailand.com proxied); Caddyfile +2 site blocks; new stacks/idc02/oauth2-proxy/
     (3 quadlets :4180 music->navidrome, :4181 /viz->kk-viz proxy-prefix, :4182 photos->immich :2283 skip-auth ^/api/).
     Secrets live: ~/.config/secrets/oauth2-proxy.env + cha'
+- at: 2026-12-22 19:18
+  from: devin
+  text: DEPLOYED + VERIFIED 2026-12-22 ~19:20 (oauth2-proxy + API bypass per Tony). photos.surf-thailand.com ->
+    302 Google OAuth; /api/server/ping bypass reaches Immich on con01 (200). Immich mobile app can add https://photos.surf-thailand.com
+    as server — /api/auth is bypassed so app login works; web UI is Google-gated. Same card set as kk-music-public-edge
+    deploy.
 requests:
 - id: auth-gate-for-photos-surf-thailand-com-i-abc7e5
   ask: 'Auth gate for photos.surf-thailand.com: Immich has its own login already. Gate with the same oauth2-proxy/Google

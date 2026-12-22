@@ -1,7 +1,7 @@
 id: kk-music-public-edge
 title: Public HTTPS endpoint for KK music (photos.surf-thailand.com + Google login)
 column: backlog
-updated: 2026-12-22 19:14
+updated: 2026-12-22 19:18
 brief: 'Expose Navidrome (:4533) + kk-viz (:8322) on tony-dell to the public internet so KK can listen/rate from
   anywhere without Tailscale. Hostname: photos.surf-thailand.com (verified NXDOMAIN = free). Gate: Google OAuth
   login (Tony + KK emails only).'
@@ -162,6 +162,13 @@ comms:
   from: chaba
   text: ansible-run playbook playbooks/cloudflare-dns-converge.yml limit=idc03 apply=True check=False rc=0 dur=10s
     git=54f79ea0011 host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
+- at: 2026-12-22 19:18
+  from: devin
+  text: 'DEPLOYED + VERIFIED 2026-12-22 ~19:20. DNS CNAME live (CF proxied), 3 oauth2-proxy quadlets active on idc02
+    loopback (:4180 music->navidrome tony-dell:4533, :4181 /viz->kk-viz:8322, :4182 photos->immich con01:2283),
+    caddy-edge routes live. Verified: musics.*/ and musics.*/viz/ -> 302 accounts.google.com; /rest/ping.view bypass
+    reaches navidrome (200); kk-viz restarted with /viz-prefix support. Remaining: real Google login test in browser
+    (Tony/KK), Tempo client add. Found+fixed en route: caddy f'
 requests:
 - id: google-oauth-client-for-musics-surf-thai-5aded8
   ask: 'Google OAuth client for musics.surf-thailand.com (and photos.surf-thailand.com): create OAuth client ID

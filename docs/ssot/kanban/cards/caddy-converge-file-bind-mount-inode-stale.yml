@@ -1,0 +1,62 @@
+id: caddy-converge-file-bind-mount-inode-stale
+title: 'caddy-converge reload silently no-ops: bind-mounted Caddyfile pins old inode'
+column: backlog
+updated: 2026-12-22 19:18
+brief: 'ansible/playbooks/caddy-converge.yml copies the canonical Caddyfile over ~/.config/caddy/Caddyfile then
+  runs `caddy reload` — but caddy-edge bind-mounts the FILE, so an atomic replace leaves the container reading the
+  old inode and reload reports ''config is unchanged''. Observed 2026-12-22 deploying musics/photos blocks: converge
+  reported changed=5 yet the running config lacked the new site blocks until `systemctl --user restart caddy-edge`.'
+priority: high
+tags:
+- infra
+- edge
+- caddy
+- bug
+spec: 'Fix caddy-converge so a copied Caddyfile actually reaches the running caddy-edge container. Options: (a)
+  write dest in-place (no atomic rename) so the bind-mounted inode stays current, (b) detect inode change and restart
+  the container instead of reload, (c) mount the directory instead of the file. Also audit whether the same pattern
+  affects idc03/con01 caddy-edge and tony-omen web container. DONE WHEN: after a converge that changes the Caddyfile,
+  `podman exec caddy-edge grep <new-marker> /etc/caddy/Caddyfile` matches and a public hostname test hits the new
+  route without a manual restart.'
+ref: SYS-3058
+comms:
+- at: 2026-12-22 19:18
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 19:18
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 19:18
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 19:18
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 19:18
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 19:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares bind, caddy,
+    caddyfile, container, copy, etc)'
+- at: 2026-12-22 19:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares
+    bind, block, caddy, container, site, web)'
+- at: 2026-12-22 19:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares bind,
+    systemctl, user, yet)'
+- at: 2026-12-22 19:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (backlog/idle shares hostname, music, photo,
+    public)'
+- at: 2026-12-22 19:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''immich-public-edge-photos'' (backlog/idle shares music, photo,
+    public, reach)'
+- at: 2026-12-22 19:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-hub-persona-media-pwa'' (review/done shares music, photo)'
