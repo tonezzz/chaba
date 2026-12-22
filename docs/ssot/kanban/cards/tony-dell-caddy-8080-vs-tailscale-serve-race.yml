@@ -1,7 +1,7 @@
 id: tony-dell-caddy-8080-vs-tailscale-serve-race
 title: tony-dell :8080 port conflict — tailscale-serve-8080 vs caddy wildcard bind, boot-order race
 column: doing
-updated: 2026-12-22 10:08
+updated: 2026-12-22 10:13
 brief: 'Found during 2026-12-22 fleet reboot verify: tailscale-serve-8080.service (foreground tailscale serve proxy
   -> 127.0.0.1:8080) binds 100.68.142.13:8080; caddy :8080 site block binds wildcard :8080. They cannot coexist
   (verified EADDRINUSE both directions). Whoever binds first wins — this boot serve won at 09:49:13 before web.service
@@ -126,6 +126,13 @@ comms:
     is GENERATED from docs/ssot/infrastructure/ssot.route; ssot "dual-active" claims need a tailnet-curl check,
     not just `systemctl is-acti; QUADLET PORT CONFLICT: never PublishPort the tailnet IP for :8124 — tailscale se;
     runbook docs/kb/edge-upstream-audit.md: edge-upstream audit —'
+- at: 2026-12-22 10:13
+  from: devin
+  text: 'investigating: no live https :8080 consumers found (node-red iframe fixed 11-08, imagen routes archived);
+    ssot.mysystem.home.yml already documents intended owner split = caddy bind 127.0.0.1:8080 + tailscale-serve
+    owns tailnet-IP:8080. The wildcard :8080 in stacks/web/Caddyfile is drift from the original rendered head (http://127.0.0.1:8080
+    { bind 127.0.0.1). Going with option (a): restore loopback bind in Caddyfile + renderer preamble, declare :8080
+    mount in ssot.routes.yml, re-enable tailscale'
 ref: SYS-2984
 claim:
   since: 2026-12-22 10:07

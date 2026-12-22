@@ -1,7 +1,7 @@
 id: fleet-reboot-window-os-update-20261222
 title: Fleet reboot window — 5 hosts pending kernel/lib updates from os-update run
 column: done
-updated: 2026-12-22 10:12
+updated: 2026-12-22 10:13
 brief: 'OPS-2973 applied 233+127+102+81+25+21+18 package updates across 7 hosts cleanly, but 5 require reboot to
   activate: tony-dell, tony-omen, idc03, idc02, con01. Verified live: idc03 reboot-required (7 pkgs), tony-dell
   (3 pkgs). idc03 hosts board-api + the kanban writer — reboot timing matters.'
@@ -197,6 +197,13 @@ comms:
 - at: 2026-12-22 10:12
   from: chaba
   text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-22 10:13
+  from: devin
+  text: 'RESOLVED — tony-dell recovered ~18min post-reboot (slow boot, likely fsck on large disk; consistent with
+    degrading-sdb alert but it came back). Ran host-postboot.yml --limit tony-dell: tailscale-up pass, runner-agent
+    started, gpu-queue 200. Must-fails are STALE EXPECTATIONS not outages: weaviate.service.parked, mddb.container
+    in migrated-off/ (follower of retired idc01), mn-ha-dev migrated-off — verify drift carded as AUD-2988. yomi-api
+    401 = auth-required (responding), caddy upstreams refused ='
 ref: OPS-2977
 claim:
   since: 2026-12-22 09:37
