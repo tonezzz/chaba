@@ -1,7 +1,7 @@
 id: phone-watchdog-prolonged-outage-alert
 title: 'phone-watchdog: alert when tailnet-up but all Termux services dead >30min (FBE locked-reboot blind spot)'
 column: review
-updated: 2026-12-22 20:10
+updated: 2026-12-22 20:20
 priority: medium
 program: chaba-phone
 tags:
@@ -104,5 +104,12 @@ comms:
     path so board-api restarts, then install merged phone-watchdog v3.10 with timestamped ~/.local/bin backup and
     restart only phone-watchdog.service. Rollback: restore timestamped backup and restart; board-api rollback is
     previous checkout/service restart.'
+- at: 2026-12-22 20:20
+  from: devin
+  text: '2026-12-22 deploy verified. PR #406 merged as 6e21010b657. idc03 served checkout ee30575bc8c contains the
+    merge; chaba-board-api active and GET /phone-status live. Watchdog installed from merged scripts/host/idc03/phone-watchdog.sh
+    with timestamped ~/.local/bin/phone-watchdog.sh.bak-v310-* backup; live sha256 c282f7712516 matches merged file;
+    phone-watchdog.service active. Log: adb up, ssh fail->ok, start-all ran, phoneapp consumer proof ok. External
+    endpoint proof at 20:17 +07: ok=true, stale=f'
 review_kind: verify
 spec_verified: '2026-12-22'
