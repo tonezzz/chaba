@@ -1020,6 +1020,16 @@ SENTIMENT_KEY = "market-sentiment"
 # doc; prior days are never touched.
 HISTORY_KEY_PREFIX = "market-sentiment-"
 
+# mddb-cms :11027 wedges periodically; cms-wedge-watchdog on idc03 owns
+# detection + gated auto-restart (recovery ~2min post-restart, observed
+# 2026-12-22). A wedge at the 06:30 lab run used to lose that day's
+# market-sentiment-YYYY-MM-DD doc permanently — keys are run-date, no
+# backfill — which is what kept the two-consecutive-day done-when
+# slipping. Bounded retry rides out a restart cycle; a still-down
+# service exhausts the schedule and re-raises, preserving the
+# best-effort publish contract (stderr warn, lab chain unaffected).
+MDDB_RETRY_DELAYS = (20, 60, 120)  # base backoff before retry N (+jitter)
+
 
 def _mddb_url():
     return MDDB_BASE if MDDB_BASE.endswith("/v1") else MDDB_BASE + "/v1"
@@ -1029,7 +1039,21 @@ def _mddb_post(path, payload, timeout=15):
     req = urllib.request.Request(
         f"{_mddb_url()}/{path}", data=json.dumps(payload).encode(),
         headers={"Content-Type": "application/json"})
-    return json.load(urllib.request.urlopen(req, timeout=timeout))
+    tries = len(MDDB_RETRY_DELAYS) + 1
+    for attempt in range(tries):
+        try:
+            return json.load(urllib.request.urlopen(req, timeout=timeout))
+        except Exception as e:
+            if attempt >= len(MDDB_RETRY_DELAYS) \
+                    or not _retryable_fetch_error(e):
+                raise
+            delay = MDDB_RETRY_DELAYS[attempt] \
+                * random.uniform(0.75, 1.25)
+            print(f"[mddb] {path} attempt {attempt + 1}/{tries} "
+                  f"failed ({e}) — retry in {delay:.1f}s",
+                  file=sys.stderr)
+            time.sleep(delay)
+    raise AssertionError("unreachable")
 
 
 def _mddb_get_sentiment():
