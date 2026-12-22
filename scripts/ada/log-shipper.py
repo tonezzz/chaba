@@ -141,11 +141,20 @@ GREP_DROP = ("Started session-[0-9]+\\.scope|Stopped session-[0-9]+\\.scope|"
              "Scheduled restart job, restart counter is at|"
              "scdaemon|"
              "Main process exited, code=exited|"
-             "UNCHANGED timer-alert")
+             "UNCHANGED timer-alert|"
+             # card log-shipper-unit-description-keyword-selfmatch: pure
+             # bookkeeping shapes that only cross GREP when the unit
+             # name/description carries a keyword — drop them remote-side
+             # too so they never cross the wire. Matches both the JSON
+             # MESSAGE payload and ha-cli plain text.
+             "Consumed [0-9.]+s CPU time|"
+             "(Starting|Finished|Reached|Deactivated) "
+             "\\S+\\.(service|timer|scope|socket|mount|path|slice|target|"
+             "device|automount) - ")
 # client-side classifier — ordered, first match wins
 KINDS = [
-    ("oom",    re.compile(r"oom[-_ ]?kill|Out of memory|Killed process",
-                          re.I)),
+    ("oom",    re.compile(r"oom[-_ ]?kill|Out of memory|Killed process|"
+                          r"code=killed", re.I)),
     ("panic",  re.compile(r"panic", re.I)),
     ("failed", re.compile(r"Failed|failure|failed with result", re.I)),
     ("restart", re.compile(r"\b(Started|Stopped|Scheduled restart job)\b")),
@@ -197,6 +206,42 @@ DROP += [
 DROP += [
     "UNCHANGED timer-alert",
 ]
+# card log-shipper-unit-description-keyword-selfmatch (2026-12-22
+# attribution, docs/ssot/jobs/mddb/2026-12-22-hostlogs-inflow-attribution.yml):
+# remaining top noise signatures — correctable PCIe errors are hardware
+# telemetry, not actionable signal (uncorrectable AER still ships: the
+# patterns anchor on "Correctable" which "Uncorrectable" does not
+# substring-match); tailscaled open-conn-track timeouts to offline
+# tailnet nodes are routine churn (~2-3k/day fleet).
+DROP += [
+    "AER: Correctable",
+    "PCIe Bus Error: severity=Correctable",
+    "open-conn-track: timeout opening",
+]
+# systemd bookkeeping embeds the unit name AND its Description= text in
+# MESSAGE: "Finished rika-wx-alert.service - RK600 weather alert poll
+# (60s) ..." or "rika-wx-alert.service: Consumed 1.0s CPU time". Unit
+# names/descriptions carry keywords ("alert", "watchdog", "restart",
+# "fail") that made EVERY lifecycle line of keyword-named units
+# shippable (~1.5-4k docs/day for rika-wx-alert alone on idc03). Score
+# keywords against a stripped body: remove the "<unit>.<suffix>: "
+# prefix and the " - <description>" trailer. Failure bodies ("Failed to
+# start X.service", "Failed with result", "Main process exited")
+# survive the strip and still classify.
+RX_UNIT_PREFIX = re.compile(
+    r"^\S+\.(?:service|timer|scope|socket|mount|automount|swap|path|"
+    r"slice|target|device)\s*:\s*")
+# The captured body is the verb phrase ONLY — the unit token is dropped
+# too, because unit names themselves carry keywords (rika-wx-alert,
+# timer-alert-*) that would re-self-match. "Started"/"Stopped" still
+# yield the restart kind; "Failed to start" still yields failed.
+RX_LIFECYCLE_TRAILER = re.compile(
+    r"^(?P<body>(?:Starting|Started|Stopping|Stopped|Reloading|"
+    r"Reloaded|Finished|Consumed|Reached|Removed|Deactivated|"
+    r"Failed to (?:start|stop|reload|restart)))"
+    r"\s+"
+    r"\S+\.(?:service|timer|scope|socket|mount|automount|swap|path|"
+    r"slice|target|device)(?:\s+-\s.*|\.)?$")
 # repeat-cap: normalize a line the same way logs-report's RX_VOLATILE
 # does so a crash loop shipping the same error N times only sends the
 # first REPEAT_CAP copies; the last kept copy carries meta.suppressed =
@@ -253,15 +298,24 @@ _JSON_LEVEL_RX = re.compile(
 _JSON_DEMOTE = frozenset({"trace", "debug", "info", "notice"})
 
 
+def _signal_body(line: str) -> str:
+    """Keyword-match surface: unit prefix and lifecycle description
+    trailer removed (see RX_UNIT_PREFIX / RX_LIFECYCLE_TRAILER)."""
+    return RX_UNIT_PREFIX.sub("", RX_LIFECYCLE_TRAILER.sub(r"\1", line))
+
+
 def classify(line: str) -> str | None:
     if any(d in line for d in DROP):
         return None
-    if line.startswith("{"):
-        m = _JSON_LEVEL_RX.search(line)
+    body = _signal_body(line)
+    if not body.strip():
+        return None
+    if body.startswith("{"):
+        m = _JSON_LEVEL_RX.search(body)
         if m and m.group(1).lower() in _JSON_DEMOTE:
             return None
     for kind, rx in KINDS:
-        if rx.search(line):
+        if rx.search(body):
             return kind
     return None
 
