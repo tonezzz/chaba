@@ -10508,6 +10508,8 @@ class H(BaseHTTPRequestHandler):
                     oldest = 5
                 return self._send(200, bv.attention(
                     self._board_cards(), max(0, min(oldest, 20))))
+            if path == "/board/needs-you":
+                return self._send(200, bv.needs_you(self._board_cards()))
             if path == "/board/sweep":
                 try:
                     window = int(_q1(q, "window_hours", "24") or 24)
@@ -10581,10 +10583,10 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, bv.envelope_draft(card, provided))
             self._send(404, {"error": "unknown /board view",
                              "views": ["resolve", "next", "pick",
-                                       "attention", "sweep", "context",
-                                       "plan", "handoff", "start-check",
-                                       "dispatch-check", "preflight",
-                                       "envelope-draft"]})
+                                       "attention", "needs-you", "sweep",
+                                       "context", "plan", "handoff",
+                                       "start-check", "dispatch-check",
+                                       "preflight", "envelope-draft"]})
         except UpstreamError as e:
             return self._send(503, {"error": str(e)})
         except Exception as e:

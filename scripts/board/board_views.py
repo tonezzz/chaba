@@ -350,6 +350,203 @@ def attention(cards: list[dict[str, Any]], oldest: int = 5) -> dict[str, Any]:
     }
 
 
+# ------------------------------------------------------------ needs-you
+#
+# Canonical "Needs Tony" item stream — server-side port of the board2
+# needs-you band (render-board2.py nyItems/nyItemHtml, card
+# board2-needs-you-parity). One computation feeds the standalone
+# apps/needs-you page, the chaba-phone native module and any future
+# surface, so the row kinds can't drift between clients.
+
+_NY_INFLIGHT = {"queued", "running", "claimed", "starting",
+                "verifying", "stalled"}
+_NY_TRUST_RE = re.compile(
+    r"verif|auto-merged|merged into|confirm|works|lgtm|tested|checks out|"
+    r"(?<!not )(?<!n't )pushed\b[^.\n]{0,60}\b(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b",
+    re.I,
+)
+_NY_REVIEW_RE = re.compile(r"(?:->|→|—|–)\s*review\b", re.I)
+_BANGKOK = ZoneInfo("Asia/Bangkok")
+
+
+def _ny_ts_of(raw: Any) -> float | None:
+    """board2 tsOf(): 'YYYY-MM-DD[ HH:MM]' read as Asia/Bangkok -> epoch s."""
+    m = re.match(r"^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?",
+                 str(raw or ""))
+    if not m:
+        return None
+    try:
+        dt = datetime.strptime(
+            m.group(1) + " " + (m.group(2) or "00:00"),
+            "%Y-%m-%d %H:%M").replace(tzinfo=_BANGKOK)
+    except ValueError:
+        return None
+    return dt.timestamp()
+
+
+def _ny_ask_of(card: dict[str, Any]) -> dict[str, Any] | None:
+    a = card.get("ask")
+    if isinstance(a, dict):
+        return a
+    if a:
+        return {"question": str(a)}
+    return None
+
+
+def _ny_ask_open(card: dict[str, Any]) -> bool:
+    a = _ny_ask_of(card)
+    return bool(a and a.get("question") and a.get("status") != "answered")
+
+
+def _ny_is_verified(card: dict[str, Any]) -> bool:
+    v = (card.get("action") or {}).get("verified")
+    if v is not None:
+        return v is True or v == "true"
+    return any(_NY_TRUST_RE.search(str(m.get("text") or ""))
+               for m in (card.get("comms") or [])
+               if isinstance(m, dict))
+
+
+def _ny_review_since(card: dict[str, Any]) -> float | None:
+    t = _ny_ts_of(card.get("updated"))
+    for m in card.get("comms") or []:
+        if isinstance(m, dict) and _NY_REVIEW_RE.search(str(m.get("text") or "")):
+            d = _ny_ts_of(m.get("at"))
+            if d is not None:
+                t = d
+    if t is None:
+        stamps = [_ny_ts_of(m.get("at")) for m in (card.get("comms") or [])
+                  if isinstance(m, dict)]
+        stamps = [s for s in stamps if s is not None]
+        if stamps:
+            t = max(stamps)
+    return t
+
+
+def _ny_wait_info(action: dict[str, Any]) -> dict[str, Any]:
+    """Port of board2 waitInfoAct(): owner/reason/next per wait kind."""
+    action = action or {}
+    ex = action.get("executor") or ""
+    ln = action.get("lane") or ""
+    t = action.get("type") or "dispatch"
+    if ex == "manual" or ln == "manual" or t == "manual":
+        reason = ("action.executor=manual" if ex == "manual"
+                  else "action.lane=manual" if ln == "manual"
+                  else "action.type=manual")
+        return {"kind": "human", "owner": "tony",
+                "reason": reason + " — Tony's hands, not runner-dispatchable",
+                "next": "human decision — do it manually, then close or re-spec"}
+    if t not in ("dispatch", "container", "script"):
+        return {"kind": "unserved", "owner": "chaba",
+                "reason": f"action.type={t} has no unattended executor",
+                "next": "fix action.type/executor/lane or declare a served lane"}
+    return {"kind": "triage", "owner": "tony",
+            "reason": "flagged awaiting_action — needs triage",
+            "next": "queue it, spec+arm an action, or close"}
+
+
+def _ny_action_view(action: dict[str, Any] | None) -> dict[str, Any]:
+    """Compact action projection — everything actBtnsHtml needs."""
+    a = action or {}
+    if not isinstance(a, dict):
+        return {}
+    return {k: a.get(k) for k in (
+        "status", "type", "executor", "lane", "target_host", "task_id",
+        "attempts", "result", "verified", "button", "queued_at",
+        "last_failure", "model", "runner") if a.get(k) is not None}
+
+
+def _ny_card_view(card: dict[str, Any]) -> dict[str, Any]:
+    return {k: card.get(k) for k in (
+        "id", "ref", "title", "column", "priority", "updated")
+        if card.get(k) is not None}
+
+
+def needs_you(cards: list[dict[str, Any]]) -> dict[str, Any]:
+    """Every open decision/wait/failure across ALL columns, canonical row
+    kinds matching board2's needs-you band. Read-only; writes still go
+    through /respond /action /comment."""
+    now = datetime.now(_BANGKOK).timestamp()
+    items: list[dict[str, Any]] = []
+    covered: set[str] = set()
+    for c in cards:
+        if not isinstance(c, dict):
+            continue
+        cid = str(c.get("id") or "")
+        card_view = _ny_card_view(c)
+        action = c.get("action") if isinstance(c.get("action"), dict) else {}
+        col = str(c.get("column") or "backlog")
+
+        for r in c.get("requests") or []:
+            if not isinstance(r, dict):
+                continue
+            if r.get("status") != "answered":
+                items.append({
+                    "kind": "request", "card": card_view,
+                    "request": {k: r.get(k) for k in (
+                        "id", "ask", "options", "suggested", "status",
+                        "answer") if r.get(k) is not None},
+                    "action": _ny_action_view(action),
+                })
+                covered.add(cid)
+        ask = _ny_ask_of(c)
+        if ask and ask.get("question") and ask.get("status") != "answered":
+            items.append({
+                "kind": "ask", "card": card_view, "ask": ask,
+                "action": _ny_action_view(action),
+            })
+            covered.add(cid)
+
+        inflight = (action.get("status") or "") in _NY_INFLIGHT
+        if c.get("awaiting_action") and col != "done" and not inflight \
+                and cid not in covered:
+            w = _ny_wait_info(action)
+            dispatchable = (w["kind"] == "triage" and bool(action.get("type"))
+                            and (action.get("status") or "")
+                            not in ("queued", "running"))
+            items.append({
+                "kind": "wait", "card": card_view,
+                "wait": {**w, "dispatchable": dispatchable},
+                "action": _ny_action_view(action),
+            })
+
+        if col == "review":
+            t = _ny_review_since(c)
+            if not _ny_is_verified(c) and t is not None \
+                    and now - t > 24 * 3600:
+                items.append({
+                    "kind": "stale-review", "card": card_view,
+                    "stale_hours": round((now - t) / 3600),
+                    "verified": _ny_is_verified(c),
+                    "action": _ny_action_view(action),
+                })
+        if col == "doing":
+            claim = c.get("claim") if isinstance(c.get("claim"), dict) else {}
+            cs = _ny_ts_of(claim.get("since"))
+            if cs is not None and now - cs > 72 * 3600:
+                items.append({
+                    "kind": "stale-claim", "card": card_view,
+                    "stale_hours": round((now - cs) / 3600),
+                    "claim_since": claim.get("since"),
+                    "action": _ny_action_view(action),
+                })
+        st = action.get("status")
+        if st in ("failed", "error"):
+            items.append({
+                "kind": "failed", "card": card_view,
+                "action": _ny_action_view(action),
+            })
+    return {
+        "ok": True, "operation": "needs-you",
+        "items": items,
+        "count": len(items),
+        "generated": datetime.now(_BANGKOK).strftime("%Y-%m-%d %H:%M"),
+        "next": "answer via POST /respond {id, request_id|option|text}; "
+                "actions via POST /action {id, do}; verify via /comment",
+        "mutations": [],
+    }
+
+
 # ---------------------------------------------------------------- sweep
 
 _SWEEP_CARD_COLUMNS = ("doing",)
