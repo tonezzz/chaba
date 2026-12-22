@@ -1,7 +1,7 @@
 id: opencode-lane-idc02-s3-quota-exhausted-2-0ec954
 title: 'opencode lane: idc02 S3 quota exhausted (20/20) — fleet free_lane capacity zero'
 column: doing
-updated: 2026-12-22 15:20
+updated: 2026-12-22 15:28
 priority: high
 tags:
 - opencode
@@ -144,6 +144,13 @@ comms:
   from: devin
   text: 'dispatch started on con01: auditing idc02 stage.json S3=20 vs metrics.jsonl, then quota-intent review +
     fix decision'
+- at: 2026-12-22 15:28
+  from: devin
+  text: 'DONE: (1) audit — jobs_completed.S3=20 all legitimate executed runs in epoch since 2026-12-19T04:14Z, zero
+    infra pollution (counter actually under-counts 23 unique executed ids). (2) decision — quota=20 was the promotion-SAMPLE
+    bound; S3 is terminal per decision C OPS-2610 so it became a lifetime cap. Fix: STAGES.S3.quota->None committed
+    a8fcfd65f1c + audited quota-correct S3 -20 on idc02 (jobs_completed is throttle not evidence; metrics.jsonl/reviews
+    untouched). (3) VERIFIED LIVE: /queue flippe'
 ref: OPS-3027
 claim:
   since: 2026-12-22 15:19
