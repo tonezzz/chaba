@@ -1,7 +1,7 @@
 id: phone-watchdog-v39-overnight-outage-check
 title: 'chaba-phone v3.9 overnight outage: tailnet up, Termux/adb ports closed'
 column: done
-updated: 2026-12-22 11:55
+updated: 2026-12-22 14:19
 brief: Phone node is down after verified v3.9 deployment; diagnose whether Termux force-stop/freeze, adb endpoint
   loss, or network state, and recover if safely possible.
 priority: high
@@ -150,6 +150,13 @@ comms:
 - at: 2026-12-22 11:55
   from: chaba
   text: session splashy-comp… hidden on con01
+- at: 2026-12-22 14:19
+  from: devin
+  text: 'CORRECTION to my earlier comm: deeper forensics (on OPS-2995) show this was NOT a Termux:Boot failure —
+    phone rebooted ~06:50 and sat LOCKED; FBE withholds BOOT_COMPLETED until first unlock, so no autostart could
+    run. Once Tony unlocked (~11:54), BOOT_COMPLETED fired and com.termux.boot/.BootReceiver ran normally. The outage
+    was locked-phone-dark-phone, which is expected Android behavior. Watchdog was additionally blind because adb
+    tcpip :5555 does not survive reboot and USB adb was only attache'
 action:
   type: dispatch
   status: done
