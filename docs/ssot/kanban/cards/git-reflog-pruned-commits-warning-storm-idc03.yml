@@ -1,0 +1,95 @@
+id: git-reflog-pruned-commits-warning-storm-idc03
+title: git reflog "references pruned commits" warning storm on idc03 served checkout (~14k host-logs docs/day since
+  12-20)
+column: backlog
+updated: 2026-12-22 16:07
+priority: medium
+tags:
+- git
+- host-logs
+- noise
+- idc03
+- single-writer
+spec: 'Found 2026-12-22 during host-logs inflow attribution (docs/ssot/jobs/mddb/2026-12-22-hostlogs-inflow-attribution.yml).
+
+
+  Every git operation on idc03 served checkout ~/CascadeProjects/chaba-tony-dell printed "warning: reflog of ''refs/heads/master''
+  references pruned commits" (and HEAD) starting 2026-12-20 06:03 ICT — ~32,331 journal lines in ~2.3 days, ~14k/day
+  shipped to host-logs via kanban-commit + kanban-sync + chaba-repo-sync. First seen ~27min after the 2026-12-19T23:30Z
+  mddb-ops compaction window — likely a gc/maintenance or fetch --prune dropped objects still referenced by reflogs.
+
+
+  INTERIM ACTION ALREADY TAKEN (disclosed): git reflog expire --expire=now --all was run on the served checkout
+  ~15:45 ICT 12-22; warnings stopped (0 in subsequent runs). This expired the checkout''s recovery reflogs — acceptable
+  but worth noting.
+
+
+  Work: (a) verify the storm stays at 0 over 24-48h (journalctl grep -c "pruned commits" on idc03); (b) find what
+  pruned objects while reflogs referenced them — check git-safe-pull.sh fetch flags, git maintenance/gc config,
+  and whether other served/exec checkouts have the same latent condition (run git status and count warnings on each
+  host''s ~/CascadeProjects/chaba*); (c) durable fix — likely `git gc --prune=now` or reflog expire+gc hygiene in
+  install-hooks.sh / git-safe-pull post-step so reflogs cannot reference pruned objects.
+
+
+  Done-when: zero "pruned commits" warnings across a 24h window on all long-lived checkouts, and the gc hygiene
+  step is codified.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797930460
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-22 16:07
+  from: chaba
+  text: classified as free_lane (kw:install conf 1.00)
+- at: 2026-12-22 16:07
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-22 16:07
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 16:07
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222'' (backlog/idle
+    shares expired, hostlog, prune)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-boot-did-not-restore-9494a6'' (backlog/idle
+    shares hook, recovery)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''forecast-report-cms-timeout'' (backlog/idle shares durable, operation)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''host-logs-inflow-3x-estimate-100k-day-pr-845311'' (doing/running
+    shares inflow, prune)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-unit-description-keyword-selfmatch'' (backlog/queued
+    shares grep, noise)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-omen-home-hit-100-was-516m-free-cac-298323'' (backlog/starting
+    shares cascadeproject, ict)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares lived, long)'
+ref: OPS-3038

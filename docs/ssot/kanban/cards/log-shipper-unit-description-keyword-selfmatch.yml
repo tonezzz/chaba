@@ -1,0 +1,90 @@
+id: log-shipper-unit-description-keyword-selfmatch
+title: log-shipper ships lifecycle bookkeeping — GREP matches keywords in unit names/descriptions
+column: backlog
+updated: 2026-12-22 16:07
+priority: medium
+tags:
+- log-shipper
+- host-logs
+- noise
+- filters
+spec: 'Found 2026-12-22 during host-logs inflow attribution (docs/ssot/jobs/mddb/2026-12-22-hostlogs-inflow-attribution.yml).
+
+
+  scripts/ada/log-shipper.py GREP runs against the raw journald MESSAGE, which for systemd lifecycle lines embeds
+  the unit name AND description: "Finished rika-wx-alert.service - RK# weather alert poll", "Failed to start mddb-cms-wedge-watchdog.service
+  - ... alert + gated auto-restart", "Starting timer-sentinel.service - Timer sentinel — fires timer-alert-* cards".
+  Any keyword in the description (alert, fail, timeout, warn, restart...) makes EVERY Started/Finished/Consumed
+  line of that unit shippable. High-frequency timers amplify it: rika-wx-alert (every 60s on idc03) alone ~= 1.5-4k
+  docs/day; wedge-watchdogs and timer-sentinel lifecycle similar fleet-wide.
+
+
+  Fix direction (choose carefully — real failures must keep shipping): strip the " - <description>" suffix and/or
+  match keywords only against the message body before the unit trailer; or add DROP patterns for pure bookkeeping
+  shapes ("^Starting \S+\.service", "^Finished \S+\.service", "Consumed .* CPU time") while keeping "Failed to start"
+  / "Failed with result". Also audit remaining top signatures from the attribution doc (kernel AER correctable ~3.5k/day
+  on omen, tailscaled open-conn-track ~2-3k/day fleet) as DROP candidates.
+
+
+  Done-when: steady-state lifecycle lines (Started/Finished/Consumed) no longer reach host-logs for keyword-named
+  units, while genuine failure lines from the same units still ship — verified by shipper journal delta + a spot-check
+  export.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797930459
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-22 16:07
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-22 16:07
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-22 16:07
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 16:07
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares filter, weather)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares direction, high)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares result,
+    tailscaled)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''intraday-chirp-tier-microstructure-match-4bb729'' (backlog/idle
+    shares filter, match)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/idle shares alone, wide)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-sentinel-unchanged-log-spam-host-logs'' (backlog/queued shares
+    noise, ship)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-slim-poll-activity-visuals'' (backlog/idle shares poll)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    pure)'
+ref: SEC-3037
