@@ -1,0 +1,224 @@
+---
+# remote-access-xrdp-lxqt-session.yml — governed repair for xrdp LXQt
+# black-screen/login-loop failures (first target: tony-dell).
+#
+# Context: xrdp creates a second graphical session for the same Linux user while
+# the physical GDM/LXQt seat already exists. On systemd hosts that shared user
+# session/D-Bus state can leave an xrdp login black or missing most of LXQt.
+# LXQt xrdp guidance is to start the remote desktop inside its own D-Bus
+# session: `exec dbus-run-session -- startlxqt`.
+#
+# Safety model:
+#   - Probe-only by default: inspects required commands, ~/.xsession drift, and
+#     xrdp-sesman sessions for the target user.
+#   - Writing ~/.xsession requires -e xrdp_lxqt_apply=true, -e card_id=<card>,
+#     and explicit --limit.
+#   - Terminating existing xrdp sessions is separately gated by
+#     -e xrdp_lxqt_reset_sessions=true because it can discard unsaved work in
+#     those RDP sessions. Physical seat0/GDM sessions are never targeted.
+#
+# Usage from the Ansible controller (normally tony-dell):
+#   scripts/ansible-run.sh playbooks/remote-access-xrdp-lxqt-session.yml --limit tony-dell
+#   scripts/ansible-run.sh playbooks/remote-access-xrdp-lxqt-session.yml --check --diff --limit tony-dell \
+#     -e xrdp_lxqt_apply=true -e card_id=phone-remote-access-tailscale-rdp
+#   scripts/ansible-run.sh playbooks/remote-access-xrdp-lxqt-session.yml --limit tony-dell \
+#     -e xrdp_lxqt_apply=true -e card_id=phone-remote-access-tailscale-rdp
+#
+# Optional broken-session cleanup after Tony closes the RDP client:
+#   scripts/ansible-run.sh playbooks/remote-access-xrdp-lxqt-session.yml --limit tony-dell \
+#     -e xrdp_lxqt_apply=true -e xrdp_lxqt_reset_sessions=true \
+#     -e card_id=phone-remote-access-tailscale-rdp
+
+- name: Govern LXQt xrdp session startup
+  hosts: "{{ xrdp_lxqt_hosts | default('tony-dell') }}"
+  gather_facts: true
+  become: true
+  serial: 1
+  any_errors_fatal: true
+
+  vars:
+    xrdp_lxqt_apply: false
+    xrdp_lxqt_reset_sessions: false
+    xrdp_lxqt_user: tony
+    xrdp_lxqt_group: tony
+    xrdp_lxqt_xsession: "/home/{{ xrdp_lxqt_user }}/.xsession"
+    xrdp_lxqt_xsession_content: |
+      #!/bin/sh
+      # Managed by chaba ansible/playbooks/remote-access-xrdp-lxqt-session.yml.
+      # LXQt needs a session-local D-Bus when started through xrdp.
+      exec dbus-run-session -- startlxqt
+
+  tasks:
+    - name: Probe required LXQt/D-Bus commands
+      ansible.builtin.shell: command -v "{{ item }}"  # noqa command-instead-of-shell
+      register: xrdp_lxqt_command_probe
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      loop:
+        - dbus-run-session
+        - startlxqt
+      loop_control:
+        label: "{{ item }}"
+
+    - name: Require required LXQt/D-Bus commands
+      ansible.builtin.assert:
+        that:
+          - item.rc == 0
+          - item.stdout | length > 0
+        fail_msg: >-
+          {{ inventory_hostname }}: required command missing for xrdp LXQt
+          repair: {{ item.item }}. Package installation is intentionally not
+          part of this playbook.
+      loop: "{{ xrdp_lxqt_command_probe.results }}"
+      loop_control:
+        label: "{{ item.item }}"
+
+    - name: Read current user xsession if present
+      ansible.builtin.slurp:
+        src: "{{ xrdp_lxqt_xsession }}"
+      register: xrdp_lxqt_xsession_current
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Compute xsession drift
+      ansible.builtin.set_fact:
+        xrdp_lxqt_xsession_drift: >-
+          {{ (xrdp_lxqt_xsession_current.content | default('') | b64decode) != xrdp_lxqt_xsession_content }}
+
+    - name: Enumerate xrdp sessions for the target user
+      ansible.builtin.shell: |
+        set -o pipefail
+        for session in $(loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1}'); do
+          service=$(loginctl show-session "$session" -p Service --value 2>/dev/null || true)
+          name=$(loginctl show-session "$session" -p Name --value 2>/dev/null || true)
+          if [ "$service" = xrdp-sesman ] && [ "$name" = "{{ xrdp_lxqt_user }}" ]; then
+            printf '%s\n' "$session"
+          fi
+        done
+      register: xrdp_lxqt_sessions
+      changed_when: false
+      check_mode: false
+      args:
+        executable: /bin/bash
+
+    - name: Report current xrdp LXQt session posture
+      ansible.builtin.debug:
+        msg:
+          - "{{ inventory_hostname }} xsession={{ xrdp_lxqt_xsession }} drift={{ xrdp_lxqt_xsession_drift | bool }}"
+          - "target user xrdp sessions={{ xrdp_lxqt_sessions.stdout_lines }}"
+          - "apply={{ xrdp_lxqt_apply | bool }} reset_sessions={{ xrdp_lxqt_reset_sessions | bool }}"
+
+    - name: Apply gate — approval var + card_id + explicit --limit
+      ansible.builtin.assert:
+        that:
+          - ansible_limit | default('') | length > 0
+          - card_id is defined and (card_id | length) > 0
+        fail_msg: >-
+          xrdp LXQt session repair requires -e xrdp_lxqt_apply=true,
+          -e card_id=<CARD>, and an explicit --limit <host>.
+      when: xrdp_lxqt_apply | bool
+
+    - name: Install session-local D-Bus LXQt xsession
+      ansible.builtin.copy:
+        dest: "{{ xrdp_lxqt_xsession }}"
+        owner: "{{ xrdp_lxqt_user }}"
+        group: "{{ xrdp_lxqt_group }}"
+        mode: '0700'
+        backup: true
+        content: "{{ xrdp_lxqt_xsession_content }}"
+      when:
+        - xrdp_lxqt_apply | bool
+        - xrdp_lxqt_xsession_drift | bool
+
+    - name: Reset-only gate — explicit broken-session approval
+      ansible.builtin.assert:
+        that:
+          - xrdp_lxqt_apply | bool
+          - ansible_limit | default('') | length > 0
+          - card_id is defined and (card_id | length) > 0
+        fail_msg: >-
+          xrdp session termination requires both xrdp_lxqt_apply=true and
+          xrdp_lxqt_reset_sessions=true plus card_id and --limit.
+      when: xrdp_lxqt_reset_sessions | bool
+
+    - name: Terminate only target-user xrdp sessions for a fresh reconnect
+      ansible.builtin.command:
+        argv:
+          - loginctl
+          - terminate-session
+          - "{{ item }}"
+      changed_when: true
+      loop: "{{ xrdp_lxqt_sessions.stdout_lines }}"
+      loop_control:
+        label: "xrdp session {{ item }}"
+      when:
+        - xrdp_lxqt_reset_sessions | bool
+        - xrdp_lxqt_sessions.stdout_lines | length > 0
+
+    - name: Enumerate xrdp sessions after reset
+      ansible.builtin.shell: |
+        set -o pipefail
+        for session in $(loginctl list-sessions --no-legend 2>/dev/null | awk '{print $1}'); do
+          service=$(loginctl show-session "$session" -p Service --value 2>/dev/null || true)
+          name=$(loginctl show-session "$session" -p Name --value 2>/dev/null || true)
+          if [ "$service" = xrdp-sesman ] && [ "$name" = "{{ xrdp_lxqt_user }}" ]; then
+            printf '%s\n' "$session"
+          fi
+        done
+      register: xrdp_lxqt_sessions_after_reset
+      changed_when: false
+      check_mode: false
+      args:
+        executable: /bin/bash
+      until: xrdp_lxqt_sessions_after_reset.stdout_lines | length == 0
+      retries: 5
+      delay: 1
+      when:
+        - xrdp_lxqt_reset_sessions | bool
+        - not ansible_check_mode
+
+    - name: Verify target-user xrdp sessions are reset
+      ansible.builtin.assert:
+        that:
+          - xrdp_lxqt_sessions_after_reset.stdout_lines | length == 0
+        fail_msg: >-
+          {{ inventory_hostname }}: xrdp sessions for {{ xrdp_lxqt_user }}
+          still exist after the gated reset:
+          {{ xrdp_lxqt_sessions_after_reset.stdout_lines }}
+      when:
+        - xrdp_lxqt_reset_sessions | bool
+        - not ansible_check_mode
+
+    - name: Read back user xsession after apply
+      ansible.builtin.slurp:
+        src: "{{ xrdp_lxqt_xsession }}"
+      register: xrdp_lxqt_xsession_after
+      changed_when: false
+      failed_when: false
+      check_mode: false
+      when:
+        - xrdp_lxqt_apply | bool
+        - not ansible_check_mode
+
+    - name: Verify xsession content after apply
+      ansible.builtin.assert:
+        that:
+          - (xrdp_lxqt_xsession_after.content | default('') | b64decode) == xrdp_lxqt_xsession_content
+        fail_msg: >-
+          {{ inventory_hostname }}: {{ xrdp_lxqt_xsession }} did not converge
+          to the managed session-local D-Bus LXQt startup content.
+      when:
+        - xrdp_lxqt_apply | bool
+        - not ansible_check_mode
+
+    - name: Report operator next step
+      ansible.builtin.debug:
+        msg: >-
+          Managed xsession is converged. Close the phone RDP client, terminate
+          any broken xrdp session with the separately gated reset option if it
+          still exists, then reconnect to force a fresh LXQt session.
+      when:
+        - xrdp_lxqt_apply | bool
+        - not ansible_check_mode

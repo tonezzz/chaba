@@ -38,6 +38,9 @@ playbooks/unit-lifecycle.yml   # gated start/stop/restart/enable/disable/mask/un
                                # apply needs unit_lifecycle_apply+card_id+--limit
 playbooks/remote-access-xrdp-tailscale.yml # governed Tailscale-only xrdp exposure;
                                # probe by default, apply needs remote_access_apply+card_id+--limit
+playbooks/remote-access-xrdp-lxqt-session.yml # governed xrdp LXQt session-local
+                               # D-Bus startup repair; probe by default, apply needs
+                               # xrdp_lxqt_apply+card_id+--limit, session reset separately gated
 playbooks/openchamber-rdp-launcher.yml # governed RDP-safe OpenChamber desktop launcher;
                                # isolated per-display Chrome profile, probe by default,
                                # apply/rollback need openchamber_rdp_apply+card_id+--limit
