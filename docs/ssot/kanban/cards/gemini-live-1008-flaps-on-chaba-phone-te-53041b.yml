@@ -1,0 +1,72 @@
+id: gemini-live-1008-flaps-on-chaba-phone-te-53041b
+title: Gemini Live 1008 flaps on chaba-phone/Termux voice client — stalls, reconnects, notify timeouts
+column: backlog
+updated: 2026-12-22 19:07
+priority: high
+tags:
+- ada-voice
+- gemini-live
+- chaba-phone
+- reliability
+spec: 'Recurring Gemini Live websocket instability seen on the chaba-phone/Termux voice path (raw-PCM /ws client):
+
+
+  Evidence 2026-12-22:
+
+  - Session 6cd899932c (07:40-07:51 +07): Live stream aborted 1008 at 07:48:59, reconnected 07:49:05, closed on
+  client inactivity 07:51:05 — ~4min dead air mid-conversation.
+
+  - Session d31924678c (14:36-14:44 +07): repeated 1008 aborts + reconnects.
+
+  - Session 2284d9bf35 (~15:05-15:20 +07): provider reconnect at 15:18:36 (resumed=False); every chat_send completion
+  notify to /api/notify timed out because notify_or_defer retried while provider was not-connected — Ada never learned
+  jobs finished, re-sent duplicates, claimed phantom success.
+
+  - Termux spike notes: WS dropped at ~40-50s in several runs; reconnect required.
+
+
+  Impact: perceived lag, dropped turns, phantom tool-result claims, failed background-job notifications.
+
+
+  Investigate: (a) why Gemini closes with 1008 policy-violation on client-inactivity — is the Termux/PWA client
+  actually silent too long (VAD/keepalive), or does Gemini mis-detect inactivity while PCM keeps streaming? (b)
+  session resume — reconnects come back resumed=False, losing context; check if session resumption handle is supported/used.
+  (c) notify_or_defer should queue delivery across reconnects instead of dropping after caller timeout. (d) PWA
+  keepalive track already exists (phone-watchdog-v39 cards) — this card is the server/Gemini-side half.'
+note: Filed by Devin from journalctl ada-ha-tony session audits 2026-12-22. Complements phone-watchdog-v39-* keepalive
+  cards (client side) and KNB-3054 (notify-timeout half of the phantom-sent bug).
+ref: ADA-3057
+comms:
+- at: 2026-12-22 19:07
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 19:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-session-2284d9bf35-chat-send-p-2c2116'' (backlog/idle
+    shares 2284d9bf35, chat, phantom, send, sent, silent)'
+- at: 2026-12-22 19:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''forecast-report-cms-timeout'' (backlog/idle shares investigate,
+    sent, timed)'
+- at: 2026-12-22 19:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares finished,
+    handle)'
+- at: 2026-12-22 19:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares handle,
+    instead)'
+- at: 2026-12-22 19:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares defer, instead)'
+- at: 2026-12-22 19:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-report-distill-flaky-mdbl-timeouts'' (review/done shares reliability,
+    stall)'
+- at: 2026-12-22 19:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-prolonged-outage-alert'' (review/idle shares reliability,
+    termux)'
+- at: 2026-12-22 19:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-outbox-sweep-json-error-spam'' (review/done shares retried)'
