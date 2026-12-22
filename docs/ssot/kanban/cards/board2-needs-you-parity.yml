@@ -1,7 +1,7 @@
 id: board2-needs-you-parity
 title: 'Board2: Needs-Tony panel — classic-parity details/actions + stop poll flash'
 column: done
-updated: 2026-12-22 15:45
+updated: 2026-12-22 18:53
 brief: 'Tony 2026-12-22: board2 needs-you rows show less detail and fewer buttons than the classic board page, and
   the panel flashes on every 10s poll. Port classic.html needsYou() item kinds + actBtns into render-board2.py''s
   dock panel, and make renderNeedsYou() skip unchanged re-renders.'
@@ -326,6 +326,13 @@ comms:
     with the same signature-skip trick (dataset.bsig/csig/psig): board columns, cycle pane and card-detail panel
     now skip DOM rewrites when markup is unchanged. Re-rendered board2 (v88306fb1c5db); JS syntax-checked. kanban-commit
     will pick up the renderer change. Side benefit: column s'
+- at: 2026-12-22 18:53
+  from: devin
+  text: 'Follow-up 2026-12-22 ~19:00 ICT: Tony still saw flicker — root cause was surface mismatch: ada-ha /chaba-admin/kanban
+    iframes classic.html (never received the sig-gates). Actions: (1) removed the Card cycle control dock entirely
+    from render-board2.py (pane div + ~260 lines JS + handlers; getApi kept for detail-panel lazy loads), regenerated
+    board2 index.html (75268B) — synced live to idc02 web-srv, verified 200 + 0 cycle-control matches; (2) repointed
+    ada-ha chaba-admin kanban view iframe classi'
 action:
   type: dispatch
   status: done
