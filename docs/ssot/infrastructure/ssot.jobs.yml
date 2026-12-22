@@ -11049,6 +11049,39 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     after set-lowvol-paper (08:10, which also rebuilds _tr — the
     rebuild here is belt-and-braces for lowvol-failure
     independence).'
+- id: hardware-census-weekly
+  name: Fleet hardware + drive-health census — weekly SMART/NVMe probe -> per-drive trend JSONL
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 05:30:00'
+  persistent: true
+  timeout: 20m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/hardware-census.yml'
+  exec: /usr/bin/ansible-playbook playbooks/hardware-census.yml
+  note: 'Card OPS-2095 (2026-12-22, Tony decision WATCH-not-replace on
+    tony-dell sdb degrading — see hw-auto-tony-dell-sdb comms). The
+    playbook ansible/playbooks/hardware-census.yml shipped 2026-12-08
+    with a per-drive trend feed (per-host JSON -> delegated append to
+    tony-dell ~/var/chaba/health/hw-census-trend.jsonl, same pattern
+    as disk-trend.jsonl) but was never scheduled — history only
+    accrued on manual runs. Weekly Sunday 05:30 probes every inventory
+    host (all:!macos:!disabled): system/chassis/block/SMART-or-NVMe
+    per disk/sensors/lspci/lsusb, grades each drive
+    ok|warn|crit|unknown. Read-only end to end (probe task
+    check_mode:no + changed_when:false + failed_when:false; become
+    scoped to the probe only for smartctl/dmidecode). Artifacts land
+    under reports/ansible-benchmark/hardware-census/<ts>/ on the
+    controller (gitignored); the trend JSONL is the longitudinal
+    store — this job exists so drive decay (sdb CRC/realloc, NVMe
+    wear/temp) is captured proactively instead of discovered at
+    boot-hang time. persistent=true; unreachable hosts report, never
+    fail the run. Bare ansible-playbook (not ansible-run.sh) matches
+    the read-only guard lane convention (verify-runner-tools-sync,
+    disk-headroom) — no mutation gate needed. Units auto-install via
+    converge-check jobs-units-converge COPY+ACTIVATE within one daily
+    cycle post-merge; no manual render-jobs --install required.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py
