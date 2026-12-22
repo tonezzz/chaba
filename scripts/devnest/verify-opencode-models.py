@@ -25,9 +25,13 @@ worker) with zero drift findings. This job closes that gap:
            /report (daily 06:30 job on idc02).
 
 Provider handling:
-  litellm/*      -> {baseURL}/chat/completions, Bearer LITELLM_KEY
-                    discovered from env files (serve.env first — the
-                    picker key — then the secrets litellm-*.env slots).
+  litellm/*      -> {baseURL}/chat/completions, Bearer a dedicated probe
+                    key when declared (so health verification is not
+                    coupled to a budget-capped product key, OPS-2842):
+                    VERIFY_LITELLM_KEY / LITELLM_PROBE_KEY env ->
+                    ~/.config/secrets/litellm-probe.env (override via
+                    VERIFY_LITELLM_KEY_FILE) -> legacy KEY_FILES order
+                    (serve.env first, then the secrets litellm-*.env).
                     403 model-access-denied is classed key_denied, not
                     down: virtual keys have per-key route views.
   other provider blocks with options/settings.baseURL (omen-llamacpp,
@@ -37,6 +41,11 @@ Provider handling:
                     counted in the report, never toggled.
 
 Env:
+  VERIFY_LITELLM_KEY    dedicated litellm probe key (highest priority)
+  LITELLM_PROBE_KEY     alias for the dedicated probe key
+  VERIFY_LITELLM_KEY_FILE  dedicated probe env file
+                            (default ~/.config/secrets/litellm-probe.env)
+  VERIFY_LITELLM_URL    optional probe base URL override (LITELLM_URL too)
   VERIFY_DISABLE_FAIL   consecutive failures before auto-disable (3)
   VERIFY_ENABLE_OK      consecutive successes before auto-enable (2)
   VERIFY_TIMEOUT_S      per-probe timeout seconds (45)
@@ -71,6 +80,9 @@ DISABLE_FAIL = int(os.environ.get("VERIFY_DISABLE_FAIL", "3"))
 ENABLE_OK = int(os.environ.get("VERIFY_ENABLE_OK", "2"))
 TIMEOUT = int(os.environ.get("VERIFY_TIMEOUT_S", "45"))
 
+DEFAULT_LITELLM_BASE = "http://100.102.134.91:4000/v1"
+PROBE_KEY_ENVS = ("VERIFY_LITELLM_KEY", "LITELLM_PROBE_KEY")
+# Legacy fallback order, unchanged for backward compatibility.
 KEY_FILES = [HOME / ".config/opencode-serve.env",
              HOME / ".config/secrets/litellm-ocb.env",
              HOME / ".config/secrets/litellm-ada.env",
@@ -91,19 +103,64 @@ def load_env_file(path: Path) -> dict:
     return out
 
 
-def litellm_creds() -> tuple[str, str]:
-    """(base_url, key) — first env file carrying both wins."""
+def _normalize_base(base: str) -> str:
+    base = (base or "").rstrip("/")
+    if not base:
+        return DEFAULT_LITELLM_BASE
+    if not base.endswith("/v1"):
+        base += "/v1"
+    return base
+
+
+def _probe_env_key(env: dict) -> str:
+    for var in PROBE_KEY_ENVS + ("LITELLM_KEY", "LITELLM_MASTER_KEY"):
+        if env.get(var):
+            return env[var]
+    return ""
+
+
+def _probe_file() -> Path:
+    override = os.environ.get("VERIFY_LITELLM_KEY_FILE")
+    if override:
+        return Path(override).expanduser()
+    return HOME / ".config/secrets/litellm-probe.env"
+
+
+def litellm_creds_with_source() -> tuple[str, str, str]:
+    """(base_url, key, source_label) — never includes the key value.
+
+    Precedence (OPS-2842):
+      1. VERIFY_LITELLM_KEY / LITELLM_PROBE_KEY env (with optional
+         VERIFY_LITELLM_URL / LITELLM_URL base override)
+      2. dedicated probe env file (~/.config/secrets/litellm-probe.env
+         or VERIFY_LITELLM_KEY_FILE)
+      3. legacy KEY_FILES order (backward-compatible fallback)
+    """
+    base_override = (os.environ.get("VERIFY_LITELLM_URL")
+                     or os.environ.get("LITELLM_URL") or "")
+    for var in PROBE_KEY_ENVS:
+        if os.environ.get(var):
+            return _normalize_base(base_override), os.environ[var], f"env:{var}"
+
+    probe_file = _probe_file()
+    env = load_env_file(probe_file)
+    key = _probe_env_key(env)
+    if key:
+        base = base_override or env.get("LITELLM_URL") or ""
+        return _normalize_base(base), key, f"file:{probe_file}"
+
     for f in KEY_FILES:
         env = load_env_file(f)
         key = env.get("LITELLM_KEY") or env.get("LITELLM_MASTER_KEY") or ""
-        base = (env.get("LITELLM_URL") or "").rstrip("/")
         if key:
-            if not base:
-                base = "http://100.102.134.91:4000/v1"
-            if not base.endswith("/v1"):
-                base += "/v1"
-            return base, key
-    return "http://100.102.134.91:4000/v1", ""
+            return _normalize_base(env.get("LITELLM_URL")), key, f"legacy:{f}"
+    return DEFAULT_LITELLM_BASE, "", "none"
+
+
+def litellm_creds() -> tuple[str, str]:
+    """(base_url, key) — backward-compatible wrapper."""
+    base, key, _ = litellm_creds_with_source()
+    return base, key
 
 
 def probe_openai(base: str, model: str, key: str = "",
@@ -146,9 +203,10 @@ def provider_base(p: dict) -> str:
     return str(opts.get("baseURL") or opts.get("base_url") or "")
 
 
-def collect_models() -> list[dict]:
+def collect_models(lit_creds: tuple[str, str] | None = None) -> list[dict]:
     """All model entries across local configs -> probe descriptors."""
-    lit_base, lit_key = litellm_creds()
+    lit_base, lit_key = (lit_creds if lit_creds is not None
+                         else litellm_creds())
     out = []
     for path in CONFIGS:
         if not path.exists():
@@ -270,13 +328,13 @@ def file_gateway_alert(detail: str, st: dict) -> None:
 
 
 def run_verify(probe_all: bool = False) -> dict:
-    models = collect_models()
+    lit_base, lit_key, key_source = litellm_creds_with_source()
+    models = collect_models((lit_base, lit_key))
     st = load_state()
     results = []
 
     # Gateway gate: one cheap health probe up front; alert on failure
     # but still run the model probes — their failures are the evidence.
-    lit_base, _ = litellm_creds()
     gw_ok, gw_detail = gateway_health(lit_base)
     if not gw_ok:
         file_gateway_alert(gw_detail, st)
@@ -335,7 +393,7 @@ def run_verify(probe_all: bool = False) -> dict:
             results.append(entry)
 
     if probe_all:
-        models += unregistered_routes(models, lit_base, litellm_key_global())
+        models += unregistered_routes(models, lit_base, lit_key)
 
     counts = {"ok": 0, "fail": 0, "key_denied": 0, "skip": 0, "off": 0}
     for r in results:
@@ -344,6 +402,7 @@ def run_verify(probe_all: bool = False) -> dict:
     report = {"host": os.uname().nodename.split(".")[0],
               "ts": dt.datetime.now(dt.timezone.utc).isoformat(),
               "gateway_ok": gw_ok,
+              "probe_key_source": key_source,
               "counts": counts, "toggled": toggled, "results": results}
     save_state(st)
     mddb_post_doc(report)
@@ -379,6 +438,7 @@ def unregistered_routes(models: list, base: str,
 def mddb_post_doc(report: dict) -> None:
     lines = [f"# OpenCode model verify — {report['host']}", "",
              f"Gateway health: {'OK' if report.get('gateway_ok') else 'FAIL'} · "
+             f"Probe key source: {report.get('probe_key_source', 'legacy')} · "
              f"Run {report['ts']} — ok {report['counts'].get('ok',0)} · "
              f"fail {report['counts'].get('fail',0)} · "
              f"key_denied {report['counts'].get('key_denied',0)} · "
@@ -468,7 +528,9 @@ def main() -> int:
         print(json.dumps(run_publish(), indent=1))
         return 0
     if args.dry_run:
-        models = collect_models()
+        creds = litellm_creds_with_source()
+        sys.stderr.write(f"probe key source: {creds[2]}\n")
+        models = collect_models(creds[:2])
         for m in models:
             if m.get("skip"):
                 print(f"SKIP {m['ref']} ({m['skip']})")
