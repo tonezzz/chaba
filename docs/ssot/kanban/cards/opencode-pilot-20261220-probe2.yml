@@ -1,7 +1,7 @@
 id: opencode-pilot-20261220-probe2
 title: 'opencode lane pilot 1/3: read-only host health probe on idc02 (fixed model)'
 column: backlog
-updated: 2026-12-22 19:30
+updated: 2026-12-22 20:01
 brief: OPS-2747 measurement chore. Trivial read-only probe through executor=opencode pinned to idc02; declared artifact
   under evals/opencode-lane/out/. Supersedes opencode-pilot-20261220-probe whose envelope pinned the disabled litellm/agent-local
   model.
@@ -63,6 +63,10 @@ action:
     zero_commit: 2026-12-22 18:59
     zero_commit_streak: 9
     stale_running: 2026-12-20 01:39
+  lane_stall:
+    qts: 1797942638
+    parked: true
+    at: 1797944496
 ref: OPS-2793
 comms:
 - at: 2026-12-20 01:30
@@ -259,7 +263,20 @@ comms:
 - at: 2026-12-22 19:30
   from: tony
   text: retry requested
+- at: 2026-12-22 20:01
+  from: chaba
+  text: 'lane stall: envelope opencode-pilot-20261220-probe2 unserved — queued >30m targeting idc02 executor=opencode'
+- at: 2026-12-22 20:01
+  from: chaba
+  text: 'lane stall: model=litellm/gemini-3.5-flash-lite is opencode-namespace evidence — parked for triage (/action
+    do=retry re-arms; /card-set re-routes)'
+- at: 2026-12-22 20:01
+  from: local
+  text: 'pub alert: card stalled: opencode-pilot-20261220-probe2 on idc03 — lane stall parked — model=litellm/gemini-3.5-flash-lite
+    is opencode-namespace evidence — lane stall parked — model=litellm/gemini-3.5-flash-lite is opencode-namespace
+    evidence [evt-a536872db7b7a1a3]'
 spec_verified: '2026-12-20'
 claim:
   since: 2026-12-22 18:51
 review_kind: verify
+awaiting_action: true
