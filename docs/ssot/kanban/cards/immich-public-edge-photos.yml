@@ -1,7 +1,7 @@
 id: immich-public-edge-photos
 title: Public HTTPS endpoint for Immich photos (photos.surf-thailand.com)
 column: backlog
-updated: 2026-12-22 13:55
+updated: 2026-12-22 19:01
 brief: Expose Immich on con01 to the public internet at https://photos.surf-thailand.com so Tony/KK can reach the
   photo library from anywhere without Tailscale. Sibling of kk-music-public-edge (musics.surf-thailand.com) — same
   edge pattern, shares the oauth2-proxy deployment.
@@ -109,6 +109,13 @@ comms:
   text: 'spec-refs-verify 2026-12-22: 2 refs, 2 ok, 0 stale, 0 missing
 
     card immich-public-edge-photos (backlog, SYS-2985) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 19:01
+  from: devin
+  text: 'OAuth client now exists (shared with kk-music-public-edge): web client 517766007004-cnrv96the19gfjn00dm9t3v7e32scdom,
+    creds at ~/.config/secrets/chaba-edge-oauth.env on idc02. NOTE on the auth decision: Immich mobile app does
+    its own /api/auth login — an oauth2-proxy blanket gate would break app login unless /api/auth* is bypassed (oauth2-proxy
+    skip-auth-route) or app users go through proxy cookie flow (not supported by Immich app). Pragmatic default:
+    oauth2-proxy gate for the WEB UI paths + ski'
 requests:
 - id: auth-gate-for-photos-surf-thailand-com-i-abc7e5
   ask: 'Auth gate for photos.surf-thailand.com: Immich has its own login already. Gate with the same oauth2-proxy/Google
