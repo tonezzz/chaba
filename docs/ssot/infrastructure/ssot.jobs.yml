@@ -8655,7 +8655,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: '*-*-* 07:00:00'
   persistent: true
   timeout: 10m
-  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python portfolio_snapshot.py && python3 %h/CascadeProjects/chaba/scripts/lesson-add.py --topic Portfolio-Morning-Review --level working --source link --content-file %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data/portfolio_brief.wikitext --format wikitext || true"
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python portfolio_snapshot.py && .venv/bin/python live/set_positions_risk.py --insert %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data/portfolio_brief.wikitext && python3 %h/CascadeProjects/chaba/scripts/lesson-add.py --topic Portfolio-Morning-Review --level working --source link --content-file %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data/portfolio_brief.wikitext --format wikitext || true"
   note: 'card portfolio-morning-advice-brief — daily per-asset buy/sell
     advice lines for every tracked holding -> Education:Portfolio-Morning-Review
     (wikitext with PORTFOLIO| parse block), consumed by ada morning-brief
@@ -8665,7 +8665,12 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     per asset (funds on KAsset NAV, indices/ETF on close), gold =
     OOS-ledger pos + step_advisor bias + spot vs GATA floor, USD/THB vs
     30.90/34.85 bands. Monitoring surface, not validated alpha —
-    stock-level picks excluded per PIT verdict (OPS-2388).'
+    stock-level picks excluded per PIT verdict (OPS-2388).
+    2026-12-22: live/set_positions_risk.py --insert splices the SET
+    real-book risk table (set_positions_live.json positions x
+    set_trail_state stops x SMA200/52w metrics x foreign-flow sector
+    labels, DUST class for sub-1%/<1kTHB) into the brief before
+    lesson-add — descriptive only, no trade instructions.'
 - id: market-calls-score
   name: Market-Outlook auto-scorer — CALL| lines vs actuals -> Market-Calls-Scorecard
   host: tony_dell
