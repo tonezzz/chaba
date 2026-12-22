@@ -1,0 +1,115 @@
+id: ops-embed-pool-degraded-to-single-upstre-ba85be
+title: 'ops: embed-pool degraded to single upstream (tony-omen) — idc02 ollama inactive, dell tunnel dead; CMS vector-search
+  embeds ~2-4.5s vs 2.5s breaker'
+column: backlog
+updated: 2026-12-22 07:06
+priority: high
+spec: 'Found during ops-mddb-cms-vector-search-latency-recall-20261222 (2026-12-22 ~07:00 +07 probes).
+
+
+  Evidence (live):
+
+  - embed-pool-shim :11436 /health: only http://100.75.102.88:11434 (tony-omen, GPU) wins races — 58.9k wins, last_ms
+  ~2.3-3.5s (SSOT note claims ~0.3s warm; omen is a dispatch host under CPU load).
+
+  - idc02 overflow http://100.123.163.11:11434: dead, 2047 consecutive fails — `systemctl is-active ollama` = inactive
+  on idc02 (both user+system). ssot.embed-pool.yml still declares idc02 enabled:true role:overflow (''relief valve
+  ... ~0.5-3s warm''). DRIFT: either ollama was stopped without SSOT update or the unit crashed.
+
+  - con01 overflow: flapping — 1654 lifetime wins but consec fails, last_ms 9655 (CPU-capped ~10s/embed contended).
+
+  - tony-dell overflow via idc03 ssh -L tunnel 127.0.0.1:11446: dead, 2066 consec fails (tunnel down).
+
+  - kk-mac via 127.0.0.1:11447: dead (host offline 12h+ — expected).
+
+  - idc03 embed-nest-bridge :11440: dead (no workers — 503s fast by design).
+
+  - embed-upstream-watch (15min job) reports 0 findings because it only watches PRIMARY upstreams — ''Deferred overflow
+  legs are excluded by design''. The whole overflow tier can be dead and the watch stays green.
+
+
+  Impact: every mddb-cms :11027 /v1/vector-search text query embeds synchronously server-side (15s handler timeout)
+  through this pool. Measured embed p50 ~3.5s today (was ~1.22s in the card''s morning probes) — alone exceeds ADA_CMS_PLANE_TIMEOUT_S=2.5s,
+  so healthy CMS searches trip the circuit breaker. mddb-side search itself is only ~50-300ms (see job trail docs/ssot/jobs/mddb/2026-12-22-11027-vector-search-latency-oversample.yml).
+
+
+  Options:
+
+  A) Restore idc02 ollama (systemctl --user start ollama on idc02, verify bge-m3 pulled per ssot.ollama-models.yml,
+  watch it win defer-tier races) — cheapest real redundancy.
+
+  B) Fix or retire the tony-dell :11446 ssh -L tunnel leg (check the tunnel unit on idc03 + dell ollama loopback
+  bind).
+
+  C) Interim: raise ADA_CMS_PLANE_TIMEOUT_S 2.5 -> ~6s in ada-voice (embed floor ~1.4s direct-to-omen + queueing;
+  breaker still catches real wedges via consecutive-failure counting). Deploy via deploy-ada.sh.
+
+  D) Extend embed-upstream-watch to cover overflow legs (wins==0 flatline per upstream, not just primary) so tier
+  collapse pages instead of hiding.
+
+
+  Done-when: embed pool has >=2 live upstreams answering /api/embed <2s, OR documented decision that single-upstream
+  is acceptable + ADA_CMS_PLANE_TIMEOUT_S raised to cover measured embed p95, OR watch covers overflow legs so future
+  collapses alert.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1797898010
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-22 07:06
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-22 07:06
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-22 07:06
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 07:06
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-22 07:06
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 07:06
+  from: chaba
+  text: 'spec-refs: 6 refs — 6 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 07:06
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-22 07:06
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-22 07:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares bge, collapse,
+    cpu, gpu, handler, load)'
+- at: 2026-12-22 07:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-mddb-cms-vector-search-latency-recall-20261222'' (doing/running
+    shares 11027, 20261222, breaker, latency, oversample, recall)'
+- at: 2026-12-22 07:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares 123,
+    127, 163, ssh, through)'
+- at: 2026-12-22 07:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares documented, enabled,
+    extend, mac, ssh, user)'
+- at: 2026-12-22 07:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares declare, expected, inactive, warm)'
+- at: 2026-12-22 07:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares alone, defer,
+    instead, vector)'
+ref: MEM-2965
