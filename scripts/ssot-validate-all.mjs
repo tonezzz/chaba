@@ -122,13 +122,18 @@ def _data_isolation_scan(rel, content, warnings):
     # lab-report-request-ledger, 2026-12-18).
     if rel.startswith('generated/'):
         return
-    for match in IP4_RE.finditer(content):
-        # Skip loopback, Tailscale, wildcard bind, and documented home subnets
-        ip = match.group(0)
-        if ip.startswith(('127.', '100.', '0.0.0.0', '192.168.', '8.8.8.8', '8.8.4.4')):
-            continue
-        warnings.append(f'Data isolation: hardcoded IPv4 address {ip}')
-        break
+    # Kanban cards are board data mutated by board-api on every card write;
+    # comms routinely quote live endpoints/IPs verbatim. Keep secret/runtime
+    # scanning enabled for them, but exempt operational IPv4 noise.
+    skip_ip_scan = rel.startswith(('kanban/cards/', 'kanban/card-archive/'))
+    if not skip_ip_scan:
+        for match in IP4_RE.finditer(content):
+            # Skip loopback, Tailscale, wildcard bind, and documented home subnets
+            ip = match.group(0)
+            if ip.startswith(('127.', '100.', '0.0.0.0', '192.168.', '8.8.8.8', '8.8.4.4')):
+                continue
+            warnings.append(f'Data isolation: hardcoded IPv4 address {ip}')
+            break
     for match in SECRETS_RE.finditer(content):
         value = match.group(2)
         # Skip references to environment variables, secret file paths, and placeholders

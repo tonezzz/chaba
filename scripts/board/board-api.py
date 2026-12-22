@@ -197,6 +197,11 @@ Endpoints (after prefix strip):
                   backup-freshness-watch job on idc03 reads
                   GET /backup-heartbeat and alerts on staleness.
   GET  /backup-heartbeat -> {ok, repos:{<repo>: {at, ok, age_h, ...}}}
+  GET  /phone-status -> narrow chaba-phone watchdog/outage status for
+                  Chaba App modules. Reads the idc03 watchdog's small
+                  machine-readable status file; no active probing and no
+                  5MB card dump. Shape: {ok, device, now, watchdog:{...,
+                  age_s, stale}, app:{available:false}}.
   GET  /report-ledger[?status=&source=&min_age=&limit=]
                 -> filtered view of docs/ssot/generated/report-ledger.yml
                   (report-request ledger, card lab-report-request-ledger;
@@ -9482,6 +9487,55 @@ def backup_heartbeat_view() -> dict:
     return {"ok": True, "repos": state.get("repos") or {}}
 
 
+# --- chaba-phone watchdog status (OPS-3050 / Chaba App integration) -----
+# Read-only file handoff: phone-watchdog.sh and board-api both run on
+# idc03. The watchdog owns all probing/recovery; this endpoint only wraps
+# its small status JSON so the app never repeats adb/ssh probes or parses
+# card comms. A future Chaba App heartbeat can add an `app` section here
+# without changing the watchdog contract.
+PHONE_WATCHDOG_STATUS_FILE = Path(os.environ.get(
+    "BOARD_API_PHONE_WATCHDOG_STATUS",
+    str(Path.home() / ".local/state/phone-watchdog-status.json")))
+PHONE_WATCHDOG_STALE_S = float(os.environ.get(
+    "BOARD_API_PHONE_WATCHDOG_STALE_S", "120"))
+
+
+def phone_status_view() -> dict:
+    """GET /phone-status — narrow machine-readable phone module state."""
+    now_ts = time.time()
+    try:
+        raw = json.loads(PHONE_WATCHDOG_STATUS_FILE.read_text())
+    except FileNotFoundError:
+        return {"ok": False, "device": "chaba-phone", "now": now_ts,
+                "error": "phone watchdog status not written yet",
+                "hint": "phone-watchdog v3.10+ writes "
+                        "~/.local/state/phone-watchdog-status.json"}
+    except (OSError, ValueError) as e:
+        return {"ok": False, "device": "chaba-phone", "now": now_ts,
+                "error": f"phone watchdog status unreadable: {e}"}
+    if not isinstance(raw, dict):
+        return {"ok": False, "device": "chaba-phone", "now": now_ts,
+                "error": "phone watchdog status is not a json object"}
+    watchdog = dict(raw)
+    try:
+        updated = float(watchdog.get("updated_at") or 0)
+    except (TypeError, ValueError):
+        updated = 0.0
+    if updated > 0:
+        age = max(0.0, now_ts - updated)
+        watchdog["age_s"] = round(age, 1)
+        watchdog["stale"] = age > PHONE_WATCHDOG_STALE_S
+    else:
+        watchdog["age_s"] = None
+        watchdog["stale"] = True
+    return {"ok": True,
+            "device": str(watchdog.get("device") or "chaba-phone"),
+            "now": now_ts,
+            "watchdog": watchdog,
+            "app": {"available": False,
+                    "note": "Chaba App heartbeat ingest is not implemented yet"}}
+
+
 REPORT_LEDGER_YML = REPO / "docs/ssot/generated/report-ledger.yml"
 
 
@@ -10270,6 +10324,8 @@ class H(BaseHTTPRequestHandler):
                 "lock_hold_alert_s": LOCK_HOLD_ALERT_S})
         if path == "/backup-heartbeat":
             return self._send(200, backup_heartbeat_view())
+        if path == "/phone-status":
+            return self._send(200, phone_status_view())
         if path == "/report-ledger":
             return self._send(200, report_ledger_view(parse_qs(url.query)))
         if path == "/data-assets":
@@ -11114,6 +11170,30 @@ def _selftest() -> None:
     # (report-loop-comment-delivery)
     import tempfile
     tmp = Path(tempfile.mkdtemp())
+
+    # /phone-status — missing file degrades cleanly; a watchdog JSON
+    # snapshot is wrapped with age/stale for the Chaba App without any
+    # active phone probing in board-api.
+    phone_status_file = tmp / "phone-watchdog-status.json"
+    globals()["PHONE_WATCHDOG_STATUS_FILE"] = phone_status_file
+    missing = phone_status_view()
+    assert missing["ok"] is False and "not written" in missing["error"]
+    phone_status_file.write_text(json.dumps({
+        "watchdog_version": "v3.10", "device": "chaba-phone",
+        "updated_at": time.time(), "mode": "guard", "locked": "yes",
+        "ssh": "fail", "ssh_fail_since": int(time.time()) - 1900,
+        "ssh_fail_age_s": 1900, "tailnet_up": "yes",
+        "outage_active": True, "outage_alerted": True}))
+    ps = phone_status_view()
+    assert ps["ok"] is True and ps["device"] == "chaba-phone"
+    assert ps["watchdog"]["outage_active"] is True
+    assert ps["watchdog"]["age_s"] is not None
+    assert ps["watchdog"]["stale"] is False
+    assert ps["app"]["available"] is False
+    phone_status_file.write_text(json.dumps({"updated_at": 1}))
+    ps = phone_status_view()
+    assert ps["ok"] is True and ps["watchdog"]["stale"] is True
+
     globals()["DISPATCH_TASKS"] = tmp / "tasks"
     sess = tmp / "tasks" / "20990101-000000-test_sess"
     sess.mkdir(parents=True)
@@ -12979,7 +13059,7 @@ never spawn a shadow listener on the board port (OPS-2054: a
 :8787 serving a stale checkout's cards).
 """
 
-VERSION = "2026-12-07"
+VERSION = "2026-12-22"
 
 
 def main() -> int:

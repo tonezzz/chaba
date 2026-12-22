@@ -103,6 +103,14 @@
 # FileReceiver+launcher-reset path remains as the routine fallback;
 # TermuxActivity remains only the sustained ssh-outage escalation.
 #
+# v3.10 (2026-12-22): OPS-3050 adds alerting and machine-readable status.
+# When the tailnet path is up but ssh :8022 fails continuously for
+# OUTAGE_ALERT_AFTER seconds, post one board-api alert per outage; ssh
+# recovery clears the dedupe and triggers an asynchronous phoneapp :8000
+# consumer-proof check. A small status JSON is also maintained for
+# board-api /phone-status so Chaba App can render watchdog/outage state.
+# Poke/thaw/focus policy is unchanged.
+#
 # Pokes run in a DEDICATED background loop (poke_daemon) gated by a flag
 # file — idc03 runs at load ~20/4cores, and main-loop stalls (adb/ssh
 # spawn latency, port scans) were stretching poke-to-poke past the 10s
@@ -132,7 +140,10 @@
 # Env overrides: PHONE_WATCHDOG_TICK(6) SSH_EVERY(60) PROBE_EVERY(20)
 #   TEST_EVERY(1800) TEST_SECS(120) SCAN_EVERY(600) FG_AFTER(120)
 #   IMMUNITY_TEST(off) WIDGET(on — auto-fallback to FileReceiver when helper fails)
+#   OUTAGE_ALERT_AFTER(1800) OUTAGE_ALERT_CARD(phone-node-chaba)
+#   TS_CHECK_EVERY(60)
 # Manual single-shot recovery: phone-watchdog.sh --once
+# Manual alert-path test: phone-watchdog.sh --test-alert
 set -u
 
 PHONE_TS=100.92.65.6
@@ -142,6 +153,8 @@ KEY=$HOME/.ssh/id_ed25519_phone
 STATE=$HOME/.local/state
 EPFILE=$STATE/phone-watchdog.adb-endpoint
 RESFILE=$STATE/.phone-watchdog-sshres
+STATUS_FILE=$STATE/phone-watchdog-status.json
+PHONEAPP_RESFILE=$STATE/.phone-watchdog-phoneapp-result
 LOG=$STATE/phone-watchdog.log
 mkdir -p "$STATE"
 if [ -f "$LOG" ] && [ "$(stat -c%s "$LOG")" -gt 200000 ]; then
@@ -164,10 +177,111 @@ FG_AFTER=${PHONE_WATCHDOG_FG_AFTER:-120}
 [[ "$FG_AFTER" =~ ^[0-9]+$ ]] || FG_AFTER=120
 IMMUNITY_TEST=${PHONE_WATCHDOG_IMMUNITY_TEST:-off}
 [ "$IMMUNITY_TEST" = on ] || IMMUNITY_TEST=off
+OUTAGE_ALERT_AFTER=${PHONE_WATCHDOG_OUTAGE_ALERT_AFTER:-1800}
+OUTAGE_ALERT_CARD=${PHONE_WATCHDOG_OUTAGE_ALERT_CARD:-phone-node-chaba}
+TS_CHECK_EVERY=${PHONE_WATCHDOG_TS_CHECK_EVERY:-60}
+BOARD_API=${PHONE_WATCHDOG_BOARD_API:-https://idc03.taila0626a.ts.net:10000}
+[[ "$OUTAGE_ALERT_AFTER" =~ ^[0-9]+$ ]] || OUTAGE_ALERT_AFTER=1800
+[[ "$TS_CHECK_EVERY" =~ ^[0-9]+$ ]] || TS_CHECK_EVERY=60
+OUTAGE_FLAG=$STATE/.phone-watchdog-outage-alerted
+LAST_TS_CHECK=0
+TS_UP=unknown
+OUTAGE_ALERT_LAST_TRY=0
 SSHOPT="-i $KEY -p 8022 -o BatchMode=yes -o ConnectTimeout=4 -o StrictHostKeyChecking=accept-new"
 
 log(){ echo "$(date -Is) $*" >> "$LOG"; }
 epoch(){ date +%s; }
+
+phoneapp_ok(){ # consumer proof: phoneapp status endpoint on tailnet, then LAN
+  timeout 6 curl -fsS -o /dev/null "http://$PHONE_TS:8000/status.json" 2>/dev/null && return 0
+  timeout 6 curl -fsS -o /dev/null "http://$PHONE_LAN:8000/status.json" 2>/dev/null
+}
+
+tailnet_up(){
+  local out
+  out=$(timeout 8 tailscale ping -c 1 "$PHONE_TS" 2>/dev/null)
+  case "$out" in *"pong from"*) return 0 ;; esac
+  timeout 4 ping -c 1 -W 2 "$PHONE_TS" >/dev/null 2>&1
+}
+
+post_board_comment(){ # $1=card id, $2=text; rc 0 only when board-api accepts
+  BOARD_API="$BOARD_API" ALERT_CARD="$1" ALERT_MSG="$2" python3 - <<'PY' >/dev/null 2>&1
+import json, os, urllib.request
+api = os.environ["BOARD_API"].rstrip("/")
+body = {"id": os.environ["ALERT_CARD"], "from": "chaba", "text": os.environ["ALERT_MSG"]}
+req = urllib.request.Request(api + "/comment", data=json.dumps(body).encode(),
+                             headers={"Content-Type": "application/json"})
+urllib.request.urlopen(req, timeout=12).read()
+PY
+}
+
+refresh_tailnet_state(){
+  local now; now=$(epoch)
+  [ $((now - LAST_TS_CHECK)) -lt "$TS_CHECK_EVERY" ] && return 0
+  LAST_TS_CHECK=$now
+  if tailnet_up; then TS_UP=yes; else TS_UP=no; fi
+}
+
+write_status(){ # machine-readable status for board-api /phone-status (Chaba App)
+  local now iso ep_safe fail_age outage_active alert_posted phoneapp_result phoneapp_at tmp
+  now=${1:-$(epoch)}
+  iso=$(date -Is)
+  ep_safe=$(printf '%s' "${EP:-}" | tr -cd 'A-Za-z0-9._:-')
+  fail_age=0
+  if [ "$SSH_FAIL_SINCE" != 0 ]; then fail_age=$((now - SSH_FAIL_SINCE)); fi
+  outage_active=false
+  if [ "$LAST_SSH" = fail ] && [ "$TS_UP" = yes ] && [ "$fail_age" -ge "$OUTAGE_ALERT_AFTER" ]; then
+    outage_active=true
+  fi
+  alert_posted=false
+  [ -f "$OUTAGE_FLAG" ] && alert_posted=true
+  phoneapp_result=unknown
+  phoneapp_at=0
+  if [ -s "$PHONEAPP_RESFILE" ]; then
+    phoneapp_at=$(awk 'NR==1 {print $1}' "$PHONEAPP_RESFILE" 2>/dev/null)
+    phoneapp_result=$(awk 'NR==1 {print $2}' "$PHONEAPP_RESFILE" 2>/dev/null)
+    [[ "$phoneapp_at" =~ ^[0-9]+$ ]] || phoneapp_at=0
+    case "$phoneapp_result" in ok|fail) ;; *) phoneapp_result=unknown ;; esac
+  fi
+  tmp=$STATUS_FILE.tmp.$$
+  printf '%s\n' "{\"watchdog_version\":\"v3.10\",\"device\":\"chaba-phone\",\"updated_at\":$now,\"updated_at_iso\":\"$iso\",\"mode\":\"$MODE\",\"locked\":\"$LOCKED\",\"adb_endpoint\":\"$ep_safe\",\"ssh\":\"$LAST_SSH\",\"ssh_fail_since\":$SSH_FAIL_SINCE,\"ssh_fail_age_s\":$fail_age,\"tailnet_up\":\"$TS_UP\",\"outage_active\":$outage_active,\"outage_alerted\":$alert_posted,\"outage_alert_after_s\":$OUTAGE_ALERT_AFTER,\"phoneapp_post_recovery\":\"$phoneapp_result\",\"phoneapp_post_recovery_at\":$phoneapp_at}" > "$tmp" \
+    && mv -f "$tmp" "$STATUS_FILE"
+}
+
+maybe_outage_alert(){
+  [ "$LAST_SSH" = fail ] || { rm -f "$OUTAGE_FLAG"; return 0; }
+  [ "$SSH_FAIL_SINCE" != 0 ] || return 0
+  local now elapsed msg
+  now=$(epoch); elapsed=$((now - SSH_FAIL_SINCE))
+  [ "$elapsed" -ge "$OUTAGE_ALERT_AFTER" ] || return 0
+  refresh_tailnet_state
+  [ "$TS_UP" = yes ] || return 0
+  [ -f "$OUTAGE_FLAG" ] && return 0
+  [ $((now - OUTAGE_ALERT_LAST_TRY)) -lt 60 ] && return 0
+  OUTAGE_ALERT_LAST_TRY=$now
+  msg="chaba-phone outage alert: tailnet path is up but ssh :8022 has failed continuously for ${elapsed}s (>${OUTAGE_ALERT_AFTER}s). This matches the locked-reboot/FBE or Termux-down blind spot. Watchdog is still attempting recovery; check phone battery/unlock."
+  if post_board_comment "$OUTAGE_ALERT_CARD" "$msg"; then
+    echo "$now" > "$OUTAGE_FLAG"
+    log "outage alert posted after ${elapsed}s ssh failure (tailnet_up=yes)"
+  else
+    log "outage alert post failed after ${elapsed}s ssh failure"
+  fi
+}
+
+verify_phoneapp_async(){
+  (
+    sleep 10
+    if phoneapp_ok; then
+      echo "$(epoch) ok" > "$PHONEAPP_RESFILE.tmp.$BASHPID"
+      mv -f "$PHONEAPP_RESFILE.tmp.$BASHPID" "$PHONEAPP_RESFILE"
+      log "phoneapp consumer proof ok after ssh recovery"
+    else
+      echo "$(epoch) fail" > "$PHONEAPP_RESFILE.tmp.$BASHPID"
+      mv -f "$PHONEAPP_RESFILE.tmp.$BASHPID" "$PHONEAPP_RESFILE"
+      log "phoneapp consumer proof FAIL after ssh recovery"
+    fi
+  ) &
+}
 
 ssh_ok(){ # full dual-path probe (TS then LAN)
   timeout 12 ssh $SSHOPT tony@$PHONE_TS true 2>/dev/null && return 0
@@ -370,6 +484,19 @@ maybe_startall(){ # force=$1 bypass cooldown
   timeout 40 ssh $SSHOPT tony@$PHONE_LAN 'bash ~/start-all.sh' >/dev/null 2>&1 || true
 }
 
+# ---------- manual alert-path test ----------
+if [ "${1:-}" = "--test-alert" ]; then
+  TEST_MSG="chaba-phone watchdog test alert: board-api alerting path verification only; no outage is active."
+  if post_board_comment "$OUTAGE_ALERT_CARD" "$TEST_MSG"; then
+    echo "test alert posted to $OUTAGE_ALERT_CARD"
+    log "test alert posted to $OUTAGE_ALERT_CARD"
+    exit 0
+  fi
+  echo "test alert failed" >&2
+  log "test alert failed"
+  exit 1
+fi
+
 # ---------- single-shot mode (manual recovery / ops) ----------
 if [ "${1:-}" = "--once" ]; then
   HOLD=${PHONE_WATCHDOG_ONCE_HOLD:-120}
@@ -452,7 +579,9 @@ rm -f "$RESFILE" "$POKE_FLAG" "$NONFOCUS_FLAG" "$POKE_FG_FLAG" "$SSHFAIL_FLAG"
 poke_daemon &
 POKE_PID=$!
 NEXT_TEST=$(( $(epoch) + 300 ))
-log "v3.9 daemon start (tick=${TICK}s poke_sleep=${POKE_SLEEP}s ssh_every=${SSH_EVERY}s probe_every=${PROBE_EVERY}s test_every=${TEST_EVERY}s test_secs=${TEST_SECS}s fg_after=${FG_AFTER}s inuse_gate=on routine_thaw=${THAW_MODE} probe_default=off immunity_test=${IMMUNITY_TEST})"
+log "v3.10 daemon start (tick=${TICK}s poke_sleep=${POKE_SLEEP}s ssh_every=${SSH_EVERY}s probe_every=${PROBE_EVERY}s test_every=${TEST_EVERY}s test_secs=${TEST_SECS}s fg_after=${FG_AFTER}s inuse_gate=on routine_thaw=${THAW_MODE} probe_default=off immunity_test=${IMMUNITY_TEST} outage_alert_after=${OUTAGE_ALERT_AFTER}s outage_alert_card=${OUTAGE_ALERT_CARD})"
+refresh_tailnet_state
+write_status "$(epoch)"
 
 while :; do
   TICKN=$((TICKN+1)); NOW=$(epoch)
@@ -521,10 +650,12 @@ while :; do
         rm -f "$POKE_FG_FLAG" "$SSHFAIL_FLAG"
         ensure_url_opener
         maybe_startall
+        verify_phoneapp_async
       fi
     fi
     if [ "$S" = ok ]; then
       SSH_FAIL_SINCE=0
+      rm -f "$OUTAGE_FLAG"
     elif [ "$SSH_FAIL_SINCE" = 0 ]; then
       SSH_FAIL_SINCE=$NOW
     fi
@@ -576,6 +707,11 @@ while :; do
   else
     rm -f "$SSHFAIL_FLAG"
   fi
+
+  # OPS-3050: alerting/status only. This never changes poke/thaw policy;
+  # it reports the tailnet-up/Termux-down blind spot once per outage.
+  maybe_outage_alert
+  if [ $((TICKN % 5)) -eq 0 ]; then refresh_tailnet_state; write_status "$NOW"; fi
 
   # v3.4: routine pokes do not move focus. Escalate to TermuxActivity only
   # after ssh stays down long enough to show receiver-activity pokes are not

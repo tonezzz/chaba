@@ -913,12 +913,13 @@ class WikiLessonSink(MediaWikiSink):
         body = ev["body"]
         if str(meta.get("format") or "").strip().lower() != "wikitext":
             body = html_to_wikitext(body)
+        source = (meta.get('lesson_source')
+                  or meta.get('source', ev['source']))
         lines = [
             f"{{{{{self.template}",
             f"|topic={meta.get('topic', ev['title'])}",
             f"|level={meta.get('level', '')}",
-            f"|source={meta.get('lesson_source')
-                          or meta.get('source', ev['source'])}",
+            f"|source={source}",
             f"|learned_at={meta.get('learned_at', '')}",
             f"|next_review={meta.get('next_review', '')}",
             f"|status={meta.get('status', 'open')}",
