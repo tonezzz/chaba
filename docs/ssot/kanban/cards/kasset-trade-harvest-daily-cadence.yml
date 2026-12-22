@@ -1,7 +1,7 @@
 id: kasset-trade-harvest-daily-cadence
 title: 'kasset-trade-harvest: weekly->daily so settlement-watch sees order acks before they settle'
 column: doing
-updated: 2026-12-22 13:40
+updated: 2026-12-22 13:41
 brief: 'Found during kasset-portfolio-settlement-watch: kasset-trade-harvest.timer runs Sun 05:30 only. The new
   settlement tracker (kasset_summary.json pending_settlements) can only show an order pending if its ack email is
   harvested BEFORE settlement — fast-settling orders (K-TREASURY T+0, fixed-income T+2) or unlucky weekday timing
@@ -29,6 +29,7 @@ action:
   runner: tony-dell
   repo: chaba
   attempts: 1
+  task_id: 25691222-134153-change-kasset-trade-harvest-ca
 comms:
 - at: 2026-12-22 13:19
   from: chaba
@@ -112,6 +113,17 @@ comms:
 - at: 2026-12-22 13:40
   from: tony-dell
   text: claimed
+- at: 2026-12-22 13:41
+  from: chaba
+  text: started devin-task-25691222-134153-change-kasset-trade-harvest-ca on tony-dell (dispatch executor=devin)
+- at: 2026-12-22 13:41
+  from: chaba
+  text: 'primer injected 8 lesson(s): job timeout bumps in ssot.jobs.yml only take effect on the live host after
+    jobs-; ssot.jobs.yml exec changes do NOT reach live units by repo-sync alone — units em; [kasset-portfolio-settlement-watch]
+    Source correction + live test case. K PLUS o; editing `ssot.jobs.yml` requires re-running `scripts/render-jobs.py
+    --host <h>` ; jobs-render-drift --repo-only also gates docs/ssot/generated/jobs.<host>.yml — a; ssot.jobs.yml
+    jobs can be declared+generated yet never instal'
 ref: OPS-3011
 claim:
   since: 2026-12-22 13:40
+  session: 25691222-134153-change-kasset-trade-harvest-ca
