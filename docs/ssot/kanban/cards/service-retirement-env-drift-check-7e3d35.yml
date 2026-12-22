@@ -1,7 +1,7 @@
 id: service-retirement-env-drift-check-7e3d35
 title: service-retirement-env-drift-check
-column: doing
-updated: 2026-12-22 19:03
+column: review
+updated: 2026-12-22 19:13
 brief: 'Drift class found 2026-12-22: ada-bankq-student.service retired (ssot.audit.hosts.yml expected_state=inactive)
   but ADA_BANKQ_ROUTER_MODE/URL kept rendering into 3 converge-managed env slots — every ada memory_search hit a
   dead :8791. Fixed live + at source (chaba 683067f6f75).'
@@ -19,7 +19,7 @@ spec: 'When a service/unit is retired or repointed, grep ALL consumer surfaces b
   on idc03 ~/.config/secrets/{tony-ha/backend.env,ada-chaba.env,ada-ha-tony.env} (backups .bak-bankq-20261222).'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797940352
   lane: codemod
   lane_source: kw
@@ -27,6 +27,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261222-185337-when-a-service-unit-is-retired
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261222-185337-when-a-service-unit-is-retired/transcript.json
+    | devin-task-20261222-185337-when-a-service-unit-is-retired.service: Consumed 2min 40.848s CPU time, 920.9M
+    memory peak, 0B memory swap peak.'
+  verified: false
 comms:
 - at: 2026-12-22 18:52
   from: chaba
@@ -105,8 +109,12 @@ comms:
     ~/.config/secrets via --host, values never printed, --strict gate), R2 retirement consumer-grep checklist in
     docs/kb/host-hygiene-rules.md, job doc docs/ssot/jobs/infrastructure/2026-12-22-service-retirement-env-drift-check.yml,
     outcome doc dispatch-outcome-20261222-185337-*.md'
+- at: 2026-12-22 19:13
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261222-185337-when-a-service-unit-is-retired/transcript.json
+    | devin-task-2'
 ref: SEC-3055
 spec_verified: '2026-12-22'
 claim:
   since: 2026-12-22 18:52
-  session: 20261222-185337-when-a-service-unit-is-retired
+review_kind: verify
