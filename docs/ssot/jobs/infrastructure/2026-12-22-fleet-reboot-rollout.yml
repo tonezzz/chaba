@@ -122,6 +122,18 @@ followups:
     OPS-2974 fleet-status os-update vitals / OPS-2975 update cadence remain
     the cadence follow-ups from the os-update run.
 
+post_verify_addendum:
+  at: "2026-12-22 10:18 +07"
+  by: devin-dispatch (idc03-socket-units-tailscale-boot-race-spec-gap)
+  text: >-
+    SYS-2981 recurrence fix (FreeBind=yes on the 5 idc03 fwd socket
+    units, merged ~09:59 after idc03's 09:40 reboot) verified same-day:
+    deterministic boot-race sim — tailscale down -> sockets rebound
+    with tailnet IP absent -> all 5 active+listening -> tailscale up
+    -> :4000 liveliness 200, watchdog+guard green. Full record:
+    docs/ssot/jobs/infrastructure/2026-12-22-idc03-socket-units-tailscale-boot-race.yml
+    (boot_race_verification). No reboot needed.
+
 lessons:
   - >-
     Rebooting the dispatch runner host mid-dispatch is expected fallout —
