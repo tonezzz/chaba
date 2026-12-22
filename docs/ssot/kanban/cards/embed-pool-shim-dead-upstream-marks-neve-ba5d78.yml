@@ -1,7 +1,7 @@
 id: embed-pool-shim-dead-upstream-marks-neve-ba5d78
 title: 'embed-pool-shim: dead-upstream marks never recover — pool wedged 10h on saturated primary'
-column: backlog
-updated: 2026-12-23 06:16
+column: doing
+updated: 2026-12-23 06:17
 brief: '2026-12-23 ~06:00-06:15: ada_memory_search degraded 11x/3h (vector_leg timeout, ~5s, 0 hits). Root cause:
   embed-pool-shim on idc03 (:11436) marked upstreams dead in-memory; sole active upstream tony-omen ollama saturated
   (load 9.3, LLM-bound) -> every /api/embed raced to 16s timeout -> 504 ''no upstream answered in time'' even though
@@ -20,11 +20,14 @@ spec: 'Evidence: journalctl -u mddb shows ''ollama API error (status 504): no up
   After restart, race resolved via idc02 in 5.1s.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797981411
   lane: free_lane
   lane_source: kw
   executor: devin
+  runner: mn01
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-23 06:16
   from: chaba
@@ -78,4 +81,9 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/failed
     shares even)'
+- at: 2026-12-23 06:17
+  from: mn01
+  text: claimed
 ref: MEM-3093
+claim:
+  since: 2026-12-23 06:17
