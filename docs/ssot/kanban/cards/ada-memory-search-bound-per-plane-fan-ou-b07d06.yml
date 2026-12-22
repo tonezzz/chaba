@@ -1,0 +1,63 @@
+id: ada-memory-search-bound-per-plane-fan-ou-b07d06
+title: 'ada memory_search: bound per-plane fan-out vs mddb SEARCH_MAX_CONCURRENT=4'
+column: backlog
+updated: 2026-12-22 14:45
+priority: high
+tags:
+- ada-voice
+- memory
+- mddb
+- latency
+spec: 'Session d31924678c (2026-12-22 14:36): bank=all fanned ~10 CMS-plane bank vector_searches in parallel; mddb-cms
+  :11027 rejected excess with 503 (MDDB_SEARCH_MAX_CONCURRENT=4, rejectedTotal climbing) -> cms-plane circuit opened
+  -> whole search hit the 8s tool budget -> degraded + storm-breaker 300s suppression. Compounded by tony-omen ollama
+  saturation (embed primary dead-cooldown, CPU upstreams 1-10s/embed).
+
+
+  Done-when: memory_ops bounds concurrent searches per plane to <=3 (or matches a configurable cap), so bank=all
+  never exceeds MDDB_SEARCH_MAX_CONCURRENT on any plane; degraded result still names failing banks/planes (a72fde94);
+  verified via journal that a bank=all call during embed degradation completes <8s with partial hits instead of
+  503 storm. Alternative considered: raise MDDB_SEARCH_MAX_CONCURRENT on mddb-cms — rejected, idc03 is 4vCPU already
+  loaded.'
+ref: MEM-3022
+comms:
+- at: 2026-12-22 14:45
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 14:45
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 14:45
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 14:45
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 14:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares cpu, hit, ollama,
+    vector)'
+- at: 2026-12-22 14:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares 300, degraded, result)'
+- at: 2026-12-22 14:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares concurrent,
+    degraded, instead)'
+- at: 2026-12-22 14:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares complete, result)'
+- at: 2026-12-22 14:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-needs-you-parity'' (doing/running shares 10s)'
+- at: 2026-12-22 14:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-slim-poll-activity-visuals'' (backlog/idle shares 10s)'
+- at: 2026-12-22 14:45
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''intraday-chirp-tier-microstructure-match-4bb729'' (backlog/idle
+    shares match)'
