@@ -46,9 +46,8 @@ action:
   executor: claude
   executor_source: queue
   attempts: 2
-  last_failure: 'exit=1 evin-task-20261222-202701-remainder-of-review-heap-tranc.service: Failed with result ''exit-code''.
-    | devin-task-20261222-202701-remainder-of-review-heap-tranc.service: Consumed 4.945s CPU time over 5.634s wall
-    clock time, 289.1M memory peak.'
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=1; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   result: 'exit=1 evin-task-20261222-202701-remainder-of-review-heap-tranc.service: Failed with result ''exit-code''.
     | devin-task-20261222-202701-remainder-of-review-heap-tranc.service: Consumed 4.945s CPU time over 5.634s wall
     clock time, 289.1M memory peak.'
@@ -56,6 +55,9 @@ action:
   task_id: 20261222-202701-remainder-of-review-heap-tranc
   sweep:
     stale_running: 2026-12-22 20:29
+    zero_commit: 2026-12-22 20:29
+    zero_commit_streak: 1
+  verified: false
 comms:
 - at: 2026-12-20 10:06
   from: chaba
@@ -426,6 +428,12 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261222-202701-remainder-of-review-heap-tranc no longer active on tony-omen but
     card still says running — sweeping its branch'
+- at: 2026-12-22 20:29
+  from: chaba
+  text: 'merge-sweep: zero-commit x1 at attempt cap 2/2 — no delivered work — branch head == base tip — nothing
+    committed; unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when;
+    likely provider/session error, needs investigation; fleet vitals @2026-12-22T07:38: 7 host(s) reported, stressed:
+    con01, tony-dell'
 ref: OPS-2845
 claim:
   since: 2026-12-22 20:24
