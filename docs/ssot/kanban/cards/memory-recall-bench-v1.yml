@@ -1,7 +1,7 @@
 id: memory-recall-bench-v1
 title: Memory recall benchmark v1 — LoCoMo-class eval over ada-* banks
 column: backlog
-updated: 2026-12-22 13:17
+updated: 2026-12-22 13:19
 brief: 'Build a real recall benchmark for Ada''s MDDB memory banks: expanded golden set (doc-level expect_key/subject/text
   + bank-routing labels), runner mirroring memory_search merge logic, metrics recall@1/3/5/10 + MRR + per-bank routing
   accuracy + latency, held-out split, baseline run, artifacts under docs/reports/. Existing recall-canary is 12
@@ -53,3 +53,10 @@ comms:
 - at: 2026-12-22 13:17
   from: chaba
   text: 'possible duplicate/overlap: live card ''kanban-spec-freshness-scheduled-sweep'' (review/done shares baseline)'
+- at: 2026-12-22 13:19
+  from: devin
+  text: 'Design update 2026-12-22: discovered mddb has a built-in eval door — POST /v1/eval runs a collection''s
+    eval set (expected keys + grades) across up to 8 configs (fts/vector/hybrid x vectorAlgorithm flat/hnsw/ivf/pq/opq/sq/sq4/bq)
+    returning recall@k/nDCG@k/MRR/latency/tokens. Two-layer plan: (A) per-collection /v1/eval query sets = the storage/consolidation
+    arm harness (card mddb-data-consolidation-eval MEM-3012); (B) this card''s cross-bank bank=''all'' runner remains
+    the end-to-end gate for merge/r'
