@@ -1,0 +1,43 @@
+title: WS api_key log-hygiene spec-gap — remainder routed to ada-voice cards
+subtitle: both uncovered items are ada-voice repo work; verified live leak still open pending deploy
+icon: shield-check
+id: 2026-12-22-ws-apikey-log-hygiene-spec-gap
+status: done
+owner: devin-dispatch
+project: chaba
+started: "2026-12-22"
+completed: "2026-12-22"
+card: ada-ws-apikey-query-log-hygiene-spec-gap
+
+context: >
+  Spec-gap remainder of ada-ws-apikey-query-log-hygiene (SEC-2888). The
+  parent dispatch (20261222-204745, merged bbf41315) shipped option (a) —
+  all chaba-side ws clients mint ada_session and drop api_key from the
+  ws URL. Its outcome declared two items not-done because they live in
+  the ada-voice repo: device_id hashing in logs, and the residual
+  ada-webchat-card + backend log redaction (owned by sibling SEC-3013).
+  This dispatch verified where those items actually stand and re-routed
+  them to correctly-scoped ada-voice cards.
+
+state_verified:
+  - "SEC-3013 backend log redaction IS merged: ada-voice origin/main 01c543a9 adds backend/log_redact.py (SecretScrubFilter on uvicorn.access+uvicorn.error — api_key/token/session query params and /i|/redeem|/api/invite|/api/chaba/ha-bridge path tokens -> <redacted>; device_id deliberately left visible) + x-api-key/x-device-id ws header auth + ws_connect() helper; pwa/app.js, guest.js, ada-chat-card.js, relays migrated."
+  - "NOT deployed: idc03 ~/CascadeProjects/ada-voice checkout at e8f75a1 (pre-merge), ada-ha-tony.service active since 2026-12-22 20:47. Live probe: journalctl --user -u ada-ha-tony shows 58 plaintext api_key=ada-... hits today, latest 21:21 device_id=termux-spike [accepted]. The leak is OPEN until deploy-ada.sh runs."
+  - "ada-webchat-card.js (pwa/cards/, ada-voice repo) still dials ws?api_key=...&device_id=... — kept deliberately by SEC-3013: cross-origin widget on boards WP site, no cookie possible (CORS allow_credentials=False, SameSite=Lax), browsers cannot set WS headers. Scrub filter is its only protection until subprotocol auth lands."
+  - "device_id hashing does not exist anywhere: log_redact.py explicitly keeps device_id visible for debugging. It IS feasible server-side (filter rewrites log records only; enforce_device still reads raw ws.query_params) — worth doing because device_id is the second factor for device-bound keys."
+  - "SEC-3013 spec-gap (key rotation) finished 21:35: devin-spike-20261222 rotated in place on idc03 (old sha8 3515e6d8 -> 401, new 912a1867 -> 200); idc03 deploy still pending at that time."
+
+action_taken:
+  - "Filed OPS-3080 ada-voice-deploy-log-redact-idc03-20261222 (repo: ada-voice, dispatch, high) — run deploy-ada.sh on idc03, verify journal shows api_key=<redacted>. Stops the live leak; deploy-only, no code."
+  - "Filed SEC-3081 ada-voice-ws-log-hygiene-hardening-20261222 (repo: ada-voice, dispatch) — (1) hash device_id in log_redact output as dev-<sha256[:12]> (auth path untouched), (2) ws subprotocol auth (Sec-WebSocket-Protocol ada-key.<key>) + migrate ada-webchat-card.js, (3) deploy + journal verify."
+  - "This card's repo is chaba but both items are ada-voice work — merge-sweep only merges dispatch branches per card.action.repo, so the work was re-carded on the correct repo rather than stranded in a chaba worktree."
+
+residual:
+  - "OPS-3080 deploy is the urgent one — until it runs, every ?api_key= connect (webchat card, chaba fallback lanes, any old client) writes member keys to journal."
+  - "Journal history retains pre-rotation keys — old devin-spike key already dead (rotated 21:33); optional journalctl --vacuum scrub per ada-secrets-hygiene §3."
+  - "spec_coverage on the outcome doc declares both items not-done/partial with pointers — merge-sweep will auto-card a chaba-side remainder; expected to close as no-op once OPS-3080/SEC-3081 are seen in flight (same pattern as prior spec-gap chains)."
+
+lessons:
+  - "A spec-gap card auto-filed with the parent's repo can point at work that lives in a DIFFERENT repo — check where the uncovered code actually lives before implementing; re-card on the right repo instead of stranding commits."
+  - "merge-sweep merges dispatch branches per card.action.repo only — an ada-voice branch under a repo:chaba card's task_id would never auto-merge (stranded-branch sweep skips on repo mismatch)."
+  - "Backend log redaction merged != deployed: idc03 ada-voice is a deploy-only checkout behind origin/main until deploy-ada.sh runs; always check ActiveEnterTimestamp + checkout HEAD before claiming a logging fix is live."
+  - "ws subprotocol (Sec-WebSocket-Protocol ada-key.<key>) is the only way to keep a key out of the URL for cross-origin browser widgets — cookies blocked by SameSite/Lax, WS headers unsettable from JS."
