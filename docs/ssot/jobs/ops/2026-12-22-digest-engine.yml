@@ -111,6 +111,43 @@ state_and_ops:
     ls ~/.local/state/digest-engine/; first digests land
     email+TG next morning after install.
 
+install_verify:
+  installed: >-
+    2026-12-22 12:48 +07 on idc03 — render-jobs.py --host idc03
+    --install --ids digest-engine-fleet-health,digest-engine-tierc-mail,
+    gmail-netdata-digest,mail-finance-digest from the exec checkout
+    (87c28ceb ancestor). All four .timer units active; legacy pair
+    ExecStarts repointed to digest-engine.py --source <name>.
+  first_run: >-
+    digest-engine-fleet-health.service manual start 12:48:12–12:49:00
+    rc=0 — journal: day/email sent, day/tg sent, day fully delivered;
+    week/month/year empty windows marked processed. job-emit ExecStopPost
+    rc=0, mddb 200. State ~/.local/state/digest-engine/fleet-health/
+    state.json channels {"day|2026-12-22": [email, tg]}.
+  arrival_evidence: >-
+    email — gmail.py mail-search in:sent newer_than:1d shows
+    "Fleet health 2026-12-22: ..." id 1a29c4bbc213dd35 in SENT for
+    tonezzzz@gmail.com. tg — board_notify POST 127.0.0.1:8911/send
+    returned 2xx; the relay awaits Telegram sendMessage before
+    answering, so 2xx = accepted by Telegram for chat -5410424865.
+  defect_found_fixed: >-
+    first live digest rendered "No job-run envelopes in window" —
+    jobruns.fetch_runs strips the parsed instant (_ts) from returned
+    envelopes, so fleet_health's window filter/daily buckets/partial
+    all saw None. Fixed in _fetch_runs_retry (re-attach _ts from
+    ts_end/ts_start) + tests/ops/test_digest_fleet_health.py (4 tests).
+    Live dry-run post-fix: "22 broken · 33 recovered · 1415 failed
+    runs / 40000 total" across 10 hosts. Also hardened the daily-bucket
+    edge: fetch_runs truncates the OLDEST tail at MAX_PAGES on busy
+    windows (71k docs/48h observed), so the coverage edge is now the
+    oldest fetched envelope's date, not the requested since — its
+    partial date keeps its existing bucket.
+  next_runs: >-
+    digest-engine-fleet-health.timer daily 07:10, tierc-mail 07:33,
+    gmail-netdata-digest 06:45, mail-finance-digest Mon 07:32 — all
+    idc03. Populated job-run sections land on the first post-merge
+    timer run after repo-sync picks up the _ts fix.
+
 related_files:
 - scripts/ops/digest-engine.py
 - scripts/ops/digest_sources/
