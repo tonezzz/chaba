@@ -19,7 +19,13 @@ Environment=MDDB_HTTP3_ENABLED=false
 Environment=MDDB_TLS_ENABLED=false
 Environment=MDDB_CORS_ORIGINS=*
 Environment=MDDB_LOG_LEVEL=INFO
-Environment=MDDB_HTTP_WRITE_TIMEOUT=300s
+# 900s (was 300s, 2026-12-13 card timer-alert-idc03-prune-old-docs): the
+# daily prune-old-docs /v1/export of host-logs (~543k docs) materializes
+# the whole collection before the first byte — under load that exceeded
+# 300s, so every attempt was dropped server-side and retried, burning
+# orphaned handler CPU and never draining. Applies on next
+# mddb-ops-daily-restart (04:30) — no manual restart needed.
+Environment=MDDB_HTTP_WRITE_TIMEOUT=900s
 Environment=MDDB_RATE_LIMIT_ENABLED=false
 Environment=MDDB_AUTH_ENABLED=false
 Environment=MDDB_PRODUCTION=false
