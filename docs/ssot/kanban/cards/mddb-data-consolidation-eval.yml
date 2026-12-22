@@ -1,7 +1,7 @@
 id: mddb-data-consolidation-eval
 title: MDDB data distillation/consolidation — storage+perf arms benchmarked via recall eval
 column: backlog
-updated: 2026-12-22 13:19
+updated: 2026-12-22 13:51
 brief: Evaluate consolidation arms for mddb storage/perf (quantization tiers, dedup, embedding-skip on cold docs,
   tiering) using the new recall benchmark as the regression gate. ops plane +70G/wk growth; devin-handoff bank alone
   has 250k docs/261k chunks on float32. CMS plane already int8 fleet-wide (MEM-2971 decision pending) — this extends
@@ -61,3 +61,10 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
     shares mode, warm)'
+- at: 2026-12-22 13:51
+  from: devin
+  text: 'Bench finding that reshapes arms (BEN-3010 baseline): FTS/bm25f matches or beats vector on every tested
+    collection incl. the 250k-doc devin-handoff whale (vector r@10=0.0 there!) at ~1-2ms vs ~2.6s embed-bound. Implication:
+    an FTS leg in memory_search reduces dependence on embeddings -> EMBED-SKIP arm (strip vectors from cold docs)
+    becomes much more attractive, and QUANT-TIER matters less for recall-critical collections. Also quantified:
+    devin-handoff is ~87% job/* docs (867/1000 sample) — dedup'
