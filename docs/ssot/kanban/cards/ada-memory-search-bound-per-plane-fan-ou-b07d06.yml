@@ -1,7 +1,7 @@
 id: ada-memory-search-bound-per-plane-fan-ou-b07d06
 title: 'ada memory_search: bound per-plane fan-out vs mddb SEARCH_MAX_CONCURRENT=4'
 column: backlog
-updated: 2026-12-22 14:45
+updated: 2026-12-22 14:49
 priority: high
 tags:
 - ada-voice
@@ -61,3 +61,10 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''intraday-chirp-tier-microstructure-match-4bb729'' (backlog/idle
     shares match)'
+- at: 2026-12-22 14:49
+  from: devin
+  text: 'Implemented inline (devin session, tony-dell): ada-voice d1688d8d on main — per-plane asyncio.Semaphore(ADA_MEMORY_PLANE_CONCURRENCY=3)
+    wraps _timed_bank_docs in the bank=all / routed-subset gather, so fan-out per home plane can never exceed mddb
+    SEARCH_MAX_CONCURRENT=4 (3 leaves headroom for cms_read etc.). Full pytest suite green (2136). PENDING DEPLOY
+    via deploy-ada.sh (needs Tony approval — drains live /ws sessions). Also note contributing factor seen live:
+    tony-omen ollama saturated (server'
