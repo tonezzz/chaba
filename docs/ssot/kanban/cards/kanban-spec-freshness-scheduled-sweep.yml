@@ -1,7 +1,7 @@
 id: kanban-spec-freshness-scheduled-sweep
 title: spec-freshness scheduled sweep — verify+stamp live cards via spec-refs-verify
 column: doing
-updated: 2026-12-22 12:22
+updated: 2026-12-22 12:40
 brief: The spec_freshness lint warns on every live card whose spec cites infra but lacks spec_verified — baseline
   is now 401 (all 'missing', zero stale as of 2026-12-22). It regenerates faster than humans stamp. Wire the existing
   scripts/spec-refs-verify.py into a scheduled sweep so verification is mechanical and stamps are auditable.
@@ -135,6 +135,13 @@ comms:
   from: devin
   text: attempt 2 starting (attempt 1 died in 5s at startup — no work lost). Reading spec-refs-verify + jobs conventions
     now.
+- at: 2026-12-22 12:40
+  from: devin
+  text: 'DONE (attempt 2). spec-refs-sweep job declared+rendered: scripts/ops/spec-refs-sweep.py runs spec-refs-verify
+    --live over the lint-flagged set on idc03 served checkout (Mon 06:30, emit_run, condition_path until script
+    syncs). Real run verified: 252 live cards, 58 flagged, 125 refs (124 ok/0 stale/1 missing), 58 evidence comments
+    + summary posted to new digest card spec-refs-sweep, 0 failures, zero auto-stamps. Bonus fix: mjs kanban_schema_lint
+    now exempts done-column (PR #386 only patched the wr'
 action:
   type: dispatch
   status: running
