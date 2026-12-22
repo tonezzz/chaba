@@ -1,5 +1,5 @@
 id: runner-auto-idc02
-title: Runner host `idc02` fails 2 dispatch bootstrap check(s)
+title: Runner host `idc02` fails 1 dispatch bootstrap check(s)
 brief: Automated fleet audit found provisioning gaps on idc02 that will strand dispatch cards. Read the note, fix
   on the host, close the card.
 column: review
@@ -8,18 +8,15 @@ generated: runner-fleet-health
 program: chaba-ci
 area: dispatch
 priority: medium
-note: 'Failing: chaba clone 226 commits behind origin/master (limit 200); ~/.local/bin/fleet-restic-backup.sh sha
-  0b933627e41616d4 != repo 3ceb9469b8e3c010 (scripts/ops/fleet-restic-backup.sh) — installed copy drifted; redeploy
-  via ansible:fleet-restic.yml. If the host copy is intentionally ahead, port it into the repo FIRST. Info: chaba
-  origin is push-capable; ada-voice: push probe ok — declare push:ada-voice in RUNNER_LABELS for the fast path (live
-  probe still gates); sunsynk-card: push probe ok — declare push:sunsynk-card in RUNNER_LABELS for the fast path
-  (live probe still gates); mddb-fork: push probe ok — declare push:mddb-fork in RUNNER_LABELS for the fast path
-  (live probe still gates); gods-eye-view: push probe ok — declare push:gods-eye-view in RUNNER_LABELS for the fast
-  path (live probe still gates); repos.conf missing — devin-dispatch builtin repo table in use; devin: /home/tony/.loc'
+note: 'Failing: ~/.local/bin/fleet-restic-backup.sh sha 0b933627e41616d4 != repo 3ceb9469b8e3c010 (scripts/ops/fleet-restic-backup.sh)
+  — installed copy drifted; redeploy via ansible:fleet-restic.yml. If the host copy is intentionally ahead, port
+  it into the repo FIRST. Info: chaba origin is push-capable; ada-voice: push probe ok — declare push:ada-voice
+  in RUNNER_LABELS for the fast path (live probe still gates); sunsynk-card: push probe ok — declare push:sunsynk-card
+  in RUNNER_LABELS for the fast path (live probe still gates); mddb-fork: push probe ok — declare push:mddb-fork
+  in RUNNER_LABELS for the fast path (live probe still gates); gods-eye-view: push probe ok — declare push:gods-eye-view
+  in RUNNER_LABELS for the fast path (live probe still gates); repos.conf missing — devin-dispatch builtin repo
+  table in use; devin: /home/tony/.local/bin/devin (devin 3000.17.27 (42de450d5a72)).'
 help: 'Per-check fixes:
-
-  - clone-stale: ssh <host> ''git -C ~/CascadeProjects/chaba pull --ff-only'' — stale clones crash runner-agent
-  on missing dispatch_repos helpers (idc01, 860 behind).
 
   - local-bin: A ~/.local/bin script declared in scripts/devin/local-bin-deploys.manifest.json differs from its
   repo source at origin/master (or a required deploy is missing). Converge via the entry''s deploy path — the ansible
