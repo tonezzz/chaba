@@ -1,7 +1,7 @@
 id: idc03-socket-units-tailscale-boot-race
 title: idc03 user socket units race tailscaled at boot — tailnet-IP binds fail permanently
 column: doing
-updated: 2026-12-22 09:54
+updated: 2026-12-22 09:57
 brief: '2026-12-22 fleet reboot: 5 user .socket units on idc03 binding tailnet IP 100.102.134.91 failed at boot
   (~19s post-boot) with Result=resources Cannot assign requested address — tailscaled had not yet assigned the tailnet
   IP. Socket units do not retry; they stayed failed until manual `systemctl --user restart`, leaving :4000/:8912/:1144x
@@ -98,7 +98,13 @@ comms:
     — spec premise corrected. socket units cant ExecStartPre/After-system-units; evaluating FreeBind=yes (IP_FREEBIND)
     which lets .socket bind tailnet IP before tailscaled assigns it — cleaner than all 3 listed options. same latent
     race found on tony-dell ollama-tailnet-fwd.socket.'
+- at: 2026-12-22 09:57
+  from: tony
+  text: 'card stamped: spec_verified=2026-12-22 by tony: devin verified spec refs live: 5 socket units + tailnet
+    IP 100.102.134.91 confirmed on idc03; spec premise corrected — units are ansible-managed (ansible/files/idc03/user-units/),
+    not ssot.jobs.yml-rendered'
 ref: SYS-2981
 claim:
   since: 2026-12-22 09:48
   session: 20261222-095207-fix-the-boot-order-race-for-id
+spec_verified: '2026-12-22'
