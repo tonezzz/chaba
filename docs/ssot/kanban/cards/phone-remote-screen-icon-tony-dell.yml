@@ -1,7 +1,7 @@
 id: phone-remote-screen-icon-tony-dell
 title: Add chaba-phone remote-screen icon on tony-dell desktop
 column: review
-updated: 2026-12-22 11:46
+updated: 2026-12-22 11:47
 brief: Tony wants a desktop icon on tony-dell to open the Honor phone remote screen so phone recovery/actions can
   be done remotely.
 priority: high
@@ -241,6 +241,10 @@ comms:
   text: 'resume: Tony approved option A (apt scrcpy). sudo needs interactive password (no NOPASSWD for apt) — falling
     back to identical packaged bits user-level: apt download scrcpy 3.3.4-1 + dpkg-deb -x into ~/.local/opt/scrcpy
     (fully reversible, no sudo). Then governed apply of existing ansible/playbooks/phone-screen-launcher.yml.'
+- at: 2026-12-22 11:47
+  from: chaba
+  text: ansible-run playbook playbooks/phone-screen-launcher.yml limit=tony-dell apply=True check=False rc=2 dur=8s
+    git=70d812a90c9 host=tony-dell user=tony ledger=~/.local/state/chaba/ansible-runs.jsonl
 action:
   type: dispatch
   status: done
