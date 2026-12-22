@@ -1,5 +1,5 @@
 {
-  "_comment": "news-fetch.py feed map — WordPress `news` CPT ingestion. Each feed: {name, url, categories: [wp category slugs], tags: [wp tag names], require: <regex on title+excerpt, optional>, max_items, market: true on feeds shared with market-news-update.py}. Dedup is by deterministic slug n-<md5(link)> looked up in WP — no local ledger. flood/* feeds reuse the Google News query URLs from flood-news-feeds.json; WP news items complement (not duplicate) the CMS flood situation pages. fin-* feeds are the finance desk (card market-news-feeds-collect): gn-fin-* are Google News RSS queries (en feeds use gl=US&ceid=US:en — Google 302s TH:en queries to US:en anyway; the gn-fin-th-th feed keeps hl=th&gl=TH&ceid=TH:th for Thai-language coverage), kaohoon-finance is a direct Thai stock RSS (The Standard/Thansettakij/efin have no usable RSS — verified 2026-12-13). market-news-update.py resolves the CMS market-report <!-- market:news --> block's feeds BY NAME from this file — feeds flagged \"market\": true are the canonical registry (card news-feed-registry-single-source); market-news-feeds.json only maps page slugs to feed names and carries no URLs.",
+  "_comment": "news-fetch.py feed map — WordPress `news` CPT ingestion. Each feed: {name, url, categories: [wp category slugs], tags: [wp tag names], require: <regex on title+excerpt, optional>, max_items, market: true on feeds shared with market-news-update.py}. Dedup is by deterministic slug n-<md5(link)> looked up in WP — no local ledger. flood/* feeds reuse the Google News query URLs from flood-news-feeds.json; WP news items complement (not duplicate) the CMS flood situation pages. fin-* feeds are the finance desk (card market-news-feeds-collect): gn-fin-* are Google News RSS queries (en feeds use gl=US&ceid=US:en — Google 302s TH:en queries to US:en anyway; the gn-fin-th-th feed keeps hl=th&gl=TH&ceid=TH:th for Thai-language coverage), kaohoon-finance is a direct Thai stock RSS (The Standard/Thansettakij/efin have no usable RSS — verified 2026-12-13). market-news-update.py resolves the CMS market-report <!-- market:news --> block's feeds BY NAME from this file — feeds flagged \"market\": true are the canonical registry (card news-feed-registry-single-source); market-news-feeds.json only maps page slugs to feed names and carries no URLs. Feed-health (scripts/ada/news-feed-health.py, card news-feed-health-monitor): optional \"event_driven\": true marks feeds whose 7d yield is legitimately ~0 in quiet periods (the gn-flood-* set) — they flag on fetch-error/empty-feed/zero-streak instead of the count floor; \"min_weekly\": N overrides the default floor (3 usable items/7d, 0 disables); \"zero_flag_checks\": N flags after N consecutive zero-yield checks.",
   "feeds": [
     {
       "name": "bangkokpost-thailand",
@@ -36,49 +36,56 @@
       "url": "https://news.google.com/rss/search?q=%E0%B8%99%E0%B9%89%E0%B8%B3%E0%B8%97%E0%B9%88%E0%B8%A7%E0%B8%A1%20%E0%B8%81%E0%B8%A3%E0%B8%B8%E0%B8%87%E0%B9%80%E0%B8%97%E0%B8%9E&hl=th&gl=TH&ceid=TH:th",
       "categories": ["disaster", "flood", "thailand", "bangkok"],
       "tags": ["google-news", "th"],
-      "require": "น้ำท่วม|อุทกภัย|น้ำล้น|น้ำเอ่อ|ระบายน้ำ|เขื่อน|flood|inundat|overflow"
+      "require": "น้ำท่วม|อุทกภัย|น้ำล้น|น้ำเอ่อ|ระบายน้ำ|เขื่อน|flood|inundat|overflow",
+      "event_driven": true
     },
     {
       "name": "gn-flood-bangkok-en",
       "url": "https://news.google.com/rss/search?q=flooding%20Bangkok%20OR%20%22Bang%20Phli%22&hl=en-US&gl=TH&ceid=TH:en",
       "categories": ["disaster", "flood", "thailand", "bangkok"],
       "tags": ["google-news", "en"],
-      "require": "flood|inundat|overflow|น้ำท่วม"
+      "require": "flood|inundat|overflow|น้ำท่วม",
+      "event_driven": true
     },
     {
       "name": "gn-flood-bangphli",
       "url": "https://news.google.com/rss/search?q=%E0%B8%99%E0%B9%89%E0%B8%B3%E0%B8%97%E0%B9%88%E0%B8%A7%E0%B8%A1%20%E0%B8%9A%E0%B8%B2%E0%B8%87%E0%B8%9E%E0%B8%A5%E0%B8%B5&hl=th&gl=TH&ceid=TH:th",
       "categories": ["disaster", "flood", "thailand"],
       "tags": ["google-news", "th", "bang-phli"],
-      "require": "น้ำท่วม|อุทกภัย|น้ำล้น|flood|inundat"
+      "require": "น้ำท่วม|อุทกภัย|น้ำล้น|flood|inundat",
+      "event_driven": true
     },
     {
       "name": "gn-flood-samutprakan",
       "url": "https://news.google.com/rss/search?q=%E0%B8%99%E0%B9%89%E0%B8%B3%E0%B8%97%E0%B9%88%E0%B8%A7%E0%B8%A1%20%E0%B8%AA%E0%B8%A1%E0%B8%B8%E0%B8%97%E0%B8%A3%E0%B8%9B%E0%B8%A3%E0%B8%B2%E0%B8%81%E0%B8%B2%E0%B8%A3&hl=th&gl=TH&ceid=TH:th",
       "categories": ["disaster", "flood", "thailand"],
       "tags": ["google-news", "th", "samut-prakan"],
-      "require": "น้ำท่วม|อุทกภัย|น้ำล้น|flood|inundat"
+      "require": "น้ำท่วม|อุทกภัย|น้ำล้น|flood|inundat",
+      "event_driven": true
     },
     {
       "name": "gn-flood-chaophraya-dam",
       "url": "https://news.google.com/rss/search?q=%E0%B9%80%E0%B8%82%E0%B8%B7%E0%B9%88%E0%B8%AD%E0%B8%99%E0%B9%80%E0%B8%88%E0%B9%89%E0%B8%B2%E0%B8%9E%E0%B8%A3%E0%B8%B0%E0%B8%A2%E0%B8%B2%20%E0%B8%A3%E0%B8%B0%E0%B8%9A%E0%B8%B2%E0%B8%A2%E0%B8%99%E0%B9%89%E0%B8%B3&hl=th&gl=TH&ceid=TH:th",
       "categories": ["disaster", "flood", "thailand", "provinces"],
       "tags": ["google-news", "th", "chao-phraya"],
-      "require": "เขื่อน|ระบายน้ำ|น้ำท่วม|dam|flood|discharge"
+      "require": "เขื่อน|ระบายน้ำ|น้ำท่วม|dam|flood|discharge",
+      "event_driven": true
     },
     {
       "name": "gn-flood-pattaya-rayong",
       "url": "https://news.google.com/rss/search?q=%E0%B8%99%E0%B9%89%E0%B8%B3%E0%B8%97%E0%B9%88%E0%B8%A7%E0%B8%A1%20%E0%B8%9E%E0%B8%B1%E0%B8%97%E0%B8%A2%E0%B8%B2%20OR%20%E0%B8%A3%E0%B8%B0%E0%B8%A2%E0%B8%AD%E0%B8%87&hl=th&gl=TH&ceid=TH:th",
       "categories": ["disaster", "flood", "thailand", "east"],
       "tags": ["google-news", "th", "pattaya", "rayong"],
-      "require": "น้ำท่วม|อุทกภัย|น้ำล้น|flood|inundat"
+      "require": "น้ำท่วม|อุทกภัย|น้ำล้น|flood|inundat",
+      "event_driven": true
     },
     {
       "name": "gn-flood-east-en",
       "url": "https://news.google.com/rss/search?q=flooding%20Pattaya%20OR%20Rayong%20OR%20Chonburi&hl=en-US&gl=TH&ceid=TH:en",
       "categories": ["disaster", "flood", "thailand", "east"],
       "tags": ["google-news", "en", "pattaya", "rayong", "chonburi"],
-      "require": "flood|inundat|overflow"
+      "require": "flood|inundat|overflow",
+      "event_driven": true
     },
     {
       "name": "gn-ai-models",

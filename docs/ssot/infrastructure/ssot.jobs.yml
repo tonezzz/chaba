@@ -9619,6 +9619,33 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     Script default is dry-run; the job runs --apply. First eligible
     file ~2027-01 (JSONL persistence began 2026-12-13). Added
     2026-12-13.'
+- id: news-feed-health
+  name: Weekly news feed-health + source-diversity digest
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: Sun *-*-* 12:30:00
+  persistent: true
+  timeout: 15m
+  condition_path: '%h/CascadeProjects/chaba/scripts/ada/news-feed-health.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/news-feed-health.py
+  note: 'card news-feed-health-monitor — weekly check that the news
+    feeds actually return items. Counts usable RSS items per feed in
+    the trailing 7d for every feed in scripts/ada/news-feeds.json
+    ("event_driven" gn-flood-* feeds skip the count floor — zero is
+    normal in dry season; they flag on fetch-error/empty-feed) plus
+    every lab Google-News query in the gold lab''s news_sentiment.py
+    ASSETS (require/drop filters reused via import). Flags feeds below
+    floor (default 3 usable/wk, per-feed min_weekly override) and
+    per-asset source concentration in news_headlines_*.jsonl
+    (top1 >= 50% or <= 2 distinct sources, n >= 10). Output is a
+    compact digest comment on the monitor card via board-api
+    /comment — NOT a new alert channel — plus the full report in the
+    journal. Zero-yield streaks persist in
+    ~/.local/state/news-feed-health/state.json. Runs on tony_dell
+    because the lab JSONL lives there. Added 2026-12-14; install
+    after merge + repo-sync: render-jobs.py --host tony_dell --ids
+    news-feed-health --install.'
 - id: wp-news-retention
   name: Weekly WP news retention — trash publish items >90d old
   host: idc03
