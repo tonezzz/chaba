@@ -128,9 +128,23 @@
         mode: '0700'
         backup: true
         content: "{{ xrdp_lxqt_xsession_content }}"
+      register: xrdp_lxqt_xsession_copy
       when:
         - xrdp_lxqt_apply | bool
         - xrdp_lxqt_xsession_drift | bool
+
+    - name: Report xsession rollback source
+      ansible.builtin.debug:
+        msg: >-
+          Existing xsession backup for manual rollback:
+          {{ xrdp_lxqt_xsession_copy.backup_file }}.
+          Restore it over {{ xrdp_lxqt_xsession }} if the repair regresses;
+          if no backup_file is reported, rollback is removing the managed file.
+      when:
+        - xrdp_lxqt_apply | bool
+        - xrdp_lxqt_xsession_copy is defined
+        - xrdp_lxqt_xsession_copy.backup_file is defined
+        - not ansible_check_mode
 
     - name: Reset-only gate — explicit broken-session approval
       ansible.builtin.assert:
