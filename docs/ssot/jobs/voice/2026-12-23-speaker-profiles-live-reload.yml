@@ -1,0 +1,79 @@
+id: speaker-profiles-live-reload-20261223
+title: Speaker profiles live reload — SIGHUP + REST endpoint refresh _load_enrolled
+date: 2026-12-23
+card: speaker-profiles-live-write-race
+hosts: [idc03, idc02]
+repo: [chaba, ada-voice]
+status: staged   # Drop 32 staged in chaba integrations/ada-voice; ada-voice apply + deploy pending
+
+found_during: >
+  Card brief (verified against ada-voice source): kk + พรศิริ profiles
+  were deleted via a separate SpeakerIdentifier process while
+  ada-ha-tony held its own in-memory copy. File stayed clean only
+  because no auto-learn fired before a manual restart; the next
+  _save_enrolled would have resurrected kk and dropped the
+  โทนี่->tony merge. SpeakerIdentifier._load_enrolled ran once at
+  __init__ — no refresh path existed.
+
+spec_chosen: >
+  Option (a) per card spec — "Prefer (a) — smallest correct surface":
+  SIGHUP/endpoint triggers _load_enrolled() refresh. Options (b)
+  merge/mtime-check save and (c) document-only + admin CLI were not
+  implemented; (a) ships with the ops contract documented in the drop
+  README instead.
+
+gap: >
+  speaker_profiles.json is the SSOT shared by every SpeakerIdentifier
+  process on the host, but each process cached it forever. Any
+  out-of-band mutation (second service's tool call, script, hand edit)
+  was silently overwritten by the next _save_enrolled — auto_learn
+  fires per identified chunk, so the resurrection window was minutes,
+  not days.
+
+what_changed:
+  chaba:
+    - 'integrations/ada-voice/backend/speaker_id.live-reload.patch —
+      _load_enrolled() builds fresh state and swaps atomically, returns
+      bool (missing/invalid file keeps in-memory state), records
+      (mtime_ns, size) sig; new public reload() behind SIGHUP + REST;
+      _save_enrolled() drift warning + atomic tmp/os.replace write;
+      get() arms SIGHUP->reload() once per process (main thread, retried
+      per call, chains prior non-default handler).'
+    - 'integrations/ada-voice/pwa_server.speaker-reload.patch —
+      POST /api/speakers/reload (api-key gated) -> identifier.reload();
+      remote trigger equivalent to kill -HUP.'
+    - 'integrations/ada-voice/tests/test_speaker_id.live-reload.patch —
+      SpeakerReloadTest: 6 cases (out-of-band delete pickup, unchanged
+      no-op, garbage/missing file keep state, save roundtrip + drift
+      warning, SIGHUP install/handle).'
+    - 'integrations/ada-voice/README.md — Drop 32 section: why, what,
+      ops contract (mutate via live service; after out-of-band edits
+      HUP or POST reload on every live process), install steps.'
+
+ada-voice (staged, not yet applied):
+  - 'backend/speaker_id.py — reload() + SIGHUP wiring + atomic save +
+    drift warning (see patch above).'
+  - 'pwa_server.py — POST /api/speakers/reload.'
+  - 'tests/test_speaker_id.py — SpeakerReloadTest.'
+
+ops_contract: >
+  After ANY out-of-band speaker_profiles.json edit, refresh live
+  processes: `systemctl --user kill -s HUP ada-ha-tony ada-line-relay
+  ...` on idc03, or `curl -X POST http://127.0.0.1:<ada-port>/api/
+  speakers/reload` with the lane api key on pwa services. The
+  _save_enrolled drift warning in the journal marks saves that
+  overwrote an external edit.
+
+verified: >
+  Patches `patch -p1 --dry-run` clean vs ada-voice origin/main @
+  375d17f (target files unchanged since 28275c8). Materialized patched
+  tree in dispatch worktree: `python3 -m unittest tests.test_speaker_id`
+  40/40 OK (6 new). Deploy gates still owed post-merge:
+  tool-lint + pytest on idc02 staging, then deploy-ada.sh on idc03.
+
+followups:
+  - 'Optional: speaker_profiles tool `reload` action so agents can
+    trigger refresh through the service surface (not required by spec
+    option a — SIGHUP/endpoint cover ops).'
+  - 'Option (b) merge-on-save remains available if out-of-band edits
+    become routine — the sig tracking added here is the hook it needs.'

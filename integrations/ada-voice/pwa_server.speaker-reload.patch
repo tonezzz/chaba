@@ -1,0 +1,26 @@
+--- a/pwa_server.py
++++ b/pwa_server.py
+@@ -2647,6 +2647,23 @@
+         raise HTTPException(status_code=503, detail=str(exc)) from exc
+ 
+ 
++@app.post("/api/speakers/reload")
++async def reload_speakers(request: Request) -> dict:
++    """Re-read speaker_profiles.json into the live identifier — the
++    refresh path after an out-of-band file edit (card
++    speaker-profiles-live-write-race). Same effect as SIGHUP
++    (`kill -HUP <pid>` / `systemctl --user kill -s HUP <unit>`)."""
++    _require_api_key(request)
++    if not SPEAKER_ID_ENABLED:
++        raise HTTPException(status_code=503, detail="speaker ID is disabled")
++    try:
++        identifier = SpeakerIdentifier.get()
++        return {"status": "ok", **identifier.reload()}
++    except Exception as exc:
++        logger.warning("reload speakers failed: %s", exc)
++        raise HTTPException(status_code=503, detail=str(exc)) from exc
++
++
+ @app.get("/api/home-assistant/history")
+ async def get_history(entity_id: str, hours: int = 24) -> dict:
+     if not ha_client.configured:
