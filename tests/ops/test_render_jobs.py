@@ -90,13 +90,20 @@ class RenderedUnits(unittest.TestCase):
         for host in cls.man["config"]["repo"]:
             cls.units[host] = mod.render_host(cls.man, host)
 
+    def active_migrated(self):
+        # enabled:false jobs (e.g. embed-lane-banks, retired
+        # 2026-12-20) render no units by design — the rendered-unit
+        # contract only applies while the job is live.
+        return [jid for jid in MIGRATED
+                if job(self.man, jid).get("enabled", True)]
+
     def units_for(self, jid):
         host = MIGRATED[jid][0]
         return self.units[host][f"{jid}.service"], \
             self.units[host][f"{jid}.timer"]
 
     def test_each_migrated_job_has_service_and_timer(self):
-        for jid in MIGRATED:
+        for jid in self.active_migrated():
             svc, tim = self.units_for(jid)
             self.assertIn("[Service]", svc, jid)
             self.assertIn("[Timer]", tim, jid)
@@ -104,16 +111,16 @@ class RenderedUnits(unittest.TestCase):
             self.assertIn("Type=oneshot", svc, jid)
 
     def test_cadence_and_timeout_preserved(self):
-        for jid, (_host, _every, timeout_s, active) in MIGRATED.items():
+        for jid in self.active_migrated():
+            _host, _every, timeout_s, active = MIGRATED[jid]
             svc, tim = self.units_for(jid)
             self.assertIn("OnBootSec=1min", tim, jid)
             self.assertIn(f"OnUnitActiveSec={active}", tim, jid)
             self.assertIn(f"TimeoutStartSec={timeout_s}", svc, jid)
 
     def test_exec_cwd_env_file_condition_path_preserved(self):
-        man = manifest()
-        for jid in MIGRATED:
-            j = job(man, jid)
+        for jid in self.active_migrated():
+            j = job(self.man, jid)
             svc, _ = self.units_for(jid)
             for e in mod.job_execs(j):
                 self.assertIn(f"ExecStart={mod.esc(e)}", svc, jid)
