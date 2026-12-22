@@ -1,7 +1,7 @@
 id: memory-recall-bench-v1
 title: Memory recall benchmark v1 — LoCoMo-class eval over ada-* banks
 column: backlog
-updated: 2026-12-22 13:19
+updated: 2026-12-22 13:51
 brief: 'Build a real recall benchmark for Ada''s MDDB memory banks: expanded golden set (doc-level expect_key/subject/text
   + bank-routing labels), runner mirroring memory_search merge logic, metrics recall@1/3/5/10 + MRR + per-bank routing
   accuracy + latency, held-out split, baseline run, artifacts under docs/reports/. Existing recall-canary is 12
@@ -60,3 +60,10 @@ comms:
     returning recall@k/nDCG@k/MRR/latency/tokens. Two-layer plan: (A) per-collection /v1/eval query sets = the storage/consolidation
     arm harness (card mddb-data-consolidation-eval MEM-3012); (B) this card''s cross-bank bank=''all'' runner remains
     the end-to-end gate for merge/r'
+- at: 2026-12-22 13:51
+  from: devin
+  text: 'BASELINE LANDED 2026-12-22 (ada-voice ab8b7d24, tests/bench/memory_recall_bench.py + memory_recall_cases.yml,
+    58 cases tune/holdout). End-to-end bank=''all'' results vs live banks: vector(prod path) recall@5=0.673 FP=1.0
+    p50=2.8s | fts(bm25f) recall@5=0.885 FP=0.0 p50=30ms | hybrid(RRF) recall@5=0.904 r@10=0.942 FP=0.0 p50=2.7s.
+    Per-collection /v1/eval: vector r@10=0.0 on devin-handoff(250k docs, ~87% job/* noise) and 0.33 on home; bm25f
+    perfect on both. memory_search has NO FTS leg — biggest sing'
