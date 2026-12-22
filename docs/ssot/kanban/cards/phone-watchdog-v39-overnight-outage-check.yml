@@ -88,6 +88,10 @@ comms:
     dead. Outage: healthy through 03:55:54, transport flap 03:59:37, ssh fail 04:00:48, last adb contact 04:15:32,
     dark ~3h. Consistent with runtime soft-restart/reboot where termux-boot did not restore services (CachedFreezer
     ruled out — adbd would still answer). --once recovery exhaus'
+- at: 2026-12-22 07:01
+  from: devin
+  text: 'raised request chaba-phone-is-up-tailscale-direct-but-a-dda8d4: chaba-phone is up (tailscale direct) but
+    ALL services+adbd are dead — no remote path exists. Physical recovery needed: u'
 action:
   type: dispatch
   status: running
@@ -101,3 +105,20 @@ action:
 claim:
   since: 2026-12-22 06:53
   session: 20261222-065448-status-check-2026-12-22-06-52-
+requests:
+- id: chaba-phone-is-up-tailscale-direct-but-a-dda8d4
+  ask: 'chaba-phone is up (tailscale direct) but ALL services+adbd are dead — no remote path exists. Physical recovery
+    needed: unlock the phone and open the Termux app once (sshd :8022 + phoneapp :8000 self-heal via svc.sh in ~1-2min;
+    the idc03 watchdog auto-runs start-all.sh when it sees ssh return). While there, consider Settings > Developer
+    options > Wireless debugging ON so the adb poke-guard path can return (port is ephemeral — I can rediscover
+    it by scan, keys already authorized). Also worth checking Honor scheduled power on/off as a possible ~04:15
+    trigger, and the still-pending App-launch > Manage manually fix for com.termux.'
+  status: open
+  at: 2026-12-22 07:01
+  from: devin
+  options:
+  - Unlock phone + open Termux now (recommended — restores ssh/phoneapp; watchdog finishes the rest)
+  - Not near the phone — leave watchdog probing, retry later
+  - Unlock + open Termux AND enable Wireless debugging
+  - Investigate further before touching the phone
+  suggested: Unlock phone + open Termux now (recommended — restores ssh/phoneapp; watchdog finishes the rest)
