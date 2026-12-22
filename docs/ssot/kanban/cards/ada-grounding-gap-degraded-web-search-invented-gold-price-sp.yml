@@ -1,0 +1,114 @@
+id: ada-grounding-gap-degraded-web-search-invented-gold-price-sp
+title: 'ada-grounding-gap-degraded-web-search-invented-gold-price: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-22 20:27
+brief: 'Auto-carded by merge-sweep: dispatch 20261222-194533-verified-evidence-idc03-journa covered only part of
+  ada-grounding-gap-degraded-web-search-invented-gold-price''s spec — these items were declared not-done/partial
+  in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of ada-grounding-gap-degraded-web-search-invented-gold-price — spec_coverage gap declared by dispatch
+  20261222-194533-verified-evidence-idc03-journa (outcome doc dispatch-outcome-20261222-194533-verified-evidence-idc03-journa.md).
+
+  Parent card: docs/ssot/kanban/cards/ada-grounding-gap-degraded-web-search-invented-gold-price.yml — read its spec
+  and comms for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo
+  them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - consider making degraded web_search return ok:false-style unavailable
+
+
+  --- parent spec (context) ---
+
+  Verified evidence (idc03 journal + transcript 2026-12-20-b3c1d4258b.md):
+
+
+  - 22:59:16 ada_market_quote kind=gold -> ok:false error:''None'' (trade-api retired OPS-2197; fixed by drop 29
+  / ADA-2910)
+
+  - 22:59:18 web_search ''ราคาทองคำล่าสุด วันนี้'' -> ok:true provider=duckduckgo degraded=''live search degraded
+  — grounded gemini search failed (ClientError)''; the answer field is a numberless category/snippet dump (GTA headings,
+  no digits), sources = goldtraders.or.th etc.
+
+  - 22:59:35 Ada speaks ''รับซื้อที่บาทละประมาณ 43,400 บาท และขายออกที่บาทละประมาณ 43,500 บาท'' — figures absent
+  from every tool result that turn. Real GTA gold_bar fixing 2026-12-21: buy 59,100 / sell 59,300 THB (api.chnwt.dev/thai-gold-api/latest)
+  — spoken price ~26% low.
+
+
+  Root cause class: when the primary tool fails and the fallback search is degraded, nothing stops the model from
+  stating figures it remembers rather than figures a tool returned. The degraded flag is advisory text inside the
+  result; the model did tell the user search was degraded but still quoted invented numbers as ''ตามประกาศสมาคมค้าทองคำ''.
+
+
+  Fix direction (ada-voice repo): strengthen the grounding contract for degraded/failed-data turns — e.g. web_search
+  result or tool_guide instructs: when degraded=true or the answer contains no figures, do NOT state specific numbers;
+  say the live figure could not be retrieved and offer to retry. Consider a post-hoc check or a ''no figures in
+  result -> no figures in speech'' rule in DEFAULT_ADA_INSTRUCTIONS. Alternative: make degraded web_search return
+  ok:false-style ''unavailable'' so the model treats it as no-data.
+
+
+  Done-when: a degraded web_search result cannot produce spoken numeric claims — either the contract forbids it
+  (verified via scenario test simulating degraded result + gold-price ask) or a guard rejects figure-bearing replies
+  when no tool result contained figures. Add a scenario test under tests/scenarios-live or unit test for the contract.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1797946059
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-22 20:27
+  from: chaba
+  text: classified as devin (fallback conf 0.39)
+- at: 2026-12-22 20:27
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 20:27
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 20:27
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 20:27
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''macro_moc_trade'' (verdict/NULL owned by lab-macro-release-events)'
+- at: 2026-12-22 20:27
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-22 20:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (review/done
+    shares 300, 400, 500, b3c1d4258b, bar, buy)'
+- at: 2026-12-22 20:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares inside, result, specific, treat)'
+- at: 2026-12-22 20:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares either, etc)'
+- at: 2026-12-22 20:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares buy, direction,
+    sell)'
+- at: 2026-12-22 20:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares cause, provider,
+    text)'
+- at: 2026-12-22 20:27
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''portfolio-pulse-unified-venues-suggestions'' (backlog/idle shares
+    buy, sell, style)'
+- at: 2026-12-22 20:27
+  from: chaba
+  text: auto-carded from ada-grounding-gap-degraded-web-search-invented-gold-price's spec_coverage gap — dispatch
+    20261222-194533-verified-evidence-idc03-journa declared these items uncovered; the parent card's spec + outcome
+    doc (dispatch-outcome-20261222-194533-verified-evidence-idc03-journa.md) carry the context
+ref: OPS-3068
