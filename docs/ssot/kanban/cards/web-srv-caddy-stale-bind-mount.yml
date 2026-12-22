@@ -2,7 +2,7 @@ id: web-srv-caddy-stale-bind-mount
 title: web-srv caddy converge silently no-ops — single-file bind mount pins stale inode (idc02 drift since ~Dec
   12)
 column: backlog
-updated: 2026-12-22 13:55
+updated: 2026-12-22 15:07
 brief: 'Found 2026-12-22 during ada-hub-persona-media-pwa: ansible copy in caddy-converge.yml writes ~/web-srv/caddy/Caddyfile
   via tempfile+rename (new inode), but the podman web container bind-mounts the single FILE — the mount keeps the
   OLD inode. On idc02 the container /etc/caddy/Caddyfile is dated Dec 12 13:53 (md5 f05d2e17) while the host file
@@ -68,3 +68,10 @@ comms:
   text: 'spec-refs-verify 2026-12-22: 2 refs, 2 ok, 0 stale, 0 missing
 
     card web-srv-caddy-stale-bind-mount (backlog, OPS-3014) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 15:07
+  from: devin
+  text: 'tony-dell web container now ALSO diverged (found during ada-hub DONE-WHEN verify, dispatch 20261222-144442):
+    container /etc/caddy/Caddyfile is a single-file bind mount of ~/CascadeProjects/chaba-tony-dell/stacks/web/Caddyfile
+    — mirror pulled new Caddyfile at 15:04 (has ada-kk + immich routes) but container still serves the 12:04 +07
+    inode (0 ada-kk, 0 immich matches on disk). RUNNING config (admin :2018) DOES have immich (loaded pre-divergence)
+    but NOT ada-kk. Hazard: any `caddy reload` inside t'
