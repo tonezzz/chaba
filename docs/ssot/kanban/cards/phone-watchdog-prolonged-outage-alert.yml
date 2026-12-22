@@ -1,7 +1,7 @@
 id: phone-watchdog-prolonged-outage-alert
 title: 'phone-watchdog: alert when tailnet-up but all Termux services dead >30min (FBE locked-reboot blind spot)'
-column: backlog
-updated: 2026-12-22 18:45
+column: review
+updated: 2026-12-22 18:47
 priority: medium
 program: chaba-phone
 tags:
@@ -64,3 +64,13 @@ comms:
 - at: 2026-12-22 18:45
   from: chaba
   text: 'chaba-phone watchdog test alert: board-api alerting path verification only; no outage is active.'
+- at: 2026-12-22 18:47
+  from: devin
+  text: 'Implemented in [PR #406](https://github.com/tonezzz/chaba/pull/406). Verification: bash syntax passed,
+    live helper checks TS_UP_OK/PHONEAPP_OK, dedupe simulation POSTS_AFTER_TWO_CALLS:1, recovery clear OK, and `--test-alert`
+    posted the 18:45 test comment above. Evidence doc: docs/ssot/jobs/infrastructure/2026-12-22-phone-watchdog-outage-alert.yml.
+    No poke/thaw policy changed; deploy is normal merge -> idc03 exec checkout sync.'
+- at: 2026-12-22 18:47
+  from: devin
+  text: moved backlog -> review
+review_kind: verify
