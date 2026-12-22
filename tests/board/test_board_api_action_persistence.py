@@ -228,6 +228,139 @@ class ActionPersistenceTest(unittest.TestCase):
         self.assertEqual(disk["action"]["status"], "running")
         self.assertEqual(disk["column"], "review")
 
+    def test_queue_with_host_pin_is_saved(self):
+        # /action do=queue host=<h> pins action.host at queue time —
+        # the devnest-tg RUN host= override's server half
+        # (tg-relay-dispatch-command)
+        path = self.write_card({
+            "id": "queue-pin",
+            "title": "Queue pin",
+            "column": "backlog",
+            "action": {"type": "dispatch", "status": "idle"},
+        })
+
+        status, body = self.post_action({"id": "queue-pin",
+                                         "do": "queue",
+                                         "host": "tony-omen"})
+
+        self.assertEqual(status, 200, body)
+        card = yaml.safe_load(path.read_text())
+        self.assertEqual(card["action"]["status"], "queued")
+        self.assertEqual(card["action"]["host"], "tony-omen")
+        self.assertTrue(any("host pin" in str(c.get("text") or "")
+                            for c in card.get("comms") or []))
+
+    def test_queue_bad_host_refused(self):
+        path = self.write_card({
+            "id": "queue-bad-host",
+            "title": "Queue bad host",
+            "column": "backlog",
+            "action": {"type": "dispatch", "status": "idle"},
+        })
+
+        status, body = self.post_action({"id": "queue-bad-host",
+                                         "do": "queue",
+                                         "host": "Bad Host!"})
+
+        self.assertEqual(status, 400, body)
+        card = yaml.safe_load(path.read_text())
+        self.assertEqual(card["action"]["status"], "idle")
+        self.assertNotIn("host", card["action"])
+
+    def test_queue_repin_on_already_queued(self):
+        # do=queue&host= on an already-queued card re-pins instead of
+        # erroring — the only write door for action.host on an existing
+        # card (/card-set doesn't admit it)
+        path = self.write_card({
+            "id": "queue-repin",
+            "title": "Queue repin",
+            "column": "backlog",
+            "action": {"type": "dispatch", "status": "queued",
+                       "host": "idc03"},
+        })
+
+        status, body = self.post_action({"id": "queue-repin",
+                                         "do": "queue",
+                                         "host": "tony-omen"})
+
+        self.assertEqual(status, 200, body)
+        self.assertIn("already queued", body.get("message", ""))
+        card = yaml.safe_load(path.read_text())
+        self.assertEqual(card["action"]["status"], "queued")
+        self.assertEqual(card["action"]["host"], "tony-omen")
+
+    def test_verify_reapply_carries_host_pin(self):
+        # a proven-lost queue+host write must re-apply WITH the pin —
+        # the _verify payload carries host into _reapply_action
+        path = self.write_card({
+            "id": "queue-lost-pin",
+            "title": "Queue lost pin",
+            "column": "backlog",
+            "action": {"type": "dispatch", "status": "idle"},
+        })
+        card = yaml.safe_load(path.read_text())
+        before = self.mod._action_fp(card)
+        self.mod.do_action(card, "queue", "tony", host="idc02")
+        after = self.mod._action_fp(card)
+        v = {"path": path, "verb": "queue", "frm": "tony",
+             "host": "idc02", "before": before, "after": after}
+        res = self.mod.verify_action_write(v)
+        self.assertTrue(res["ok"], res)
+        self.assertTrue(res["reapplied"], res)
+        disk = yaml.safe_load(path.read_text())
+        self.assertEqual(disk["action"]["status"], "queued")
+        self.assertEqual(disk["action"]["host"], "idc02")
+
+    def test_hold_with_reason_is_saved(self):
+        # /action do=hold reason=<r> appends the reason to the 'put on
+        # hold' comms line — the devnest-tg KILL/CANCEL path
+        # (tg-relay-dispatch-command stretch)
+        path = self.write_card({
+            "id": "hold-reason",
+            "title": "Hold reason",
+            "column": "doing",
+            "action": {"type": "dispatch", "status": "queued"},
+        })
+
+        status, body = self.post_action({"id": "hold-reason",
+                                         "do": "hold",
+                                         "reason": "kill via devnest-tg"})
+
+        self.assertEqual(status, 200, body)
+        card = yaml.safe_load(path.read_text())
+        self.assertEqual(card["action"]["status"], "idle")
+        self.assertEqual(card["column"], "backlog")
+        self.assertTrue(any("put on hold" in str(c.get("text") or "")
+                            and "kill via devnest-tg"
+                            in str(c.get("text") or "")
+                            for c in card.get("comms") or []))
+
+    def test_verify_reapply_carries_hold_reason(self):
+        # a proven-lost hold+reason write re-applies WITH the reason —
+        # the _verify payload carries reason into _reapply_action
+        path = self.write_card({
+            "id": "hold-lost-reason",
+            "title": "Hold lost reason",
+            "column": "doing",
+            "action": {"type": "dispatch", "status": "queued"},
+        })
+        card = yaml.safe_load(path.read_text())
+        before = self.mod._action_fp(card)
+        self.mod.do_action(card, "hold", "tony",
+                           reason="cancel via devnest-tg")
+        after = self.mod._action_fp(card)
+        v = {"path": path, "verb": "hold", "frm": "tony",
+             "reason": "cancel via devnest-tg",
+             "before": before, "after": after}
+        res = self.mod.verify_action_write(v)
+        self.assertTrue(res["ok"], res)
+        self.assertTrue(res["reapplied"], res)
+        disk = yaml.safe_load(path.read_text())
+        self.assertEqual(disk["action"]["status"], "idle")
+        self.assertTrue(any("cancel via devnest-tg"
+                            in str(c.get("text") or "")
+                            for c in disk.get("comms") or []))
+
     def test_action_verify_failure_answers_503(self):
         self.write_card({
             "id": "queue-loud",

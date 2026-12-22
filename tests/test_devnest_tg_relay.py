@@ -991,3 +991,347 @@ def test_followup_audit_entries(monkeypatch, tmp_path):
     assert audit[1]["context_ref"] == "OPS-0905"
     assert audit[2]["kind"] == "thai"
     assert all("at" in e for e in audit)
+
+
+# --- RUN/QUEUE dispatch command ---------------------------------------------
+
+
+def _idle_card(**over):
+    """A queueable card: dispatch action present, not queued/running."""
+    card = dict(CARD, column="backlog", requests=[],
+                action={"type": "dispatch", "status": "idle"})
+    card.update(over)
+    return card
+
+
+def _stub_reread(monkeypatch, card):
+    """Post-queue re-read: /card/<id> returns the card with its (new)
+    action.status — the relay verifies the queue actually landed."""
+    monkeypatch.setattr(relay, "_board_get",
+                        lambda path: {"card": card})
+
+
+def _stub_run_success(monkeypatch, posts, fresh_card):
+    """Queue-landed stubs: /action answers like board-api's do=queue
+    success and the re-read shows the queued status."""
+    _stub_reread(monkeypatch, fresh_card)
+    monkeypatch.setattr(
+        relay, "_board_post",
+        lambda path, body: posts.append({"path": path, "body": body})
+        or {"ok": True,
+            "message": "queued — kanban-dispatch will claim it"})
+
+
+def test_parse_command_run_aliases():
+    assert relay.parse_command("RUN OPS-0905") == ("run", "OPS-0905")
+    assert relay.parse_command("queue ops-0905") == ("run", "ops-0905")
+    assert relay.parse_command("DISPATCH 0905") == ("run", "0905")
+    assert relay.parse_command("run devnest-tg-command-router") == \
+        ("run", "devnest-tg-command-router")
+    assert relay.parse_command("RUN OPS-3000 host=tony-omen") == \
+        ("run", "OPS-3000 host=tony-omen")
+    assert relay.parse_command("run") == ("run", "")
+    assert relay.parse_command("run the tests") == ("run", "the tests")
+
+
+def test_parse_run_operand_overrides():
+    assert relay.parse_run_operand("OPS-3000 host=tony-omen") == \
+        ("OPS-3000", {"host": "tony-omen"}, None)
+    # spaced refs survive — non k=v tokens rejoin as the ref operand
+    assert relay.parse_run_operand("ops 3000 host=idc03") == \
+        ("ops 3000", {"host": "idc03"}, None)
+    assert relay.parse_run_operand("OPS-3000") == \
+        ("OPS-3000", {}, None)
+    _, _, err = relay.parse_run_operand("OPS-3000 repo=chaba")
+    assert err and "unsupported override" in err and "repo" in err
+    _, _, err = relay.parse_run_operand("OPS-3000 host=")
+    assert err and "empty host" in err
+    _, _, err = relay.parse_run_operand("OPS-3000 host=bad_host!")
+    assert err and "invalid host" in err
+
+
+def test_run_queues_card(monkeypatch, tmp_path):
+    idle = _idle_card()
+    sent, posts = _harness(monkeypatch, tmp_path, cards=[idle])
+    _stub_run_success(monkeypatch, posts, dict(
+        idle, action={"type": "dispatch", "status": "queued"}))
+    relay.handle_update(_update("RUN OPS-0905"))
+    assert posts == [{
+        "path": "/action",
+        "body": {"id": "devnest-telegram-team-channel",
+                 "do": "queue", "from": "tony"},
+    }]
+    body = sent[0]["text"]
+    assert "RUN OPS-0905" in body
+    assert "queued" in body and "kanban-dispatch" in body
+    audit = _audit_events(tmp_path)
+    assert audit[-1]["result"] == "queued"
+    assert audit[-1]["command"] == "run"
+    assert audit[-1]["normalized"] == "OPS-0905"
+
+
+def test_run_aliases_queue_and_dispatch(monkeypatch, tmp_path):
+    idle = _idle_card()
+    sent, posts = _harness(monkeypatch, tmp_path, cards=[idle])
+    _stub_run_success(monkeypatch, posts, dict(
+        idle, action={"type": "dispatch", "status": "queued"}))
+    relay.handle_update(_update("QUEUE 0905", update_id=2))
+    relay.handle_update(_update("dispatch ops-0905", update_id=3))
+    assert [p["body"]["do"] for p in posts] == ["queue", "queue"]
+    assert all(p["path"] == "/action" for p in posts)
+
+
+def test_run_with_host_override(monkeypatch, tmp_path):
+    idle = _idle_card()
+    sent, posts = _harness(monkeypatch, tmp_path, cards=[idle])
+    _stub_run_success(monkeypatch, posts, dict(
+        idle, action={"type": "dispatch", "status": "queued"}))
+    relay.handle_update(_update("RUN OPS-0905 host=tony-omen"))
+    assert posts == [{
+        "path": "/action",
+        "body": {"id": "devnest-telegram-team-channel",
+                 "do": "queue", "from": "tony",
+                 "host": "tony-omen"},
+    }]
+    assert "host=tony-omen" in sent[0]["text"]
+    audit = _audit_events(tmp_path)
+    assert audit[-1]["host"] == "tony-omen"
+
+
+def test_run_denied_for_non_approver(monkeypatch, tmp_path):
+    sent, posts = _harness(monkeypatch, tmp_path)
+    relay.handle_update(_update("RUN OPS-0905", sender=OTHER))
+    assert posts == []
+    assert "not in approver allowlist" in sent[0]["text"]
+    audit = _audit_events(tmp_path)
+    assert audit[-1]["result"] == "refused"
+    assert audit[-1]["command"] == "run"
+
+
+def test_run_unknown_ref_refused(monkeypatch, tmp_path):
+    sent, posts = _harness(monkeypatch, tmp_path)
+    relay.handle_update(_update("RUN OPS-0912"))
+    assert posts == []
+    assert "unknown ref OPS-0912" in sent[0]["text"]
+    audit = _audit_events(tmp_path)
+    assert audit[-1]["result"] == "refused"
+    assert audit[-1]["normalized"] == "OPS-0912"
+
+
+def test_run_already_running_gets_state_reply(monkeypatch, tmp_path):
+    """A live dispatch is answered with its state — never re-queued."""
+    sent, posts = _harness(monkeypatch, tmp_path)  # CARD: running/idc02
+    relay.handle_update(_update("RUN OPS-0905"))
+    assert posts == []
+    assert "already running" in sent[0]["text"]
+    assert "idc02" in sent[0]["text"]
+    audit = _audit_events(tmp_path)
+    assert audit[-1]["result"] == "refused"
+    assert "already running" in audit[-1]["detail"]
+
+
+def test_run_already_queued_gets_state_reply(monkeypatch, tmp_path):
+    queued = _idle_card(action={"type": "dispatch",
+                                "status": "queued"})
+    sent, posts = _harness(monkeypatch, tmp_path, cards=[queued])
+    relay.handle_update(_update("RUN OPS-0905"))
+    assert posts == []
+    assert "already queued" in sent[0]["text"]
+
+
+def test_run_unsupported_override_refused(monkeypatch, tmp_path):
+    sent, posts = _harness(monkeypatch, tmp_path)
+    relay.handle_update(_update("RUN OPS-0905 repo=chaba"))
+    assert posts == []
+    assert "unsupported override" in sent[0]["text"]
+    audit = _audit_events(tmp_path)
+    assert audit[-1]["result"] == "refused"
+
+
+def test_run_bare_verb_needs_ref(monkeypatch, tmp_path):
+    sent, posts = _harness(monkeypatch, tmp_path)
+    relay.handle_update(_update("RUN"))
+    assert posts == []
+    assert "usage: RUN <ref>" in sent[0]["text"]
+
+
+def test_run_soft_refusal_reported_not_queued(monkeypatch, tmp_path):
+    """board-api do=queue soft-refusals (attempt cap, human lane) answer
+    200 with a reason — the re-read keeps the reply honest."""
+    idle = _idle_card()
+    sent, posts = _harness(monkeypatch, tmp_path, cards=[idle])
+    parked = dict(idle, action={"type": "dispatch", "status": "failed"})
+    _stub_reread(monkeypatch, parked)
+    monkeypatch.setattr(
+        relay, "_board_post",
+        lambda path, body: posts.append({"path": path, "body": body})
+        or {"ok": True,
+            "message": "parked at attempt cap — "
+                       "/action do=retry re-arms it"})
+    relay.handle_update(_update("RUN OPS-0905"))
+    assert "parked at attempt cap" in sent[0]["text"]
+    assert "refused" in sent[0]["text"]
+    audit = _audit_events(tmp_path)
+    assert audit[-1]["result"] == "refused"
+
+
+# --- KILL/CANCEL + dispatches -----------------------------------------------
+
+
+def test_parse_command_kill_dispatches():
+    assert relay.parse_command("KILL OPS-0905") == ("kill", "OPS-0905")
+    assert relay.parse_command("cancel 0905") == ("kill", "0905")
+    assert relay.parse_command("CANCEL devnest-tg-command-router") == \
+        ("kill", "devnest-tg-command-router")
+    assert relay.parse_command("dispatches") == ("dispatches", "")
+    assert relay.parse_command("  DISPATCHES  ") == ("dispatches", "")
+    # 'dispatches' is a bare command only — never a ref operand
+    assert relay.parse_command("dispatches OPS-0905") is None
+    # 'dispatch' still parses as the queue verb, not the list command
+    assert relay.parse_command("dispatch") == ("run", "")
+
+
+def _stub_hold_success(monkeypatch, posts, fresh_card):
+    """Hold-landed stubs: /action answers like board-api's do=hold
+    success and the re-read shows action.status=idle."""
+    _stub_reread(monkeypatch, fresh_card)
+    monkeypatch.setattr(
+        relay, "_board_post",
+        lambda path, body: posts.append({"path": path, "body": body})
+        or {"ok": True, "message": "back to backlog"})
+
+
+def test_kill_holds_queued_card(monkeypatch, tmp_path):
+    queued = _idle_card(action={"type": "dispatch", "status": "queued"})
+    held = dict(queued, column="backlog",
+                action={"type": "dispatch", "status": "idle"})
+    sent, posts = _harness(monkeypatch, tmp_path, cards=[queued])
+    _stub_hold_success(monkeypatch, posts, held)
+    relay.handle_update(_update("KILL OPS-0905"))
+    assert posts == [{
+        "path": "/action",
+        "body": {"id": "devnest-telegram-team-channel",
+                 "do": "hold", "from": "tony",
+                 "reason": "kill via devnest-tg"},
+    }]
+    assert "KILL OPS-0905" in sent[0]["text"]
+    assert "backlog" in sent[0]["text"]
+    audit = _audit_events(tmp_path)
+    assert audit[-1]["result"] == "killed"
+    assert audit[-1]["command"] == "kill"
+    assert audit[-1]["normalized"] == "OPS-0905"
+
+
+def test_kill_cancel_alias_canonicalizes(monkeypatch, tmp_path):
+    queued = _idle_card(action={"type": "dispatch", "status": "queued"})
+    held = dict(queued, column="backlog",
+                action={"type": "dispatch", "status": "idle"})
+    sent, posts = _harness(monkeypatch, tmp_path, cards=[queued])
+    _stub_hold_success(monkeypatch, posts, held)
+    relay.handle_update(_update("CANCEL 0905", update_id=2))
+    assert posts[0]["body"]["do"] == "hold"
+    assert posts[0]["body"]["reason"] == "kill via devnest-tg"
+    assert "KILL OPS-0905" in sent[0]["text"]
+    audit = _audit_events(tmp_path)
+    assert audit[-1]["command"] == "kill"
+
+
+def test_kill_denied_for_non_approver(monkeypatch, tmp_path):
+    sent, posts = _harness(monkeypatch, tmp_path)
+    relay.handle_update(_update("KILL OPS-0905", sender=OTHER))
+    assert posts == []
+    assert "not in approver allowlist" in sent[0]["text"]
+    audit = _audit_events(tmp_path)
+    assert audit[-1]["result"] == "refused"
+    assert audit[-1]["command"] == "kill"
+
+
+def test_kill_rejects_overrides(monkeypatch, tmp_path):
+    sent, posts = _harness(monkeypatch, tmp_path)
+    relay.handle_update(_update("KILL OPS-0905 host=idc03"))
+    assert posts == []
+    assert "no overrides" in sent[0]["text"]
+
+
+def test_kill_refuses_live_claim(monkeypatch, tmp_path):
+    # CARD default: action.status=running on idc02 — a live claim.
+    sent, posts = _harness(monkeypatch, tmp_path)
+    relay.handle_update(_update("KILL OPS-0905"))
+    assert posts == []
+    assert "already running" in sent[0]["text"]
+    assert "idc02" in sent[0]["text"]
+    audit = _audit_events(tmp_path)
+    assert audit[-1]["result"] == "refused"
+
+
+def test_kill_refuses_done_card(monkeypatch, tmp_path):
+    done = _idle_card(column="done",
+                      action={"type": "dispatch", "status": "done"})
+    sent, posts = _harness(monkeypatch, tmp_path, cards=[done])
+    relay.handle_update(_update("KILL OPS-0905"))
+    assert posts == []
+    assert "done" in sent[0]["text"]
+
+
+def test_kill_refuses_idle_backlog_card(monkeypatch, tmp_path):
+    idle = _idle_card()  # idle + backlog — nothing to kill
+    sent, posts = _harness(monkeypatch, tmp_path, cards=[idle])
+    relay.handle_update(_update("KILL OPS-0905"))
+    assert posts == []
+    assert "nothing to kill" in sent[0]["text"]
+
+
+def test_kill_soft_refusal_reported(monkeypatch, tmp_path):
+    """A live claim that raced in after resolve surfaces honestly —
+    board-api's do=hold refusal is reported, never claimed as held."""
+    queued = _idle_card(action={"type": "dispatch", "status": "queued"})
+    live = dict(queued, action={"type": "dispatch",
+                                "status": "running", "runner": "idc03"})
+    sent, posts = _harness(monkeypatch, tmp_path, cards=[queued])
+    _stub_reread(monkeypatch, live)
+    monkeypatch.setattr(
+        relay, "_board_post",
+        lambda path, body: posts.append({"path": path, "body": body})
+        or {"ok": True,
+            "message": "hold refused — action.status=running has a "
+                       "live claim"})
+    relay.handle_update(_update("KILL OPS-0905"))
+    assert "hold refused" in sent[0]["text"]
+    assert "refused" in sent[0]["text"]
+    audit = _audit_events(tmp_path)
+    assert audit[-1]["result"] == "refused"
+
+
+def test_dispatches_lists_active_cards(monkeypatch, tmp_path):
+    running = _idle_card(ref="OPS-0901", id="card-a",
+                         action={"type": "dispatch",
+                                 "status": "running", "runner": "idc03",
+                                 "attempts": 1})
+    queued = _idle_card(ref="OPS-0902", id="card-b",
+                        action={"type": "dispatch",
+                                "status": "queued", "host": "tony-omen"})
+    idle = _idle_card(ref="OPS-0903", id="card-c")
+    cards = [running, queued, idle]
+    sent, posts = _harness(monkeypatch, tmp_path, cards=cards)
+    monkeypatch.setattr(relay, "_board_get",
+                        lambda path: {"cards": cards})
+    relay.handle_update(_update("dispatches"))
+    text = sent[0]["text"]
+    assert "dispatches (2)" in text
+    assert "OPS-0901" in text and "running" in text and "idc03" in text
+    assert "OPS-0902" in text and "queued" in text
+    assert "pin=tony-omen" in text
+    assert "OPS-0903" not in text  # idle cards are not dispatches
+    assert posts == []  # read-only
+    audit = _audit_events(tmp_path)
+    assert audit[-1]["result"] == "listed"
+    assert audit[-1]["command"] == "dispatches"
+
+
+def test_dispatches_empty_and_non_approver(monkeypatch, tmp_path):
+    # Read-only: no approver gate — same visibility as explain/status.
+    sent, posts = _harness(monkeypatch, tmp_path, cards=[])
+    monkeypatch.setattr(relay, "_board_get", lambda path: {"cards": []})
+    relay.handle_update(_update("dispatches", sender=OTHER))
+    assert "none" in sent[0]["text"]
+    assert posts == []
