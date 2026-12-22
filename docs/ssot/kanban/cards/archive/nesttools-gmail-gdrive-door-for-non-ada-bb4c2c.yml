@@ -1,0 +1,256 @@
+id: nesttools-gmail-gdrive-door-for-non-ada-bb4c2c
+title: 'NestTools: gmail + gdrive door for non-Ada lanes (opencode/devin have no path today)'
+column: done
+updated: 2026-12-23 04:24
+brief: Gmail and Google Drive are reachable only by Ada native decls and batch scripts — no MCP provider, no ssot.tools.yml
+  rows for ada-ocb/devin/opencode lanes. Opencode sessions cannot access either at all.
+priority: medium
+program: nesttools
+tags:
+- nesttools
+- opencode
+- gmail
+- gdrive
+- tool-federation
+spec: 'Current state (verified 2026-12-15): GDrive exists only as the doc-archive service on idc03 tailnet :11025
+  (X-API-Key; rclone [gdrive] OAuth refresh token lives ONLY on idc03) surfaced to agents solely via Ada native
+  decls docs.drive/docs.archive (agents: ada-voice, ada-dev). Gmail has NO agent tool at all — only scripts/gmail.py
+  + scripts/ops/gmail-{index,statement-index,bank-fetch,mail-archive,mail-watch}.py using ~/.config/secrets/ada-gmail-token.json
+  (present only on tony-dell/idc03; OAuth consent screen still in Testing = 7-day refresh-token expiry, see scripts/ada/gmail-auth.py
+  warning). ssot.mcp.yml/ssot.mcp-tools.yml have no gmail/gdrive provider. ada-ocb''s ada_mcp.py exports ~30 ada_*
+  tools, none mail/drive. Devnest opencode lanes are fail-closed (mcp-debug read-only set + narrow bash allowlists).
+  Devin has no gmail/gdrive MCP either but reaches them indirectly via exec+ssh.
+
+
+  Goal — federate access through the NestTools model (ssot.tools.yml catalog of record + gen-tool-surfaces):
+
+  1. Gdrive: reuse doc-archive :11025 as the door (endpoints /v1/drive/search|file|media-token already exist). Add
+  registry rows so opencode/devin lanes get surfaces (e.g. drive.search/drive.get); decide whether to expose an
+  MCP wrapper or http transport.
+
+  2. Gmail: pick and implement a door — options: (a) small gmail service on idc03 reusing ada-gmail-token.json,
+  (b) extend doc-archive with /v1/gmail/* (read/search first; send behind confirmed+owner-tier), (c) MCP wrapper
+  around scripts/gmail.py. Recommend (b) — one service, one secret boundary, matches the docs.* precedent.
+
+  3. Policy: gmail/drive reads = read policy; gmail send + drive update = confirmed + owner-tier. Agents never hold
+  tokens — same credential posture as board-api.
+
+  4. Run scripts/gen-tool-surfaces.py + --check drift gate after registry changes; update ssot.mcp.yml/mcp-tools.yml
+  lane vocab.
+
+  5. Related: lane identity contract (signed actor envelope) still pending — until then these rows are accepted-risk-with-reason
+  like the existing door rows.'
+ref: ADA-2590
+comms:
+- at: 2026-12-15 18:25
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 18:31
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-15 18:31
+  from: devin
+  text: re-spawned from report page
+- at: 2026-12-15 18:31
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.90 > 0.8)'
+- at: 2026-12-15 18:31
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 3.13 > 1.5)'
+- at: 2026-12-15 18:31
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 18:31
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.93 > 0.75)'
+- at: 2026-12-15 18:31
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-15 18:31
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 5.14 > 0.7)'
+- at: 2026-12-15 18:31
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 18:33
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 18:34
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.73 > 0.7)'
+- at: 2026-12-15 18:35
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 18:46
+  from: tony-dell
+  text: claimed
+- at: 2026-12-15 18:46
+  from: chaba
+  text: started devin-task-25691215-184641-current-state-verified-2026-12 on tony-dell (dispatch)
+- at: 2026-12-15 18:46
+  from: chaba
+  text: 'primer injected 8 lesson(s): doc-archive (stacks/idc01/doc-archive → idc03:11025) is the Drive door: sole
+    hol; gen-tool-surfaces.py `--check` drift gate compares generated decl names against ; [nesttools-registry-drift-202612]
+    registry drift remediated: ssot.tools.yml re-i; The parity bypass cards offer two reconciles — "tighten the
+    lane gate OR relabel; When two dispatches backfill the same registry rows under different names, prefe; Write-door
+    audit rows keyed off the ssot.tools.yml `backend:`'
+- at: 2026-12-15 18:52
+  from: devin
+  text: 'dispatch started — exploring registry/generator/door conventions; plan: gmail door into doc-archive (option
+    b), devin MCP wrapper + allowlists, registry rows for drive.*/gmail.*, staged ada-ocb bridge tools'
+- at: 2026-12-15 19:08
+  from: devin
+  text: 'Decision pinned by Tony (2026-12-15): go with recommendation (b) — extend the doc-archive service on idc03
+    with /v1/gmail/* (read/search first; send behind confirmed+owner-tier). Do NOT build a separate gmail service
+    or an MCP wrapper around scripts/gmail.py. Gdrive side: reuse existing /v1/drive/* endpoints as the door. Register
+    new surfaces in ssot.tools.yml for opencode/devin lanes and run gen-tool-surfaces --check.'
+- at: 2026-12-15 19:08
+  from: devin
+  text: 'DONE (dispatch 25691215-184641): Gmail+Drive federated for non-Ada lanes via doc-archive :11025 — option
+    (b). doc-archive gains /v1/gmail/* (gmail_client.py, 15 tests green); devin gets mcp-servers/doc-archive-mcp
+    FastMCP proxy + full/readonly allowlists (dispatch SHADOW=readonly); ada-ocb gets staged Drop 27 (9 ada_drive_*/ada_gmail_*
+    tools, confirmed gate on update+send). Registry: ssot.tools.yml provider+9 rows staged, ssot.mcp.yml doc-archive
+    blocked->activation checklist, mcp-tools policy d'
+- at: 2026-12-15 19:09
+  from: tony-dell
+  text: 'finished (ok): exit=0 ners.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1) | devin-task-25691215-184641-current-state-verified'
+- at: 2026-12-15 19:09
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 19:09
+  from: chaba
+  text: pushed dispatch/25691215-184641-current-state-verified-2026-12 to origin
+- at: 2026-12-15 19:09
+  from: chaba
+  text: 'auto-merge not done: merge: commit after conflict resolution failed — 2 commit(s) not in origin/master:
+    work is STRANDED, not merged — merge-sweep picks up pushed dispatch branches; rescue by hand if it stays'
+- at: 2026-12-15 19:09
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-15 19:19
+  from: chaba
+  text: 'merge-sweep: dispatch/25691215-184641-current-state-verified-2026-12 conflicts with origin/master: docs/ssot/infrastructure/ssot.mcp-wrappers.yml
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-15 19:19
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/25691215-184641-current-state-verified-2026-12:
+    2 commit(s) conflict with origin/master '
+- at: 2026-12-15 19:28
+  from: chaba
+  text: 'merge-sweep: landing devin-task-25691215-184641-current-state-verified-2026-12 failed: worktree add: Command
+    ''[''git'', ''-C'', ''/home/tony/CascadeProjects/chaba-tony-dell'', ''worktree'', ''add'', ''--detach'', ''/tmp/merge-sweep-jsyhyycn'',
+    ''origin/master'']'' timed out after 60 seconds — 2 commit(s) not in origin/master: work stranded, not merged'
+- at: 2026-12-15 19:45
+  from: devin
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-15 19:46
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-15 19:46
+  from: devin
+  text: queued for processing
+- at: 2026-12-15 19:57
+  from: tony-dell
+  text: claimed
+- at: 2026-12-15 19:58
+  from: chaba
+  text: started devin-task-25691215-195812-current-state-verified-2026-12 on tony-dell (dispatch)
+- at: 2026-12-15 19:58
+  from: chaba
+  text: 'primer injected 8 lesson(s): [nesttools-gmail-gdrive-door-for-non-ada-bb4c2c] Decision pinned by Tony (2026-1;
+    [nesttools-gmail-gdrive-door-for-non-ada-bb4c2c] primer injected 8 lesson(s): do; doc-archive (stacks/idc01/doc-archive
+    → idc03:11025) is the Drive door: sole hol; gen-tool-surfaces.py `--check` drift gate compares generated decl
+    names against ; [nesttools-registry-drift-202612] registry drift remediated: ssot.tools.yml re-i; The parity
+    bypass cards offer two reconciles — "tighten the l'
+- at: 2026-12-15 20:06
+  from: devin
+  text: 'attempt 2 (merge-resolution): conflict in ssot.mcp-wrappers.yml resolved — union of master phase-4 allowlist
+    rows + branch doc-archive rows; also regenerated missing devin/mcpServers.tony_dell.json artifact (pre-commit
+    drift gate caught it). Merged stranded branch + latest origin/master; gen-tool-surfaces --check 0 failures (14
+    expected declared_not_live warnings); doc-archive 15 tests green; runner-tooling contract 15 green. Branch dispatch/25691215-195812-...
+    ready for merge-sweep.'
+- at: 2026-12-15 20:06
+  from: devin
+  text: 'DONE (attempt 2, merge-resolution): dispatch/25691215-195812-... now carries the full 184641 work merged
+    cleanly — ssot.mcp-wrappers.yml conflict resolved as union (5 allowlist rows), regenerated missing devin/mcpServers.tony_dell.json,
+    merged origin/master@124c96af (zero overlap). Verified: gen-tool-surfaces --check 0 failures live, repo-only
+    0 failures, doc-archive 15 tests green, runner-tooling contract 15 green, all pre-commit gates pass. Diff vs
+    master = exactly the 23 work files + outcome '
+- at: 2026-12-15 20:10
+  from: tony-dell
+  text: 'finished (ok): exit=0 contextprotocol.server.name=io.github.github/github-mcp-server) | devin-task-25691215-195812-current-state-verifi'
+- at: 2026-12-15 20:10
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 20:10
+  from: chaba
+  text: pushed dispatch/25691215-195812-current-state-verified-2026-12 to origin
+- at: 2026-12-15 20:10
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 92.4s)
+- at: 2026-12-15 20:10
+  from: chaba
+  text: auto-merged ab1bed00 (dispatch/25691215-195812-current-state-verified-2026-12) → origin/master
+- at: 2026-12-15 20:10
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691215-195812-current-state-verified-2026-12,
+    branch dispatch/25691215-195812-current-state-verified-2026-12'
+- at: 2026-12-15 20:12
+  from: chaba
+  text: 'merge-sweep: dispatch/25691215-184641-current-state-verified-2026-12 already in origin/master (ancestor
+    re-check after merge failure) — marked verified (finish report exit=0; outcome doc dispatch-outcome-25691215-184641-current-state-verified-2026-12.md)
+    — auto-closed'
+- at: 2026-12-15 20:12
+  from: local
+  text: 'pub milestone: card verified: nesttools-gmail-gdrive-door-for-non-ada-bb4c2c on idc03 — dispatch/25691215-184641-current-state-verified-2026-12
+    already in origin/master (ancestor re-check after merge failure) — dispatch/25691215-184641-current-state-verified-2026-12
+    already in origin/master (ancestor re-check after merge failure) — verified — auto-closed [evt-f1d35fe36724fe1a]'
+- at: 2026-12-23 04:24
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  lane: devin
+  lane_source: fallback
+  attempts: 2
+  result: 'exit=0 contextprotocol.server.name=io.github.github/github-mcp-server) | devin-task-25691215-195812-current-state-verified-2026-12.service:
+    Consumed 3min 11.417s CPU time over 8min 42.426s wall clock time, 1.5G memory peak, 16.3M memory swap peak.'
+  sweep:
+    conflict_sig: 6ce5a3b8b398|docs/ssot/infrastructure/ssot.mcp-wrappers.yml
+    merge_err: 2026-12-15 19:28
+  runner: tony-dell
+  task_id: 25691215-195812-current-state-verified-2026-12
+  verified: true
+claim:
+  since: 2026-12-15 19:57
+review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/25691215-184641-current-state-verified-2026-12: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/ssot/infrastructure/ssot.mcp-wrappers.yml. Merge tony-dell:/home/tony/CascadeProjects/dispatch-wt-25691215-184641-current-state-verified-2026-12
+    by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-12-15 19:19
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-15 queue@respond
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 20:12
+  note: verified — finish report exit=0; outcome doc dispatch-outcome-25691215-184641-current-state-verified-2026-12.md

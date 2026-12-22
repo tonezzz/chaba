@@ -1,0 +1,159 @@
+id: vi-us-shadow-book-start-accumulating-us-7dcd7a
+title: 'VI-US shadow book: start accumulating US paper-track evidence + degenerate-score flags'
+column: done
+updated: 2026-12-23 04:24
+priority: medium
+tags:
+- vi
+- us-expansion
+- paper-track
+spec: 'Tony directive 2026-12-14 (picked option 4): start the US shadow book now so evidence accumulates while the
+  Thai book runs its quarters. Follows OPS-2425 (vi-us-scores-2026-12-14.md — 85 names scored, 3 gate-passers: CMCSA/BKNG/T).
+
+
+  TWO WORKSTREAMS:
+
+
+  1. SHADOW BOOK (mark-only, mirror vi-paper.py shadow pattern):
+
+  - Universe: the 85-name scored US set from OPS-2425 (or the validated universe file — check data/vi-us-pilot/
+  + reports).
+
+  - Selector: same gate semantics as Thai (score>=60 AND px<=0.77*IV) BUT with the sector overrides already built
+  (Financials neutral legs, REITs excluded, Utilities flagged).
+
+  - Ledger: docs/reports/vi-us-paper-ledger.json + weekly mark job in ssot.jobs.yml — separate file from Thai ledger,
+  USD nav.
+
+  - NO promotion path yet — this is pure evidence accumulation; a future card decides if/when US gets real weight.
+
+
+  2. DEGENERATE-SCORE FLAGS (data hygiene before trusting US scores):
+
+  - OPS-2425 pilot showed BKNG produces nonsense (IV 2272 vs px 155, ROE -96.9%, div yld 24.6%) — likely buyback/one-time-items
+  breaking the earnings leg. Add sanity flags to the US scoring path: IV/px ratio >5x or <0.1x, |ROE|>100%, div_yield>15%
+  -> mark ''degenerate'' in output rather than silently scoring.
+
+  - Run the flag pass over the 85-name set; list flagged names in the report.
+
+
+  CONSTRAINTS: advisory/mark-only — no US names enter the Thai paper book, no gate changes to vi-score.py Thai path.
+  US scoring stays its own pipeline.
+
+
+  DONE WHEN: vi-us-paper-ledger.json exists + weekly mark job declared + degenerate-flag list in a report; committed.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691214-191604-tony-directive-2026-12-14-pick
+  result: 'exit=0 691214-191604-tony-directive-2026-12-14-pick/transcript.json | devin-task-25691214-191604-tony-directive-2026-12-14-pick.service:
+    Consumed 2min 3.082s CPU time over 25min 14.791s wall clock time, 998.7M memory peak, 692.4M memory swap peak.'
+  verified: true
+  sweep:
+    stale_running: 2026-12-14 19:43
+ref: OPS-2440
+comms:
+- at: 2026-12-14 19:14
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-14 19:14
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-14 19:14
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-14 19:14
+  from: devin
+  text: queued for processing
+- at: 2026-12-14 19:15
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.27 > 0.7)'
+- at: 2026-12-14 19:15
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-14 19:15
+  from: tony-dell
+  text: claimed
+- at: 2026-12-14 19:16
+  from: chaba
+  text: started devin-task-25691214-191604-tony-directive-2026-12-14-pick on tony-dell (dispatch executor=devin)
+- at: 2026-12-14 19:16
+  from: chaba
+  text: 'primer injected 8 lesson(s): [jobrun-regress-ansible-converge-check-tony-dell] primer injected 8 lesson(s):
+    T; "worktree already exists" was a hard fail with no liveness/evidence check — lane; [jobrun-regress-ada-tg-webhook-watch-tony-omen]
+    primer injected 8 lesson(s): The; [jobrun-regress-ansible-audit-board-idc02] primer injected 8 lesson(s): The
+    chab; [vi-paper-shadow-variants-cap-n-6-sector-1da1b5] done: cap6 + cap6+sector shadow; The card brief was truncated
+    mid-sentence ("fix per the split'
+- at: 2026-12-14 19:16
+  from: devin
+  text: dispatch started — exploring vi-paper/vi-us-score to mirror shadow pattern
+- at: 2026-12-14 19:32
+  from: devin
+  text: 'progress: vi-us-score.py degenerate flags added; scripts/vi-us-paper.py shadow book written+smoke-tested;
+    ssot.jobs.yml weekly job declared + units rendered; full 85-name refresh running to seed ledger'
+- at: 2026-12-14 19:41
+  from: devin
+  text: 'DONE (commits bdb189eb63b + e3a85dfe49d on dispatch branch, not pushed). Deliverables: scripts/vi-us-paper.py
+    US shadow book (85-name OPS-2425 universe, TH gate semantics + degenerate exclusion, USD adjclose mark-only
+    NAV, no promotion path) — ledger docs/reports/vi-us-paper-ledger.json seeded by full refresh (top-quintile rule,
+    14 picks; only CMCSA/T gate-eligible post-flags); weekly job vi-us-paper-refresh declared in ssot.jobs.yml (Sun
+    06:30 Asia/Bangkok tony_dell) + units rendered — install '
+- at: 2026-12-14 19:43
+  from: tony-dell
+  text: 'finished (ok): exit=0 691214-191604-tony-directive-2026-12-14-pick/transcript.json | devin-task-25691214-191604-tony-directive-2026-12-'
+- at: 2026-12-14 19:43
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-14 19:43
+  from: chaba
+  text: pushed dispatch/25691214-191604-tony-directive-2026-12-14-pick to origin
+- at: 2026-12-14 19:43
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-14 19:43
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 93.8s)
+- at: 2026-12-14 19:43
+  from: chaba
+  text: auto-merged 1d42e375 (dispatch/25691214-191604-tony-directive-2026-12-14-pick) → origin/master
+- at: 2026-12-14 19:43
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691214-191604-tony-directive-2026-12-14-pick,
+    branch dispatch/25691214-191604-tony-directive-2026-12-14-pick'
+- at: 2026-12-14 19:43
+  from: chaba
+  text: 'merge-sweep: devin-task-25691214-191604-tony-directive-2026-12-14-pick no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-14 19:43
+  from: chaba
+  text: 'merge-sweep: dispatch/25691214-191604-tony-directive-2026-12-14-pick already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-25691214-191604-tony-directive-2026-12-14-pick.md) — auto-closed'
+- at: 2026-12-14 19:43
+  from: local
+  text: 'pub milestone: card verified: vi-us-shadow-book-start-accumulating-us-7dcd7a on idc03 — dispatch/25691214-191604-tony-directive-2026-12-14-pick
+    already in origin/master — verified — auto-closed — dispatch/25691214-191604-tony-directive-2026-12-14-pick
+    already in origin/master — verified — auto-closed [evt-c8d0f6c209e4993b]'
+- at: 2026-12-15 06:02
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: SSOT CI - master (1d42e37) [2026-12-14T12:45]
+    — maps to OPS-2440'
+- at: 2026-12-23 04:24
+  from: tony
+  text: archived (7d in done, verified)
+claim:
+  since: 2026-12-14 19:15
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-14 19:43
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691214-191604-tony-directive-2026-12-14-pick.md

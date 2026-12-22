@@ -1,0 +1,129 @@
+id: edge-exhaust-gold-regime-map
+title: 'Edge-exhaustion: gold edge regime map - where/when does the rule make money (full history)'
+column: done
+updated: 2026-12-23 04:24
+brief: 'First pass done 2026-12-15 on tony-dell (inline analysis, not yet committed): strategy P&L concentrates
+  when lagged mtf_score <= -2 (+21.6 THB/day avg) and is NEGATIVE when score > 2 (-1.9 THB/day) - the rule earns
+  on post-bearish bounces and loses during trending rallies it sells out of. Needs formalization into a committed
+  report + deeper conditioning.'
+priority: medium
+program: edge-exhaust-program
+tags:
+- gold
+- research
+- backtest
+- regime
+spec: 'On tony-dell, experiments/gold-thb-usd-causality. Method that worked: import live/paper_trade.py + live/mtf.py,
+  join mtf_features, run() over 2015-06-01->present with cost_rt=0.0012, then bucket daily d(mtm_thb) by lagged
+  mtf_score and per-TF states (mtf_w/m/q/y). FINDINGS SO FAR (uncommitted): overall strat -0.2 THB/day vs gold +0.043%/day,
+  long 89% of days; by lagged score: <=-2 -> +21.6 THB/d (n=113, gold +0.133%/d); -2<s<0 -> +3.9; s=0 -> -2.8; 0<s<=2
+  -> -0.04; >2 -> -1.9 (n=2186, gold +0.05%/d). Per-TF: weekly bear +14.5 vs bull -15.7 THB/d; monthly bear +5.0
+  vs bull -10.5; quarterly/yearly similar inversion. INTERPRETATION: edge is counter-trend mean-reversion at MTF
+  extremes, NOT trend-following - the MTF overlay as a GATE may be exactly wrong-signed; test mtf-gate with INVERTED
+  sign and sell-max conditioned on score. TASKS: (1) Formalize into docs/reports/edge-exhaust/gold-regime-map-<date>.md
+  + .json committed via normal path. (2) Deeper conditioning: split by thb_state (above/below med20), r5_xau buckets,
+  vol5 regimes, DXY/macro when available. (3) Test inverted-MTF variants in eval_mtf.py grid (gate <= -2 etc.) -
+  does conditioning on LOW score beat baseline in-sample AND stay sane? (4) Cross-check vs the 42d OOS ledgers -
+  does the regime story match what OOS is doing? (5) Verdict: is gold edge a regime-conditional mean-reversion story
+  (tradeable differently) or noise? Comment findings on card.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  target_host: tony-dell
+  status: done
+  runner: tony-dell
+  attempts: 1
+  task_id: 25691215-164732-on-tony-dell-experiments-gold-
+  result: 'exit=0 l.server.name=io.github.github/github-mcp-server, org.opencontainers.image.licenses=MIT) | devin-task-25691215-164732-on-tony-dell-experiments-gold-.service:
+    Consumed 1min 37.629s CPU time over 10min 41.515s wall clock time, 1G memory peak.'
+  verified: true
+ref: OPS-2541
+comms:
+- at: 2026-12-15 14:10
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 14:10
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 14:20
+  from: chaba
+  text: 'stalled-claim reaper: moved doing -> backlog — status=queued — claimable work is not in-flight'
+- at: 2026-12-15 14:51
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.85 > 0.7)'
+- at: 2026-12-15 15:27
+  from: devin
+  text: 'RESULTS (in-session exec on tony-dell; artifact ~/gold-eval/paper/regime_map_2026-12-15.json; script /tmp/gold_regime.py).
+    Baseline 2015-06->2026-12, cost_rt=0.0012: 3010d, realized +28,924 THB/bar (15 RT), but mark-to-market sum -704
+    THB (final mtm negative — currently underwater vs banked pnl); in-pos 89.7% of days; bench xau_thb_bg +213%.
+
+
+    CONFIRMED + DEEPENED regime story (lagged mtf_score buckets, THB/day): <=-2: +17.2 (n=152); (-2,0]: +2.3 (n=361);
+    (0,2]: -0.04 (n=310); >2: -1.9 (n=2186 = '
+- at: 2026-12-15 16:46
+  from: tony-dell
+  text: claimed
+- at: 2026-12-15 16:47
+  from: chaba
+  text: started devin-task-25691215-164732-on-tony-dell-experiments-gold- on tony-dell (dispatch executor=devin)
+- at: 2026-12-15 16:47
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees lack the live `experiments/gold-thb-usd-causality/data/`
+    CSVs; [gold-lab-add-dxy-as-feature-correlate-va-65ee7e] done: --macro/--tag variant (c; Dispatch worktrees lack
+    gitignored lab data (set50/set100/mai index CSVs, set_pi; The card brief was truncated mid-sentence ("fix per
+    the split rule (verdict") — ; `docs/reports/` IS tracked in chaba (unlike root `reports/`); prior-run JSON art;
+    `record --verdict-file <path>` does not rewrite the file (ass'
+- at: 2026-12-15 16:57
+  from: devin
+  text: 'regime map formalized + deepened (docs/reports/edge-exhaust/gold-regime-map-2026-12-15.{md,json}, script
+    experiments/gold-thb-usd-causality/regime_map.py). KEY CORRECTION: prior pass used diff(mtm_thb) — FLAT rows
+    carry last realized pnl so every BUY books a spurious -pnl reset. On proper wealth accounting baseline is +9.38
+    THB/d (not -0.2) and the per-TF inversion was an artifact (now monotone). The <=-2 edge is gold BETA not alpha:
+    strat==bh inside all 7 episodes (2015-12->2018-11); excess vs '
+- at: 2026-12-15 16:57
+  from: devin
+  text: 'DONE — committed on dispatch branch (e813f78 + outcome doc). Deliverables: docs/reports/edge-exhaust/gold-regime-map-2026-12-15.{md,json},
+    reproducer experiments/gold-thb-usd-causality/regime_map.py, inverted variants added to eval_mtf.py grid. VERDICT:
+    regime-conditional mean-reversion is real at instrument level but NOT a strategy edge — <=-2 bucket is gold
+    beta (strat==bh in all 7 episodes, 2015-2018 only, regime absent since 2019-06); excess vs buy-hold <=0 at both
+    score extremes; inverted-M'
+- at: 2026-12-15 17:00
+  from: tony-dell
+  text: 'finished (ok): exit=0 l.server.name=io.github.github/github-mcp-server, org.opencontainers.image.licenses=MIT)
+    | devin-task-25691215-16'
+- at: 2026-12-15 17:00
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 17:00
+  from: chaba
+  text: pushed dispatch/25691215-164732-on-tony-dell-experiments-gold- to origin
+- at: 2026-12-15 17:00
+  from: chaba
+  text: merge push needed 3 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-15 17:00
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 81.4s)
+- at: 2026-12-15 17:00
+  from: chaba
+  text: auto-merged df6e57b1 (dispatch/25691215-164732-on-tony-dell-experiments-gold-) → origin/master
+- at: 2026-12-15 17:00
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691215-164732-on-tony-dell-experiments-gold-,
+    branch dispatch/25691215-164732-on-tony-dell-experiments-gold-'
+- at: 2026-12-15 17:02
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-23 04:24
+  from: tony
+  text: archived (7d in done, verified)
+claim:
+  since: 2026-12-15 16:46
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 17:02
+  note: verified — evidence checks green, closing itself

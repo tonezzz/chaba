@@ -1,0 +1,820 @@
+id: god-pit-native-liquidity-premium
+title: 'God: PIT-native liquidity premium — ALL listed SET names, not index members'
+column: done
+updated: 2026-12-23 04:24
+brief: Honest resurrection of the retired Neglect/Liquidity idea. The index-member version collapsed on PIT (-23.5%)
+  because the effect may live OUTSIDE index membership — the liquidity premium is a real academic factor and the
+  PIT machinery + broad stock data now exist. Rank ALL ~400 SET-listed names by turnover (not just SET100 members),
+  test whether neglected names earn a premium where it's actually implementable. Register as new God in strategy-registry.json
+  (different strategy, own registration per the neglect decision note).
+priority: high
+tags:
+- trading
+- set
+spec: 'New God candidate per Tony directive 2026-12-14 (''card them all, compute is cheap, elimination is quick'').
+  Build on existing machinery: set_pit_stocks/ price panel + set_constituents_pit.csv + score_wave1_pit.py PIT gates
+  (members_on optional — this God tests ALL listed names, so universe = all names with valid PIT price+turnover
+  data, liveness 45d). Hypothesis: bottom-turnover decile/quintile earns liquidity premium vs universe median. Evaluate:
+  (a) baseline daily scorecard vs equal-weight all-universe bench under the standard contract (PIT by construction
+  — no current-constituent lookahead possible); (b) basket-Oracle capture via existing episode machinery; (c) liquidity-floor
+  sensitivity (does it survive executable-size gates); (d) subperiod stability. Done-when: registered in strategy-registry.json
+  + scorecard + Oracle capture published to docs/reports/, wiki benchmark table updated, verdict recommendation
+  (paper/incubate/reject) on card. Research-only.'
+ref: OPS-2451
+comms:
+- at: 2026-12-14 19:47
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 19:48
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-14 19:48
+  from: chaba
+  text: lane_envelope not staged (code-intent) — fell back to executor=devin
+- at: 2026-12-14 19:48
+  from: devin
+  text: re-spawned from report page
+- at: 2026-12-14 19:48
+  from: con01
+  text: claimed
+- at: 2026-12-14 19:49
+  from: chaba
+  text: started devin-task-20261214-194913-new-god-candidate-per-tony-dir on con01 (dispatch executor=devin)
+- at: 2026-12-14 19:49
+  from: chaba
+  text: 'primer injected 8 lesson(s): [neglect-pit-universe-rescore] primer injected 8 lesson(s): The five "audit
+    aler; [trading-strategy-evaluation-program] primer injected 8 lesson(s): [trading-stra; Dispatch worktrees on
+    con01 have no `experiments/gold-thb-usd-causality/data/set; SET stock price data (`set_pit_stocks`, `set*_stocks`,
+    index CSVs) is gitignored; [ncm-code-blocks-detail-composer] Capture complete (Tony: park in lab, revisit l;
+    [paper-trade-new-ideas-gold-strategy-oos-c5cc03] Step-ladder '
+- at: 2026-12-14 19:49
+  from: devin
+  text: dispatch started — studying set_pit_stocks coverage + score_wave1 machinery; will build PIT-native all-listed-names
+    liquidity-premium scorer (bottom decile/quintile vs EW universe bench) and run on tony-dell where the data lives
+- at: 2026-12-14 19:54
+  from: devin
+  text: 'resumed after rate-limit: score_god_pit_liq.py already on tony-dell (md5 verified); launching PIT all-listed
+    liquidity-premium eval now (decile/quintile/bottom10 + turnover floors, EW+median benches, subperiods, basket-Oracle)'
+- at: 2026-12-14 19:55
+  from: devin
+  text: dispatch resumed/continuing — score_god_pit_liq.py already staged in worktree (prior run); verifying tony-dell
+    data path then running PIT all-listed-names liquidity-premium eval
+- at: 2026-12-14 19:55
+  from: con01
+  text: 'finished (failed): exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261214-194913-new-god-candidate-per-tony-dir.service:  —
+    auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-14 19:55
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261214-194913-new-god-candidate-per-tony-dir (rate limit)
+    — con01 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-14 19:56
+  from: chaba
+  text: 'con01 retry backoff: fail 1/3 — next claim not before 12-14 20:26'
+- at: 2026-12-14 19:56
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet+local host=idc03 expires=2026-12-14T13:26:04Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:56
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=idc02 expires=2026-12-14T13:26:06Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:56
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-14T13:25:57Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:56
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-14T13:26:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:56
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook
+    expires=2026-12-14T13:26:36Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:56
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:57
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:57
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:57
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 19:58
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:03
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.70 > 0.7)'
+- at: 2026-12-14 20:26
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:27
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-14 20:28
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-14 20:28
+  from: chaba
+  text: started devin-task-20261214-202825-new-god-candidate-per-tony-dir on tony-macbook (dispatch executor=devin)
+- at: 2026-12-14 20:28
+  from: chaba
+  text: 'primer injected 8 lesson(s): [neglect-pit-universe-rescore] primer injected 8 lesson(s): The five "audit
+    aler; [god-pit-native-liquidity-premium] primer injected 8 lesson(s): [neglect-pit-uni; [trading-strategy-evaluation-program]
+    primer injected 8 lesson(s): [trading-stra; SET stock price data (`set_pit_stocks`, `set*_stocks`, index CSVs)
+    is gitignored; [ncm-code-blocks-detail-composer] Capture complete (Tony: park in lab, revisit l; [paper-trade-new-ideas-gold-strategy-oos-c5cc03]
+    Step-ladder '
+- at: 2026-12-14 20:29
+  from: chaba
+  text: 'merge-sweep: devin-task-20261214-194913-new-god-candidate-per-tony-dir no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-14 20:29
+  from: devin
+  text: 'attempt 2 on tony-macbook: recovered prior run''s score_god_pit_liq.py from tony-dell exec checkout (untracked).
+    Root cause of attempt-1 FAIL: ran with system python3 -> ModuleNotFoundError numpy; venv at ~/CascadeProjects/chaba/venv
+    has pandas. Re-running eval now.'
+- at: 2026-12-14 20:30
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-20261214-194913-new-god-candidate-per-tony-dir on
+    tony-macbook — if the work was never pushed it may be gone'
+- at: 2026-12-14 20:33
+  from: tony-macbook
+  text: 'finished (failed): exit=1 sk-20261214-202825-new-god-candidate-per-tony-dir.service: Failed with result
+    ''exit-code''. | devin-task-20261214- — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-14 20:33
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261214-202825-new-god-candidate-per-tony-dir (rate-limit)
+    — tony-macbook holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-14 20:33
+  from: chaba
+  text: 'tony-macbook retry backoff: fail 1/3 — next claim not before 12-14 21:03'
+- at: 2026-12-14 21:30
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-20261214-194913-new-god-candidate-per-tony-dir ended 2h ago
+    still dirty — 1 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261214-194913-new-god-candidate-per-tony-dir
+    transcript if the work matters.'
+- at: 2026-12-15 11:01
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-15 11:02
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-15 11:02
+  from: chaba
+  text: started devin-task-20261215-110249-new-god-candidate-per-tony-dir on tony-macbook (dispatch executor=devin)
+- at: 2026-12-15 11:02
+  from: chaba
+  text: 'primer injected 8 lesson(s): [god-mean-reversion] primer injected 8 lesson(s): SET stock price data (`set_pit;
+    [neglect-pit-universe-rescore] primer injected 8 lesson(s): The five "audit aler; [god-pit-native-liquidity-premium]
+    primer injected 8 lesson(s): [neglect-pit-uni; [trading-strategy-evaluation-program] primer injected 8 lesson(s):
+    [trading-stra; SET stock price data (`set_pit_stocks`, `set*_stocks`, index CSVs) is gitignored; [god-pit-native-liquidity-premium]
+    merge-sweep: no session/wo'
+- at: 2026-12-15 11:03
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-15 11:03
+  from: devin
+  text: 'attempt 3 (tony-macbook): recovered score_god_pit_liq.py intact on tony-dell exec checkout; set_pit_stocks
+    panel has 295 tickers. Running PIT all-listed liquidity-premium eval on tony-dell now (prior failure was rate-limit
+    abort, not code).'
+- at: 2026-12-15 11:03
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.63 > 0.7)'
+- at: 2026-12-15 11:03
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 3.44 > 0.7)'
+- at: 2026-12-15 11:03
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-15 11:03
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-15 11:04
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-15 11:04
+  from: chaba
+  text: 'con01 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-15 11:05
+  from: tony-omen
+  text: claimed
+- at: 2026-12-15 11:06
+  from: chaba
+  text: started devin-task-20261215-110619-new-god-candidate-per-tony-dir on tony-omen (dispatch executor=devin)
+- at: 2026-12-15 11:06
+  from: chaba
+  text: 'primer injected 8 lesson(s): [god-mean-reversion] primer injected 8 lesson(s): SET stock price data (`set_pit;
+    [neglect-pit-universe-rescore] primer injected 8 lesson(s): The five "audit aler; [god-pit-native-liquidity-premium]
+    primer injected 8 lesson(s): [neglect-pit-uni; [trading-strategy-evaluation-program] primer injected 8 lesson(s):
+    [trading-stra; Dispatch worktrees lack gitignored lab data (set50/set100/mai index CSVs, set_pi; SET stock price
+    data (`set_pit_stocks`, `set*_stocks`, index '
+- at: 2026-12-15 11:07
+  from: devin
+  text: 'attempt 2 on tony-omen: recovered score_god_pit_liq.py from tony-dell exec checkout (prior run staged it,
+    died on rate-limit before running). Launching PIT all-listed liquidity eval on tony-dell now.'
+- at: 2026-12-15 11:09
+  from: devin
+  text: 'DONE — verdict REJECT. PIT all-listed eval complete (290 set_pit_stocks names, 45d liveness, no membership
+    gate): decile +756.7%/Sharpe 1.12 vs +83.5% EW-universe bench — real edge, but median pick ~0.3M THB/day and
+    it dies at >=10M THB/day floors (-45%); alpha = few micro-cap multi-baggers (JTS/SAM/GJS) in 2019-21/2025+ only;
+    median stock -91.4%. Same mechanism as retired neglect-liquidity, living in the untradeable tail. Deliverables:
+    score_god_pit_liq.py committed, strategy-registry.json entr'
+- at: 2026-12-15 11:09
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-15 11:09
+  from: chaba
+  text: pushed dispatch/20261215-110249-new-god-candidate-per-tony-dir to origin
+- at: 2026-12-15 11:09
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-15 11:09
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-15 11:17
+  from: chaba
+  text: restarted zombie claim as devin-task-20261215-111717-new-god-candidate-per-tony-dir on tony-macbook — claim
+    committed but the response was lost (OPS-1071)
+- at: 2026-12-15 11:17
+  from: devin
+  text: 'raised request pit-native-liquidity-premium-all-listed-47b7f0: PIT-native liquidity premium (all listed
+    SET names) evaluated: raw +756% was corporate-action artifact; scrubbed decile '
+- at: 2026-12-15 11:18
+  from: devin
+  text: 'DONE — evaluated, registered, reported, wiki updated (revid 1774). Verdict: RECOMMEND REJECT. Raw decile
+    +756.7% vs +83.5% bench was ~90% corporate-action artifact (unadjusted par changes: U +7700% 2018-11-05 held
+    in floor5m = +453% single day; TRC/INOX ~10x jumps). After |ret|>35% scrub on both legs: decile +75.8% vs +2.4%
+    bench (Sharpe 0.40) — real but confined to sub-1M-THB/day names; 1M floor ~flat, >=5M floors negative; 2025-end
+    subperiod -35.1% vs -9.8% bench. Deliverables: commit 6e4b3c7 '
+- at: 2026-12-15 11:18
+  from: devin
+  text: 'attempt on tony-macbook (111717): deliverable recovered — cherry-picked the completed eval commits from
+    dispatch/20261015-110249 onto current master (resolved strategy-registry.json reformat conflict; god-pit-liquidity-premium
+    entry registered status=dead/reject). Running merge-gate smoke set via uv to confirm test evidence; verdict
+    remains REJECT (fails executable-size gate).'
+- at: 2026-12-15 11:23
+  from: tony-omen
+  text: 'finished (ok): exit=0 0261215-110619-new-god-candidate-per-tony-dir/transcript.json | devin-task-20261215-110619-new-god-candidate-per-'
+- at: 2026-12-15 11:23
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-15 11:23
+  from: chaba
+  text: pushed dispatch/20261215-110619-new-god-candidate-per-tony-dir to origin
+- at: 2026-12-15 11:23
+  from: chaba
+  text: 'auto-merge conflicts: experiments/trading-strategy-eval/strategy-registry.json — card stays in review for
+    manual resolution'
+- at: 2026-12-15 11:23
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-15 11:23
+  from: devin
+  text: 'DONE (tony-macbook attempt): landed completed eval — cherry-picked f40202ecc4b+925be323b10 onto master,
+    resolved strategy-registry.json reformat conflict (god-pit-liquidity-premium registered dead/fails-executable-size-gate).
+    Prior hold was environmental (pytest-less runner); merge-gate smoke set verified green via uv fallback: 211
+    passed/72s. Verdict REJECT — real PIT edge +756.7%/Sharpe 1.12 vs +83.5% EW bench, but ~0.3M THB/day picks,
+    dies at >=10M floors (-45%); untradeable micro-cap lottery'
+- at: 2026-12-15 11:24
+  from: chaba
+  text: pushed dispatch/20261215-111717-new-god-candidate-per-tony-dir to origin
+- at: 2026-12-15 11:24
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-15 11:33
+  from: chaba
+  text: 'merge-sweep: dispatch/20261215-110619-new-god-candidate-per-tony-dir conflicts with origin/master: experiments/trading-strategy-eval/strategy-registry.json
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-15 11:33
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261215-110619-new-god-candidate-per-tony-dir:
+    2 commit(s) conflict with origin/master '
+- at: 2026-12-15 11:41
+  from: chaba
+  text: 'merge-sweep: dispatch/20261215-110249-new-god-candidate-per-tony-dir conflicts with origin/master: experiments/trading-strategy-eval/strategy-registry.json
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-15 11:41
+  from: chaba
+  text: 'raised request merge-conflict-2: merge-sweep can''t land dispatch/20261215-110249-new-god-candidate-per-tony-dir:
+    2 commit(s) conflict with origin/master '
+- at: 2026-12-15 11:46
+  from: chaba
+  text: 'merge-sweep: dispatch/20261215-111717-new-god-candidate-per-tony-dir conflicts with origin/master: Command
+    ''[''git'', ''-C'', ''/tmp/merge-sweep-i8b99ax9'', ''merge'', ''--no-ff'', ''--no-edit'', ''385247fd9d44238b808849952a690883bc1bf03b'']''
+    timed out after 90 seconds — merge aborted, card stays for human resolution'
+- at: 2026-12-15 11:48
+  from: chaba
+  text: 'merge-sweep: dispatch/20261215-110619-new-god-candidate-per-tony-dir conflicts with origin/master: experiments/trading-strategy-eval/strategy-registry.json
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-15 11:48
+  from: chaba
+  text: 'raised request merge-conflict-3: merge-sweep can''t land dispatch/20261215-110619-new-god-candidate-per-tony-dir:
+    2 commit(s) conflict with origin/master '
+- at: 2026-12-15 11:49
+  from: chaba
+  text: 'merge-sweep: dispatch/20261215-110249-new-god-candidate-per-tony-dir conflicts with origin/master: experiments/trading-strategy-eval/strategy-registry.json
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-15 11:50
+  from: chaba
+  text: 'merge-sweep: merged b1824292 (dispatch/20261215-111717-new-god-candidate-per-tony-dir from tony-omen) ->
+    origin/master — marked verified (finish report exit=0; outcome doc dispatch-outcome-20261215-111717-new-god-candidate-per-tony-dir.md)
+    — held in review (open request(s) [''pit-native-liquidity-premium-a'', ''merge-conflict'', ''merge-conflict-2'',
+    ''merge-conflict-3''] block close)'
+- at: 2026-12-15 11:50
+  from: local
+  text: 'pub milestone: card verified: god-pit-native-liquidity-premium on idc03 — merged b1824292 (dispatch/20261215-111717-new-god-candidate-per-tony-dir
+    from tony-omen) -> origin/master — verified — h — merged b1824292 (dispatch/20261215-111717-new-god-candidate-per-tony-dir
+    from tony-omen) -> origin/master — verified — held in review (open request(s) [''pit-nat [evt-e6042bee3916504e]'
+- at: 2026-12-15 11:50
+  from: chaba
+  text: 'merge-sweep: dispatch/20261215-110619-new-god-candidate-per-tony-dir conflicts with origin/master: docs/reports/2026-12-15-god-pit-liquidity-premium.md,
+    docs/reports/god-pit-liquidity-premium-2026-12-15/pit-oracle-replay.json, docs/reports/god-pit-liquidity-premium-2026-12-15/pit-scorecard.json,
+    experiments/trading-strategy-eval/strategy-registry.json — merge aborted, card stays for human resolution'
+- at: 2026-12-15 11:50
+  from: chaba
+  text: 'raised request merge-conflict-4: merge-sweep can''t land dispatch/20261215-110619-new-god-candidate-per-tony-dir:
+    2 commit(s) conflict with origin/master '
+- at: 2026-12-15 12:02
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''pit-native-liquidity-premium-a'', ''merge-conflict'',
+    ''merge-conflict-2'', ''merge-conflict-3'', ''merge-conflict-4''] block close)'
+- at: 2026-12-15 13:43
+  from: tony
+  text: 'answered pit-native-liquidity-premium-all-listed-47b7f0: reject'
+- at: 2026-12-15 13:43
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-15 13:44
+  from: tony
+  text: 'answered merge-conflict: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-15 13:44
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-15 13:49
+  from: chaba
+  text: 'answer-sweep: executed ''resolve — let devin resolve the conflict and land it'' -> queued for processing'
+- at: 2026-12-15 13:49
+  from: chaba
+  text: 'answer-sweep: 1 answered request(s) still unmapped — stays flagged'
+- at: 2026-12-15 13:49
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 13:49
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 13:49
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.80 > 0.75)'
+- at: 2026-12-15 13:49
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 13:50
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 13:50
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 13:50
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.50 > 1.5)'
+- at: 2026-12-15 13:50
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 13:50
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-15 13:51
+  from: chaba
+  text: started devin-task-20261215-135141-new-god-candidate-per-tony-dir on tony-macbook (dispatch executor=devin)
+- at: 2026-12-15 13:51
+  from: chaba
+  text: 'primer injected 8 lesson(s): [god-mean-reversion] primer injected 8 lesson(s): SET stock price data (`set_pit;
+    [god-pit-native-liquidity-premium] primer injected 8 lesson(s): [god-mean-revers; [neglect-pit-universe-rescore]
+    primer injected 8 lesson(s): The five "audit aler; [god-pit-native-liquidity-premium] primer injected 8 lesson(s):
+    [neglect-pit-uni; [trading-strategy-evaluation-program] primer injected 8 lesson(s): [trading-stra; Dispatch
+    worktrees lack gitignored lab data (set50/set100/mai'
+- at: 2026-12-15 13:52
+  from: devin
+  text: 'attempt 5: research already on master (raw eval, reject verdict); 11:06 branch holds the scrubbed re-run
+    Tony approved landing. Cherry-picking 6e4b3c715bc+dc79161ccfb onto this branch and resolving the 4 merge conflicts
+    now.'
+- at: 2026-12-15 13:55
+  from: devin
+  text: 'DONE (attempt 5): resolved the merge-sweep conflicts per Tony''s ''resolve and land it'' answer. Cherry-picked
+    the held 11:06 branch (6e4b3c715bc+dc79161ccfb) onto master: took branch versions of report/pit-scorecard/pit-oracle-replay
+    (scrubbed re-run supersedes raw), hand-spliced strategy-registry.json keeping master''s newer entries (mean-reversion,
+    mai executable_proxy) with the god-pit entry updated to status=reject/recommend-reject. Scrub artifacts + scrub_god_pit_liq.py
+    + jobs yml all landed. '
+- at: 2026-12-15 13:56
+  from: tony-macbook
+  text: 'finished (ok): exit=0 are/devin-dispatch/tasks/20261215-135141-new-god-candidate-per-tony-dir/transcript.json
+    | devin-task-20261215-135'
+- at: 2026-12-15 13:56
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-15 13:56
+  from: chaba
+  text: pushed dispatch/20261215-135141-new-god-candidate-per-tony-dir to origin
+- at: 2026-12-15 13:56
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-15 13:56
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-15 14:03
+  from: chaba
+  text: 'merge-sweep: merged 0bc7e17a (dispatch/20261215-135141-new-god-candidate-per-tony-dir from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261215-135141-new-god-candidate-per-tony-dir.md)
+    — held in review (open request(s) [''merge-conflict-2'', ''merge-conflict-3'', ''merge-conflict-4''] block close)'
+- at: 2026-12-15 14:03
+  from: local
+  text: 'pub milestone: card verified: god-pit-native-liquidity-premium on idc03 — merged 0bc7e17a (dispatch/20261215-135141-new-god-candidate-per-tony-dir
+    from tony-macbook) -> origin/master — verified — merged 0bc7e17a (dispatch/20261215-135141-new-god-candidate-per-tony-dir
+    from tony-macbook) -> origin/master — verified — held in review (open request(s) [''merg [evt-5dcdcb5bc8a93ae6]'
+- at: 2026-12-15 14:03
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-135141-new-god-candidate-per-tony-dir,
+    branch dispatch/20261215-135141-new-god-candidate-per-tony-dir on tony-macbook'
+- at: 2026-12-15 14:18
+  from: tony
+  text: 'answered merge-conflict-2: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-15 14:18
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-15 14:20
+  from: chaba
+  text: 'answer-sweep: executed ''resolve — let devin resolve the conflict and land it'' -> queued for processing'
+- at: 2026-12-15 14:20
+  from: chaba
+  text: 'answer-sweep: 1 answered request(s) still unmapped — stays flagged'
+- at: 2026-12-15 14:33
+  from: chaba
+  text: 'merge-sweep: dispatch/20261215-135141-new-god-candidate-per-tony-dir already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261215-135141-new-god-candidate-per-tony-dir.md) — held
+    in review (open request(s) [''merge-conflict-3'', ''merge-conflict-4''] block close)'
+- at: 2026-12-15 14:33
+  from: local
+  text: 'pub milestone: card verified: god-pit-native-liquidity-premium on idc03 — dispatch/20261215-135141-new-god-candidate-per-tony-dir
+    already in origin/master — verified — held in review (open reque — dispatch/20261215-135141-new-god-candidate-per-tony-dir
+    already in origin/master — verified — held in review (open request(s) [''merge-conflict-3'', ''merge-confli
+    [evt-321deff6ad9647c1]'
+- at: 2026-12-15 14:34
+  from: chaba
+  text: 'merge-sweep: dispatch/20261215-110249-new-god-candidate-per-tony-dir conflicts with origin/master: docs/reports/2026-12-15-god-pit-liquidity-premium.md,
+    docs/reports/god-pit-liquidity-premium-2026-12-15/pit-oracle-replay.json, docs/reports/god-pit-liquidity-premium-2026-12-15/pit-scorecard.json,
+    experiments/trading-strategy-eval/strategy-registry.json — merge aborted, card stays for human resolution'
+- at: 2026-12-15 14:34
+  from: chaba
+  text: 'raised request merge-conflict-5: merge-sweep can''t land dispatch/20261215-110249-new-god-candidate-per-tony-dir:
+    2 commit(s) conflict with origin/master '
+- at: 2026-12-15 14:34
+  from: chaba
+  text: 'merge-sweep: dispatch/20261215-110619-new-god-candidate-per-tony-dir conflicts with origin/master: experiments/trading-strategy-eval/strategy-registry.json
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-15 15:57
+  from: tony
+  text: queued for processing
+- at: 2026-12-15 15:57
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.89 > 0.8)'
+- at: 2026-12-15 16:41
+  from: tony-dell
+  text: claimed
+- at: 2026-12-15 16:42
+  from: chaba
+  text: started devin-task-25691215-164242-new-god-candidate-per-tony-dir on tony-dell (dispatch executor=devin)
+- at: 2026-12-15 16:42
+  from: chaba
+  text: 'primer injected 8 lesson(s): [god-mean-reversion] primer injected 8 lesson(s): SET stock price data (`set_pit;
+    [god-pit-native-liquidity-premium] primer injected 8 lesson(s): [god-mean-revers; [neglect-pit-universe-rescore]
+    primer injected 8 lesson(s): The five "audit aler; Dispatch worktrees lack gitignored lab data (set50/set100/mai
+    index CSVs, set_pi; SET stock price data (`set_pit_stocks`, `set*_stocks`, index CSVs) is gitignored; [god-pit-native-liquidity-premium]
+    primer injected 8 lesson(s'
+- at: 2026-12-15 16:44
+  from: devin
+  text: 'attempt (tony-dell): research already on master — registry status=reject, scrubbed scorecard + floor sensitivity
+    + Oracle artifacts + report all landed; Tony confirmed reject 13:43. This run: absorbed the two stale conflicting
+    dispatch branches (110249, 110619) via -s ours merges so merge-sweep conflict loop ends, and refreshed the stale
+    Pit-Liquidity-Premium wiki page (was still candidate/queued) with the reject verdict + scorecard/floor/oracle
+    sections. Deliverables: dispatch-outcome-25691215-'
+- at: 2026-12-15 16:46
+  from: tony-dell
+  text: 'finished (ok): exit=0  org.opencontainers.image.description=GitHub''s official MCP Server) | devin-task-25691215-164242-new-god-candidat'
+- at: 2026-12-15 16:46
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-15 16:46
+  from: chaba
+  text: pushed dispatch/25691215-164242-new-god-candidate-per-tony-dir to origin
+- at: 2026-12-15 16:46
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-15 16:46
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 85.6s)
+- at: 2026-12-15 16:46
+  from: chaba
+  text: auto-merged ed4a9809 (dispatch/25691215-164242-new-god-candidate-per-tony-dir) → origin/master
+- at: 2026-12-15 16:46
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691215-164242-new-god-candidate-per-tony-dir,
+    branch dispatch/25691215-164242-new-god-candidate-per-tony-dir'
+- at: 2026-12-15 18:48
+  from: tony
+  text: 'answered merge-conflict-3: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-15 18:48
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-15 18:48
+  from: tony
+  text: 'answered merge-conflict-4: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-15 18:48
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-15 18:49
+  from: chaba
+  text: 'answer-sweep: executed ''resolve — let devin resolve the conflict and land it'' -> queued for processing'
+- at: 2026-12-15 18:49
+  from: chaba
+  text: 'answer-sweep: 1 answered request(s) still unmapped — stays flagged'
+- at: 2026-12-15 18:49
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.59 > 0.7)'
+- at: 2026-12-15 19:03
+  from: chaba
+  text: 'merge-sweep: dispatch/25691215-164242-new-god-candidate-per-tony-dir already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-25691215-164242-new-god-candidate-per-tony-dir.md) — held
+    in review (open request(s) [''merge-conflict-5''] block close)'
+- at: 2026-12-15 19:03
+  from: local
+  text: 'pub milestone: card verified: god-pit-native-liquidity-premium on idc03 — dispatch/25691215-164242-new-god-candidate-per-tony-dir
+    already in origin/master — verified — held in review (open reque — dispatch/25691215-164242-new-god-candidate-per-tony-dir
+    already in origin/master — verified — held in review (open request(s) [''merge-conflict-5''] block close) [evt-a1c83e7a2e329d24]'
+- at: 2026-12-15 19:07
+  from: tony
+  text: queued for processing
+- at: 2026-12-15 19:07
+  from: tony
+  text: 'answered merge-conflict-5: resolve — let devin resolve the conflict and land it ★'
+- at: 2026-12-15 19:07
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-15 19:07
+  from: tony-omen
+  text: claimed
+- at: 2026-12-15 19:09
+  from: chaba
+  text: started devin-task-20261215-190916-new-god-candidate-per-tony-dir on tony-omen (dispatch executor=devin)
+- at: 2026-12-15 19:09
+  from: chaba
+  text: 'primer injected 8 lesson(s): [god-mean-reversion] primer injected 8 lesson(s): SET stock price data (`set_pit;
+    [god-pit-native-liquidity-premium] primer injected 8 lesson(s): [god-mean-revers; [neglect-pit-universe-rescore]
+    primer injected 8 lesson(s): The five "audit aler; [god-pit-native-liquidity-premium] primer injected 8 lesson(s):
+    [god-mean-revers; [god-pit-native-liquidity-premium] primer injected 8 lesson(s): [neglect-pit-uni; [trading-strategy-evaluation-program]
+    primer injected 8 lesso'
+- at: 2026-12-15 19:11
+  from: devin
+  text: 'attempt 190916 (tony-omen): merge-conflict-5 verified already-resolved — all 5 stale dispatch branches
+    (110249/110619/111717/135141/25691215-164242) are ancestors of origin/master after the 16:46 -s ours absorption;
+    registry god-pit-liquidity-premium status=reject + scrub scorecard + oracle replay + report all on master; wiki
+    benchmark refreshes via god-benchmark-wiki-refresh job. Writing outcome doc; no code changes needed.'
+- at: 2026-12-15 19:12
+  from: devin
+  text: 'done: merge-conflict-5 resolved upstream — all 5 stale dispatch branches verified ancestors of origin/master;
+    card deliverables (registry reject entry, scrub+raw scorecards, oracle replay, report, wiki refresh job) confirmed
+    on master. Outcome doc committed on dispatch/20261215-190916 (b504a65eea3). No further action needed; merge-sweep
+    ancestor re-check will clear the stale request.'
+- at: 2026-12-15 19:16
+  from: tony-omen
+  text: 'finished (ok): exit=0 /20261215-190916-new-god-candidate-per-tony-dir/transcript.json | devin-task-20261215-190916-new-god-candidate-pe'
+- at: 2026-12-15 19:16
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-15 19:16
+  from: chaba
+  text: pushed dispatch/20261215-190916-new-god-candidate-per-tony-dir to origin
+- at: 2026-12-15 19:16
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-15 19:16
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 144.8s)
+- at: 2026-12-15 19:16
+  from: chaba
+  text: auto-merged 2e518f4d (dispatch/20261215-190916-new-god-candidate-per-tony-dir) → origin/master
+- at: 2026-12-15 19:16
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-190916-new-god-candidate-per-tony-dir,
+    branch dispatch/20261215-190916-new-god-candidate-per-tony-dir'
+- at: 2026-12-15 19:17
+  from: tony
+  text: queued for processing
+- at: 2026-12-15 19:18
+  from: tony-dell
+  text: claimed
+- at: 2026-12-15 19:18
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-15 19:19
+  from: chaba
+  text: started devin-task-25691215-191853-new-god-candidate-per-tony-dir on tony-dell (dispatch executor=devin)
+- at: 2026-12-15 19:19
+  from: chaba
+  text: 'primer injected 8 lesson(s): [god-mean-reversion] primer injected 8 lesson(s): SET stock price data (`set_pit;
+    [god-pit-native-liquidity-premium] primer injected 8 lesson(s): [god-mean-revers; [neglect-pit-universe-rescore]
+    primer injected 8 lesson(s): The five "audit aler; Dispatch worktrees lack gitignored lab data (set50/set100/mai
+    index CSVs, set_pi; SET stock price data (`set_pit_stocks`, `set*_stocks`, index CSVs) is gitignored; [god-pit-native-liquidity-premium]
+    primer injected 8 lesson(s'
+- at: 2026-12-15 19:19
+  from: devin
+  text: 'no-op: card auto-closed done at 19:18 before this dispatch started (queued 19:17). Verified deliverables
+    on master: registry god-pit-liquidity-premium status=reject, report docs/reports/2026-12-15-god-pit-liquidity-premium.md,
+    raw+scrub artifact dirs, wiki-refresh job. Outcome doc dispatch-outcome-25691215-191853-new-god-candidate-per-tony-dir.md
+    committed on this branch.'
+- at: 2026-12-15 19:22
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-15 19:22
+  from: chaba
+  text: pushed dispatch/25691215-191853-new-god-candidate-per-tony-dir to origin
+- at: 2026-12-15 19:22
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 88.8s)
+- at: 2026-12-15 19:22
+  from: chaba
+  text: auto-merged 8d1fb1eb (dispatch/25691215-191853-new-god-candidate-per-tony-dir) → origin/master
+- at: 2026-12-15 19:22
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691215-191853-new-god-candidate-per-tony-dir,
+    branch dispatch/25691215-191853-new-god-candidate-per-tony-dir'
+- at: 2026-12-23 04:24
+  from: tony
+  text: archived (7d in done, board over card cap)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  repo: chaba
+  attempts: 1
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  sweep:
+    stale_running: 2026-12-14 20:29
+    session_gone: 2026-12-14 20:30
+    zero_commit: 2026-12-15 11:03
+    conflict_sig: dc79161ccfbd|experiments/trading-strategy-eval/strategy-registry.json
+    close_held: 2026-12-15 12:02
+  result: 'exit=0 /20261215-190916-new-god-candidate-per-tony-dir/transcript.json | devin-task-20261215-190916-new-god-candidate-per-tony-dir.service:
+    Consumed 1min 7.510s CPU time over 3min 33.524s wall clock time, 1.2G memory peak, 333.2M memory swap peak.'
+  runner: tony-dell
+claim:
+  since: 2026-12-15 19:18
+requests:
+- id: pit-native-liquidity-premium-all-listed-47b7f0
+  ask: 'PIT-native liquidity premium (all listed SET names) evaluated: raw +756% was corporate-action artifact;
+    scrubbed decile +75.8% vs +2.4% bench but edge only exists in sub-1M-THB/day names (1M floor ~flat, >=5M negative)
+    and 2025-end subperiod is negative. Verdict?'
+  status: answered
+  at: 2026-12-15 11:17
+  from: devin
+  options:
+  - reject
+  - paper
+  - incubate
+  suggested: reject
+  answer: reject
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261215-110619-new-god-candidate-per-tony-dir: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: experiments/trading-strategy-eval/strategy-registry.json. Merge tony-omen:/home/tony/CascadeProjects/dispatch-wt-20261215-110619-new-god-candidate-per-tony-dir
+    by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-12-15 11:33
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-15 queue
+- id: merge-conflict-2
+  ask: 'merge-sweep can''t land dispatch/20261215-110249-new-god-candidate-per-tony-dir: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: experiments/trading-strategy-eval/strategy-registry.json. Merge tony-omen:
+    by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-12-15 11:41
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-15 queue
+- id: merge-conflict-3
+  ask: 'merge-sweep can''t land dispatch/20261215-110619-new-god-candidate-per-tony-dir: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: experiments/trading-strategy-eval/strategy-registry.json. Merge tony-omen:/home/tony/CascadeProjects/dispatch-wt-20261215-110619-new-god-candidate-per-tony-dir
+    by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-12-15 11:48
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-15 queue
+- id: merge-conflict-4
+  ask: 'merge-sweep can''t land dispatch/20261215-110619-new-god-candidate-per-tony-dir: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/reports/2026-12-15-god-pit-liquidity-premium.md, docs/reports/god-pit-liquidity-premium-2026-12-15/pit-oracle-replay.json,
+    docs/reports/god-pit-liquidity-premium-2026-12-15/pit-scorecard.json, experiments/trading-strategy-eval/strategy-registry.json.
+    Merge tony-omen:/home/tony/CascadeProjects/dispatch-wt-20261215-110619-new-god-candidate-per-tony-dir by hand,
+    or retry/abandon the card.'
+  status: answered
+  at: 2026-12-15 11:50
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+  executed: 2026-12-15 queue
+- id: merge-conflict-5
+  ask: 'merge-sweep can''t land dispatch/20261215-110249-new-god-candidate-per-tony-dir: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: docs/reports/2026-12-15-god-pit-liquidity-premium.md, docs/reports/god-pit-liquidity-premium-2026-12-15/pit-oracle-replay.json,
+    docs/reports/god-pit-liquidity-premium-2026-12-15/pit-scorecard.json, experiments/trading-strategy-eval/strategy-registry.json.
+    Merge local: by hand, or retry/abandon the card.'
+  status: answered
+  at: 2026-12-15 14:34
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
+  answer: resolve — let devin resolve the conflict and land it ★
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 19:18
+  note: verified — evidence checks green, closing itself

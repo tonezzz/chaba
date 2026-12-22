@@ -1,0 +1,407 @@
+id: set-all-universe-expand
+title: Expand SET collector to all listings — tiered cadence via /api/set/stock/list (VI Phase 0 breadth)
+column: done
+updated: 2026-12-23 04:24
+brief: 'Parent: vi-value-investor. Verified 2026-12-13: /api/set/stock/list?lang=th returns the FULL SET universe
+  in one call — securitySymbols[] with symbol, nameTH/EN, market (SET/MAI), securityType, industry, sector, isIFF,
+  isForeignListing, oldSymbols (~800+ entries expected; includes sector/industry = free VI grouping taxonomy). Current
+  collector covers only 52 non-index tickers.'
+priority: medium
+tags:
+- set
+- thai
+- value-investing
+- automation
+spec: 'GOAL: fundamentals+valuation coverage for ALL SET-listed companies, efficiently.
+
+
+  UNIVERSE: fetch /api/set/stock/list?lang=th once per run (or daily snapshot — the list itself is a corporate-action
+  timeline: captures listings/delisting/index moves over time). Filter: market=SET, securityType=S (ordinary shares),
+  exclude isIFF funds/warrants/DRs unless VI wants them — decide + record. Snapshot to data/set50_factsheets/universe/<date>.json
+  (append-only = free survivorship-drift history).
+
+
+  EFFICIENT DESIGN (the ask): tiered cadence, NOT daily-for-all.
+
+  - Tier-1 (~150: SET50+SET100 members): keep existing daily set50-factsheet-collect full chain unchanged.
+
+  - Tier-2 (~650 long tail): NEW weekly job set-universe-sweep (Sun after harvest lane) running a REDUCED endpoint
+  set — factsheet_fin_{bs,is,cf} + factsheet_ratio + factsheet_highlight + factsheet_submission + stock_latest_full
+  (~7 of 17; skip priceperf/chart5y/trading/corpaction/divhist/board/shareholder/info/overview which are either
+  heavy or low-VI-value) -> ~4,500 fetches through ONE warmed xvfb session. Bulk rate observed: 52 tickers x17 endpoints
+  ~15min -> tier-2 est ~1.5-2.5h weekly — fits a 3h timeout comfortably; resumable per-ticker so a timeout just
+  continues next week.
+
+  - files phase stays SET50+new-filings-only (weblink zips for 800 cos would be many GB; gate files phase to Tier-1
+  + tickers with new submission dates).
+
+  - parse_set_factsheets.py must become universe-aware (glob api/*/ not hardcoded ticker list — verify it already
+  does; it reads api/<T>/ dirs so likely fine).
+
+
+  STORAGE: api/<T>/ ~350KB/ticker -> ~280MB/snapshot for 800; panels regenerate from disk — fine. fundamentals_latest.csv
+  becomes ~800 rows.
+
+
+  DONE-WHEN: all SET common-stock symbols have api JSONs + fs panel rows; universe snapshots accumulating; ssot.jobs.yml
+  entries rendered+installed on tony-dell; audit-hosts clean; card comms note actual ticker counts per tier. Open
+  sub-question for Tony: include MAI market + isIFF infrastructure funds, or SET ordinary shares only? (default:
+  SET + S only).'
+ref: OPS-2271
+comms:
+- at: 2026-12-13 10:20
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 10:23
+  from: devin
+  text: 'SCOPE DECISION (Tony 2026-12-13): include EVERYTHING — ''expand on to other trade set provides too, just
+    for curiosity''. Verified universe via /api/set/stock/list: 4,070 instruments total — SET 3,577 + mai 493; securityTypes:
+    S=929 common, V=1554, F=864 (likely funds/ETFs/unit trusts), X=612, W=80 (warrants), P=8 preferred, L=13, Q=8,
+    U=2; isIFF=16; 8 industries / 27 sectors taxonomy included. REVISED SPEC: no type filtering — tier by securityType
+    instead: (a) S+P ~937 operating cos get the funda'
+- at: 2026-12-13 10:37
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-13 10:37
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S3 host=idc02 executor=opencode)
+- at: 2026-12-13 10:37
+  from: tony
+  text: queued for processing
+- at: 2026-12-13 10:39
+  from: idc02
+  text: claimed
+- at: 2026-12-13 10:39
+  from: chaba
+  text: started devin-task-set-all-universe-expand-1797133140 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-13 10:39
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 10:39
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-13 10:39
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 11:09'
+- at: 2026-12-13 10:39
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.64 > 1.5)'
+- at: 2026-12-13 11:08
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 11:09
+  from: idc02
+  text: claimed
+- at: 2026-12-13 11:10
+  from: chaba
+  text: started devin-task-set-all-universe-expand-1797134999 on idc02 (dispatch executor=opencode profile=ops-readonly)
+- at: 2026-12-13 11:10
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage
+    requires independent_devin; quota_e — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-13 11:10
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S2; weak_verifier:stage requires independent_devin;
+    quota_exceeded:S2 did 5/5'
+- at: 2026-12-13 11:10
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 12:10'
+- at: 2026-12-13 13:29
+  from: tony
+  text: retry requested
+- at: 2026-12-13 13:29
+  from: devin
+  text: 'routing edited: executor=devin by devin: stage S3 unadmissible in S2 lane'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'idc02 defers: provider rate-limited (rate limit on devin-task-20261213-133208-goal-rebuild-v-cast-hand-gestu)
+    — claims held ~29m'
+- at: 2026-12-13 13:39
+  from: chaba
+  text: 'idc02 defers: provider rate-limited (rate limit on devin-task-20261213-133042-evidence-2026-12-13-11023-ada-)
+    — claims held ~29m'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'tony-macbook defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — opencode lane claims held while the cooldown runs; lanes on other
+    providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'mn01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:01
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:02
+  from: chaba
+  text: 'tony-dell defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:02
+  from: chaba
+  text: 'con01 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-13 14:09
+  from: idc02
+  text: claimed
+- at: 2026-12-13 14:09
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: staged dispatch currently admits only
+    unattended S3 idc02 read-only rep — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 14:09
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 14:39'
+- at: 2026-12-13 14:17
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.55 > 1.5)'
+- at: 2026-12-13 14:43
+  from: idc02
+  text: claimed
+- at: 2026-12-13 14:43
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: staged dispatch currently admits only
+    unattended S3 idc02 read-only rep — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-13 14:43
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 15:43'
+- at: 2026-12-13 16:31
+  from: tony
+  text: retry requested
+- at: 2026-12-13 16:40
+  from: idc02
+  text: claimed
+- at: 2026-12-13 16:40
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: staged dispatch currently admits only
+    unattended S3 idc02 read-only rep — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 16:40
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 17:10'
+- at: 2026-12-13 17:10
+  from: idc02
+  text: claimed
+- at: 2026-12-13 17:10
+  from: idc02
+  text: 'finished (failed): start failed: staged profile admission contract: staged dispatch currently admits only
+    unattended S3 idc02 read-only rep — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-13 17:10
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 18:10'
+- at: 2026-12-13 17:22
+  from: tony
+  text: retry requested
+- at: 2026-12-13 17:22
+  from: devin
+  text: 'routing edited: executor=devin by devin: staged opencode envelope unexecutable — lane unpromoted at S2;
+    devin is the only lane that can run this'
+- at: 2026-12-13 17:29
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 18:15
+  from: idc02
+  text: claimed
+- at: 2026-12-13 18:15
+  from: chaba
+  text: started devin-task-20261213-181547-goal-fundamentals-valuation-co on idc02 (dispatch executor=devin profile=ops-readonly)
+- at: 2026-12-13 18:15
+  from: chaba
+  text: 'primer injected 8 lesson(s): Worktree has no ~/bank-harvest/pdf-index.db — era B of kasset-recon can only
+    be ; no chaba-audit.service/chaba-audit-full.service entries exist in ssot.audit.host; [set50-factsheet-wayback-history]
+    RETRY PASSES DONE — final state: 51/51 tickers; /home/tony/ansible on idc02 is a git repo with history but ALL
+    working files unt; A same-day second `lane_gate.py review` overwrites `<date>-promotion-review.json; Disk-only
+    collections skipped `restoreIndexes` entirely (guar'
+- at: 2026-12-13 18:17
+  from: idc02
+  text: 'finished (failed): exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261213-181547-goal-fundamentals-valuation-co.service:
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 18:17
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261213-181547-goal-fundamentals-valuation-co (rate limit)
+    — idc02 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-13 18:17
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-13 18:47'
+- at: 2026-12-13 18:18
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-181547-goal-fundamentals-valuation-co no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-13 18:18
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held while the cooldown runs; lanes on other providers
+    keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-13 18:18
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: exit_code=1; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; auto-retry queued (attempt 2/2)'
+- at: 2026-12-13 18:50
+  from: idc02
+  text: claimed
+- at: 2026-12-13 18:50
+  from: chaba
+  text: started devin-task-20261213-185042-goal-fundamentals-valuation-co on idc02 (dispatch executor=devin profile=ops-readonly)
+- at: 2026-12-13 18:50
+  from: chaba
+  text: 'primer injected 8 lesson(s): Worktree has no ~/bank-harvest/pdf-index.db — era B of kasset-recon can only
+    be ; no chaba-audit.service/chaba-audit-full.service entries exist in ssot.audit.host; [set50-factsheet-wayback-history]
+    RETRY PASSES DONE — final state: 51/51 tickers; /home/tony/ansible on idc02 is a git repo with history but ALL
+    working files unt; A same-day second `lane_gate.py review` overwrites `<date>-promotion-review.json; Disk-only
+    collections skipped `restoreIndexes` entirely (guar'
+- at: 2026-12-13 18:52
+  from: idc02
+  text: 'finished (failed): exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261213-185042-goal-fundamentals-valuation-co.service:
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-13 18:52
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261213-185042-goal-fundamentals-valuation-co (rate limit)
+    — idc02 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-13 18:52
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-13 19:52'
+- at: 2026-12-15 11:01
+  from: chaba
+  text: idc03 auto re-arm 1/2 after 3h retry-cap cooldown — attempts reset (do=retry semantics); the card gets a
+    fresh failure budget
+- at: 2026-12-15 11:02
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.55 > 1.5)'
+- at: 2026-12-15 11:04
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-15 11:05
+  from: idc02
+  text: claimed
+- at: 2026-12-15 11:06
+  from: chaba
+  text: started devin-task-20261215-110603-goal-fundamentals-valuation-co on idc02 (dispatch executor=devin profile=ops-readonly)
+- at: 2026-12-15 11:06
+  from: chaba
+  text: 'primer injected 8 lesson(s): set.or.th `/api/set/stock/{t}/overview` returns sector/industry codes for
+    any ti; [set-all-universe-expand] primer injected 8 lesson(s): Worktree has no ~/bank-ha; Dispatch worktrees
+    lack gitignored lab data (set50/set100/mai index CSVs, set_pi; Worktree has no ~/bank-harvest/pdf-index.db —
+    era B of kasset-recon can only be ; `stock_overview.json` field semantics are swapped vs `stock_info.json`:
+    overview; no chaba-audit.service/chaba-audit-full.service entries exist'
+- at: 2026-12-15 11:07
+  from: devin
+  text: 'dispatch attempt 3 (prior fails were provider rate-limit, no code). Plan per Tony 10:23 scope decision
+    (include EVERYTHING, tier by securityType): tier1=SET50+SET100 daily unchanged; tier2=S/P operating cos ~937
+    minus tier1 -> 7 reduced endpoints weekly; tier3=all other types (V/F/X/W/L/Q/U, MAI, isIFF) -> 2 probe endpoints
+    (stock_latest_full+overview) for curiosity coverage; universe snapshot append-only. Building set_universe_sweep.py
+    + files-phase gate + ssot.jobs.yml entry; install on tony-d'
+- at: 2026-12-15 11:12
+  from: devin
+  text: 'DONE (repo side, commit 7de1607 + outcome doc). Built per Tony include-EVERYTHING scope: NEW live/set_universe_sweep.py
+    — snapshots /api/set/stock/list to data/set50_factsheets/universe/<date>.json (append-only drift timeline) +
+    tiers sidecar; tier2 = S/P operating cos (~885 est: 937 S+P minus ~52 daily tier1, incl. SET100 which daily
+    misses) -> 7 reduced endpoints weekly; tier3 = all other types (~3,133 est: V/F/X/W/L/Q/U funds,warrants,isIFF,MAI,foreign)
+    -> 2 probe endpoints (latest_full+overv'
+- at: 2026-12-15 11:17
+  from: chaba
+  text: pushed dispatch/20261215-110603-goal-fundamentals-valuation-co to origin
+- at: 2026-12-15 11:17
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-15 11:17
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 129.2s)
+- at: 2026-12-15 11:17
+  from: chaba
+  text: auto-merged fa4eec1d (dispatch/20261215-110603-goal-fundamentals-valuation-co) → origin/master
+- at: 2026-12-15 11:17
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-110603-goal-fundamentals-valuation-co,
+    branch dispatch/20261215-110603-goal-fundamentals-valuation-co'
+- at: 2026-12-15 11:17
+  from: idc02
+  text: 'finished (ok): exit=0 ted to the card. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261215-110603-goal-fundamentals-v'
+- at: 2026-12-15 11:17
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium profile=ops-readonly
+- at: 2026-12-15 11:28
+  from: chaba
+  text: 'merge-sweep: dispatch/20261215-110603-goal-fundamentals-valuation-co already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261215-110603-goal-fundamentals-valuation-co.md) — auto-closed'
+- at: 2026-12-15 11:28
+  from: local
+  text: 'pub milestone: card verified: set-all-universe-expand on idc03 — dispatch/20261215-110603-goal-fundamentals-valuation-co
+    already in origin/master — verified — auto-closed — dispatch/20261215-110603-goal-fundamentals-valuation-co
+    already in origin/master — verified — auto-closed [evt-334d73caf598d956]'
+- at: 2026-12-23 04:24
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  agent_profile: ops-readonly
+  task_class: report
+  artifact: evals/opencode-lane/out/set-all-universe-expand.json
+  target_host: idc02
+  lane_envelope:
+    id: set-all-universe-expand
+    card: set-all-universe-expand
+    task_class: report
+    stage: S2
+    target_host: idc02
+    executor: opencode
+    profile: ops-readonly
+    model: litellm/agent-local
+    provider: litellm
+    unattended: true
+    mcp_allowlist: []
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/set-all-universe-expand.json
+      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+  repo: chaba
+  attempts: 1
+  last_failure: 'exit=1 rocess exited, code=exited, status=1/FAILURE | devin-task-20261213-185042-goal-fundamentals-valuation-co.service:
+    Failed with result ''exit-code''. | devin-task-20261213-185042-goal-fundamentals-valuation-co.service: Consumed
+    9.043s CPU time.'
+  sweep:
+    stale_running: 2026-12-13 18:18
+    zero_commit: 2026-12-13 18:18
+  runner: idc02
+  task_id: 20261215-110603-goal-fundamentals-valuation-co
+  result: 'exit=0 ted to the card. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261215-110603-goal-fundamentals-valuation-co/transcript.json
+    | devin-task-20261215-110603-goal-fundamentals-valuation-co.service: Consumed 2min 7.448s CPU time.'
+  verified: true
+claim:
+  since: 2026-12-15 11:05
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 11:28
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261215-110603-goal-fundamentals-valuation-co.md

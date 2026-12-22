@@ -1,0 +1,358 @@
+id: god-mean-reversion
+title: 'God: Mean-Reversion — OU half-life + ADF + Hurst gate + volume climax'
+column: done
+updated: 2026-12-23 04:24
+brief: 'Tony directive 2026-12-14: ''all downtrends eventually revert'' — evaluate honestly. Spec: Ornstein-Uhlenbeck
+  framework (deviation from mean pulled back at speed kappa, half-life=ln2/kappa), ADF stationarity pre-check (single
+  prices usually FAIL — spreads/cointegrated pairs are the honest venue), rolling Hurst regime gate (only trade
+  reversion when H<0.45), volume-climax confirmation (extreme volume + extreme z = exhaustion). Registry slot ''Mean-Reversion
+  God'' exists as unproven.'
+priority: high
+tags:
+- trading
+- mean-reversion
+spec: 'Evaluate the Mean-Reversion God under the standard contract (PIT, costs, Oracle, holdout). Universe candidates
+  in priority order: (a) SET100 PIT stock z-score reversion — bottom turnover names showed worst intraday drift,
+  maybe best reversion; use set_pit_stocks panel + members_on gates, z=(close-rolling_mean)/rolling_std with window
+  = 2x estimated half-life, enter |z|>2 fade, exit |z|<0.5, hard stop |z|>3.5; (b) cointegrated-pair variant if
+  (a) thin — find pairs via Engle-Granger on sector/related stocks; (c) index-level USD/THB and XAU reversion as
+  sensitivity (FX and gold have different microstructure). REQUIRED components: ADF test per series before trusting
+  (report which pass); OU half-life estimation via OLS Delta-y on y_lag (kappa=-slope; kappa<=0 = no reversion,
+  report honestly); rolling Hurst gate (coordinate with hurst-regime-detector card if it lands first, else implement
+  minimal R/S); volume-climax overlay test (does extreme-volume z-extremes revert MORE than quiet ones?); basket-Oracle
+  capture via existing machinery. ~30bp RT cost is the killer — report net-of-cost only, gross for reference. Done-when:
+  scorecard + Oracle capture + verdict (paper/incubate/reject) + registry/wiki updated. Research-only.'
+ref: OPS-2475
+comms:
+- at: 2026-12-14 20:46
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 20:47
+  from: devin
+  text: re-spawned from report page
+- at: 2026-12-14 20:47
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T14:03:53Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:47
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T14:03:53Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:47
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 4.24 > 0.7)'
+- at: 2026-12-14 20:47
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:03:53Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:47
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.24 > 0.7)'
+- at: 2026-12-14 20:47
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T14:03:53Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:47
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:03:53Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:48
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook
+    expires=2026-12-14T14:03:53Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:03
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 0.76 > 0.75)'
+- at: 2026-12-14 21:03
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:03:53Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:04
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-14 21:05
+  from: chaba
+  text: started devin-task-20261214-210511-evaluate-the-mean-reversion-go on tony-macbook (dispatch executor=devin)
+- at: 2026-12-14 21:05
+  from: chaba
+  text: 'primer injected 8 lesson(s): SET stock price data (`set_pit_stocks`, `set*_stocks`, index CSVs) is gitignored;
+    When two dispatches backfill the same registry rows under different names, prefe; verdict_pass mirrors the claim
+    gate order read-only; pass-level gates are shared; [trading-skill-gym-tools-for-clawbot-herm-2eef71] Tony approved
+    2026-12-14: test; The parity bypass cards offer two reconciles — "tighten the lane gate OR relabel; gold-paper-trade
+    writes ledgers under ~/gold-eval/paper on to'
+- at: 2026-12-14 21:05
+  from: devin
+  text: dispatch started on tony-macbook — locating set_pit_stocks data + prior god-eval machinery
+- at: 2026-12-14 21:10
+  from: tony-macbook
+  text: 'finished (failed): exit=1 sk-20261214-210511-evaluate-the-mean-reversion-go.service: Failed with result
+    ''exit-code''. | devin-task-20261214- — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-14 21:10
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261214-210511-evaluate-the-mean-reversion-go (rate limit)
+    — tony-macbook holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-14 21:10
+  from: chaba
+  text: 'tony-macbook retry backoff: fail 1/3 — next claim not before 12-14 21:40'
+- at: 2026-12-14 21:10
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T14:39:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:19
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.91 > 0.8)'
+- at: 2026-12-14 21:19
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:40:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:39
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:40:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:39
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:40:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:39
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-14T14:40:12Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 21:40
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-14 21:41
+  from: chaba
+  text: started devin-task-20261214-214140-evaluate-the-mean-reversion-go on tony-macbook (dispatch executor=devin)
+- at: 2026-12-14 21:41
+  from: chaba
+  text: 'primer injected 8 lesson(s): SET stock price data (`set_pit_stocks`, `set*_stocks`, index CSVs) is gitignored;
+    When two dispatches backfill the same registry rows under different names, prefe; verdict_pass mirrors the claim
+    gate order read-only; pass-level gates are shared; [trading-skill-gym-tools-for-clawbot-herm-2eef71] Tony approved
+    2026-12-14: test; The parity bypass cards offer two reconciles — "tighten the lane gate OR relabel; gold-paper-trade
+    writes ledgers under ~/gold-eval/paper on to'
+- at: 2026-12-14 21:44
+  from: tony-macbook
+  text: 'finished (failed): exit=1 sk-20261214-214140-evaluate-the-mean-reversion-go.service: Failed with result
+    ''exit-code''. | devin-task-20261214- — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms
+    it'
+- at: 2026-12-14 21:44
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261214-214140-evaluate-the-mean-reversion-go (rate limit)
+    — tony-macbook holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-14 21:44
+  from: chaba
+  text: 'tony-macbook retry backoff: fail 2/3 — next claim not before 12-14 22:44'
+- at: 2026-12-15 09:00
+  from: tony
+  text: retry requested
+- at: 2026-12-15 09:00
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 3.32 > 0.7)'
+- at: 2026-12-15 09:00
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:00
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:00
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:00
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.71 > 0.7)'
+- at: 2026-12-15 09:00
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:00
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:00
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:00
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:02
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.87 > 0.8)'
+- at: 2026-12-15 09:18
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:18
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=mn01 expires=2026-12-15T02:17:09Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:19
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-15 09:19
+  from: idc02
+  text: claimed
+- at: 2026-12-15 09:19
+  from: chaba
+  text: started devin-task-20261215-091946-evaluate-the-mean-reversion-go on idc02 (dispatch executor=devin)
+- at: 2026-12-15 09:19
+  from: chaba
+  text: 'primer injected 8 lesson(s): [god-mean-reversion] primer injected 8 lesson(s): SET stock price data (`set_pit;
+    SET stock price data (`set_pit_stocks`, `set*_stocks`, index CSVs) is gitignored; When two dispatches backfill
+    the same registry rows under different names, prefe; verdict_pass mirrors the claim gate order read-only; pass-level
+    gates are shared; [jobrun-regress-ada-tg-webhook-watch-tony-omen] primer injected 8 lesson(s): The; [trading-skill-gym-tools-for-clawbot-herm-2eef71]
+    Tony approv'
+- at: 2026-12-15 09:23
+  from: idc02
+  text: 'finished (failed): exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261215-091946-evaluate-the-mean-reversion-go.service:  —
+    auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-15 09:23
+  from: chaba
+  text: provider rate-limit signature on devin-task-20261215-091946-evaluate-the-mean-reversion-go (rate limit)
+    — idc02 holds devin-lane claims ~30m; other lanes keep flowing
+- at: 2026-12-15 09:23
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-15 09:53'
+- at: 2026-12-15 09:23
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=idc02 expires=2026-12-15T02:53:42Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:24
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=tony-macbook expires=2026-12-15T02:53:56Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:24
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook
+    expires=2026-12-15T02:53:56Z) while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:24
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-omen expires=2026-12-15T02:54:10Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:24
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T02:54:18Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:24
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-15T02:54:24Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:25
+  from: chaba
+  text: 'tony-omen defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-15T02:54:24Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:25
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-15T02:54:24Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:25
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-15T02:54:24Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:25
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet+local host=con01 expires=2026-12-15T02:54:24Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:26
+  from: chaba
+  text: 'tony-dell defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T02:54:24Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:54
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T02:54:24Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:54
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=con01 expires=2026-12-15T02:54:24Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-15 09:55
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.54 > 1.5)'
+- at: 2026-12-15 09:55
+  from: con01
+  text: claimed
+- at: 2026-12-15 09:56
+  from: chaba
+  text: started devin-task-20261215-095558-evaluate-the-mean-reversion-go on con01 (dispatch executor=devin)
+- at: 2026-12-15 09:56
+  from: chaba
+  text: 'primer injected 8 lesson(s): [god-mean-reversion] primer injected 8 lesson(s): SET stock price data (`set_pit;
+    SET stock price data (`set_pit_stocks`, `set*_stocks`, index CSVs) is gitignored; When two dispatches backfill
+    the same registry rows under different names, prefe; verdict_pass mirrors the claim gate order read-only; pass-level
+    gates are shared; [trading-skill-gym-tools-for-clawbot-herm-2eef71] Tony approved 2026-12-14: test; Dispatch
+    worktrees on con01 have no `experiments/gold-thb-usd'
+- at: 2026-12-15 10:11
+  from: devin
+  text: 'attempt 3 running on con01: prior fails were provider rate-limits, not code. Eval script mean_reversion_eval.py
+    shipped to tony-dell exec data dir (set_pit_stocks is gitignored, lives only there); full PIT run in progress
+    — ADF/OU per-series + 5 z-fade variants + Hurst R/S gate + volume overlay + USD/THB & XAU sensitivity + basket-Oracle
+    via oracle_replay.'
+- at: 2026-12-15 11:08
+  from: devin
+  text: 'DONE — verdict REJECT (registry dead). All 5 z-fade variants lose -32.6% to -77.6% net vs SET100 +19.5%
+    (2016→2026-12, PIT universe, ~30bp RT). Gross episode mean already -0.90% pre-cost; win~55% but stop-loss skew.
+    Diagnostics clean: 281/290 trusted, ADF pass 283, median OU HL 30.8d. Variant (b) pairs not triggered (3,561
+    eps — not thin); FX/XAU also negative. Deliverables: docs/reports/trading-strategy-eval/mean-reversion/ (scorecard.json/md
+    + full artifacts), mean_reversion_eval.py engine, re'
+- at: 2026-12-15 11:11
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261215-095558-evaluate-the-mean-reversion-go/transcript.json
+    | devin-task-2'
+- at: 2026-12-15 11:11
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 11:11
+  from: chaba
+  text: pushed dispatch/20261215-095558-evaluate-the-mean-reversion-go to origin
+- at: 2026-12-15 11:11
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/chaba/.venv/bin/python -m pytest tests/board/test_dispatch_close_out.py
+    tests/board/test_merge_sweep.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py
+    tests/test_ssot_validate_refs.py -x -q, 101.0s)
+- at: 2026-12-15 11:11
+  from: chaba
+  text: auto-merged b055868b (dispatch/20261215-095558-evaluate-the-mean-reversion-go) → origin/master
+- at: 2026-12-15 11:11
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-095558-evaluate-the-mean-reversion-go,
+    branch dispatch/20261215-095558-evaluate-the-mean-reversion-go'
+- at: 2026-12-15 11:17
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-15 21:28
+  from: chaba
+  text: 'dispatch-dirty-worktree-guard: dispatch-wt-20261215-091946-evaluate-the-mean-reversion-go ended 12h ago
+    still dirty — 3 uncommitted file(s) have NO checkpoint (close-out never ran). dispatch-wt-sweep reaps the tree
+    ~3d after last touch and `worktree remove --force` drops them; salvage covers committed HEAD only. Commit/push
+    manually or extract from /home/tony/.local/share/devin-dispatch/tasks/20261215-091946-evaluate-the-mean-reversion-go
+    transcript if the work matters.'
+- at: 2026-12-23 04:24
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  status: done
+  attempts: 2
+  last_failure: 'exit=1 ocess exited, code=exited, status=1/FAILURE | devin-task-20261215-091946-evaluate-the-mean-reversion-go.service:
+    Failed with result ''exit-code''. | devin-task-20261215-091946-evaluate-the-mean-reversion-go.service: Consumed
+    19.230s CPU time.'
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261215-095558-evaluate-the-mean-reversion-go/transcript.json
+    | devin-task-20261215-095558-evaluate-the-mean-reversion-go.service: Consumed 1min 59.448s CPU time, 238.9M
+    memory peak, 0B memory swap peak.'
+  runner: con01
+  task_id: 20261215-095558-evaluate-the-mean-reversion-go
+  verified: true
+claim:
+  since: 2026-12-15 09:55
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 11:17
+  note: verified — evidence checks green, closing itself

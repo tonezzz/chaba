@@ -1,0 +1,370 @@
+id: corporate-group-registry-v1-canonical-th-afcd69
+title: 'Corporate-group registry v1: canonical Thai group map from Form 56-1 shareholder data'
+column: done
+updated: 2026-12-23 04:24
+priority: high
+tags:
+- set
+- groups
+- data
+- registry
+spec: 'Tony directive 2026-12-15: ''keep continuously expanding to cover more groups, how can we catalog them and
+  keep searching? shareholders name surely can tell a strong relation.''
+
+
+  BUILD the canonical group catalog — the shared artifact every group study consumes (OPS-2524 linkage, OPS-2463
+  political classifier, group drafts all need it):
+
+
+  1. DATA SOURCE: Form 56-1 annual filings (SET) disclose major shareholders (>5%); annual reports have ''shareholders
+  holding >X%'' tables. For the top-80 VI universe + extended SET100, harvest major-shareholder names. Cross-shareholding
+  chains (A owns B owns C) need care — record direct edges with %.
+
+  2. SCHEMA: groups.json/yaml — {group_id, name, members[], controller {name,type,confidence}, edges[{holder,held,pct,source,date}],
+  controller_type in {royal_establishment,state,family_conglomerate,founder,foreign,widely_held,mixed}, notes}.
+  Member roles: parent/subsidiary/sibling/jv/associate.
+
+  3. SEED KNOWN FAMILIES first (verify against filings, don''t trust memory): PTT, SCG, CP (Charoen Poothawat),
+  Central (Chirathivat), Gulf Energy, Minor, True, BJC, ThaiBev, CP Axtra... let the filings confirm/correct. Royal-establishment
+  cluster is its own controller_type — SCB, SCG and Crown-Property-adjacent names get tagged, with confidence levels
+  (the ''royal'' label is perception + documented shareholding, not assertion).
+
+  4. COVERAGE REPORT: % of universe mapped to a group, % widely-held, unclassified list — the honest gaps.
+
+  5. KEEP-SEARCHING LOOP: quarterly refresh job proposal — new listings get classified, filings update edges. Registry
+  is append-mostly; version it.
+
+
+  DONE WHEN: groups artifact committed (yaml/json + generator script + raw harvest cached), coverage report in docs/reports/group-registry-<date>.{md,json},
+  seeds for >=8 families verified against filings. Committed.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  agent_profile: ops-readonly
+  task_class: report
+  artifact: evals/opencode-lane/out/corporate-group-registry-v1-canonical-th-afcd69.json
+  target_host: idc02
+  lane_envelope:
+    id: corporate-group-registry-v1-canonical-th-afcd69
+    card: corporate-group-registry-v1-canonical-th-afcd69
+    task_class: report
+    stage: S3
+    target_host: idc02
+    executor: opencode
+    profile: ops-readonly
+    model: litellm/agent-local
+    provider: litellm
+    unattended: true
+    mcp_allowlist: []
+    allowed_paths:
+    - evals/opencode-lane/out/
+    - reports/
+    artifact:
+      path: evals/opencode-lane/out/corporate-group-registry-v1-canonical-th-afcd69.json
+      schema: 'evals/opencode-lane/profiles/ops-readonly/fixture/task.yaml #contract.required_fields'
+    verifier:
+      type: held_out_py
+      ref: evals/opencode-lane/profiles/ops-readonly/fixture/verify.py
+    escalation:
+      on_fail: manual
+      allowed_on_fail:
+      - manual
+      max_retries: 1
+    rollback:
+      kind: none
+    heartbeat:
+      required: true
+      stale_s: 300
+    timeout_s: 420
+  attempts: 2
+  last_failure: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-corporate-group-registry-v1-canonical-th-afcd69-17973.service:
+    Main process exited, code=exited, status=2/INVALIDARGUMENT | devin-task-corporate-group-registry-v1-canonical-th-afcd69-17973.service'
+  result: 'exit=0 : ~/.local/share/devin-dispatch/tasks/20261215-200945-tony-directive-2026-12-15-keep/transcript.json
+    | devin-task-20261215-200945-tony-directive-2026-12-15-keep.service: Consumed 5min 38.316s CPU time, 2.1G memory
+    peak, 0B memory swap peak.'
+  runner: idc02
+  task_id: 20261215-200945-tony-directive-2026-12-15-keep
+  sweep:
+    stale_running: 2026-12-15 20:35
+  verified: true
+ref: OPS-2525
+comms:
+- at: 2026-12-15 11:50
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 11:50
+  from: chaba
+  text: classified as free_lane (kw:try conf 1.00)
+- at: 2026-12-15 11:50
+  from: chaba
+  text: staged lane_envelope (profile=ops-readonly model=litellm/agent-local stage=S3 host=idc02 executor=opencode)
+- at: 2026-12-15 11:50
+  from: devin
+  text: queued for processing
+- at: 2026-12-15 11:51
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.68 > 1.5)'
+- at: 2026-12-15 11:53
+  from: devin
+  text: 'SCOPE ADDITION (Tony 2026-12-15): extend taxonomy + coverage — (a) controller_type/edge attributes add
+    military_affiliated (Thai military-linked business is a real documented category: ex-general boards, Armed Forces
+    Development Command ventures, defense contractors — harvest director backgrounds from Form 56-1/annual reports,
+    not just shareholders); (b) foreign_controller type for overseas groups (Frasers, foreign arms of Central/PTT,
+    ADR-listed Thai cos); (c) broaden seeds beyond PTT/SCG/CP/Ce'
+- at: 2026-12-15 12:01
+  from: idc02
+  text: claimed
+- at: 2026-12-15 12:01
+  from: chaba
+  text: started devin-task-corporate-group-registry-v1-canonical-th-afcd69-17973 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-15 12:02
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-corporate-group-registry-v1-canonica
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-15 12:02
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-15 12:02
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-15 12:32'
+- at: 2026-12-15 12:39
+  from: idc02
+  text: claimed
+- at: 2026-12-15 12:39
+  from: chaba
+  text: started devin-task-corporate-group-registry-v1-canonical-th-afcd69-17973 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-15 12:40
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-corporate-group-registry-v1-canonica
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-15 12:40
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-15 12:40
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-15 13:40'
+- at: 2026-12-15 13:23
+  from: tony
+  text: retry requested
+- at: 2026-12-15 13:24
+  from: idc02
+  text: claimed
+- at: 2026-12-15 13:24
+  from: chaba
+  text: started devin-task-corporate-group-registry-v1-canonical-th-afcd69-17973 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-15 13:25
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-corporate-group-registry-v1-canonica
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-15 13:25
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-15 13:25
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-15 13:55'
+- at: 2026-12-15 13:55
+  from: idc02
+  text: claimed
+- at: 2026-12-15 13:55
+  from: chaba
+  text: started devin-task-corporate-group-registry-v1-canonical-th-afcd69-17973 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-15 13:56
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-corporate-group-registry-v1-canonica
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-15 13:56
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-15 13:56
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-15 14:56'
+- at: 2026-12-15 14:18
+  from: tony
+  text: retry requested
+- at: 2026-12-15 14:18
+  from: idc02
+  text: claimed
+- at: 2026-12-15 14:18
+  from: chaba
+  text: started devin-task-corporate-group-registry-v1-canonical-th-afcd69-17973 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-15 14:19
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-corporate-group-registry-v1-canonica
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-15 14:19
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-15 14:19
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-15 14:49'
+- at: 2026-12-15 14:49
+  from: idc02
+  text: claimed
+- at: 2026-12-15 14:50
+  from: chaba
+  text: started devin-task-corporate-group-registry-v1-canonical-th-afcd69-17973 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-15 14:50
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-corporate-group-registry-v1-canonica
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-15 14:50
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-15 14:50
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-15 15:50'
+- at: 2026-12-15 15:42
+  from: tony
+  text: retry requested
+- at: 2026-12-15 15:42
+  from: idc02
+  text: claimed
+- at: 2026-12-15 15:42
+  from: chaba
+  text: started devin-task-corporate-group-registry-v1-canonical-th-afcd69-17973 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-15 15:43
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-corporate-group-registry-v1-canonica
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-15 15:43
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-15 15:43
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-15 16:13'
+- at: 2026-12-15 16:13
+  from: idc02
+  text: claimed
+- at: 2026-12-15 16:13
+  from: chaba
+  text: started devin-task-corporate-group-registry-v1-canonical-th-afcd69-17973 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-15 16:14
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-corporate-group-registry-v1-canonica
+    — attempt cap 2 reached; moved doing -> backlog, a manual retry re-arms it'
+- at: 2026-12-15 16:14
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-15 16:14
+  from: chaba
+  text: 'idc02 retry backoff: fail 2/3 — next claim not before 12-15 17:14'
+- at: 2026-12-15 17:38
+  from: tony
+  text: retry requested
+- at: 2026-12-15 17:39
+  from: idc02
+  text: claimed
+- at: 2026-12-15 17:39
+  from: chaba
+  text: started devin-task-corporate-group-registry-v1-canonical-th-afcd69-17973 on idc02 (dispatch executor=opencode
+    profile=ops-readonly)
+- at: 2026-12-15 17:40
+  from: idc02
+  text: 'finished (failed): profile admission refused — reasons: wrong_stage:job=S3 lane=S1 | exit=2 devin-task-corporate-group-registry-v1-canonica
+    — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-15 17:40
+  from: chaba
+  text: 'profile admission refused — reasons: wrong_stage:job=S3 lane=S1'
+- at: 2026-12-15 17:40
+  from: chaba
+  text: 'idc02 retry backoff: fail 1/3 — next claim not before 12-15 18:10'
+- at: 2026-12-15 17:41
+  from: chaba
+  text: 'idc03 defers: installed runner-agent drifted from repo /home/tony/CascadeProjects/chaba/scripts/board/runner-agent.py
+    — _self_update/sync-runner-tools converge it within a sync cycle; persistent drift means a stale checkout or
+    an unpinned source (runner-tooling.manifest.json), not a missing scp'
+- at: 2026-12-15 17:51
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.66 > 1.5)'
+- at: 2026-12-15 19:12
+  from: tony
+  text: 'routing edited: executor=devin by tony: opencode lane stuck below S3 (wrong_stage refusal); reroute to
+    devin executor per triage 2026-12-15'
+- at: 2026-12-15 20:04
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-15 20:04
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 20:09
+  from: idc02
+  text: claimed
+- at: 2026-12-15 20:10
+  from: chaba
+  text: started devin-task-20261215-200945-tony-directive-2026-12-15-keep on idc02 (dispatch executor=devin profile=ops-readonly)
+- at: 2026-12-15 20:10
+  from: chaba
+  text: 'primer injected 8 lesson(s): [corporate-group-linkage-wave-3-do-listed-fefd7e] primer injected 8 lesson(s):
+    W; conformance-frontier.py state lives at repo-root `reports/conformance/frontier.j; [fdi-project-announcement-sector-impact-s-8a34d9]
+    attempt 3 (retry after rate-li; [royal-establishment-group-factor-study-a-59329d] merge-sweep: landing devin-tas;
+    [royal-establishment-group-factor-study-a-59329d] primer injected 8 lesson(s): [; [technology-shock-event-study-catalog-pro-28b3f5]
+    DONE attemp'
+- at: 2026-12-15 20:33
+  from: devin
+  text: 'DONE: canonical group registry committed (2 commits). docs/ssot/trading/groups.yaml = 65 filing-verified
+    groups, 265 edges w/ pct+bookCloseDate, controller_type incl royal_establishment/state/military_linked_board.
+    Coverage 103/105 universe resolved (98.1%), unclassified 0; honest widely-held gaps BH/PTG/STECON. THCOM 404
+    resolved — renamed to GST (Gulf Space Tech) 2026-09, Gulf-controlled per GST filing; added ticker_aliases. Coverage
+    report docs/reports/group-registry-2026-12-15.{md,json}; qua'
+- at: 2026-12-15 20:35
+  from: chaba
+  text: 'merge-sweep: devin-task-20261215-200945-tony-directive-2026-12-15-keep no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-15 20:36
+  from: idc02
+  text: 'finished (ok): exit=0 : ~/.local/share/devin-dispatch/tasks/20261215-200945-tony-directive-2026-12-15-keep/transcript.json
+    | devin-task'
+- at: 2026-12-15 20:36
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium profile=ops-readonly
+- at: 2026-12-15 20:36
+  from: chaba
+  text: 'session-end checkpoint 0f947341: 1 leftover file(s) committed'
+- at: 2026-12-15 20:36
+  from: chaba
+  text: pushed dispatch/20261215-200945-tony-directive-2026-12-15-keep to origin
+- at: 2026-12-15 20:36
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_dispatch_close_out.py tests/board/test_merge_sweep.py
+    tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py tests/board/test_runner_push_guard.py
+    tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py tests/test_ssot_validate_refs.py -x
+    -q, 103.6s)
+- at: 2026-12-15 20:36
+  from: chaba
+  text: auto-merged b876cb11 (dispatch/20261215-200945-tony-directive-2026-12-15-keep) → origin/master
+- at: 2026-12-15 20:36
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-200945-tony-directive-2026-12-15-keep,
+    branch dispatch/20261215-200945-tony-directive-2026-12-15-keep'
+- at: 2026-12-15 20:38
+  from: chaba
+  text: 'merge-sweep: dispatch/20261215-200945-tony-directive-2026-12-15-keep already in origin/master (ancestor
+    check — landed mid-sweep) — marked verified (exit_code=0; outcome doc dispatch-outcome-20261215-200945-tony-directive-2026-12-15-keep.md)
+    — auto-closed'
+- at: 2026-12-15 20:38
+  from: local
+  text: 'pub milestone: card verified: corporate-group-registry-v1-canonical-th-afcd69 on idc03 — dispatch/20261215-200945-tony-directive-2026-12-15-keep
+    already in origin/master (ancestor check — landed mid-sweep) — v — dispatch/20261215-200945-tony-directive-2026-12-15-keep
+    already in origin/master (ancestor check — landed mid-sweep) — verified — auto-closed [evt-c1cc0b7fb50fb5ff]'
+- at: 2026-12-23 04:24
+  from: tony
+  text: archived (7d in done, verified)
+claim:
+  since: 2026-12-15 20:09
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 20:38
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261215-200945-tony-directive-2026-12-15-keep.md

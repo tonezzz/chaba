@@ -1,0 +1,125 @@
+id: skill-gym-slice5-sealed-oos
+title: 'Skill gym slice 5: sealed OOS window — only scheduled job sees verdict'
+column: done
+updated: 2026-12-23 04:24
+brief: 'DEV-2430 slices 1-4 done (harness, stats, actuator, skill registry+eval door). Slice 5: freeze last ~8 quarters
+  as sealed window evaluated ONLY by the monthly vi-eval job; dispatch/dev sessions tune on earlier data but can
+  never see sealed verdicts. Anti-overfit layer.'
+priority: medium
+tags:
+- skill-gym
+- eval
+- ops
+spec: 'On top of slice-4 eval door (check what landed): add sealed-window config to vi-evaluate.py (e.g. --sealed-from),
+  make monthly job the only writer of sealed verdicts (file-permission or convention + audit log), document protocol.
+  Repo-only. Comment on DEV-2430.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  status: done
+  runner: tony-macbook
+  attempts: 1
+  task_id: 20261215-181405-on-top-of-slice-4-eval-door-ch
+  result: 'exit=0 re/devin-dispatch/tasks/20261215-181405-on-top-of-slice-4-eval-door-ch/transcript.json | devin-task-20261215-181405-on-top-of-slice-4-eval-door-ch.service:
+    Consumed 1min 3.101s CPU time over 9min 22.144s wall clock time, 575.8M memory peak.'
+  verified: true
+ref: OPS-2563
+comms:
+- at: 2026-12-15 16:07
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 18:09
+  from: devin
+  text: queued for processing
+- at: 2026-12-15 18:09
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 18:09
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-15 18:09
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 1.70 > 1.5)'
+- at: 2026-12-15 18:09
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.82 > 0.8)'
+- at: 2026-12-15 18:09
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.10 > 0.75)'
+- at: 2026-12-15 18:09
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 4.25 > 0.7)'
+- at: 2026-12-15 18:09
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 18:10
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 18:13
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-15 18:14
+  from: chaba
+  text: started devin-task-20261215-181405-on-top-of-slice-4-eval-door-ch on tony-macbook (dispatch executor=devin)
+- at: 2026-12-15 18:14
+  from: chaba
+  text: 'primer injected 8 lesson(s): [superseded-branch-audit-content-diff-vs-552ebf] primer injected 8 lesson(s):
+    [k; [skill-gym-slice4-skill-registry-eval-door] primer injected 8 lesson(s): [tradin; [trading-skill-gym-tools-for-clawbot-herm-2eef71]
+    SLICE 3 DONE (2026-12-14, comm; runbook docs/kb/skill-gym.md: skill-gym — trading skill registry + eval door
+    — *; "The render_job writer" is NOT in chaba — writers are ada-voice tools; chaba onl; Dispatch branches for
+    blocked sessions stay LOCAL-ONLY (never'
+- at: 2026-12-15 18:18
+  from: devin
+  text: 'started: slice-4 door confirmed live (skills/*.yml + vi-skill-eval.py + DSR gate w/ sealed stub). Plan:
+    --sealed-from boundary (auto = last 8 quarter-ends => 2024-12-31), default runs evaluate pre-seal only; sealed
+    pass auto-enables under vi-eval-refresh.service cgroup or --sealed, writes job-local data/vi-eval/sealed/*.json
+    (gitignored) + sealed-audit.jsonl; door reads sealed verdicts for acceptance.'
+- at: 2026-12-15 18:23
+  from: devin
+  text: 'SLICE 5 DONE (devin/tony-macbook, commits 133ade27e94+316eb28eee4 on dispatch branch — not pushed). Delivered:
+    (1) vi-evaluate.py seal split — SEAL_QUARTERS=8, boundary 2024-12-31; committed reports are the pre-seal tuning
+    view (10 dates) with sealed_window metadata; (2) sealed pass auto-runs ONLY inside vi-eval-refresh.service via
+    /proc/self/cgroup match (zero ExecStart/jobs-yml exec changes) or --sealed on job host → writes gitignored data/vi-eval/sealed/sealed-<date>.json
+    + sealed-audit.jsonl'
+- at: 2026-12-15 18:24
+  from: tony-macbook
+  text: 'finished (ok): exit=0 re/devin-dispatch/tasks/20261215-181405-on-top-of-slice-4-eval-door-ch/transcript.json
+    | devin-task-20261215-1814'
+- at: 2026-12-15 18:24
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-15 18:24
+  from: chaba
+  text: pushed dispatch/20261215-181405-on-top-of-slice-4-eval-door-ch to origin
+- at: 2026-12-15 18:24
+  from: chaba
+  text: 'test gate failed — merge held: pytest unavailable — no test evidence'
+- at: 2026-12-15 18:24
+  from: chaba
+  text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-15 18:34
+  from: chaba
+  text: 'merge-sweep: merged df8a0ddf (dispatch/20261215-181405-on-top-of-slice-4-eval-door-ch from tony-macbook)
+    -> origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261215-181405-on-top-of-slice-4-eval-door-ch.md)
+    — auto-closed'
+- at: 2026-12-15 18:34
+  from: local
+  text: 'pub milestone: card verified: skill-gym-slice5-sealed-oos on idc03 — merged df8a0ddf (dispatch/20261215-181405-on-top-of-slice-4-eval-door-ch
+    from tony-macbook) -> origin/master — verified — merged df8a0ddf (dispatch/20261215-181405-on-top-of-slice-4-eval-door-ch
+    from tony-macbook) -> origin/master — verified — auto-closed [evt-568a177c26bc986a]'
+- at: 2026-12-15 18:34
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-181405-on-top-of-slice-4-eval-door-ch,
+    branch dispatch/20261215-181405-on-top-of-slice-4-eval-door-ch on tony-macbook'
+- at: 2026-12-23 04:24
+  from: tony
+  text: archived (7d in done, verified)
+claim:
+  since: 2026-12-15 18:13
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 18:34
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261215-181405-on-top-of-slice-4-eval-door-ch.md

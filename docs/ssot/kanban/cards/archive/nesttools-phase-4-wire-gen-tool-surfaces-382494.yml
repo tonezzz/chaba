@@ -1,0 +1,163 @@
+id: nesttools-phase-4-wire-gen-tool-surfaces-382494
+title: 'NestTools phase 4: wire gen-tool-surfaces --check into CI + make lanes consume generated surfaces'
+column: done
+updated: 2026-12-23 04:24
+brief: 'Phase 3 generators landed 2026-12-06 (OPS-1891) but phase 4 adoption is partial: generated artifacts in
+  docs/ssot/generated/tool-surfaces/ are review references, not consumed by lanes, and the --check drift gate is
+  not wired into tools-lint/CI. This is the highest-leverage tool-federation item — it stops surface drift at the
+  source.'
+priority: high
+program: nesttools
+tags:
+- nesttools
+- ci
+- tool-federation
+- drift-gate
+spec: 'Context: docs/kb/agent-tool-federation.md — ssot.tools.yml is the catalog of record; scripts/gen-tool-surfaces.py
+  emits per-surface artifacts (ada-voice manifest rows + decl stubs, opencode.json mcp block, devin mcpServers +
+  ssot.mcp-wrappers.yml bindings) into docs/ssot/generated/tool-surfaces/. --check diffs generated output against
+  live surfaces (ada-voice manifest/decls, opencode.json, ada_mcp.py bridge, devin mcp_config.json, ssot.mcp-wrappers.yml
+  + ansible pool coverage), normalizing secret-ish keys/headers/<PRIVATE_*> tails.
+
+
+  Work:
+
+  1. Wire `python3 scripts/gen-tool-surfaces.py --check` into the existing lint/CI path (find where tools-lint or
+  ssot-validate runs — likely ssot.ci.yml / pre-commit / a job in ssot.jobs.yml; follow existing conventions, do
+  NOT create a parallel CI).
+
+  2. Audit current drift: run --check, file/route any real mismatches it reports (generated-vs-live divergence is
+  expected until adoption — distinguish ''generated artifact stale'' from ''live surface hand-edited outside markers'').
+
+  3. Adoption step 1 (scoped): pick ONE consumer lane and make it load generated output rather than hand-maintained
+  config — recommended: devin mcp_config.json mcpServers block OR opencode.json mcp block, whichever has cleaner
+  marker boundaries. Keep hand-edits outside `# generated from ssot.tools.yml — do not edit` markers legal during
+  transition.
+
+  4. Document the remaining adoption steps as follow-on cards if full cutover is too big for one dispatch.
+
+
+  Done when: --check runs in CI and fails on drift; at least one lane consumes a generated block; drift report committed.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: con01
+  attempts: 1
+  task_id: 20261215-184440-context-docs-kb-agent-tool-fed
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261215-184440-context-docs-kb-agent-tool-fed/transcript.json
+    | devin-task-20261215-184440-context-docs-kb-agent-tool-fed.service: Consumed 43.277s CPU time, 316.8M memory
+    peak, 0B memory swap peak.'
+  verified: true
+comms:
+- at: 2026-12-15 18:29
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-15 18:29
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-15 18:29
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-15 18:29
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.99 > 0.8)'
+- at: 2026-12-15 18:29
+  from: chaba
+  text: 'idc02 defers: host overloaded (5m load/core 2.83 > 1.5)'
+- at: 2026-12-15 18:29
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 18:29
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.31 > 0.75)'
+- at: 2026-12-15 18:29
+  from: chaba
+  text: 'tony-dell defers: runner at local cap (2/2) — remote slots unaffected'
+- at: 2026-12-15 18:29
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 5.78 > 0.7)'
+- at: 2026-12-15 18:29
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 18:33
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 18:34
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.73 > 0.7)'
+- at: 2026-12-15 18:35
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-15 18:44
+  from: con01
+  text: claimed
+- at: 2026-12-15 18:45
+  from: chaba
+  text: started devin-task-20261215-184440-context-docs-kb-agent-tool-fed on con01 (dispatch executor=devin)
+- at: 2026-12-15 18:45
+  from: chaba
+  text: 'primer injected 8 lesson(s): gen-tool-surfaces.py `--check` drift gate compares generated decl names against
+    ; systemd/generated/ + docs/ssot/generated are committed render output; any ssot.j; [jobrun-regress-ada-tg-webhook-watch-tony-omen]
+    primer injected 8 lesson(s): The; Write-door audit rows keyed off the ssot.tools.yml `backend:` string can be
+    stal; [jobrun-regress-ansible-audit-board-idc02] primer injected 8 lesson(s): The chab; [jobrun-regress-ansible-converge-check-tony-dell]
+    primer inje'
+- at: 2026-12-15 18:48
+  from: devin
+  text: 'in progress: drift audit done — tony_dell+tony_omen artifacts stale (mcp-health/michael-ha allowlist reroute
+    landed in ssot.mcp.yml without regen) + michael-ha missing ssot.mcp-wrappers binding. Plan: --repo-only CI flag,
+    devin-lane adoption via generate-mcp-config.py consuming mcpServers.<host>.json artifact, regen artifacts, wire
+    ssot.yml+ci-standard+pre-commit.'
+- at: 2026-12-15 18:53
+  from: devin
+  text: 'DONE (commit 37703a0a983 on dispatch branch, not pushed). --check --repo-only wired into ssot.yml workflow
+    + ci-standard.sh + .husky/pre-commit (both devin hosts); live drift stays with scheduled idc03 job. Drift audit:
+    regenerated stale tony_omen/tony_dell artifacts (SEC-2125 allowlist reroute), fixed ssot.mcp-wrappers.yml (added
+    michael-ha/mcp-health/icloud allowlist rows, ssh wrappers -> legacy) — verified vs live mcp_config.json on both
+    hosts, 0 failures. Devin lane adopted: generate-mcp-con'
+- at: 2026-12-15 18:55
+  from: con01
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261215-184440-context-docs-kb-agent-tool-fed/transcript.json
+    | devin-t'
+- at: 2026-12-15 18:55
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-15 18:55
+  from: chaba
+  text: 'session-end checkpoint 44758cff: 1 leftover file(s) committed'
+- at: 2026-12-15 18:55
+  from: chaba
+  text: pushed dispatch/20261215-184440-context-docs-kb-agent-tool-fed to origin
+- at: 2026-12-15 18:55
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-15 18:55
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/chaba/.venv/bin/python -m pytest tests/board/test_dispatch_close_out.py
+    tests/board/test_merge_sweep.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py
+    tests/test_ssot_validate_refs.py -x -q, 99.1s)
+- at: 2026-12-15 18:55
+  from: chaba
+  text: auto-merged 729d95c5 (dispatch/20261215-184440-context-docs-kb-agent-tool-fed) → origin/master
+- at: 2026-12-15 18:55
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261215-184440-context-docs-kb-agent-tool-fed,
+    branch dispatch/20261215-184440-context-docs-kb-agent-tool-fed'
+- at: 2026-12-15 19:03
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-23 04:24
+  from: tony
+  text: archived (7d in done, verified)
+ref: OPS-2591
+claim:
+  since: 2026-12-15 18:44
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-15 19:03
+  note: verified — evidence checks green, closing itself
