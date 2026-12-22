@@ -1,7 +1,7 @@
 id: opencode-pilot-20261220-probe2
 title: 'opencode lane pilot 1/3: read-only host health probe on idc02 (fixed model)'
-column: doing
-updated: 2026-12-22 18:51
+column: review
+updated: 2026-12-22 18:52
 brief: OPS-2747 measurement chore. Trivial read-only probe through executor=opencode pinned to idc02; declared artifact
   under evals/opencode-lane/out/. Supersedes opencode-pilot-20261220-probe whose envelope pinned the disabled litellm/agent-local
   model.
@@ -54,7 +54,7 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  status: running
+  status: done
   queued_at: 1797940241
   attempts: 1
   last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=0; retry hint:
@@ -65,6 +65,10 @@ action:
     stale_running: 2026-12-20 01:39
   runner: idc02
   task_id: opencode-pilot-20261220-probe2-1797940283
+  result: 'exit=0 Started devin-task-opencode-pilot-20261220-probe2-1797940283.service - runner opencode-pilot-20261220-probe2
+    staged read-only profile. | devin-task-opencode-pilot-20261220-probe2-1797940283.service: Consumed 11.260s CPU
+    time.'
+  verified: false
 ref: OPS-2793
 comms:
 - at: 2026-12-20 01:30
@@ -239,8 +243,14 @@ comms:
   from: chaba
   text: started devin-task-opencode-pilot-20261220-probe2-1797940283 on idc02 (dispatch executor=opencode profile=ops-readonly
     model=litellm/gemini-3.5-flash-lite)
+- at: 2026-12-22 18:52
+  from: idc02
+  text: 'finished (ok): exit=0 Started devin-task-opencode-pilot-20261220-probe2-1797940283.service - runner opencode-pilot-20261220-probe2
+    stag'
+- at: 2026-12-22 18:52
+  from: chaba
+  text: 'staged profile closeout held: metric differs from the frozen executor identity'
 spec_verified: '2026-12-20'
 claim:
   since: 2026-12-22 18:51
-  session: opencode-pilot-20261220-probe2-1797940283
 review_kind: verify
