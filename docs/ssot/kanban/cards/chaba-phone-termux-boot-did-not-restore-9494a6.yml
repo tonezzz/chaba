@@ -1,7 +1,7 @@
 id: chaba-phone-termux-boot-did-not-restore-9494a6
 title: 'chaba-phone: Termux:Boot did not restore services after 2026-12-22 ~06:50 reboot'
-column: doing
-updated: 2026-12-22 17:24
+column: review
+updated: 2026-12-22 17:40
 brief: 'After the Honor NAA-LX2 rebooted ~06:50 +07 on 2026-12-22, tailnet came up but zero Termux services ran
   (no sshd:8022, no phoneapp:8000, no svc.sh) even though com.termux.boot is installed/enabled-default. Phone sat
   dark ~5h until manual USB-adb recovery via tony-macbook. Investigate: does ~/.termux/boot/ contain a start-all
@@ -136,6 +136,33 @@ comms:
 - at: 2026-12-22 17:24
   from: tony
   text: 'card stamped: spec_verified=2026-12-22 by tony: spec refs re-verified live during OPS-2995 diagnosis dispatch'
+- at: 2026-12-22 17:40
+  from: idc02
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261222-171954-the-goal-of-this-task-is-to-di/transcript.json
+    | devin-task-2'
+- at: 2026-12-22 17:40
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-22 17:40
+  from: chaba
+  text: pushed dispatch/20261222-171954-the-goal-of-this-task-is-to-di to origin
+- at: 2026-12-22 17:40
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 17:40
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 17:40
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 17:40
+  from: chaba
+  text: auto-merged 98da81a6 (dispatch/20261222-171954-the-goal-of-this-task-is-to-di) → origin/master
+- at: 2026-12-22 17:40
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-171954-the-goal-of-this-task-is-to-di,
+    branch dispatch/20261222-171954-the-goal-of-this-task-is-to-di'
 spec: The goal of this task is to diagnose why Termux:Boot on the chaba-phone failed to restore services after the
   2026-12-22 ~06:50 reboot. The relevant repository is chaba (fleet ops, host services, scripts, systemd, journal).
   Constraints require investigating the Termux:Boot configuration and system logs on the affected device without
@@ -143,7 +170,7 @@ spec: The goal of this task is to diagnose why Termux:Boot on the chaba-phone fa
   recorded in the card notes or a verified configuration fix ensuring automated service startup on reboot.
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797934639
   lane: free_lane
   lane_source: kw
@@ -152,7 +179,11 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261222-171954-the-goal-of-this-task-is-to-di
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261222-171954-the-goal-of-this-task-is-to-di/transcript.json
+    | devin-task-20261222-171954-the-goal-of-this-task-is-to-di.service: Consumed 4min 14.240s CPU time, 604.4M
+    memory peak, 0B memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-22 17:18
-  session: 20261222-171954-the-goal-of-this-task-is-to-di
 spec_verified: '2026-12-22'
+review_kind: verify
