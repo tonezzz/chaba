@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-22 17:25
+updated: 2026-12-22 18:25
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,30 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-19 05:27
-  from: chaba
-  text: '[job-health-sweep] still-failing summary on tony_dell (17 job(s)):
-
-    - bank-inspect: consecutive-failures:3 (consec=3, failing since 2026-12-18)
-
-    - contract-intel-collect: consecutive-failures:3 (consec=3, failing since 2026-12-16)
-
-    - contract-intel-setnews: consecutive-failures:3 (consec=3, failing since 2026-12-16)
-
-    - devnest-capacity-broker: timer-no-next-elapse, consecutive-failures:64 (consec=64, failing since 2026-12-18)
-
-    - flood-alert: consecutive-failures:42 (consec=42, failing since 2026-12-1'
-  req: jhs-tony_dell-summary-2026-12-19
-- at: 2026-12-19 05:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: takeout-nest-pack-worker — was failing (timer-no-next-elapse),
-    now green.'
-  req: jhs-tony_dell-takeout-nest-pack-worker-rec-e40
-- at: 2026-12-19 06:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: devnest-report-feed (DevNest durable report feed) — timer-no-next-elapse
-    — journal: 350 attempt(s), 350 success(es), consec-fail=0'
-  req: jhs-tony_dell-devnest-report-feed-new-e8
 - at: 2026-12-19 06:27
   from: chaba
   text: '[job-health-sweep] NEW failure on tony_dell: queue-mgr (Queue mgr — mirror ada-nest Drive queue to WP nest_job)
@@ -1068,5 +1044,22 @@ comms:
   text: '[job-health-sweep] RECOVERED on tony_dell: opencode-models-verify — was failing (timer-no-next-elapse),
     now green.'
   req: jhs-tony_dell-opencode-models-verify-rec-e42
+- at: 2026-12-22 18:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: devnest-capacity-broker (DevNest shared capacity broker) —
+    consecutive-failures:6 — journal: 376 attempt(s), 168 success(es), consec-fail=6 — last error: ''TimeoutError:
+    timed out'''
+  req: jhs-tony_dell-devnest-capacity-broker-new-e16
+- at: 2026-12-22 18:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: jevnest-kk-mac-capacity-producer (JevNest KK-Mac capacity
+    producer) — consecutive-failures:5 — journal: 379 attempt(s), 362 success(es), consec-fail=5 — last error: ''TimeoutError:
+    timed out'''
+  req: jhs-tony_dell-jevnest-kk-mac-capacity-producer-new-e8
+- at: 2026-12-22 18:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: log-shipper-severe-mha (Log shipper severe pull — michael-ha
+    via ha-cli) — timer-no-next-elapse — journal: 31 attempt(s), 30 success(es), consec-fail=0'
+  req: jhs-tony_dell-log-shipper-severe-mha-new-e5
 action:
   status: done
