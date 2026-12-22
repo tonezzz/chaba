@@ -1,7 +1,7 @@
 id: phone-watchdog-v39-overnight-outage-check
 title: 'chaba-phone v3.9 overnight outage: tailnet up, Termux/adb ports closed'
 column: done
-updated: 2026-12-22 11:43
+updated: 2026-12-22 11:55
 brief: Phone node is down after verified v3.9 deployment; diagnose whether Termux force-stop/freeze, adb endpoint
   loss, or network state, and recover if safely possible.
 priority: high
@@ -133,6 +133,13 @@ comms:
 - at: 2026-12-22 11:43
   from: chaba
   text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-22 11:55
+  from: devin
+  text: 'RESOLVED 2026-12-22 ~11:55 +07: phone rebooted ~06:50 (uptime confirmed), tailnet returned but ALL Termux
+    services were dead — not frozen (cgroup.freeze=0, only com.termux+1 bash alive; no sshd/python/svc). Root cause
+    gap: Termux:Boot did NOT restore services after reboot — worth a follow-up card. idc03 phone-watchdog could
+    not help: adb tcpip :5555 closed, only USB adb path existed via tony-macbook (phone was plugged in there). Recovery:
+    adb shell am start TermuxActivity + input text "bash /dat'
 action:
   type: dispatch
   status: done
