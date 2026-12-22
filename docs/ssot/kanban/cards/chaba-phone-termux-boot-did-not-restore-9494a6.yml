@@ -1,7 +1,7 @@
 id: chaba-phone-termux-boot-did-not-restore-9494a6
 title: 'chaba-phone: Termux:Boot did not restore services after 2026-12-22 ~06:50 reboot'
 column: doing
-updated: 2026-12-22 17:20
+updated: 2026-12-22 17:24
 brief: 'After the Honor NAA-LX2 rebooted ~06:50 +07 on 2026-12-22, tailnet came up but zero Termux services ran
   (no sshd:8022, no phoneapp:8000, no svc.sh) even though com.termux.boot is installed/enabled-default. Phone sat
   dark ~5h until manual USB-adb recovery via tony-macbook. Investigate: does ~/.termux/boot/ contain a start-all
@@ -126,6 +126,13 @@ comms:
   from: devin
   text: 'dispatch picked up: verifying the 14:19 forensics (BOOT_COMPLETED withheld until first unlock under FBE)
     against live phone state + ~/.termux/boot chain, then writing root-cause trail doc'
+- at: 2026-12-22 17:24
+  from: devin
+  text: 'ROOT CAUSE VERIFIED on-device (trail: docs/ssot/jobs/infrastructure/2026-12-22-chaba-phone-termux-boot-fbe-unlock-gate.yml).
+    NOT a Termux:Boot defect: ~/.termux/boot/00-start.sh -> start-all.sh chain is intact and com.termux.boot is
+    installed. Overnight: battery hit 2% at 03:58 +07 (last telemetry.jsonl entry), phone died ~04:00-04:15 (watchdog
+    adb flaps, last contact 04:15:32), rebooted ~06:50 while LOCKED. Android 15 FBE/direct-boot withholds BOOT_COMPLETED
+    until first unlock -> Termux:Boot ne'
 spec: The goal of this task is to diagnose why Termux:Boot on the chaba-phone failed to restore services after the
   2026-12-22 ~06:50 reboot. The relevant repository is chaba (fleet ops, host services, scripts, systemd, journal).
   Constraints require investigating the Termux:Boot configuration and system logs on the affected device without
