@@ -1,7 +1,7 @@
 id: honor-phone-native-app
 title: Chaba Phone — native Android app for Honor X5d (voice endpoint + background services + biometric ID)
 column: backlog
-updated: 2026-12-22 12:45
+updated: 2026-12-22 14:14
 spec: 'Parent eval: OPS-0061 (honor-phone-devnest-edge-eval). Build a native Kotlin Android app (''Chaba Phone'')
   for the Honor NAA-LX2 pilot. Goal: beat the PWA on the metrics that matter for a grab-and-ask comms device, and
   unlock what Termux/PWA cannot do.
@@ -79,4 +79,11 @@ comms:
     needed. TTFB ~2.8-8.5s post-speech (tool calls dominate); connect->ready ~6.5-9s. Full protocol spec + latency
     table + live-mic path in scripts/host/chaba-phone/ada-ws-spike-notes.md (PR #404). Phase-1 Kotlin port is unblocked:
     OkHttp/okio WebSocket + AudioRecord 16kHz PCM16 + AudioTra'
+- at: 2026-12-22 14:14
+  from: devin
+  text: 'PHASE-0 COMPLETE incl. real voice (2026-12-22 ~14:13): Tony spoke into chaba-phone live — chunked termux-microphone-record->ffmpeg->WS
+    pipeline delivered speech to ada-ha-tony; Ada answered correctly in Thai, handled 3 barge-ins, refused unsafe
+    control_entity. TTFB on live turns ~2-12s (greeting/tool turns dominate). Design confirmations for Phase-1 Kotlin:
+    (1) 16kHz PCM16 up / 24kHz PCM16 down, JSON control events — direct OkHttp WS mapping; (2) MUST keep streaming
+    silence/continuous audio — se'
 spec_verified: '2026-12-19'
