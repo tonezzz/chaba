@@ -1,7 +1,7 @@
 id: kk-music-public-edge
 title: Public HTTPS endpoint for KK music (photos.surf-thailand.com + Google login)
 column: backlog
-updated: 2026-12-22 09:59
+updated: 2026-12-22 10:03
 brief: 'Expose Navidrome (:4533) + kk-viz (:8322) on tony-dell to the public internet so KK can listen/rate from
   anywhere without Tailscale. Hostname: photos.surf-thailand.com (verified NXDOMAIN = free). Gate: Google OAuth
   login (Tony + KK emails only).'
@@ -105,3 +105,10 @@ comms:
     from Tony (redirect https://photos.surf-thailand.com/oauth2/callback) + allowed emails, (2) deploy oauth2-proxy
     quadlet on idc02 edge host, (3) add DNS record to ansible/inventory/cloudflare/dns-records.surf-thailand.yml
     + gated converge, (4) caddy-edge route -> tony-dell:4'
+- at: 2026-12-22 10:03
+  from: devin
+  text: 'CORRECTION 2026-12-22 (Tony in chat): hostname is musics.surf-thailand.com, NOT photos.surf-thailand.com
+    — photos.* is reserved for the Immich edge (separate card). Redirect URI becomes https://musics.surf-thailand.com/oauth2/callback.
+    All other spec steps unchanged. Verified live this session: navidrome :4533 + kk-viz :8322 + rclone-serve :8321
+    all listening on tony-dell; musics.surf-thailand.com also NXDOMAIN/free. Immich queue check while here: all
+    BullMQ queues on con01 empty, 2529 assets — '
