@@ -1,0 +1,40 @@
+title: WS api_key log-hygiene spec-gap r2 — redaction verified live, hardening card armed
+subtitle: deploy already landed via unrelated 22:01 ff-merge; device_id hash + webchat subprotocol now queued on ada-voice
+icon: shield-check
+id: 2026-12-22-ws-apikey-log-hygiene-spec-gap-r2
+status: done
+owner: devin-dispatch
+project: chaba
+started: "2026-12-22"
+completed: "2026-12-22"
+card: ada-ws-apikey-query-log-hygiene-spec-gap-spec-gap
+
+context: >
+  Third-level spec-gap remainder of ada-ws-apikey-query-log-hygiene
+  (SEC-2888). Prior dispatch (20261222-214125) re-carded the two
+  uncovered items onto ada-voice repo cards OPS-3080 (deploy) and
+  SEC-3081 (hardening) — but filed them from=tony, so the OPS-2688
+  auto-arm (devin-only) never fired and both sat dark in backlog.
+  This dispatch verified live state on idc03, armed the real work,
+  and closed the already-satisfied deploy card.
+
+state_verified:
+  - "Backend log redaction IS deployed and live-verified: idc03 ~/CascadeProjects/ada-voice ff-merged to a12ce31 at 22:01:16 (+0700) — 01c543a9 (log_redact) is an ancestor; ada-ha-tony restarted 22:06:07. Live probe 22:24: ws connect with api_key=ada-FAKEredactcheck20261222 logged `WebSocket /ws?device_id=dispatch-verify-redact&api_key=<redacted>&channel=web&mode=text` 403 — secret scrubbed, device_id plaintext as designed. Zero plaintext api_key= hits in journal since restart."
+  - "Deploy was NOT OPS-3080's dispatch — the card never ran (unarmed). The 22:01 ff-merge rode the speaker-identity deploy (a12ce31 feat(speaker)). OPS-3080's goal is satisfied regardless; closed with evidence."
+  - "device_id hashing does NOT exist: log_redact.py keeps device_id visible; live journal line above shows raw device_id. Implementation = SEC-3081 item 1 (dev-<sha256[:12]>), auth path untouched."
+  - "ada-webchat-card.js (ada-voice pwa/cards/) still dials ws?api_key=...&device_id=... (line ~180) — cross-origin boards-WP widget, no cookie/header path for browsers; subprotocol auth (Sec-WebSocket-Protocol ada-key.<key>) is SEC-3081 item 2. Server-side scrub now covers it until then."
+  - "Journal history still holds pre-22:06 plaintext keys (last seen 21:21 termux-spike) — rotation already done for devin-spike; termux-spike key rotation + optional journal vacuum remain hygiene follow-ups."
+
+action_taken:
+  - "Queued SEC-3081 ada-voice-ws-log-hygiene-hardening-20261222 via /action do=queue (status=queued, executor=devin, queued_at 1797953291) — kanban-dispatch will claim it; it carries device_id hashing + webchat subprotocol auth + deploy/verify."
+  - "Closed OPS-3080 ada-voice-deploy-log-redact-idc03-20261222 via /action do=close with live-verify evidence comment — deploy already landed, re-running deploy-ada.sh would drain live ws sessions for zero gain."
+  - "Root cause of the stranded cards: previous dispatch filed /card without from:devin → actor() defaulted to tony → _auto_arm_followup (frm==devin only) refused the arm. Follow-up cards filed by dispatches MUST pass from:devin or they land dark."
+
+residual:
+  - "SEC-3081 is the only remaining work carrier: device_id hashing + webchat subprotocol + deploy. Until it lands, device_id stays plaintext in journal (lower sensitivity — spec acknowledged) and webchat card keys are scrubbed server-side but still travel in the URL."
+  - "spec_coverage declares both items not-done/partial — merge-sweep will auto-card a level-3 spec-gap; that dispatch should verify SEC-3081's live state and close the chain once it merges+deploys."
+
+lessons:
+  - "Dispatch-filed follow-up cards must pass from:devin on POST /card — actor() defaults to tony and _auto_arm_followup only arms devin-filed specced backlog cards; a tony-filed card sits dark forever."
+  - "ada-voice deploys ride ANY origin/main ff-merge on idc03 (deploy-ada.sh or manual pull) — a card's deploy can be satisfied by an unrelated deploy; always check checkout HEAD + ActiveEnterTimestamp + a live journal probe before queueing a deploy card."
+  - "journalctl consumer-proof for log redaction: probe with a FAKE api_key — uvicorn logs the request line even on 403, so api_key=<redacted> vs plaintext is directly observable without needing a real key."
