@@ -1,7 +1,7 @@
 id: ops-merge-gate-gitignored-artifact
 title: merge-sweep false-fails report lanes whose artifact is gitignored
 column: doing
-updated: 2026-12-22 20:42
+updated: 2026-12-22 20:53
 priority: high
 tags:
 - dispatch
@@ -107,6 +107,13 @@ comms:
     merge-sweep: zero-commit ; [god-vi-quality-value] merge-sweep: verified gate failed — no delivered work — h;
     [jobrun-regress-audit-edge-upstreams-con01] merge-sweep: verified gate failed — ; [jobs-units-converge-new-unit-autocapply]
     merge-sweep: verifi'
+- at: 2026-12-22 20:53
+  from: devin
+  text: done — merge-sweep verified gate now recognizes gitignored-artifact profile-run lanes. profile_run_gate()
+    reads taskdir closeout evidence (profile-verified.json + artifact_landed + verifier pass + artifact.out) via
+    both session probes; complete evidence verifies regardless of commit delta, pending evidence HOLDS (no fail/requeue
+    — finish_profile_dispatch owns the verdict), and worktree GC skips profile-run sessions. 5 new tests, 94/94
+    pass. Commits 5c22dd720c6 + outcome doc on dispatch/20261222-
 claim:
   since: 2026-12-22 20:40
   session: 20261222-204205-2026-12-15-ops-2558-paid-canar
