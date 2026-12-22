@@ -1,0 +1,126 @@
+id: conformance-audit-aide-apply-hardening
+title: 'audit-aide-converge.yml: add card_id assert + pre-mutation backup to apply gate'
+column: done
+updated: 2026-12-22 04:21
+brief: 'Conformance verdict docs/reports/conformance/verdicts/ansible-playbooks-audit-aide-converge-yml.json (debt):
+  the gated apply lacks the card_id/card_ref assert required by ssot.ansible-change-procedure.yml var_contract.gated_apply,
+  and mutates /etc/aide/aide.conf + /etc/audit/* without a workflow step-6 timestamped backup.'
+priority: low
+program: chaba-ci
+tags:
+- ssot
+- conformance
+- ansible
+spec: 'In ansible/playbooks/audit-aide-converge.yml: (1) add an assert task gated on audit_aide_apply requiring
+  card_id or card_ref (match sibling plays); (2) add a backup task copying /etc/aide/aide.conf and /etc/audit/rules.d/*
+  to a timestamped sibling dir before mutation; (3) re-run --check --diff on mn01,idc02 to confirm report path unchanged.'
+ref: AUD-2234
+comms:
+- at: 2026-12-12 21:11
+  from: devin
+  text: filed by conformance-frontier record (debt verdict on audit-aide-converge.yml)
+- at: 2026-12-13 10:34
+  from: chaba
+  text: classified as free_lane (kw:audit-ro conf 1.00)
+- at: 2026-12-13 10:34
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-13 10:34
+  from: tony
+  text: queued for processing
+- at: 2026-12-13 10:35
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-13 10:35
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.14 > 0.75)'
+- at: 2026-12-13 10:35
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 3.59 > 0.7)'
+- at: 2026-12-13 10:38
+  from: chaba
+  text: 'idc02 defers: runner at local cap (3/3) — remote slots unaffected'
+- at: 2026-12-13 10:39
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-13 10:45
+  from: chaba
+  text: 'tony-macbook defers: runner at local cap (4/4) — remote slots unaffected'
+- at: 2026-12-13 10:49
+  from: tony-dell
+  text: claimed
+- at: 2026-12-13 10:50
+  from: chaba
+  text: started devin-task-25691213-105001-in-ansible-playbooks-audit-aid on tony-dell (dispatch executor=devin)
+- at: 2026-12-13 10:50
+  from: chaba
+  text: 'primer injected 8 lesson(s): The five "audit alert" cards are fed by `ansible-audit-board.timer` on idc02
+    (da; audit playbooks'' --check --diff on a fresh worktree fails on missing reports/ans; idc02''s kanban-dispatch.service
+    was a linked unit running a stale scripts/-only ; audit playbooks'' --check --diff on a FRESH worktree fails
+    on missing reports/ans; [ansible-mcp-verify-alert] LIVE VERIFY 2026-11-27 ~15:20 (idc02 controller): re-; [conformance-cloudflare-dns-converge-drift-detection]
+    progres'
+- at: 2026-12-13 10:53
+  from: devin
+  text: 'done on dispatch/25691213-105001-in-ansible-playbooks-audit-aid (commit 861b16befc9): (1) assert gated
+    on audit_aide_apply requires card_id|card_ref, sibling-play style; (2) backup task snapshots /etc/aide/aide.conf
+    + /etc/audit/rules.d/* to /etc/audit-aide-backup-<ts>/ before mutation, path echoed as rollback evidence; (3)
+    --check --diff mn01,idc02 report path unchanged (ok=4 changed=0 both). Apply-gate assert verified failing without
+    card_id; backup task skips cleanly under --check.'
+- at: 2026-12-13 10:58
+  from: tony-dell
+  text: 'finished (ok): exit=0 al/share/devin-dispatch/tasks/25691213-105001-in-ansible-playbooks-audit-aid/transcript.json
+    | devin-task-2569121'
+- at: 2026-12-13 10:58
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-13 10:58
+  from: chaba
+  text: pushed dispatch/25691213-105001-in-ansible-playbooks-audit-aid to origin
+- at: 2026-12-13 10:58
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-13 10:58
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-13 10:58
+  from: chaba
+  text: auto-merged 7c5be81a (dispatch/25691213-105001-in-ansible-playbooks-audit-aid) → origin/master
+- at: 2026-12-13 10:58
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691213-105001-in-ansible-playbooks-audit-aid,
+    branch dispatch/25691213-105001-in-ansible-playbooks-audit-aid'
+- at: 2026-12-13 11:02
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-14 06:03
+  from: devin
+  text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Ansible Lint - master (7c5be81)
+    [2026-12-13T04:00] — maps to AUD-2234'
+- at: 2026-12-22 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: tony-dell
+  repo: chaba
+  attempts: 1
+  result: 'exit=0 al/share/devin-dispatch/tasks/25691213-105001-in-ansible-playbooks-audit-aid/transcript.json |
+    devin-task-25691213-105001-in-ansible-playbooks-audit-aid.service: Consumed 55.317s CPU time over 3min 26.847s
+    wall clock time, 1.1G memory peak.'
+  verified: true
+claim:
+  since: 2026-12-13 10:49
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 11:02
+  note: verified — evidence checks green, closing itself

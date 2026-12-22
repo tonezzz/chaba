@@ -1,0 +1,29 @@
+# managed by ansible-fleet:container-quadlet-converge — do not edit by hand
+# HF TEI eval — bge-m3 embed, CPU image (card tei-hf-serving-eval, bench-only).
+# NOT in embed-pool upstreams; adoption is a later card after eval results.
+[Unit]
+Description=HF TEI eval — bge-m3 embeddings (CPU, bench-only)
+Wants=network-online.target
+After=network-online.target
+
+[Container]
+Image=ghcr.io/huggingface/text-embeddings-inference:cpu-1.10.1
+ContainerName=tei-embed-bge-m3
+PublishPort=100.75.102.88:11439:80
+Volume=tei-hf-cache:/data
+Environment=HF_HOME=/data
+# --max-batch-tokens 8192 (down from 16384 default): Thai docs tokenize
+# ~1 tok/char, so a full token-batch of long TH docs OOM-killed the
+# container at the 8G MemoryMax cap on 2026-12-07 (first embed run).
+Exec=--model-id BAAI/bge-m3 --port 80 --max-client-batch-size 128 --max-batch-tokens 8192
+
+[Service]
+Restart=on-failure
+RestartSec=10
+TimeoutStopSec=120
+TimeoutStartSec=1200
+CPUWeight=50
+MemoryMax=8G
+
+[Install]
+WantedBy=default.target

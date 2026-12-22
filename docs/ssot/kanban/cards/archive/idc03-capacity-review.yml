@@ -1,0 +1,152 @@
+id: idc03-capacity-review
+title: idc03 capacity ceiling — load 6-8 sustained, job timeouts cluster there
+column: done
+updated: 2026-12-22 04:21
+brief: 'Weakpoint sweep: idc03 runs board-api + 4 mddb instances + WP + netdata + the densest job set; load avg
+  6-8, mddbd ~90% CPU, runner-agent gates claims at load/core>0.7. The silent-timeout cluster (prune-old-docs, bge-shadow,
+  fleet-jobs-report, chaba-nag, job-run-distill) all died there. Capacity, not bugs, is the binding constraint.'
+priority: medium
+tags:
+- capacity
+- idc03
+spec: 'REVIEW (report-first, no moves without approval): inventory idc03''s CPU/memory consumers — which mddb banks,
+  which jobs, which services could relocate to con01/mn01 (both have headroom and already run dispatch work). Candidates:
+  mddb-panel (UI-only), some low-frequency jobs, netdata (can it poll remotely?). Deliverable: a table of top-10
+  CPU consumers + relocation candidates with estimated load relief, posted as card comment. Any actual unit migration
+  is a SEPARATE follow-up card after Tony picks.\n\nDone-when: capacity table on card + recommendation; no changes
+  made.'
+ref: OPS-2404
+comms:
+- at: 2026-12-14 13:43
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 13:43
+  from: chaba
+  text: classified as free_lane (kw:report conf 1.00)
+- at: 2026-12-14 13:43
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-14 13:43
+  from: devin
+  text: queued for processing
+- at: 2026-12-14 13:43
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=canary-test expires=2026-12-14T06:48:01Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 13:44
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=canary-test expires=2026-12-14T06:48:01Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 13:44
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=canary-test expires=2026-12-14T06:48:01Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 13:44
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.85 > 0.7)'
+- at: 2026-12-14 13:44
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-14 13:44
+  from: chaba
+  text: 'idc03 defers: provider rate-limited — devin lane claims held (source=fleet host=canary-test expires=2026-12-14T06:48:01Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 13:44
+  from: chaba
+  text: 'con01 defers: provider rate-limited — devin lane claims held (source=fleet host=canary-test expires=2026-12-14T06:48:01Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 13:44
+  from: idc02
+  text: claimed
+- at: 2026-12-14 13:45
+  from: chaba
+  text: started devin-task-20261214-134536-review-report-first-no-moves-w on idc02 (dispatch executor=devin)
+- at: 2026-12-14 13:45
+  from: chaba
+  text: 'primer injected 8 lesson(s): ssot.jobs.yml has manifest/generated drift on idc02/idc03/tony_omen (memory-reca;
+    [timer-alert-idc03-chaba-bge-education-shadow] SWEEP diagnosis: killed by timeou; [jobrun-regress-ada-tg-webhook-watch-tony-omen]
+    primer injected 8 lesson(s): The; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only
+    ; tony-dell runner gates heavy claims at 5m load/core > 0.85 ("script claims only"; [ansible-fleet-service-drift]
+    RE-AUDIT 2026-11-27 ~15:20 (idc'
+- at: 2026-12-14 13:45
+  from: devin
+  text: dispatch started — inventorying idc03 CPU/mem consumers (read-only, no moves)
+- at: 2026-12-14 13:48
+  from: devin
+  text: '**idc03 capacity inventory (2026-12-14 ~13:45 +07)** — read-only review, no changes made.
+
+    Host: 4 cores, load ~7.7 (≈94% CPU busy), RAM 9.6/15G used. ~163 declared jobs in ssot.jobs.yml, ~35 at ≤15min
+    cadence. Measured via systemd-cgtop 5s window + ps lifetime averages.
+
+
+    ## Top-10 CPU/memory consumers
+
+
+    | # | Consumer | Bank/service/job | CPU% | RSS | Notes |
+
+    |---|----------|------------------|------|-----|-------|
+
+    | 1 | mddb-cms.service | mddb-cms :11027 — cms bank (ada-cms-pages, chaba-lessons)'
+- at: 2026-12-14 13:48
+  from: devin
+  text: 'done — capacity table + relocation recommendation posted above (top-10 consumers, con01 as only safe target;
+    mn01 currently saturated). No changes made per spec. no-op: review-only deliverable is the card comment; outcome
+    doc in dispatch worktree dispatch-outcome-20261214-134536-review-report-first-no-moves-w.md'
+- at: 2026-12-14 13:52
+  from: idc02
+  text: 'finished (ok): exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261214-134536-review-report-first-no-moves-w/transcript.json
+    | devin-t'
+- at: 2026-12-14 13:52
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-14 13:52
+  from: chaba
+  text: 'session-end checkpoint 02ad7a23: 1 leftover file(s) committed'
+- at: 2026-12-14 13:52
+  from: chaba
+  text: pushed dispatch/20261214-134536-review-report-first-no-moves-w to origin
+- at: 2026-12-14 13:52
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-14 13:52
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-14 13:52
+  from: chaba
+  text: auto-merged 937e776c (dispatch/20261214-134536-review-report-first-no-moves-w) → origin/master
+- at: 2026-12-14 13:52
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-134536-review-report-first-no-moves-w,
+    branch dispatch/20261214-134536-review-report-first-no-moves-w'
+- at: 2026-12-14 13:58
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-22 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  task_id: 20261214-134536-review-report-first-no-moves-w
+  result: 'exit=0 ted: ~/.local/share/devin-dispatch/tasks/20261214-134536-review-report-first-no-moves-w/transcript.json
+    | devin-task-20261214-134536-review-report-first-no-moves-w.service: Consumed 15.386s CPU time, 347.4M memory
+    peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-14 13:44
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-14 13:58
+  note: verified — evidence checks green, closing itself

@@ -1,0 +1,26 @@
+{
+  "unit": "ansible/playbooks/install-runner-tools-converge.yml",
+  "purpose": "Bootstrap installer for the runner-tools-converge daily user timer fleet-wide",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "at": "2026-12-21T21:40:00+07:00",
+  "strengths": [
+    "Local-scoped design documented: each host converges only itself (--limit inventory_hostname), safe on portable/off-net hosts per OPS-1478",
+    "Group scoping respects exclusions (all:!macos:!disabled), serial:1, any_errors_fatal:false",
+    "Unit sources are committed files under ansible/systemd/, not heredocs"
+  ],
+  "drift_or_risk": [
+    "STALE DUAL OWNER: ssot.jobs.yml declares runner-tools-converge per host (codified 2026-12-03, note literally says 'unit ownership moves here') and render-jobs.py emits systemd/generated/<host>/runner-tools-converge.{service,timer} installed by jobs-units-converge. The ansible/systemd/ copies this playbook installs are STALE: missing RandomizedDelaySec=5min, missing ExecStopPost job-emit.py run-emission, missing TimeoutStartSec=900, different Description/Unit lines. Re-running this playbook regresses every host's units.",
+    "ignore_errors: true on the enable/start task silently masks enable failures — no verify step confirms the timer is actually active.",
+    "No approval var / card_id gate on a playbook that enables+starts a timer on every host (activation should be gated per the COPY/ACTIVATE contract jobs-units-converge.yml documents)."
+  ],
+  "verdict": "drift",
+  "followups": [
+    {"kind": "card", "ref": "see drift card filed with this sweep", "note": "retire playbook or reduce to script-copy-only; remove stale ansible/systemd/runner-tools-converge.* or sync from render; drop ignore_errors"}
+  ],
+  "children": [],
+  "evidence": "diffed ansible/systemd/runner-tools-converge.{service,timer} vs systemd/generated/{tony_dell,tony_omen,idc02,idc03,con01,mn01,macbook}/ rendered manifests — all 7 hosts diverge; read ssot.jobs.yml entries + playbook; yaml.safe_load OK"
+}

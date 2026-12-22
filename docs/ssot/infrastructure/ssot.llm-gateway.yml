@@ -97,6 +97,17 @@ budgets:
       Gemini legs 429'd on the paid project's monthly spend cap;
       consult-claude was already OR. Revert to gemini/* upstreams when
       the AI Studio cap resets if OR markup matters."
+    devnest: "live $20 / 30d, unrestricted models — DevNest dispatch lanes
+      (SEC-1689 P2, minted 2026-12-05). Consumed via
+      action.llm_key_alias=devnest -> LITELLM_KEY_DEVNEST in
+      litellm-keys.env on idc02/tony-dell/idc03 (runner-agent opencode
+      lanes). Splits automated-lane spend off the shared ADA key so a
+      lane storm can't starve interactive opencode."
+    ocb: "live $10 / 30d, unrestricted models — OpenChamber pane
+      (SEC-1689 P2, minted 2026-12-05). openchamber.service drop-in
+      10-litellm-env.conf -> litellm-ocb.env (LITELLM_KEY=LITELLM_KEY_OCB)
+      on idc02 primary + tony-dell soak; was on the shared ADA key before
+      2026-12-05."
   key_contract:
     # Machine-readable budget contract. ansible/playbooks/verify-litellm-gateway.yml
     # reads this and gates every declared alias on cap, reset window and model
@@ -116,6 +127,8 @@ budgets:
     - {alias: michael, max_budget: 5, budget_duration: "30d", allowlist_required: false}
     - {alias: kk, max_budget: 5, budget_duration: "30d", allowlist_required: true}
     - {alias: cline, max_budget: 1, budget_duration: null, allowlist_required: true}
+    - {alias: devnest, max_budget: 20, budget_duration: "30d", allowlist_required: false}
+    - {alias: ocb, max_budget: 10, budget_duration: "30d", allowlist_required: false}
     - {alias: LITELLM_KEY_BENCH, max_budget: null, budget_duration: null, allowlist_required: false,
        waiver: "legacy raw bench key; capped+allowlisted `bench` alias is the gated surface"}
   key_model_allowlists:

@@ -1,0 +1,27 @@
+{
+  "unit": "ansible/playbooks/immich-converge.yml",
+  "purpose": "Converge Immich host-side user units (rclone mount services + server drop-in) on con01",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "at": "2026-12-21T21:40:00+07:00",
+  "strengths": [
+    "Canonical unit sources live in-repo at ansible/files/con01/user-units/ (copy-only converge, no inline heredocs)",
+    "Deliberately avoids restarting mount units (Requires=-ed by immich-server.container) — documented disruption reasoning",
+    "daemon-reload correctly gated on copy.changed; read-only state report at the end",
+    "Companion quadlet layer correctly delegated to container-quadlet-converge.yml"
+  ],
+  "drift_or_risk": [
+    "DECLARE-VERIFY SYMMETRY GAP: immich-library.service, immich-import.service and the immich-server.service.d drop-in are installed by this playbook but appear in NEITHER ssot.jobs.yml NOR ssot.audit.hosts.yml expected_services — nothing audits them, so unit drift/death is invisible (audit-fleet-services cannot see them). Per ansible-change-procedure step 9 a new expected service must land in the declaring SSOT in the same job.",
+    "No apply gate / card_id traceability: the enable task runs unconditionally on every converge (changed_when: true — always reports changed even when nothing changed, polluting converge-check digests and breaking idempotency reporting).",
+    "ssot.host-roles.yml does not declare con01 at all (only tony-omen/tony-dell/tony-macbook/kk-mac) — rubric coverage gap, noted for completeness."
+  ],
+  "verdict": "drift",
+  "followups": [
+    {"kind": "card", "ref": "see drift card filed with this sweep", "note": "declare immich-library/immich-import in ssot.audit.hosts.yml expected_services (or ssot.jobs.yml) + fix changed_when on enable + consider apply gate"}
+  ],
+  "children": [],
+  "evidence": "read playbook + ansible/files/con01/user-units sources; grep ssot.jobs.yml + ssot.audit.hosts.yml for immich (only immich-slip-watch job found, no unit declarations); yaml.safe_load parse OK"
+}

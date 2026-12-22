@@ -1,0 +1,119 @@
+id: immich-public-edge-photos
+title: Public HTTPS endpoint for Immich photos (photos.surf-thailand.com)
+column: backlog
+updated: 2026-12-22 12:32
+brief: Expose Immich on con01 to the public internet at https://photos.surf-thailand.com so Tony/KK can reach the
+  photo library from anywhere without Tailscale. Sibling of kk-music-public-edge (musics.surf-thailand.com) — same
+  edge pattern, shares the oauth2-proxy deployment.
+priority: medium
+tags:
+- immich
+- photos
+- infra
+- edge
+- auth
+spec: 'Goal: open https://photos.surf-thailand.com on a phone browser anywhere -> Immich web login -> library.
+
+
+  Verified state (2026-12-22):
+
+  - Immich v3.4.2 on con01: immich-server binds 127.0.0.1:2283 + tailnet 100.72.146.39:2283 (quadlets in stacks/con01/immich-*).
+  2529 assets; all BullMQ queues empty — no backlog.
+
+  - DNS: photos.surf-thailand.com NXDOMAIN/free; records declarative in ansible/inventory/cloudflare/dns-records.surf-thailand.yml,
+  converge via cloudflare-dns-converge.yml (gated -e cf_dns_apply=true -e card_id).
+
+  - Edge pattern: CF-proxied CNAME -> edge.surf-thailand.com (idc02 caddy-edge container) -> backend over tailnet.
+
+  - Sibling card kk-music-public-edge uses musics.surf-thailand.com for Navidrome/kk-viz and plans oauth2-proxy
+  + Google OAuth on idc02 — deploy ONE oauth2-proxy serving both hostnames.
+
+
+  Plan:
+
+  1. Same Google OAuth client as music card (or second client) — redirect URIs for both hostnames.
+
+  2. oauth2-proxy on idc02 edge host, Google provider, email allowlist (tony + kk).
+
+  3. DNS: photos.surf-thailand.com CNAME -> edge.surf-thailand.com proxied:true + gated converge.
+
+  4. Caddy edge route: photos.surf-thailand.com -> oauth2-proxy -> con01 tailnet :2283 (Immich). Immich websockets/album
+  thumbs need sane proxy headers; Immich has its own login as second layer.
+
+  5. Verify: unauth -> Google redirect; authed -> Immich loads; mobile app can add https://photos.surf-thailand.com
+  as server.
+
+
+  DONE WHEN: Tony/KK open the URL on mobile data (no tailnet) and reach Immich.'
+ref: SYS-2985
+comms:
+- at: 2026-12-22 10:04
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 10:04
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 10:04
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 10:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (backlog/idle shares anywhere, auth, com,
+    email, endpoint, expose)'
+- at: 2026-12-22 10:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (backlog/queued
+    shares 127, bind, caddy, container, http, proxy)'
+- at: 2026-12-22 10:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    header, sibling)'
+- at: 2026-12-22 10:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-models-sync-route-truth-idc02'' (backlog/idle shares allowlist,
+    route, stack)'
+- at: 2026-12-22 10:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares app, plan, sibling)'
+- at: 2026-12-22 10:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (doing/running shares
+    bind, tailnet, tailscale)'
+- at: 2026-12-22 10:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v39-overnight-outage-check'' (review/done shares
+    deployment, endpoint, tailnet)'
+- at: 2026-12-22 10:04
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares container, inventory)'
+- at: 2026-12-22 10:04
+  from: tony
+  text: 'raised request auth-gate-for-photos-surf-thailand-com-i-abc7e5: Auth gate for photos.surf-thailand.com:
+    Immich has its own login already. Gate with the same oauth2-proxy/Google OAuth a'
+- at: 2026-12-22 11:49
+  from: tony
+  text: 'answered auth-gate-for-photos-surf-thailand-com-i-abc7e5: oauth2-proxy Google gate (recommended — same
+    deploy as musics.*, Immich login stays as 2nd layer)'
+- at: 2026-12-22 11:49
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-22 12:32
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 2 refs, 2 ok, 0 stale, 0 missing
+
+    card immich-public-edge-photos (backlog, SYS-2985) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-22"}}'
+requests:
+- id: auth-gate-for-photos-surf-thailand-com-i-abc7e5
+  ask: 'Auth gate for photos.surf-thailand.com: Immich has its own login already. Gate with the same oauth2-proxy/Google
+    OAuth as musics.* (consistent, one deploy), or expose Immich login directly?'
+  status: answered
+  at: 2026-12-22 10:04
+  from: tony
+  options:
+  - oauth2-proxy Google gate (recommended — same deploy as musics.*, Immich login stays as 2nd layer)
+  - Immich login only (simpler, one less moving part)
+  suggested: oauth2-proxy Google gate (recommended — same deploy as musics.*, Immich login stays as 2nd layer)
+  answer: oauth2-proxy Google gate (recommended — same deploy as musics.*, Immich login stays as 2nd layer)
+awaiting_action: true

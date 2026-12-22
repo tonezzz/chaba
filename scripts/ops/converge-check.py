@@ -416,8 +416,10 @@ CONVERGES = [
     ("playbooks/runner-cap.yml", "con01", "runner_cap_apply"),
     # caddy-converge.yml converges fleet Caddyfiles (OPS-1892 follow-up):
     # ansible/files/<host>/caddy/Caddyfile for the caddy-edge podman
-    # containers (idc02/idc03/con01), the rendered stacks/web/Caddyfile
-    # for omen's docker `web` container, and stacks/mn01/Caddyfile.mn01
+    # containers (idc02/idc03/con01), the rendered tony-omen-web surface
+    # (ansible/files/tony-omen/web/Caddyfile — wildcard :8080 head for the
+    # bridge-networked container) for omen's docker `web` container, and
+    # stacks/mn01/Caddyfile.mn01
     # for mn01's caddy-mn01 user unit (the playbook also converges that
     # unit file — it existed on mn01 but was never ansible-owned; admin
     # API comes from the Caddyfile `admin localhost:2020` directive). Copy +

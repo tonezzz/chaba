@@ -1,0 +1,191 @@
+id: phone-watchdog-v39-overnight-outage-check
+title: 'chaba-phone v3.9 overnight outage: tailnet up, Termux/adb ports closed'
+column: done
+updated: 2026-12-22 11:55
+brief: Phone node is down after verified v3.9 deployment; diagnose whether Termux force-stop/freeze, adb endpoint
+  loss, or network state, and recover if safely possible.
+priority: high
+program: chaba-phone
+tags:
+- phone
+- watchdog
+spec: 'Status check 2026-12-22 06:52 +07: chaba-phone tailscale 100.92.65.6 is active/reachable by tailscale ping
+  via DERP, but TCP 22/5555/8000/8022 are closed; phoneapp and ssh return connection refused from the Devin VM.
+  v3.9 passed a natural-lock verification 21:42:35-21:55:31 +07 with 48/48 clean samples. Diagnose from idc03 using
+  existing fleet ssh: inspect phone-watchdog.log heartbeats/poke errors since 21:55, adb endpoint state, widget-helper
+  fallback behavior, and any evidence of Termux force-stop/reboot/network change. Do not print widget token material.
+  If adb is reachable, perform the minimum established watchdog recovery path and verify ssh :8022 + phoneapp :8000.
+  If adb is not reachable or Termux is force-stopped/dead, report the exact physical/manual recovery needed. Do
+  not alter firewall/edge or phone settings beyond the already-approved watchdog recovery behavior.'
+ref: OPS-2961
+comms:
+- at: 2026-12-22 06:53
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 06:53
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 06:53
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 06:53
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 06:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares helper,
+    loss, print, reboot, ssh, termux)'
+- at: 2026-12-22 06:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares clean, lock, port)'
+- at: 2026-12-22 06:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-system-volumes-data-critical-92-3-11403c'' (backlog/idle
+    shares physical, ssh)'
+- at: 2026-12-22 06:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-remote-access-tailscale-rdp'' (backlog/idle shares ssh, tailscale)'
+- at: 2026-12-22 06:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares fallback)'
+- at: 2026-12-22 06:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''digest-engine-multi-source'' (backlog/idle shares ping)'
+- at: 2026-12-22 06:53
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-models-sync-route-truth-idc02'' (backlog/idle shares tcp)'
+- at: 2026-12-22 06:53
+  from: chaba
+  text: classified as devin (kw:diagnos* conf 1.00)
+- at: 2026-12-22 06:53
+  from: devin
+  text: queued for processing
+- at: 2026-12-22 06:53
+  from: con01
+  text: claimed
+- at: 2026-12-22 06:55
+  from: chaba
+  text: started devin-task-20261222-065448-status-check-2026-12-22-06-52- on con01 (dispatch)
+- at: 2026-12-22 06:55
+  from: chaba
+  text: 'primer injected 8 lesson(s): [phone-watchdog-immunity-path-inspect] primer injected 8 lesson(s): [phone-watch;
+    [phone-watchdog-v33-live-verify-deploy] DONE — verdict NEGATIVE, v3.3 NOT deploy; con01->idc03 tailscale path
+    showed ~196ms RTT via DERP relay at check time — tai; [phone-node-chaba] dispatch 2026-12-19 ~24:00: (1) tailscale
+    rename VERIFIED don; [phone-watchdog-v34-termux-flash-regression] fresh evidence for the answered req; [phone-watchdog-v35-recovery-bypass-livefix-con01]
+    primer inj'
+- at: 2026-12-22 06:55
+  from: devin
+  text: 'dispatch started 06:52+07: phone tailscale-active via DERP but TCP 22/5555/8000/8022 closed; diagnosing
+    via idc03 (watchdog log, adb endpoint, widget-helper)'
+- at: 2026-12-22 07:01
+  from: devin
+  text: 'DIAGNOSIS COMPLETE: phone OS+tailscaled alive (direct path, 89ms) but ALL TCP listeners dead — full 1-65535
+    scan from idc03 = zero open ports; adb :5555 refused, no wireless-debugging TLS, sshd :8022 + phoneapp :8000
+    dead. Outage: healthy through 03:55:54, transport flap 03:59:37, ssh fail 04:00:48, last adb contact 04:15:32,
+    dark ~3h. Consistent with runtime soft-restart/reboot where termux-boot did not restore services (CachedFreezer
+    ruled out — adbd would still answer). --once recovery exhaus'
+- at: 2026-12-22 07:01
+  from: devin
+  text: 'raised request chaba-phone-is-up-tailscale-direct-but-a-dda8d4: chaba-phone is up (tailscale direct) but
+    ALL services+adbd are dead — no remote path exists. Physical recovery needed: u'
+- at: 2026-12-22 07:06
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-065448-status-check-2026-12-22-06-52- no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-22 07:07
+  from: chaba
+  text: 'merge-sweep: merged a0b041df (dispatch/20261222-065448-status-check-2026-12-22-06-52- from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-065448-status-check-2026-12-22-06-52-.md)
+    — held in review (open request(s) [''chaba-phone-is-up-tailscale-di''] block close)'
+- at: 2026-12-22 07:07
+  from: local
+  text: 'pub milestone: card verified: phone-watchdog-v39-overnight-outage-check on idc03 — merged a0b041df (dispatch/20261222-065448-status-check-2026-12-22-06-52-
+    from con01) -> origin/master — verified — held — merged a0b041df (dispatch/20261222-065448-status-check-2026-12-22-06-52-
+    from con01) -> origin/master — verified — held in review (open request(s) [''chaba-phone [evt-942532bb7a42c0b3]'
+- at: 2026-12-22 07:07
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-065448-status-check-2026-12-22-06-52-,
+    branch dispatch/20261222-065448-status-check-2026-12-22-06-52- on con01'
+- at: 2026-12-22 07:09
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 07:09
+  from: chaba
+  text: pushed dispatch/20261222-065448-status-check-2026-12-22-06-52- to origin
+- at: 2026-12-22 07:09
+  from: chaba
+  text: dispatch/20261222-065448-status-check-2026-12-22-06-52- already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-22 07:15
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''chaba-phone-is-up-tailscale-di''] block close)'
+- at: 2026-12-22 11:43
+  from: tony
+  text: 'answered chaba-phone-is-up-tailscale-direct-but-a-dda8d4: Unlock phone + open Termux now (recommended —
+    restores ssh/phoneapp; watchdog finishes the rest)'
+- at: 2026-12-22 11:43
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
+- at: 2026-12-22 11:43
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-22 11:55
+  from: devin
+  text: 'RESOLVED 2026-12-22 ~11:55 +07: phone rebooted ~06:50 (uptime confirmed), tailnet returned but ALL Termux
+    services were dead — not frozen (cgroup.freeze=0, only com.termux+1 bash alive; no sshd/python/svc). Root cause
+    gap: Termux:Boot did NOT restore services after reboot — worth a follow-up card. idc03 phone-watchdog could
+    not help: adb tcpip :5555 closed, only USB adb path existed via tony-macbook (phone was plugged in there). Recovery:
+    adb shell am start TermuxActivity + input text "bash /dat'
+- at: 2026-12-22 11:55
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261222-065448-status-check-2026-12-22-06-52- — nothing to
+    verify'
+- at: 2026-12-22 11:55
+  from: devin
+  text: closed by devin
+- at: 2026-12-22 11:55
+  from: chaba
+  text: session splashy-comp… hidden on con01
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797897216
+  lane: devin
+  lane_source: kw
+  runner: con01
+  repo: chaba
+  attempts: 1
+  task_id: 20261222-065448-status-check-2026-12-22-06-52-
+  sweep:
+    stale_running: 2026-12-22 07:06
+    close_held: 2026-12-22 07:15
+  verified: true
+claim:
+  since: 2026-12-22 06:53
+requests:
+- id: chaba-phone-is-up-tailscale-direct-but-a-dda8d4
+  ask: 'chaba-phone is up (tailscale direct) but ALL services+adbd are dead — no remote path exists. Physical recovery
+    needed: unlock the phone and open the Termux app once (sshd :8022 + phoneapp :8000 self-heal via svc.sh in ~1-2min;
+    the idc03 watchdog auto-runs start-all.sh when it sees ssh return). While there, consider Settings > Developer
+    options > Wireless debugging ON so the adb poke-guard path can return (port is ephemeral — I can rediscover
+    it by scan, keys already authorized). Also worth checking Honor scheduled power on/off as a possible ~04:15
+    trigger, and the still-pending App-launch > Manage manually fix for com.termux.'
+  status: answered
+  at: 2026-12-22 07:01
+  from: devin
+  options:
+  - Unlock phone + open Termux now (recommended — restores ssh/phoneapp; watchdog finishes the rest)
+  - Not near the phone — leave watchdog probing, retry later
+  - Unlock + open Termux AND enable Wireless debugging
+  - Investigate further before touching the phone
+  suggested: Unlock phone + open Termux now (recommended — restores ssh/phoneapp; watchdog finishes the rest)
+  answer: Unlock phone + open Termux now (recommended — restores ssh/phoneapp; watchdog finishes the rest)
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 11:43
+  note: verified — evidence checks green, closing itself

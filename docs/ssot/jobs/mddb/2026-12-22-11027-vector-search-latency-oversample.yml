@@ -1,0 +1,114 @@
+---
+title: ":11027 vector-search latency breakdown + oversample=10 recall verification"
+subtitle: >
+  2026-12-22 ~07:00-07:20 +07: dispatch
+  ops-mddb-cms-vector-search-latency-recall-20261222. Profiled where the
+  ~2.9s chaba-docs vector-search goes (answer: almost all of it is the
+  server-side query embed via embed-pool-shim -> tony-omen; the mddb
+  quantized+diskOnly search itself is 50-300ms), and re-verified the
+  fleet oversample=10 recall mitigation live.
+icon: gauge
+card: ops-mddb-cms-vector-search-latency-recall-20261222
+ref: MEM-2962, ADA-2900 (CMS plane circuit breaker)
+status: done-followup-carded
+owner: devin
+
+summary: |
+  Live probes against mddb-cms :11027 (v2.19.14-vectorskip,
+  int8+diskOnlyVectors fleet-wide since 2026-12-21) split the
+  vector-search latency into its real components:
+
+    POST /v1/vector-search {query: <text>}   (what Ada sends)
+      1. SearchLimiter slot           MDDB_SEARCH_MAX_CONCURRENT=4,
+                                      2s queue cap -> 503 SEARCH_BUSY
+      2. query embed                  s.Embedding.Embed -> CachingProvider
+                                      (model,text; 1024 entries, 1h TTL)
+                                      -> ollama provider -> embed-pool-shim
+                                      :11436 -> upstream race
+      3. quantized int8 scan          searchTopK = topK*oversample
+                                      (floor 20, cap topK*10)
+      4. diskOnly rescoreFromDisk     batched BoltDB vectors-bucket read of
+                                      the candidates' float32 vectors,
+                                      exact rescore + resort
+      5. chunk dedup + doc fetch      bolt docs bucket
+
+  Measured (mn01 -> tailnet, 2026-12-22 morning +07):
+
+    embed shim direct (:11436 /api/embed, bge-m3):
+      n=8  min 2299ms  p50 3508ms  max 4162ms   (degraded vs the ~1.22s
+      in the card's earlier probes — tony-omen load varies)
+    tony-omen :11434 direct (bypassing shim): 1377-1888ms
+    idc02 :11434: connection refused (ollama inactive)
+    con01 :11434: 2859-19645ms (CPU-capped, near shim 16s timeout)
+
+    :11027 /v1/vector-search, queryVector (steps 3-5 only):
+      chaba-docs            (181 chunks)   ~20-260ms
+      ada-cms-pages        (5980 chunks)   ~50-90ms
+      infrastructure-ssot  (76202 chunks)  p50 ~300ms, max 374ms
+      oversample A/B (per-request field, infra-ssot, n=4 each):
+        ov=3 -> candidates=30   ~281ms mean
+        ov=10 -> candidates=100 ~238ms mean   (no measurable cost —
+        rescore is one batched bolt read; int8 scan dominates and is
+        ~78MB for the largest collection)
+
+    :11027 /v1/vector-search, text query (full path):
+      2.1-5.7s observed; stats.durationMs ~= wall (embed inside the
+      handler's 15s context). Identical query text repeated -> embed
+      cache hit -> stats.durationMs ~2ms, wall ~60ms.
+
+  Breakdown verdict: of the reported ~2.87s (and today's ~4.6s), the
+  mddb-cms server-side share is <=~0.3s. The rest is the synchronous
+  query embed, which is hostage to a degraded embed pool — see
+  followups. ADA_CMS_PLANE_TIMEOUT_S=2.5s sits BELOW the current embed
+  p50, so breaker trips are an embed-pool symptom, not an mddb-cms
+  search problem.
+
+  Oversample=10 verification:
+    - Config: all 21 non-skip collections carry
+      retrieval.oversample=10 + quantization=int8 + diskOnlyVectors
+      (verified via /v1/collection-config on every collection);
+      job-runs untouched (float32, ALWAYS_SKIP honored).
+    - Live behavior: topK=10 -> plan.candidates=100; per-request
+      oversample field overrides profile correctly (0->profile 100,
+      3->30, 5->50, 10->100).
+    - Recall (golden_eval.py --skip-doccos, n=69, same-day A/B):
+        oversample=10 (live profile): r@5=0.6135 r@10=0.6208 mrr=0.6111
+        oversample=3  (per-request):  r@5=0.5169 r@10=0.5242 mrr=0.5512
+      => oversample=10 buys ~+9.7pt r@5/r@10, +6pt mrr — the fleet
+      mitigation is real and still holding. Residual gap vs the
+      float32 pre-pilot baseline (0.6473/0.6618/0.6454) is ~3pt —
+      consistent with 'irreducible int8 candidate-gen loss at the
+      oversample=10 cap' from the fleet rollout.
+      Biggest per-collection swings ov3->ov10: infrastructure-ssot
+      r@5 0.143->0.429, ada-cms-pages 0.60->0.87.
+    - Artifacts (worktree data/, gitignored):
+      data/mddb-recall/oversample10-verify-20261222.json,
+      data/mddb-recall/oversample3-verify-20261222.json
+
+  Embed-pool state (the actual latency driver):
+    shim /health shows ONLY tony-omen (100.75.102.88:11434) winning —
+    58.9k wins, last_ms ~2.3-3.5s. Every deferred leg is dead-marked:
+    idc02 ollama inactive (ss -tln shows nothing on :11434; systemctl
+    inactive — DRIFT vs ssot.embed-pool.yml enabled:true), con01
+    flapping at ~3-20s, tony-dell ssh -L tunnel :11446 dead (2066 consec
+    fails), kk-mac :11447 dead (host offline), idc03 nest-bridge :11440
+    dead (no workers, by design). embed-upstream-watch stays green —
+    it only watches PRIMARY upstreams by design. Filed as
+    ops-embed-pool-degraded-to-single-upstre-ba85be (MEM-2965).
+
+  Code change: golden_eval.py gained GOLDEN_OVERSAMPLE env override
+  (per-request oversample on the prod arm) — enables same-set A/B
+  recall runs; second run rides the server-side embed cache so it is
+  ~20s instead of ~5min.
+
+verification:
+  - "curl http://100.102.134.91:11027/health -> 200 healthy"
+  - "queryVector probes isolate server-side search: 50-370ms across collections"
+  - "oversample=10 recall artifact data/mddb-recall/oversample10-verify-20261222.json"
+  - "oversample=3 A/B artifact data/mddb-recall/oversample3-verify-20261222.json"
+  - "embed-pool-shim /health upstream stats captured in card comms"
+
+followups:
+  - "ops-embed-pool-degraded-to-single-upstre-ba85be (MEM-2965, queued): restore idc02 ollama / dell tunnel, or raise ADA_CMS_PLANE_TIMEOUT_S, or extend embed-upstream-watch to overflow legs"
+  - "Fork-level (from fleet rollout, still open): oversample cap is 10 (ValidateOversample); diskOnly collections may want a higher candidate floor or an int8 quantization fix — residual ~3pt recall gap"
+  - "mddb-cms SearchLimiter MDDB_SEARCH_MAX_CONCURRENT=4 counts embed time inside the slot — a 3.5s embed holds 1/4 of search capacity; under fan-out this queues up to the 2s cap then 503s. Consider whether embed should sit outside the limiter (fork change) if CMS fan-out grows."

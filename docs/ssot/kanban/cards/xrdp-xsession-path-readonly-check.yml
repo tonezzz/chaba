@@ -1,0 +1,139 @@
+id: xrdp-xsession-path-readonly-check
+title: 'xrdp repair input: read-only .xsession/startwm/Xsession-options facts on tony-dell'
+column: done
+updated: 2026-12-22 07:34
+brief: Collect the exact Xsession facts needed to validate the candidate governed xrdp repair; read-only only.
+priority: high
+program: chaba-phone
+tags:
+- remote-access
+- xrdp
+- tony-dell
+spec: 'Run on tony-dell. READ-ONLY only: no writes, no service restarts, no session kills, no rollback, no firewall/session
+  mutation. Collect and report exactly: (1) whether /home/tony/.xsession exists; if present exact content, mode,
+  owner, mtime; (2) exact relevant content/mode/owner of /etc/xrdp/startwm.sh; (3) exact relevant content of /etc/X11/Xsession.options
+  and any /etc/X11/Xsession.options.d files; (4) whether the effective Xsession path honors a user ~/.xsession,
+  specifically whether allow-user-xsession is enabled/absent and how startwm.sh invokes /etc/X11/Xsession or window
+  managers; (5) assess whether writing /home/tony/.xsession as `exec dbus-run-session -- startlxqt` would actually
+  be honored on this Ubuntu xrdp path. Return concise evidence and a yes/no/unknown verdict. Do not implement the
+  candidate repair.'
+ref: OPS-2970
+comms:
+- at: 2026-12-22 07:26
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 07:26
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 07:26
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 07:26
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 07:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''xrdp-consumer-failure-readonly-diagnosis'' (doing/running shares
+    access, collect, readonly, remote, repair, rollback)'
+- at: 2026-12-22 07:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-revert-fix-loss-detector'' (review/done shares exactly, specifically)'
+- at: 2026-12-22 07:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''xrdp-sigsegv-reconnect-tony-dell'' (backlog/idle shares access,
+    remote, xrdp)'
+- at: 2026-12-22 07:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares mode,
+    mutation)'
+- at: 2026-12-22 07:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares enabled, user)'
+- at: 2026-12-22 07:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares input, mutation)'
+- at: 2026-12-22 07:26
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares present)'
+- at: 2026-12-22 07:26
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-22 07:26
+  from: devin
+  text: queued for processing
+- at: 2026-12-22 07:27
+  from: mn01
+  text: claimed
+- at: 2026-12-22 07:28
+  from: chaba
+  text: started devin-task-20261222-072755-run-on-tony-dell-read-only-onl on mn01 (dispatch)
+- at: 2026-12-22 07:28
+  from: chaba
+  text: 'primer injected 8 lesson(s): Ansible report files only rewrite when content changes — mixed mtimes in a
+    repor; [ansible-fleet-service-drift] RE-AUDIT 2026-11-27 ~15:20 (idc02 controller, read; [config-drift-audit]
+    tony-macbook apport-autoreport.service: confirmed failing —; [openchamber-rdp-launcher-governed-apply-retry]
+    primer injected 8 lesson(s): [op; [openchamber-real-cause-readonly-diagnosis] RESTORATION-FIRST requirement
+    from o; "After the dell->omen HA evacuation (OPS-0754), grep scripts/'
+- at: 2026-12-22 07:28
+  from: devin
+  text: dispatch started on mn01 — collecting read-only Xsession facts on tony-dell via ssh
+- at: 2026-12-22 07:29
+  from: devin
+  text: 'DONE (read-only, ssh tony-dell). VERDICT: YES — ~/.xsession is honored on the xrdp path. Key facts: (1)
+    /home/tony/.xsession ALREADY EXISTS (mode 775, tony:tony, mtime 2026-06-27) containing essentially the candidate
+    repair plus XDG_RUNTIME_DIR setup + stderr capture; (2) startwm.sh execs /etc/X11/Xsession argless; (3) Xsession.options
+    has allow-user-xsession ENABLED, no Xsession.options.d dir; (4) chain: sesman startwm.sh -> Xsession -> 50determine-startup
+    picks ~/.xsession -> 99 exec $STARTUP;'
+- at: 2026-12-22 07:32
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-072755-run-on-tony-dell-read-only-onl no longer active on mn01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-22 07:32
+  from: chaba
+  text: 'merge-sweep: merged a5d11094 (dispatch/20261222-072755-run-on-tony-dell-read-only-onl from mn01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-072755-run-on-tony-dell-read-only-onl.md)
+    — auto-closed'
+- at: 2026-12-22 07:32
+  from: local
+  text: 'pub milestone: card verified: xrdp-xsession-path-readonly-check on idc03 — merged a5d11094 (dispatch/20261222-072755-run-on-tony-dell-read-only-onl
+    from mn01) -> origin/master — verified — auto-c — merged a5d11094 (dispatch/20261222-072755-run-on-tony-dell-read-only-onl
+    from mn01) -> origin/master — verified — auto-closed [evt-98aab262d1edc18f]'
+- at: 2026-12-22 07:32
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-072755-run-on-tony-dell-read-only-onl,
+    branch dispatch/20261222-072755-run-on-tony-dell-read-only-onl on mn01'
+- at: 2026-12-22 07:34
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 07:34
+  from: chaba
+  text: 'session-end checkpoint 1f2ab787: 1 leftover file(s) committed'
+- at: 2026-12-22 07:34
+  from: chaba
+  text: pushed dispatch/20261222-072755-run-on-tony-dell-read-only-onl to origin
+- at: 2026-12-22 07:34
+  from: chaba
+  text: dispatch/20261222-072755-run-on-tony-dell-read-only-onl already in origin/master (ancestor check after merge
+    failure)
+action:
+  type: dispatch
+  status: done
+  queued_at: 1797899170
+  lane: devin
+  lane_source: fallback
+  runner: mn01
+  repo: chaba
+  attempts: 1
+  task_id: 20261222-072755-run-on-tony-dell-read-only-onl
+  sweep:
+    stale_running: 2026-12-22 07:32
+  verified: true
+claim:
+  since: 2026-12-22 07:27
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 07:32
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261222-072755-run-on-tony-dell-read-only-onl.md

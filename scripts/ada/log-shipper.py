@@ -111,6 +111,20 @@ COLLECTION = os.environ.get("LOG_COLLECTION", "host-logs")
 STATE_COLLECTION = os.environ.get("LOG_STATE_COLLECTION",
                                   "host-logs-state")
 
+# Per-doc TTL written on every host-logs doc (mddb ExpiresAt, seconds from
+# ingest). The declared retention for host-logs on mddb-ops is 3d
+# (docs/ssot/infrastructure/ssot.mddb-retention.yml); TTL sits at 3d+1h so
+# the daily prune-old-docs sweep (meta.ts < now-3d) stays the primary
+# deleter and TTL is the backstop that still expires docs when the sweep
+# cannot run (export timeouts, host down). Without it the collection only
+# shrank via the sweep — and when the sweep's /v1/export began exceeding
+# mddb-ops' write timeout the backlog fed itself (card
+# timer-alert-idc03-prune-old-docs, 2026-12-13). TTL counts from ingest,
+# not meta.ts, so a doc shipped late lives marginally longer — acceptable
+# for a backstop. 0 disables.
+HOST_LOGS_TTL = int(os.environ.get(
+    "LOG_TTL_SECONDS", str(3 * 86400 + 3600)))
+
 # server-side pre-filter (cheap, keeps ssh payload small)
 GREP = ("error|fail|oom|kill|panic|warn|refus|restart|Started |Stopped |"
         "timeout|denied|critical|emerg|alert")
@@ -510,9 +524,12 @@ def _doc(r: dict) -> dict:
         for k in ("suppressed_first_ts", "suppressed_last_ts"):
             if r.get(k):
                 meta[k] = [r[k]]
-    return {"key": r["key"], "lang": "en",
-            "contentMd": f"`{r['ts']}` [{r['unit']}] {r['line']}",
-            "meta": meta}
+    doc = {"key": r["key"], "lang": "en",
+           "contentMd": f"`{r['ts']}` [{r['unit']}] {r['line']}",
+           "meta": meta}
+    if HOST_LOGS_TTL > 0:
+        doc["ttl"] = HOST_LOGS_TTL
+    return doc
 
 
 def _ingest(docs: list[dict], timeout: int = 320) -> bool | None:

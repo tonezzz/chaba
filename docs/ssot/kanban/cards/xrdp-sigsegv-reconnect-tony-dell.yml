@@ -1,0 +1,68 @@
+id: xrdp-sigsegv-reconnect-tony-dell
+title: xrdp child SIGSEGV on session reconnect (tony-dell, intermittent)
+column: backlog
+updated: 2026-12-22 12:33
+priority: medium
+tags:
+- xrdp
+- tony-dell
+- remote-access
+spec: 'Intermittent xrdp 0.10.1-4.1ubuntu0.1 child SIGSEGV on RDP reconnect to existing session :10 (user tony,
+  client 100.92.65.6 chaba-phone aFreeRDP). Signature: `dynamic_monitor_open_response: error` + `xrdp_channel_process
+  failed` then `Child <pid> terminated unexpectedly with signal SIGSEGV` in journal -u xrdp.service; identical ERROR
+  lines also precede SUCCESSFUL reconnects (17:37, 17:53 on 2026-12-21), so it is a flaky DRDYNVC/dynamic-monitor
+  race, not deterministic. Occurrences: 2026-12-21 17:34 (apport /var/crash/_usr_sbin_xrdp.0.crash) and 2026-12-22
+  07:08. Predates OPS-2947 UFW hardening (21:43) — firewall exonerated. Session :10 desktop itself is healthy (Xorg/lxqt/chansrv
+  up 17h+). Work: (1) have Tony retry RDP from phone; (2) if reproducible, restart xrdp+xrdp-sesman in an approved
+  window (note: sesman restart orphans the :10 X session processes — verify reconnectwm.sh path still works after);
+  (3) if persistent, evaluate xrdp upgrade past 0.10.1 or disable egfx/gfx channel in client config as workaround.
+  Evidence: dispatch-outcome-20261222-071612-run-on-tony-dell-read-only-dia.md'
+ref: OPS-2968
+comms:
+- at: 2026-12-22 07:17
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 07:17
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 07:17
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 07:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''xrdp-consumer-failure-readonly-diagnosis'' (doing/running shares
+    access, desktop, hardening, rdp, remote, xrdp)'
+- at: 2026-12-22 07:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ocb-eval-boardapi-timeout-flake'' (review/done shares client,
+    flaky, intermittent)'
+- at: 2026-12-22 07:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares healthy, monitor)'
+- at: 2026-12-22 07:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-data-feed-freshness-monitor'' (backlog/idle shares monitor,
+    past)'
+- at: 2026-12-22 07:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-stale-draft-backlog-triage-20261222'' (backlog/queued
+    shares 20261222)'
+- at: 2026-12-22 07:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares deterministic)'
+- at: 2026-12-22 07:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-jev-retrain-post-deploy-health-check-715d1d'' (review/done
+    shares race)'
+- at: 2026-12-22 07:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares healthy)'
+- at: 2026-12-22 12:33
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 2 refs, 2 ok, 0 stale, 0 missing
+
+    card xrdp-sigsegv-reconnect-tony-dell (backlog, OPS-2968) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-22"}}'

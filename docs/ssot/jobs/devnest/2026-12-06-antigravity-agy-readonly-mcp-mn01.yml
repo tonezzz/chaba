@@ -1,0 +1,93 @@
+title: agy CLI read-only MCP surface on mn01 — wire + auth findings (OPS-1927)
+subtitle: kanban card nesttools-antigravity-decide — dispatch session 20261206-174537
+icon: target
+
+planning:
+  goal: |
+    Card spec (Tony answered wire-readonly 2026-12-06): configure 2-3 READ-ONLY
+    MCP servers for agy on mn01 — cheapest test of "any MCP client inherits
+    the catalog" before OPS-1891 generators. DONE WHEN: agy answers one bench
+    fixture via a configured MCP server, or vocab says abandoned.
+
+processing:
+  status: partially-done-blocked-on-auth
+  last_updated: "2026-12-06"
+
+findings:
+  mcp_surface_wired: |
+    New repo server mcp-servers/agy-readonly/server.py — dependency-free
+    newline-JSON-RPC stdio MCP (same pattern as scripts/mcp_debug/server.py),
+    three --surface modes, read-only BY CONSTRUCTION (no write tools exist):
+      ssot  -> ssot_grep, ssot_read over $CHABA_REPO/docs/ssot (mn01 has the
+               exec checkout ~/CascadeProjects/chaba, hourly-synced)
+      board -> board_get: GET-only allowlist /card/<id>, /queue, /cards,
+               /host-status on https://idc03.taila0626a.ts.net:10000
+      mddb  -> mddb_search (/v1/search) + mddb_vector_search (/v1/vector-search)
+               on http://100.102.134.91:11023/v1 — tailnet-unauthenticated
+               HTTP API. Deliberately NOT the :9000/mcp X-API-Key surface:
+               that shared key exposes add_document/delete_document and agy
+               has no fleet identity (SEC-1926 pending).
+    Registered on mn01 via `agy mcp add` (3 stdio entries); deployed copy at
+    mn01:~/.local/share/agy-readonly/server.py. `agy mcp list` shows all
+    three enabled. agy enumerated every tool at startup — catalog cache at
+    ~/.gemini/antigravity-cli/mcp/{ssot,board,mddb}/*.json (5 tool schemas).
+    Each tool was also exercised directly over JSON-RPC (board_get returned
+    the live card column; ssot_grep hit the checkout; mddb_search returned
+    chaba-lessons hits) — the servers work independent of agy auth.
+  auth_blocker: |
+    agy on mn01 is NOT signed in (eval job's OAuth step never completed —
+    remote-callback paste still pending since 2026-10-26). `agy --print`,
+    `agy models` all fail "authentication required". The TUI under tmux
+    renders blank (terminal query responses unanswered) — the eval's
+    working path was the CRD XFCE session on :20.
+  acp_auth_paths: |
+    `agy acp` (Agent Client Protocol stdio server, v1.5.25) exposes
+    authMethods: oauth-personal, oauth-business, gemini-api-key,
+    agent-platform. authenticate{methodId:gemini-api-key,_meta:{apiKey}}
+    returns success and session/new lists 25 models — key auth works
+    headless, no TUI needed. Bench driver: mn01:~/.local/share/agy-readonly/
+    acp_bench.py (auth -> session/new with the 3 MCP servers -> session/prompt).
+    Pipeline verified end-to-end EXCEPT generation: every available
+    credential fails at the model call —
+      free keys (GEMINI_FREE_KEYS_01-04,09,10 in mddb-gemini.env):
+        429 generate_content_free_tier_* — whole free pool saturated
+        (shared fleet-wide with mddb embeddings)
+      GEMINI_API_KEY_PAID: 402 prepayment credits depleted
+      AGY_LLM_GATEWAY_* envs (URL/API_KEY/PROXY_URL/WIRE_PROTOCOL/MODELS/
+        TIERS/EXTRA_MODELS found in binary): point model traffic at an
+        enterprise gateway but do NOT bypass account auth — consumer path
+        still hits generativelanguage.googleapis.com directly and rejects
+        non-Google keys. LiteLLM bench key unusable here.
+    agent-platform needs ADC (gcloud) — none on mn01.
+  remaining_paths: |
+    1. oauth-personal: `agy acp --login` on mn01 prints the OAuth URL and
+       waits for the code on stdin — headless-friendly, no TUI needed
+       (verified 2026-12-06; a live tmux session 'agy-login' was left
+       waiting with a fresh URL posted to the card). Paste the code (or
+       full redirect URL) -> persisted token unlocks `agy --print` AND
+       the consumer free weekly quota — the intended lane. The CRD XFCE
+       :20 terminal path from the IDE eval also still works.
+    2. gemini-api-key via ACP once free-tier quota resets (or fresh AI Studio
+       free keys are minted) — zero Tony effort, bench can rerun unattended
+       via acp_bench.py.
+    3. oauth-business/agent-platform if a Gemini Enterprise/Vertex project
+       is ever stood up.
+
+status:
+  done:
+    - 3 read-only MCP servers configured + catalog-verified on mn01
+    - server source committed at mcp-servers/agy-readonly/server.py
+    - ssot.tools.yml agent_lanes + 3 provider rows (mcp.agy_ssot/board/mddb)
+    - ACP auth + session + prompt pipeline proven (blocked only at model quota)
+    - bench driver staged at mn01:~/.local/share/agy-readonly/acp_bench.py
+  blocked_on:
+    - "Google sign-in (oauth-personal) OR a working Gemini API key — board
+       request raised on nesttools-antigravity-decide"
+  todo:
+    - "after auth — run acp_bench.py (or `agy --print`) fixture, e.g. board_get on a known card; capture tool_call evidence to card comms"
+    - "if lane graduates — agy mcp config could move to fleet generators (OPS-1891)"
+
+revisit_trigger: |
+  Lane stays eval-stage until one prompt completes via MCP. If no Google
+  sign-in happens and free-tier keys stay saturated, re-evaluate
+  eval-abandoned (Option B) — the wiring work is reversible and documented.

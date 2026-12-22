@@ -46,6 +46,16 @@ def conds(findings):
 
 
 class WindowDeltas(unittest.TestCase):
+    def setUp(self):
+        self._tcp = mod.tcp_reachable
+        self._probe = mod.probe_embed
+        mod.tcp_reachable = lambda u: True
+        mod.probe_embed = lambda u: (True, "1ms")
+
+    def tearDown(self):
+        mod.tcp_reachable = self._tcp
+        mod.probe_embed = self._probe
+
     def test_single_sample_no_deltas(self):
         st = {}
         mod.check(health(), st)
@@ -72,12 +82,15 @@ class FindingLegs(unittest.TestCase):
     def setUp(self):
         self._tcp = mod.tcp_reachable
         self._ver = mod.ollama_version
+        self._probe = mod.probe_embed
         mod.tcp_reachable = lambda u: True
         mod.ollama_version = lambda u: "ollama 0.12.0"
+        mod.probe_embed = lambda u: (True, "1ms")
 
     def tearDown(self):
         mod.tcp_reachable = self._tcp
         mod.ollama_version = self._ver
+        mod.probe_embed = self._probe
 
     def test_quiet_window_no_wins_zero(self):
         st = {}
@@ -132,12 +145,70 @@ class FindingLegs(unittest.TestCase):
         finds = mod.check(health(omen_dead=True), st)
         self.assertNotIn("dead-reachable:100.75.102.88", conds(finds))
 
-    def test_deferred_never_evaluated(self):
+    def test_deferred_not_primary_evaluated(self):
+        # Defer legs skip wins-zero/slow/dead-reachable (opportunistic by
+        # design) but DO feed the overflow-tier availability leg.
         st = {}
         h = health(omen_dead=True, idc02_dead=True)
         h["stats"][CON01]["dead"] = True
+        mod.probe_embed = lambda u: (False, "URLError: refused")
         finds = mod.check(h, st)
         self.assertFalse(any("100.72.146.39" in c for c in conds(finds)))
+        # sole defer leg down -> tier-down finding (cond key, not host)
+        self.assertIn("overflow-tier-down", conds(finds))
+
+
+class DeferTierLeg(unittest.TestCase):
+    def setUp(self):
+        self._probe = mod.probe_embed
+        mod.probe_embed = lambda u: (True, "120ms")
+
+    def tearDown(self):
+        mod.probe_embed = self._probe
+
+    def _health(self, defers):
+        h = health()
+        h["defer_upstreams"] = defers
+        return h
+
+    def _probe_map(self, down=()):
+        mod.probe_embed = lambda u: (
+            (False, "URLError: refused") if u in down else (True, "120ms"))
+
+    def test_healthy_defer_no_finding(self):
+        st = {}
+        finds = mod.check(self._health([CON01]), st)
+        self.assertFalse(any(c.startswith("overflow-tier")
+                             for c in conds(finds)))
+
+    def test_tier_down_when_sole_leg_fails(self):
+        self._probe_map(down=[CON01])
+        st = {}
+        finds = mod.check(self._health([CON01]), st)
+        self.assertIn("overflow-tier-down", conds(finds))
+
+    def test_tier_down_when_all_legs_fail(self):
+        D2 = "http://100.55.55.55:11434"
+        self._probe_map(down=[CON01, D2])
+        st = {}
+        finds = mod.check(self._health([CON01, D2]), st)
+        self.assertIn("overflow-tier-down", conds(finds))
+
+    def test_thin_tier_one_able_of_three(self):
+        D2 = "http://100.55.55.55:11434"
+        D3 = "http://127.0.0.1:11446"
+        self._probe_map(down=[D2, D3])
+        st = {}
+        finds = mod.check(self._health([CON01, D2, D3]), st)
+        self.assertIn("overflow-tier-thin", conds(finds))
+        self.assertNotIn("overflow-tier-down", conds(finds))
+
+    def test_single_declared_leg_up_is_not_thin(self):
+        # 1 defer leg total, able -> healthy, not 'thin'
+        st = {}
+        finds = mod.check(self._health([CON01]), st)
+        self.assertFalse(any(c.startswith("overflow-tier")
+                             for c in conds(finds)))
 
 
 if __name__ == "__main__":

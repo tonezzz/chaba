@@ -19,6 +19,7 @@ inventory/group_vars/all.yml   # common_packages, unattended-upgrades policy
 inventory/host_vars/<host>.yml  # per-host opt-ins (e.g. docker_enabled)
 inventory/group_vars/ocb_pane.yml   # declared ada-ocb pane contract (pins, units, edge)
 playbooks/site.yml        # baseline: packages, security updates, docker check
+playbooks/os-update.yml   # fleet apt dist-upgrade (maintenance window; all:!macos:!disabled)
 playbooks/fleet-repo-sync.yml    # orchestrate git-safe-pull.sh + tool self-heal fleet-wide
 playbooks/host-load-guard.yml    # CPU-job wrapper, slice, thermal gate, alarms, HA telemetry
 playbooks/netdata-alarm-tuning.yml  # hysteresis/duration override for flapping stock netdata alarms (OPS-2224)
@@ -70,12 +71,13 @@ playbooks/search-index-converge.yml # converge search-index producer substrate
                                     # presence checks); OPS-1843 phase B
 playbooks/jobs-units-converge.yml # fleet converge of committed
                                 # systemd/generated/<host>/ manifests into
-                                # ~/.config/systemd/user (daemon-reload +
-                                # enable/start rendered .timers; apply-gated
-                                # on jobs_units_apply, orphan prune opt-in
-                                # via jobs_units_prune); THE job-unit install
-                                # path — render-jobs.py --install deprecated —
-                                # OPS-2079
+                                # ~/.config/systemd/user (copy+daemon-reload
+                                # ungated/inert, enable/start rendered
+                                # .timers apply-gated on jobs_units_apply,
+                                # orphan prune opt-in via jobs_units_prune);
+                                # THE job-unit install path — render-jobs.py
+                                # --install deprecated — new units
+                                # auto-apply via converge-check — OPS-2079
 playbooks/secrets-converge.yml  # audit + converge every declared
                                 # secrets_slots entry — ~/.config/secrets env/raw
                                 # slots AND tool-dir files via slot keys

@@ -1,7 +1,7 @@
 id: jobs-render-freshness-gate
 title: 'jobs-render-freshness gate: ssot.jobs.yml edits must re-render manifests at commit time'
-column: review
-updated: 2026-12-20 06:00
+column: done
+updated: 2026-12-22 07:23
 brief: 'ssot.jobs.yml fixes reached YAML but not systemd/generated/* or jobs.*.yml catalogs — installed units ran
   stale exec lines ~10 days (opencode-models-sync idc03-path incident 2026-12-19). jobs-render-drift.py detects
   but nothing prevents. Add pre-commit/CI gate: when ssot.jobs.yml is staged, require rendered outputs regenerated
@@ -49,4 +49,13 @@ comms:
   from: devin
   text: '[mail-ci-cardify] CI failure mail (hotmail): [tonezzz/chaba] Run failed: Repo lint - master (e5ee2f9) [2026-12-19T13:09]
     — maps to OPS-2740'
+- at: 2026-12-22 07:23
+  from: devin
+  text: 'verified closeout sweep: 350b1c80f7f is merged; the pre-commit gate was verified both ways and then fired
+    live on an unrelated ssot.jobs.yml commit, forcing the required re-render. Closing.'
+- at: 2026-12-22 07:23
+  from: devin
+  text: closed by devin
 review_kind: verify
+action:
+  status: done

@@ -1,0 +1,159 @@
+id: kasset-timer-watchdog
+title: 'kasset/portfolio timers: dead-man watchdog coverage'
+column: done
+updated: 2026-12-22 04:21
+priority: medium
+tags:
+- kasset,ops,watchdog
+spec: 'Gold pipeline has gold_ext_watchdog/gold_report_watchdog pattern (live/ scripts checking state freshness).
+  KAsset side has none: if tony-dell dies or timers stall, kasset_summary.json -> My-Funds-Portfolio and My-Portfolio
+  pages go silently stale. Extend the watchdog (or a sibling check on idc03) to alert when ~/bank-harvest/kasset_summary.json,
+  my_funds_state.json, my_portfolio_state.json, or gold-eval state files exceed their expected cadence (kasset-trade-harvest
+  weekly Sun 05:30, my-page jobs 30m). Done: stale-state produces a visible alert, not silence.'
+ref: OPS-2254
+comms:
+- at: 2026-12-13 09:22
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 10:26
+  from: chaba
+  text: auto-routed to executor=kk_mac_local (task_class=summary)
+- at: 2026-12-13 10:26
+  from: chaba
+  text: queued for processing
+- at: 2026-12-13 10:27
+  from: idc03
+  text: claimed
+- at: 2026-12-13 10:27
+  from: chaba
+  text: '[auto-dispatch] wave 53 (2026-12-13 10:27): queued by the overnight incremental dispatcher; all gates clear.'
+- at: 2026-12-13 10:27
+  from: chaba
+  text: run ended with no exit record (not surveyed) — the verified gate decides from the deliverable
+- at: 2026-12-13 10:27
+  from: chaba
+  text: run finished (unknown) → review
+- at: 2026-12-13 10:27
+  from: chaba
+  text: started devin-task-kasset-timer-watchdog-1797132438 on idc03 (dispatch executor=kk_mac_local)
+- at: 2026-12-13 10:27
+  from: local
+  text: 'pub milestone: card finish: kasset-timer-watchdog on idc03 — finished (unknown) → review — finished (unknown)
+    → review [evt-352c4a23f75298a2]'
+- at: 2026-12-13 10:28
+  from: chaba
+  text: kk_mac_local artifact landed evals/kk-mac-lane/out/kasset-timer-watchdog.json — verifier pass (eval_tokens=959)
+- at: 2026-12-13 10:28
+  from: chaba
+  text: ran under executor=kk_mac_local provider=ollama model=qwen3:8b
+- at: 2026-12-13 10:28
+  from: chaba
+  text: session produced no commits — the branch head is just an old base commit; NOT verified (merge-sweep counts
+    this a failed dispatch attempt)
+- at: 2026-12-13 10:28
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-kasset-timer-watchdog-1797132438,
+    branch dispatch/kasset-timer-watchdog-1797132438'
+- at: 2026-12-13 10:33
+  from: chaba
+  text: 'merge-sweep: no session/worktree found for devin-task-kasset-timer-watchdog-1797132438 on idc03 — if the
+    work was never pushed it may be gone'
+- at: 2026-12-13 10:33
+  from: chaba
+  text: 'stalled-claim reaper: moved doing -> review — run reported done with no live claim — the verified gate
+    owns the close decision'
+- at: 2026-12-14 20:13
+  from: devin
+  text: queued for processing
+- at: 2026-12-14 20:13
+  from: idc03
+  text: claimed
+- at: 2026-12-14 20:13
+  from: chaba
+  text: 'kk_mac_local declined (ineligible: heartbeat_stale) — running the next lane'
+- at: 2026-12-14 20:13
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet+local host=tony-macbook expires=2026-12-14T13:26:36Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 20:15
+  from: chaba
+  text: run ended with no exit record (not surveyed) — the verified gate decides from the deliverable
+- at: 2026-12-14 20:15
+  from: chaba
+  text: run finished (unknown) → review
+- at: 2026-12-14 20:15
+  from: chaba
+  text: 'merge-sweep: devin-task-kasset-timer-watchdog-1797132438 no longer active on idc03 but card still says
+    running — sweeping its branch'
+- at: 2026-12-14 20:17
+  from: chaba
+  text: started devin-task-20261214-201654-gold-pipeline-has-gold-ext-wat on idc03 (dispatch executor=kk_mac_local)
+- at: 2026-12-14 20:17
+  from: chaba
+  text: 'primer injected 8 lesson(s): [news-jobs-duplicate-timers-cleanup] VERIFY DONE on idc02 dispatch. Live state
+    c; [news-retention-prune] DONE — both policies live as jobs-as-code. Commit 96cb566; Card state visible via
+    `GET /cards` flips done→doing on re-queue — check `action; Decrypted pdf→txt pairs for kasset-stmts already
+    live on tony-dell ~/bank-harves; Dispatch worktrees lack the live `experiments/gold-thb-usd-causality/data/`
+    CSVs; Dispatcher migration is complete: zero `dispatch: dispatcher`'
+- at: 2026-12-14 20:25
+  from: devin
+  text: 'DONE (attempt 2): built kasset-ext-watchdog — sibling of gold-ext-watchdog on idc03, every 30m. SSHes tony-dell
+    and freshness-checks the My-Funds/My-Portfolio producer signals: FAST 100min (kasset_summary.json mtime + my_funds/my_portfolio/ylg_email_sync
+    logs), DAILY 26h (cash_summary+cash_positions), WEEKLY 8d (kasset-search cache files — the real Sun 05:30 harvest
+    heartbeat; kasset_trades.jsonl is merge-gated so unusable), STATE 120h (sha1-gated *_state.json .at = proof
+    the /lesson post succee'
+- at: 2026-12-14 20:31
+  from: chaba
+  text: 'merge-sweep: merged e4f4eddc (dispatch/20261214-201654-gold-pipeline-has-gold-ext-wat from idc03) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261214-201654-gold-pipeline-has-gold-ext-wat.md)
+    — auto-closed'
+- at: 2026-12-14 20:31
+  from: local
+  text: 'pub milestone: card verified: kasset-timer-watchdog on idc03 — merged e4f4eddc (dispatch/20261214-201654-gold-pipeline-has-gold-ext-wat
+    from idc03) -> origin/master — verified — auto- — merged e4f4eddc (dispatch/20261214-201654-gold-pipeline-has-gold-ext-wat
+    from idc03) -> origin/master — verified — auto-closed [evt-620197efb1b711f5]'
+- at: 2026-12-14 20:31
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-201654-gold-pipeline-has-gold-ext-wat,
+    branch dispatch/20261214-201654-gold-pipeline-has-gold-ext-wat on idc03'
+- at: 2026-12-14 20:31
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-14 20:31
+  from: chaba
+  text: pushed dispatch/20261214-201654-gold-pipeline-has-gold-ext-wat to origin
+- at: 2026-12-14 20:31
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-14 20:31
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/chaba-tony-dell/.venv/bin/python -m pytest tests/board/test_dispatch_close_out.py
+    tests/board/test_merge_sweep.py tests/board/test_dispatch_repos_registry.py tests/board/test_claim_order.py
+    tests/board/test_runner_push_guard.py tests/board/test_worktree_gc.py tests/board/test_board_api_mutations.py
+    tests/test_ssot_validate_refs.py -x -q, 194.5s)
+- at: 2026-12-14 20:31
+  from: chaba
+  text: auto-merged e4f4eddc (dispatch/20261214-201654-gold-pipeline-has-gold-ext-wat) → origin/master
+- at: 2026-12-22 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  task_class: summary
+  executor: kk_mac_local
+  repo: chaba
+  attempts: 2
+  result: ' finished (unknown) — see `devin-dispatch logs `'
+  sweep:
+    session_gone: 2026-12-13 10:33
+    stale_running: 2026-12-14 20:15
+  runner: idc03
+  verified: true
+claim:
+  since: 2026-12-14 20:13
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-14 20:31
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261214-201654-gold-pipeline-has-gold-ext-wat.md

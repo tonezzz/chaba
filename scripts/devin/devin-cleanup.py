@@ -1,15 +1,30 @@
 #!/usr/bin/env python3
-"""Vacuum Devin sessions.db and delete sessions older than N days."""
+"""Delete Devin sessions older than N days; vacuum best-effort.
+
+Deletes are ordinary WAL transactions — safe while Devin runs (the desktop
+lock no longer gates them; it only ever protected the VACUUM). The VACUUM
+is attempted once at the end and skipped cleanly when the db is busy:
+compaction is owned by the patient devin-vacuum-idle jobs
+(session-prune.py --vacuum-only), which wait for a real idle window.
+"""
 import datetime
 import os
 import sqlite3
 import sys
 import time
 
-LOCK = os.path.expanduser("~/.config/Devin/code.lock")
 DB = os.path.expanduser("~/.local/share/devin/cli/sessions.db")
 LOG = os.path.expanduser("~/.local/share/devin/cli/cleanup.log")
 DAYS = 7
+
+# Child tables keyed by session_id — same set session-prune.py deletes.
+# The old version only removed message_nodes/tool_call_state/sessions,
+# orphaning prompt_history/rendered_commits/subagent_heads rows.
+CHILD_TABLES = (
+    "prompt_history", "message_nodes", "tool_call_state",
+    "rendered_commits", "subagent_heads",
+)
+DELETE_CHUNK = 25
 
 
 def log(msg: str):
@@ -21,10 +36,6 @@ def log(msg: str):
 
 
 def main():
-    if os.path.exists(LOCK):
-        log(f"Abort: {LOCK} exists (Devin appears to be running)")
-        return 0
-
     if not os.path.exists(DB):
         log(f"Abort: database not found at {DB}")
         return 0
@@ -32,7 +43,8 @@ def main():
     cutoff = int(time.time()) - DAYS * 86400
     log(f"Cleanup sessions older than {DAYS} days (cutoff {cutoff})")
 
-    conn = sqlite3.connect(DB)
+    conn = sqlite3.connect(DB, timeout=30)
+    conn.execute("PRAGMA busy_timeout=30000")
     try:
         latest = conn.execute(
             "SELECT id FROM sessions ORDER BY last_activity_at DESC LIMIT 1"
@@ -48,24 +60,27 @@ def main():
         if not rows:
             log("No sessions to delete")
         else:
-            log(f"Deleting {len(rows)} sessions")
-            ids = tuple(r[0] for r in rows)
-            placeholders = ",".join("?" * len(ids))
-            conn.execute(
-                f"DELETE FROM message_nodes WHERE session_id IN ({placeholders})",
-                ids,
-            )
-            conn.execute(
-                f"DELETE FROM tool_call_state WHERE session_id IN ({placeholders})",
-                ids,
-            )
-            conn.execute(
-                f"DELETE FROM sessions WHERE id IN ({placeholders})", ids
-            )
-            conn.commit()
+            ids = [r[0] for r in rows]
+            log(f"Deleting {len(ids)} sessions (chunks of {DELETE_CHUNK})")
+            for i in range(0, len(ids), DELETE_CHUNK):
+                part = ids[i:i + DELETE_CHUNK]
+                ph = ",".join("?" * len(part))
+                with conn:
+                    for table in CHILD_TABLES:
+                        conn.execute(
+                            f"DELETE FROM {table} WHERE session_id IN ({ph})",
+                            part,
+                        )
+                    conn.execute(
+                        f"DELETE FROM sessions WHERE id IN ({ph})", part)
+                log(f"  progress {min(i + DELETE_CHUNK, len(ids))}/{len(ids)}")
 
-        log("Running VACUUM")
-        conn.execute("VACUUM")
+        try:
+            conn.execute("VACUUM")
+            log("VACUUM complete")
+        except sqlite3.OperationalError as e:
+            log(f"VACUUM skipped: {e} (db busy — devin-vacuum-idle handles it)")
+
         conn.close()
         log("Cleanup complete")
     except Exception as e:

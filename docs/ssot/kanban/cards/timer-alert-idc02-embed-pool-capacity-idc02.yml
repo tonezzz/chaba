@@ -1,28 +1,30 @@
 id: timer-alert-idc02-embed-pool-capacity-idc02
-title: Timer embed-pool-capacity-idc02 on idc02 disabled
+title: Timer embed-pool-capacity-idc02 on idc02 failing
 column: done
-updated: 2026-12-14 20:47
+updated: 2026-12-22 10:00
 priority: high
+auto_done_when:
+- job_green:embed-pool-capacity-idc02@idc02
+autonomy: t2
 tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: '`embed-pool-capacity-idc02.timer` on `idc02` is disabled but expected active (audit census / critical list).
-  Deliberate? If not: `systemctl --user enable --now embed-pool-capacity-idc02.timer`. See CMS `timer-timeline`.'
-ref: MEM-2385
+note: 'Last run (12-22 09:41) of `embed-pool-capacity-idc02.service` on `idc02` result=exit-code — investigate journal:
+  `journalctl --user -u embed-pool-capacity-idc02.service` on the host. See CMS `timer-timeline-idc02`.'
+ref: MEM-2982
 comms:
-- at: 2026-12-14 10:38
+- at: 2026-12-22 09:50
   from: devin
   text: card captured via board-api
-- at: 2026-12-14 10:47
+- at: 2026-12-22 09:50
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-22 10:00
   from: devin
-  text: '[still suspicious] `embed-pool-capacity-idc02.timer` on `idc02` is disabled but expected active (audit
-    census / critical list). Deliberate? If not: `systemctl --user enable --now embed-pool-capacity-idc02.timer`.
-    See CMS `timer-timeline`.'
-- at: 2026-12-14 20:47
-  from: devin
-  text: '[auto-resolved] last run result=success at 12-14 20:40 — closing (timer-sentinel KNB-0577)'
-- at: 2026-12-14 20:47
+  text: '[auto-resolved] last run result=success at 12-22 09:55 — closing (timer-sentinel KNB-0577)'
+- at: 2026-12-22 10:00
   from: tony
   text: closed by tony
 action:

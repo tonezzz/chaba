@@ -1,0 +1,240 @@
+id: tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap-spec-g
+title: 'tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap: spec-gap remainder (1 item(s))'
+column: review
+updated: 2026-12-22 12:44
+brief: 'Auto-carded by merge-sweep: dispatch 25691222-104546-remainder-of-tony-dell-caddy-8 covered only part of
+  tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap''s spec — these items were declared not-done/partial in
+  its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap — spec_coverage gap declared by dispatch
+  25691222-104546-remainder-of-tony-dell-caddy-8 (outcome doc dispatch-outcome-25691222-104546-remainder-of-tony-dell-caddy-8.md).
+
+  Parent card: docs/ssot/kanban/cards/tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap.yml — read its spec
+  and comms for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo
+  them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - post-reboot verify shows no EADDRINUSE crash-loop
+
+
+  --- parent spec (context) ---
+
+  REMAINDER of tony-dell-caddy-8080-vs-tailscale-serve-race — spec_coverage gap declared by dispatch 20261222-100831-resolve-the-8080-ownership-con
+  (outcome doc dispatch-outcome-20261222-100831-resolve-the-8080-ownership-con.md).
+
+  Parent card: docs/ssot/kanban/cards/tony-dell-caddy-8080-vs-tailscale-serve-race.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - post-reboot verify shows no EADDRINUSE crash-loop
+
+
+  --- parent spec (context) ---
+
+  Resolve the :8080 ownership conflict on tony-dell permanently. Options: (a) add `bind 127.0.0.1 <LAN-IP>` (or
+  interface-scoped equivalent) to the :8080 site block in stacks/web/Caddyfile so caddy never claims the tailnet
+  IP, then re-enable tailscale-serve-8080 — restores tailnet https :8080; LAN IP is DHCP-assigned (192.168.2.67
+  currently, noprefixroute) so prefer a durable bind strategy; (b) retire tailscale-serve-8080.service (systemctl
+  disable) if tailnet https :8080 has no consumers — it has been dead ~2 weeks anyway; verify consumer refs first
+  (dashboard JSONs, www/*.js, caddy configs per host-migration runbook); (c) leave as-is = recurring coin-flip outage
+  of the primary web edge every reboot — NOT recommended. Current live state: serve-8080 stopped (inactive, still
+  enabled), caddy active on *:8080, all endpoints 200. Done-when: one owner of tailnet-IP:8080 declared in SSOT,
+  unit state matches, post-reboot verify shows no EADDRINUSE crash-loop.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  queued_at: 1797912804
+  lane: devin
+  lane_source: fallback
+  runner: tony-omen
+  attempts: 1
+  task_id: 20261222-111452-remainder-of-tony-dell-caddy-8
+  sweep:
+    stale_running: 2026-12-22 11:44
+    close_held: 2026-12-22 11:58
+  verified: true
+comms:
+- at: 2026-12-22 11:13
+  from: chaba
+  text: classified as devin (fallback conf 0.38)
+- at: 2026-12-22 11:13
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 11:13
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 11:13
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 11:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares
+    127, 8080, bind, block, caddy, conflict)'
+- at: 2026-12-22 11:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap'' (review/done
+    shares 100831, 20261222, 8080, caddy, con, ownership)'
+- at: 2026-12-22 11:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares assigned,
+    bind, permanently, race, reboot, systemctl)'
+- at: 2026-12-22 11:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-models-sync-route-truth-idc02'' (backlog/idle shares migration,
+    serve, stack)'
+- at: 2026-12-22 11:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares endpoint, restore)'
+- at: 2026-12-22 11:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares enable, inactive)'
+- at: 2026-12-22 11:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc02-reclaim-plan-86-248g-290g-42g-free-14bd39'' (backlog/idle
+    shares consumer, owner)'
+- at: 2026-12-22 11:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares enabled, flip)'
+- at: 2026-12-22 11:13
+  from: chaba
+  text: auto-carded from tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap's spec_coverage gap — dispatch 25691222-104546-remainder-of-tony-dell-caddy-8
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-25691222-104546-remainder-of-tony-dell-caddy-8.md)
+    carry the context
+- at: 2026-12-22 11:13
+  from: tony-omen
+  text: claimed
+- at: 2026-12-22 11:14
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 11:15
+  from: chaba
+  text: started devin-task-20261222-111452-remainder-of-tony-dell-caddy-8 on tony-omen (dispatch)
+- at: 2026-12-22 11:15
+  from: chaba
+  text: 'primer injected 8 lesson(s): idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only
+    ; [tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap] primer injected 8 lesson; idc02 caddy-edge Caddyfile
+    is GENERATED from docs/ssot/infrastructure/ssot.route; [tony-dell-caddy-8080-vs-tailscale-serve-race] primer
+    injected 8 lesson(s): Cadd; `systemctl list-units` (no --all) shows only active+failed units; `list-units --;
+    job timeout bumps in ssot.jobs.yml only take effect on the li'
+- at: 2026-12-22 11:17
+  from: devin
+  text: 'remainder-2 started on tony-omen: tony-dell still on pre-fix boot 9c0efe34 (up since 09:48, ~1h30m) — no
+    post-fix reboot yet, no reboot-required flag, none scheduled. Live state re-verified healthy: caddy(web container)
+    127.0.0.1:8080 vs tailscaled 100.68.142.13%tailscale0:8080+fd7a v6 — disjoint; serve-8080 active+enabled; 0
+    bind errors in journal since 10:10; caddy-8080-bind-owner must-check present in live ssot.operations.yml on
+    dell exec checkout. Literal item still needs a post-fix boot — r'
+- at: 2026-12-22 11:17
+  from: devin
+  text: 'raised request spec-item-post-reboot-verify-shows-no-ea-7d0b2d: Spec item "post-reboot verify shows no
+    EADDRINUSE crash-loop" is still time-gated: tony-dell only booted 09:48 today (pr'
+- at: 2026-12-22 11:42
+  from: devin
+  text: 'remainder-2 DONE (escalated, item still time-gated): tony-dell remains on pre-fix boot 9c0efe34 — no post-fix
+    reboot exists and none is scheduled (/var/run/reboot-required absent, no timers). Re-verified live ~11:20: disjoint
+    :8080 binds (caddy 127.0.0.1 vs tailscaled tailnet-IP v4+v6), serve-8080 active+enabled, 0 failed units, 0 real
+    bind errors in journal since fix, caddy-8080-bind-owner must-check live on host. Raised board request spec-item-post-reboot-verify-shows-no-ea-7d0b2d
+    (reboot-now '
+- at: 2026-12-22 11:43
+  from: chaba
+  text: 'raised request job-input-tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap-spec-g-1797914599: Job needs
+    your input: Approve a tony-dell reboot now to produce the literal post-fix-boot EADDRINUSE evidence, or close '
+- at: 2026-12-22 11:43
+  from: chaba
+  text: 'needs input: Approve a tony-dell reboot now to produce the literal post-fix-boot EADDRINUSE evidence, or
+    close the spec item on structural evidence?'
+- at: 2026-12-22 11:44
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-111452-remainder-of-tony-dell-caddy-8 no longer active on tony-omen but
+    card still says running — sweeping its branch'
+- at: 2026-12-22 11:46
+  from: chaba
+  text: 'merge-sweep: merged 2285654c (dispatch/20261222-111452-remainder-of-tony-dell-caddy-8 from tony-omen) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-111452-remainder-of-tony-dell-caddy-8.md)
+    — held in review (open request(s) [''spec-item-post-reboot-verify-s'', ''job-input-tony-dell-caddy-8080''] block
+    close)'
+- at: 2026-12-22 11:46
+  from: local
+  text: 'pub milestone: card verified: tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap-spec-g on idc03 — merged
+    2285654c (dispatch/20261222-111452-remainder-of-tony-dell-caddy-8 from tony-omen) -> origin/master — verified
+    — h — merged 2285654c (dispatch/20261222-111452-remainder-of-tony-dell-caddy-8 from tony-omen) -> origin/master
+    — verified — held in review (open request(s) [''spec-it [evt-b3c8b04c0a7c95b9]'
+- at: 2026-12-22 11:46
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-111452-remainder-of-tony-dell-caddy-8,
+    branch dispatch/20261222-111452-remainder-of-tony-dell-caddy-8 on tony-omen'
+- at: 2026-12-22 11:58
+  from: chaba
+  text: 'merge-sweep: verified — held in review (open request(s) [''spec-item-post-reboot-verify-s'', ''job-input-tony-dell-caddy-8080'']
+    block close)'
+- at: 2026-12-22 11:58
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap-spec-g — auto-card
+    tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap-spec-g failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 12:13
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap-spec-g — auto-card
+    tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap-spec-g failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 12:28
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap-spec-g — auto-card
+    tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap-spec-g failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+- at: 2026-12-22 12:33
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 2 refs, 2 ok, 0 stale, 0 missing
+
+    card tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap-spec-g (review, OPS-2993) — judge, then stamp spec_verified
+    via /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 12:44
+  from: chaba
+  text: 'merge-sweep: spec coverage gap on tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap-spec-g — auto-card
+    tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap-spec-g failed (HTTPError: HTTP Error 400: Bad Request);
+    card the remainder by hand'
+ref: OPS-2993
+claim:
+  since: 2026-12-22 11:13
+requests:
+- id: spec-item-post-reboot-verify-shows-no-ea-7d0b2d
+  ask: 'Spec item "post-reboot verify shows no EADDRINUSE crash-loop" is still time-gated: tony-dell only booted
+    09:48 today (pre-fix); the :8080 fix merged ~10:28 and no post-fix reboot has happened. Rebooting tony-dell
+    is a gated prod op (HA+apps host, ~16-20min boot last time, degrading-sdb alert on record). How should this
+    close?'
+  status: open
+  at: 2026-12-22 11:17
+  from: devin
+  options:
+  - Reboot tony-dell now — dispatch drives it via ssh and verifies journal+binds post-boot (~25min, brief HA/apps
+    outage)
+  - Close on structural evidence — disjoint binds make EADDRINUSE impossible, both orders already exercised live,
+    permanent caddy-8080-bind-owner must-check covers every future post-restart verify
+  suggested: Reboot tony-dell now — dispatch drives it via ssh and verifies journal+binds post-boot (~25min, brief
+    HA/apps outage)
+- id: job-input-tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap-spec-g-1797914599
+  ask: 'Job needs your input: Approve a tony-dell reboot now to produce the literal post-fix-boot EADDRINUSE evidence,
+    or close the spec item on structural evidence?'
+  status: open
+  at: 2026-12-22 11:43
+  from: chaba
+  options:
+  - id: answer
+    label: Answer — reply in chat
+    action: none
+  - id: hold
+    label: Hold — leave blocked
+    action: hold
+  suggested: answer
+review_kind: verify

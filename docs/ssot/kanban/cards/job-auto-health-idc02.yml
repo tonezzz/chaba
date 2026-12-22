@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
 column: review
-updated: 2026-12-21 20:23
+updated: 2026-12-22 12:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,82 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-16 00:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: cam-wall-pull-vps (cam-wall thumbnail refresh — VPS lane (every
-    30s)) — timer-no-next-elapse — journal: 1195 attempt(s), 1195 success(es), consec-fail=0'
-  req: jhs-idc02-cam-wall-pull-vps-new-e32
-- at: 2026-12-16 00:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: kk-mac-model-status (Refresh kk-mac model status annotation (OpenChamber
-    picker)) — timer-no-next-elapse — journal: 3274 attempt(s), 3274 success(es), consec-fail=0'
-  req: jhs-idc02-kk-mac-model-status-new-e23
-- at: 2026-12-16 00:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
-    timer-no-next-elapse — journal: 55 attempt(s), 55 success(es), consec-fail=0'
-  req: jhs-idc02-log-shipper-new-e21
-- at: 2026-12-16 00:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
-    timer-no-next-elapse — journal: 3274 attempt(s), 3274 success(es), consec-fail=0'
-  req: jhs-idc02-takeout-nest-pack-worker-new-e33
-- at: 2026-12-16 00:27
-  from: chaba
-  text: '[job-health-sweep] still-failing summary on idc02 (6 job(s)):
-
-    - ansible-audit-board: zero-successes:2 attempt(s), 0 success(es) in journal window (consec=2, failing since
-    2026-12-08)
-
-    - cam-wall-pull-vps: timer-no-next-elapse (consec=0, failing since 2026-12-16)
-
-    - job-health-sweep: timer-no-next-elapse (consec=0, failing since 2026-12-07)
-
-    - kk-mac-model-status: timer-no-next-elapse (consec=0, failing since 2026-12-16)
-
-    - log-shipper: timer-no-next-elapse (consec=0, failing since 2026-12-16)
-
-    - take'
-  req: jhs-idc02-summary-2026-12-16
-- at: 2026-12-16 01:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: litellm-budget-watch (LiteLLM budget watch — near-cap warn/alert
-    per virtual key) — timer-no-next-elapse — journal: 51 attempt(s), 51 success(es), consec-fail=0'
-  req: jhs-idc02-litellm-budget-watch-new-e4
-- at: 2026-12-16 01:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc02-cam-wall-pull-vps-rec-e33
-- at: 2026-12-16 01:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: kk-mac-model-status — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc02-kk-mac-model-status-rec-e24
-- at: 2026-12-16 01:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc02-log-shipper-rec-e22
-- at: 2026-12-16 02:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: chaba-host-loads (Host-loads sampler (fleet load/mem/disk -> system-report
-    monitor page)) — timer-no-next-elapse — journal: 630 attempt(s), 630 success(es), consec-fail=0'
-  req: jhs-idc02-chaba-host-loads-new-e11
-- at: 2026-12-16 02:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: kk-mac-model-status (Refresh kk-mac model status annotation (OpenChamber
-    picker)) — timer-no-next-elapse — journal: 3140 attempt(s), 3140 success(es), consec-fail=0'
-  req: jhs-idc02-kk-mac-model-status-new-e24
-- at: 2026-12-16 02:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: litellm-budget-watch — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc02-litellm-budget-watch-rec-e5
-- at: 2026-12-16 03:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: chaba-host-loads — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc02-chaba-host-loads-rec-e12
-- at: 2026-12-16 03:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc02: kk-mac-model-status — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc02-kk-mac-model-status-rec-e25
 - at: 2026-12-16 03:25
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: takeout-nest-pack-worker — was failing (timer-no-next-elapse), now
@@ -1049,5 +973,72 @@ comms:
   text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
     maps, auto-toggle dead models) — timer-no-next-elapse — journal: 79 attempt(s), 79 success(es), consec-fail=0'
   req: jhs-idc02-opencode-models-verify-new-e37
+- at: 2026-12-21 21:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e38
+- at: 2026-12-21 22:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 81 attempt(s), 81 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e38
+- at: 2026-12-21 23:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
+    timer-no-next-elapse — journal: 79 attempt(s), 79 success(es), consec-fail=0'
+  req: jhs-idc02-log-shipper-new-e31
+- at: 2026-12-22 00:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: ada-ocb-eval (Ada OpenCode bridge answer-quality eval (6-hourly))
+    — timer-no-next-elapse — journal: 13 attempt(s), 11 success(es), consec-fail=0'
+  req: jhs-idc02-ada-ocb-eval-new-e5
+- at: 2026-12-22 00:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-log-shipper-rec-e32
+- at: 2026-12-22 00:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e39
+- at: 2026-12-22 01:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: opencode-models-verify (OpenCode models live-verify - probe picker
+    maps, auto-toggle dead models) — timer-no-next-elapse — journal: 81 attempt(s), 81 success(es), consec-fail=0'
+  req: jhs-idc02-opencode-models-verify-new-e39
+- at: 2026-12-22 01:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: ada-ocb-eval — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-ada-ocb-eval-rec-e6
+- at: 2026-12-22 04:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: opencode-models-verify — was failing (timer-no-next-elapse), now
+    green.'
+  req: jhs-idc02-opencode-models-verify-rec-e40
+- at: 2026-12-22 05:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
+    timer-no-next-elapse — journal: 85 attempt(s), 84 success(es), consec-fail=1 — last error: ''idc02: 770 shipped
+    (910 lines matched, 1327 dups capped, 1 failed)'''
+  req: jhs-idc02-log-shipper-new-e32
+- at: 2026-12-22 06:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: log-shipper — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc02-log-shipper-rec-e33
+- at: 2026-12-22 07:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: ansible-audit-board — was failing (consecutive-failures:3), now
+    green.'
+  req: jhs-idc02-ansible-audit-board-rec-e3
+- at: 2026-12-22 07:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc02: litellm-ledger — was failing (consecutive-failures:4), now green.'
+  req: jhs-idc02-litellm-ledger-rec-e2
+- at: 2026-12-22 12:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
+    timer-no-next-elapse — journal: 75 attempt(s), 73 success(es), consec-fail=0'
+  req: jhs-idc02-log-shipper-new-e33
 action:
   status: done

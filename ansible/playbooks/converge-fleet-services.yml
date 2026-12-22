@@ -1,0 +1,114 @@
+---
+# converge-fleet-services.yml — enforce ssot.audit.hosts.yml on the fleet.
+#
+# Default mode is AUDIT-ONLY (reports deltas, mutates nothing). To actually
+# converge, run with:  -e apply=true
+#   ansible-playbook playbooks/converge-fleet-services.yml -e apply=true --limit tony-dell
+#
+# Actions when apply=true:
+#   - expected services with expected_state: active -> enable --now if inactive
+#   - expected_absent (retired) services -> disable --now if still running
+#
+# Safety: defaults to apply=false; --check is honoured by the script gate
+# (APPLY env). Review the audit-only output before applying fleet-wide.
+
+- name: Converge fleet services per host
+  hosts: all:!macos:!disabled
+  gather_facts: true
+  become: false
+  vars:
+    ssot_key_map:
+      tony-macbook: macbook
+    apply_flag: "{{ apply | default('false') }}"
+  tasks:
+    - name: Load audit SSOT (via controller lookup)
+      ansible.builtin.set_fact:
+        ssot: >-
+          {{ lookup('ansible.builtin.file',
+                    playbook_dir ~ '/../../docs/ssot/infrastructure/ssot.audit.hosts.yml')
+             | from_yaml }}
+
+    - name: Resolve this host's SSOT block
+      ansible.builtin.set_fact:
+        host_ssot_key: "{{ ssot_key_map.get(inventory_hostname, inventory_hostname) }}"
+        host_ssot: >-
+          {{ (ssot['hosts'] | default({}))
+             .get(ssot_key_map.get(inventory_hostname, inventory_hostname), {}) }}
+
+    - name: Render the per-host convergence script
+      ansible.builtin.template:
+        src: fleet-converge.sh.j2
+        dest: "{{ ansible_user_dir }}/.local/bin/fleet-converge.sh"
+        mode: "0755"
+      vars:
+        expected_services: "{{ host_ssot.get('expected_services', []) }}"
+        expected_absent: "{{ host_ssot.get('expected_absent', []) }}"
+
+    - name: Run convergence script (audit-only unless apply=true)
+      ansible.builtin.shell: |
+        APPLY="{{ '1' if (apply_flag | bool) else '0' }}" \
+          bash "{{ ansible_user_dir }}/.local/bin/fleet-converge.sh"
+      register: converge_out
+      changed_when: false
+      failed_when: false
+
+    - name: Show convergence output
+      ansible.builtin.debug:
+        msg: "{{ converge_out.stdout | default('') }}"
+
+    # --- Config consumers of retired services -------------------------------
+    # Convergence stops retired units but used to leave their consumers
+    # pointing at the old endpoint (this broke mcp-health on 2026-11-24).
+    # SSOT entries carry a `consumers:` list; surface it on every run so a
+    # retirement cannot silently strand a config.
+    - name: Flag consumers declared on retired services
+      ansible.builtin.debug:
+        msg: >-
+          RETIRED {{ item.name }} has SSOT consumers that may still point at it:
+          {{ item.consumers | join(', ') }} — verify each was repointed.
+      loop: "{{ host_ssot.get('expected_absent', []) | selectattr('consumers', 'defined') | list }}"
+      when: item.consumers | default([]) | length > 0
+      tags: [mcp_config]
+
+    - name: Report mcp-health wrapper target (audit)
+      ansible.builtin.debug:
+        msg: >-
+          mcp-health wrapper {{ mcp_health_wrapper_path }} -> {{ mcp_health_target_host }},
+          DB {{ chaba_db_host }}:{{ chaba_db_port }}
+      when:
+        - mcp_health_enabled | bool
+        - not (apply_flag | bool)
+      tags: [mcp_config]
+
+    - name: Deploy templated mcp-health wrapper
+      ansible.builtin.template:
+        src: mcp-health-ssh.sh.j2
+        dest: "{{ mcp_health_wrapper_path }}"
+        mode: "0755"
+      when:
+        - mcp_health_enabled | bool
+        - apply_flag | bool
+      tags: [mcp_config]
+
+    - name: Point OpenCode MCP config at the managed wrapper
+      ansible.builtin.replace:
+        path: "{{ mcp_health_opencode_config }}"
+        regexp: "{{ mcp_health_legacy_wrapper | regex_escape }}"
+        replace: "{{ mcp_health_wrapper_path }}"
+      when:
+        - mcp_health_enabled | bool
+        - apply_flag | bool
+      register: mcp_health_config_change
+      tags: [mcp_config]
+
+    - name: Validate mcp-health wrapper starts and reaches the DB
+      ansible.builtin.shell: |
+        timeout 12 bash "{{ mcp_health_wrapper_path }}" </dev/null 2>&1 \
+          | grep -q "Database initialized successfully"
+      register: mcp_health_probe
+      changed_when: false
+      failed_when: mcp_health_probe.rc != 0
+      when:
+        - mcp_health_enabled | bool
+        - apply_flag | bool
+      tags: [mcp_config]

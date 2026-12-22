@@ -1,14 +1,14 @@
 id: timer-alert-idc02-home-catalog
 title: Timer home-catalog on idc02 failing
 column: backlog
-updated: 2026-12-20 06:32
+updated: 2026-12-22 12:32
 priority: high
 tags:
 - timer-alert
 - auto
 - by:timer-sentinel
-note: 'Last run (12-20 06:04) of `home-catalog.service` on `idc02` result=exit-code — investigate journal:
-  `journalctl --user -u home-catalog.service` on the host. See CMS `timer-timeline-idc02`.'
+note: 'Last run (12-20 06:04) of `home-catalog.service` on `idc02` result=exit-code — investigate journal: `journalctl
+  --user -u home-catalog.service` on the host. See CMS `timer-timeline-idc02`.'
 ref: HOM-2812
 comms:
 - at: 2026-12-20 06:22
@@ -16,14 +16,18 @@ comms:
   text: card captured via board-api
 - at: 2026-12-20 06:32
   from: devin
-  text: '[still suspicious] Last run (12-20 06:04) of `home-catalog.service` on `idc02` result=exit-code
-    — investigate journal: `journalctl --user -u home-catalog.service` on the host. See CMS `timer-timeline-idc02`.'
+  text: '[still suspicious] Last run (12-20 06:04) of `home-catalog.service` on `idc02` result=exit-code — investigate
+    journal: `journalctl --user -u home-catalog.service` on the host. See CMS `timer-timeline-idc02`.'
 - at: 2026-12-20 07:22
   from: backlog-spec-enrich
   text: spec drafted by backlog-spec-enrich (litellm:gemini-3.5-flash-lite) — review before queueing
-spec: 'Investigate the failure of `home-catalog.service` on `idc02` by inspecting the systemd user journal
-  via `journalctl --user -u home-catalog.service` on host `idc02`. Target repository: chaba. Constraints:
-  operate strictly on host idc02 and follow systemd log analysis principles without altering fleet configuration
-  unless a clear fix is identified. Done-condition: root cause of the exit-code failure is identified,
-  documented in the CMS timer-timeline-idc02 or card comment, and the service is either successfully restored
-  or escalated with precise failure evidence.'
+- at: 2026-12-22 12:32
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 2 refs, 2 ok, 0 stale, 0 missing
+
+    card timer-alert-idc02-home-catalog (backlog, HOM-2812) — judge, then stamp spec_verified via /card-set {set:{spec_verified:"2026-12-22"}}'
+spec: 'Investigate the failure of `home-catalog.service` on `idc02` by inspecting the systemd user journal via `journalctl
+  --user -u home-catalog.service` on host `idc02`. Target repository: chaba. Constraints: operate strictly on host
+  idc02 and follow systemd log analysis principles without altering fleet configuration unless a clear fix is identified.
+  Done-condition: root cause of the exit-code failure is identified, documented in the CMS timer-timeline-idc02
+  or card comment, and the service is either successfully restored or escalated with precise failure evidence.'

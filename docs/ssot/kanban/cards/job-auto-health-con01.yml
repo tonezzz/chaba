@@ -1,7 +1,7 @@
 id: job-auto-health-con01
 title: Job health sweep — declared-job failures on con01
 column: review
-updated: 2026-12-21 20:27
+updated: 2026-12-22 12:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -19,41 +19,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: con01.'
 ref: OPS-2002
 comms:
-- at: 2026-12-12 17:23
-  from: chaba
-  text: '[job-health-sweep] 9 job(s) failing again on con01 — card reopened.'
-- at: 2026-12-12 19:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on con01: fleet-restic-backup (Daily fleet restic backup to gdrive rclone
-    primary (rebuild set)) — units-missing:fleet-restic-backup.service,fleet-restic-backup.timer'
-  req: jhs-con01-fleet-restic-backup-new-e0
-- at: 2026-12-12 19:24
-  from: chaba
-  text: '[job-health-sweep] still-failing summary on con01 (7 job(s)):
-
-    - audit-edge-upstreams: consecutive-failures:84 (consec=84, failing since 2026-12-06)
-
-    - chaba-system-report: consecutive-failures:7 (consec=7, failing since 2026-12-06)
-
-    - fleet-restic-backup: units-missing:fleet-restic-backup.service,fleet-restic-backup.timer (consec=0, failing
-    since 2026-12-12)
-
-    - job-health-sweep: timer-no-next-elapse (consec=0, failing since 2026-12-07)
-
-    - runner-tools-converge: consecutive-failures:41 (consec=41, fa'
-  req: jhs-con01-summary-2026-12-12
-- at: 2026-12-12 19:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on con01: doc-mirror — was failing (timer-no-next-elapse), now green.'
-  req: jhs-con01-doc-mirror-rec-e11
-- at: 2026-12-12 19:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on con01: log-shipper — was failing (consecutive-failures:3), now green.'
-  req: jhs-con01-log-shipper-rec-e2
-- at: 2026-12-12 19:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on con01: log-shipper-severe — was failing (consecutive-failures:3), now green.'
-  req: jhs-con01-log-shipper-severe-rec-e2
 - at: 2026-12-12 20:23
   from: chaba
   text: '[job-health-sweep] NEW failure on con01: ada-flood-news (Flood news CMS refresh) — timer-no-next-elapse
@@ -1127,5 +1092,42 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on con01: doc-mirror — was failing (consecutive-failures:3), now green.'
   req: jhs-con01-doc-mirror-rec-e31
+- at: 2026-12-22 03:26
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on con01 (4 job(s)):
+
+    - audit-edge-upstreams: consecutive-failures:81 (consec=81, failing since 2026-12-18)
+
+    - chaba-system-report: consecutive-failures:14 (consec=14, failing since 2026-12-06)
+
+    - jev-bench: consecutive-failures:3 (consec=3, failing since 2026-12-21)
+
+    - mddb-cms-vector-reindex: zero-successes:2 attempt(s), 0 success(es) in journal window (consec=2, failing since
+    2026-12-21)'
+  req: jhs-con01-summary-2026-12-22
+- at: 2026-12-22 05:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on con01: jev-bench — was failing (consecutive-failures:3), now green.'
+  req: jhs-con01-jev-bench-rec-e2
+- at: 2026-12-22 10:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on con01: ada-flood-news (Flood news CMS refresh) — timer-no-next-elapse
+    — journal: 668 attempt(s), 248 success(es), consec-fail=0'
+  req: jhs-con01-ada-flood-news-new-e21
+- at: 2026-12-22 10:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on con01: embed-pool-capacity-con01 (Embed-pool capacity producer (con01
+    -> MDDB embed-pool-capacity)) — timer-no-next-elapse — journal: 4291 attempt(s), 4290 success(es), consec-fail=0'
+  req: jhs-con01-embed-pool-capacity-con01-new-e6
+- at: 2026-12-22 10:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on con01: retry-storm-watch (Retry-storm / hot-container watch (podman CPU
+    + log sigs)) — timer-no-next-elapse — journal: 1000 attempt(s), 1000 success(es), consec-fail=0'
+  req: jhs-con01-retry-storm-watch-new-e11
+- at: 2026-12-22 12:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on con01: doc-mirror (Hourly doc-archive -> HA www mirror (runs on con01
+    since 2026-10-22)) — timer-no-next-elapse — journal: 165 attempt(s), 81 success(es), consec-fail=0'
+  req: jhs-con01-doc-mirror-new-e31
 action:
   status: done

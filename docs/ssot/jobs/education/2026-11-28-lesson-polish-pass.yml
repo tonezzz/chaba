@@ -1,0 +1,73 @@
+title: lesson-polish pass 2026-11-28 — retry after MediaWiki write outage
+subtitle: standing lesson-polish-run dispatch; 15 R1/R3/R4 flags staged;
+  wiki.h3 edit path down ~30h at run time — see outcome section
+icon: education
+version: 1
+
+card: lesson-polish-run
+date: 2026-11-28
+dispatch: 20261128-215959-recurring-lesson-polish-pass-q
+attempt: 3  # attempt 2 (20261128-074220) blocked ~08:18Z on the same outage
+
+flags_before: |
+  Refreshed via POST /lesson {op:list, content:1} — 237 lessons, 15
+  R1/R3/R4-flagged (identical set to the 07:40 audit):
+  - 12x R1:overdue (next_review=2026-11-27): lesson-049482bc8bc7,
+    lesson-06ecd4245705, lesson-163c276cd838, lesson-38e0e5554998,
+    lesson-3da75cff08b2, lesson-4cd98cb67e49, lesson-857690e2fb8c,
+    lesson-a07842afb644, lesson-a13d6913fa2f, lesson-b1d67e8abe4d,
+    lesson-c9aec5da771d, lesson-f3529160993a
+  - 1x R1:level-invalid: lesson-0c5b4a35ae59 (level=research)
+  - 2x R3:no-pointer: lesson-d0a458bfcf0b, lesson-d130c4fe95c8
+  - 0x R4:orphan
+
+planned_actions: |
+  Staged in .dispatch-scratch/lesson-polish-20261128.py (worktree
+  dispatch-wt-20261128-215959-...):
+  - 12 overdue re-files: html.escape(stored wikitext), next_review
+    override 2026-12-05, no_th:true (11 Thai-bearing skip re-translate;
+    a13d6913fa2f Thai-free keeps its no_th exemption).
+  - lesson-d0a458bfcf0b: EN pointer 'Full runbook: docs/ssot/...' ->
+    'SSOT runbook: docs/ssot/...' (audit regex is case-sensitive; the
+    pointer existed but lowercase ssot never matched). Re-file keeps
+    next_review=2026-12-04 (not overdue).
+  - lesson-d130c4fe95c8 hf-image-models: NON-canonical title
+    'Education:HF-Image-Model-Research-2026-11-27' vs canonical
+    'Education:Hf-Image-Models' — /lesson re-file would DUP. Migration
+    per 2026-11-25 procedure: /wiki/page writes canonical page
+    (template: level=working, source=link [was wiki-migrate, non-enum],
+    learned_at/next_review/status preserved), stale page -> #REDIRECT,
+    then /lesson re-file (door auto-appends Thai — clears R5 too).
+    R3 pointer added: '== Canonical ==' section citing
+    docs/kb/adobe-stock-model-options.md (the SSOT for this research).
+  - lesson-0c5b4a35ae59 ncm-code-block-composer-exploration:
+    NON-canonical 'Education:NCM-code-block-composer-exploration' vs
+    'Education:Ncm-Code-Block-Composer-Exploration'. Migration with
+    level research->deep, source 'chaba/OPS-1325'->chat (non-enum),
+    next_review=2026-12-27 + no_th exemption preserved, body unchanged
+    (already carries docs/kb + cross-repo pointers).
+
+outcome: |
+  BLOCKED — same infra outage as attempt 2, now ~37h old.
+  MediaWiki edit path on wiki.h3.gizmo-thailand.com still returns DB
+  errors on every write: 12 failed /lesson probes this session
+  (22:03-22:43, every ~4min) all HTTP 500 {"error": "mediawiki edit
+  failed"}; reads unaffected (op:list content=1 returns all 237
+  lessons). Last known-good Education: write remains
+  2026-11-27T09:47Z per attempt-2's recentchanges check. Zero writes
+  landed — lesson store untouched, flag set unchanged (15 R1/R3/R4).
+  The Plesk MediaWiki host is not fleet-reachable from dispatch;
+  needs hands-on (DB disk/quota/credentials) — card request
+  job-input-lesson-polish-run-1795828757 still open.
+
+resume_instructions: |
+  Once writes recover, run from the repo root:
+    python3 .dispatch-scratch/lesson-polish-20261128.py probe   # one write
+    python3 .dispatch-scratch/lesson-polish-20261128.py run     # all 15
+    python3 .dispatch-scratch/lesson-verify-20261128.py         # re-audit
+  The script is idempotent-safe: re-files preserve learned_at /
+  next_review / status from existing pages; migrations write the
+  canonical page first so a mid-run failure leaves a sane state
+  (canonical page live, stale page still readable until redirected).
+  If the script file is gone (worktree GC'd), the planned_actions
+  block above is the full spec — or re-dispatch this card.

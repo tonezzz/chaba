@@ -1,0 +1,121 @@
+id: merge-test-gate-timeout
+title: Merge test-gate smoke set outgrew its 240s budget — merges held on infra flake
+column: done
+updated: 2026-12-22 04:21
+brief: 'Recurring ''test gate failed — merge held: suite timeout (240s)'' on OPS-2325, OPS-2402, OPS-2320 attempts.
+  The chaba smoke set accreted ~9 test files since its ~70s/240s tuning (Nov) and now runs on loaded hosts (idc03
+  ~94% CPU). Code comment already calls timeout ''infra flake, not a test verdict'' — but the gate still holds merges
+  on it.'
+priority: high
+tags:
+- dispatch
+- ci
+spec: 'dispatch_repos.py REPO_TESTS[''chaba'']: ~22 test files, timeout=240. It was tuned when the set ran ~70s
+  on tony-omen; the set has since grown (test_answer_sweep, test_board_api_liveness, test_runner_agent_reconcile,
+  test_stalled_claim_lifecycle, test_conformance_frontier, test_dispatch_repos_registry, test_backlog_spec_enrich,
+  test_ssot_validate_refs...) and merge-sweep runs it on whichever host is least-bad — often idc03 at load 6-8.
+
+
+  Options (dispatch picks, documents choice): (a) raise timeout 240->480s — cheapest, still flake-prone under load;
+  (b) prune smoke set to merge-critical core (~8 files) and move the rest to a scheduled suite; (c) run gate on
+  the least-loaded eligible host explicitly; (d) two-tier: fast subset blocks merge, full smoke runs async post-merge
+  with auto-revert on red. Recommendation: (b)+(c) — the gate''s job is catching merge-breaking breakage fast, not
+  being a second full-suite.
+
+
+  Done-when: 3 consecutive dispatch merges pass the gate without suite-timeout holds, OR the timeout config change
+  lands with measured headroom (time the smoke set on idc03 under current load).'
+ref: OPS-2414
+comms:
+- at: 2026-12-14 15:27
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 15:28
+  from: chaba
+  text: classified as devin (fallback conf 0.13)
+- at: 2026-12-14 15:28
+  from: devin
+  text: queued for processing
+- at: 2026-12-14 15:28
+  from: idc02
+  text: claimed
+- at: 2026-12-14 15:29
+  from: chaba
+  text: started devin-task-20261214-152855-dispatch-repos-py-repo-tests-c on idc02 (dispatch)
+- at: 2026-12-14 15:29
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch merge-sweep "suite timeout (240s)" holds are infra flake, not test
+    verd; "suite timeout (240s)" on the chaba merge gate is load flake, not signal — the s; chaba merge test gate
+    (240s smoke set) times out on loaded idc03 even for doc-on; [jobrun-regress-ada-tg-webhook-watch-tony-omen]
+    primer injected 8 lesson(s): The; [test-embed-pool-render-stale-dead-hosts] primer injected 8 lesson(s): The
+    chaba; The chaba merge test gate runs a FIXED file list in dispatch_'
+- at: 2026-12-14 15:35
+  from: devin
+  text: 'in progress: measured current 21-file smoke set on idc02 = 539 tests / 175s wall (load ~3.5). Per-file:
+    dispatch_close_out 60s, queue_time_classify 41s, merge_sweep 36s, stalled_claim_lifecycle 19s — other 17 files
+    ~16s total. Now measuring same set on idc03 under load ~7, then pruning to merge-critical core + load-aware
+    timeout.'
+- at: 2026-12-14 15:44
+  from: devin
+  text: 'change landed in worktree: (b) smoke set pruned 21->8 merge-critical files (539->210 tests, 175s->101s
+    on idc02); (c-lite) gate timeout now scales by loadavg/ncpu capped 3x/600s instead of fixed 240s — literal remote-host
+    gating rejected: merged tree only exists on the runner, merge-sweep is already the ungated backstop. Bonus fix:
+    served-checkout venv (~/CascadeProjects/chaba-tony-dell/.venv) added as last-resort pytest source — idc03 gates
+    were unrunnable (no system pytest, no uv). Verifying c'
+- at: 2026-12-14 16:03
+  from: devin
+  text: 'DONE (option b+c + 2 hardening fixes), commit 39533fb9c1f on dispatch/20261214-152855-dispatch-repos-py-repo-tests-c.
+    REPO_TESTS[chaba] pruned 21 files/539 tests -> 8 files/211 tests (merge path only; pruned coverage stays in
+    nightly chaba-pytest-suite). Added gate_timeout_s(): suite budget scales by loadavg1/ncpu clamped [240, min(720,600)]
+    — the idc03 load-6-8 holds were budget exhaustion. Added SERVED_VENV_CHECKOUTS so idc03 resolves the served
+    tree .venv (system python3 has no pytest there; '
+- at: 2026-12-14 16:11
+  from: idc02
+  text: 'finished (ok): exit=0 : ~/.local/share/devin-dispatch/tasks/20261214-152855-dispatch-repos-py-repo-tests-c/transcript.json
+    | devin-task'
+- at: 2026-12-14 16:11
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-14 16:11
+  from: chaba
+  text: pushed dispatch/20261214-152855-dispatch-repos-py-repo-tests-c to origin
+- at: 2026-12-14 16:11
+  from: chaba
+  text: test gate passed (python3 -m pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py
+    tests/board/test_claim_order.py tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py
+    tests/board/test_runner_agent_lane.py tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py
+    tests/board/test_runner_push_guard.py tests/board/test_board_api_mutations.py tests/board/test_board_api_liveness.py
+    tests/board/test_kanban_act.py tests/board/test_a
+- at: 2026-12-14 16:11
+  from: chaba
+  text: auto-merged db1f8aba (dispatch/20261214-152855-dispatch-repos-py-repo-tests-c) → origin/master
+- at: 2026-12-14 16:11
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-152855-dispatch-repos-py-repo-tests-c,
+    branch dispatch/20261214-152855-dispatch-repos-py-repo-tests-c'
+- at: 2026-12-14 16:13
+  from: chaba
+  text: 'merge-sweep: verified — auto-closed (column -> done)'
+- at: 2026-12-22 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  runner: idc02
+  repo: chaba
+  attempts: 1
+  task_id: 20261214-152855-dispatch-repos-py-repo-tests-c
+  result: 'exit=0 : ~/.local/share/devin-dispatch/tasks/20261214-152855-dispatch-repos-py-repo-tests-c/transcript.json
+    | devin-task-20261214-152855-dispatch-repos-py-repo-tests-c.service: Consumed 7min 32.185s CPU time, 1.2G memory
+    peak, 0B memory swap peak.'
+  verified: true
+claim:
+  since: 2026-12-14 15:28
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-14 16:13
+  note: verified — evidence checks green, closing itself

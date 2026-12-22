@@ -1,0 +1,105 @@
+---
+title: "mddb-cms job-runs FTS purge + off-cycle compact — postings freed, db 64.6GiB -> 5.5GiB"
+subtitle: >
+  2026-12-22 ~01:10 ICT: card mddb-cms-job-runs-fts-reindex-purge-off-92c07f
+  executed Tony's approved two-step plan in one quiet window —
+  /v1/fts-reindex {"collection":"job-runs"} purged the dead FTS postings
+  (fts.enabled=false since 18:05) to the bbolt freelist, then the ansible
+  compact lane reclaimed them. mddb.db 69,369,376,768B -> 5,933,895,680B
+  (-59.1GiB). ~6min service downtime.
+icon: database-check
+date: 2026-12-22
+card: mddb-cms-job-runs-fts-reindex-purge-off-92c07f
+parent_card: ops-mddb-cms-stats-walk-db-growth-20261221
+status: done-verified
+owner: devin
+
+summary: |
+  mddb-cms (:11027, idc03) had accreted ~586k dead job-runs FTS postings
+  after fts.enabled=false went live 2026-12-21 18:05 — dead weight bbolt
+  never shrinks. The approved plan was purge-then-compact in ONE quiet
+  window. Both steps completed overnight 2026-12-21/22 ICT. The reindex
+  took three attempts: attempt 1 was killed mid-scan by the wedge
+  watchdog's write-canary false-positive under reindex IO load; attempt 2
+  ran 69min and died on write-admission saturation inside RemoveDocs
+  (partial batch commits persisted); attempt 3 finished in 17min because
+  the surviving batches made the delete phase cheap. Compact then ran via
+  scripts/ansible-run.sh playbooks/mddb-ops-maintenance.yml --tags compact
+  -e mddb_compact_target=cms -e mddb_ops_compact_apply=true and reclaimed
+  59.1GiB in ~13min wall time.
+
+timeline_ict:
+  gate_pass_1: "2026-12-21 22:57 — load5<4.0 x3, health+stats <10s, journal clean, units inactive, kill-switch absent"
+  attempt_1: "22:59:28 fired; killed 23:06:41 — mddb-cms-wedge-watchdog auto-restart (write-canary 10s timeout x3 probes; embed queue 677-694 deep; service restart #7 that day). FALSE POSITIVE: canary timed out under reindex IO load, not a real wedge."
+  watchdog_suppressed: "timer stopped ~23:11 for attempts 2-3; restarted 01:10 after compact"
+  attempt_2: "23:10:54 -> 00:19:46 HTTP 500 after 4134s — WriteAdmissionError inside FTSIndex.RemoveDocs (bbolt batches of 1000 docs each need one of 16 write-admission slots, 5s wait; live writes held all slots). Batches committed before the failure persist — partial purge."
+  attempt_3: "00:28:05 -> 00:45:01 HTTP 200 {\"reindexed\":0,\"skipped\":599961,\"status\":\"removed\"} in 1015s — RemoveDocs is idempotent; already-purged docs are cheap no-ops."
+  verify_purge: "job-runs documentCount 596,824 unchanged (postings removal never touches doc count); journal clean except pre-existing ollama embed 504s"
+  gate_pass_2: "00:57 — load5 3.79/3.36/3.05 declining post-reindex, health 15ms, stats 22ms, zero writeAdmission in 15min journal"
+  compact: "00:57 fired via ansible-run.sh; mddb-cms.service stopped ~01:00, mddbd -compact-db ran ~8min, service back ~01:06, PLAY RECAP ok=51 failed=0 at ~01:10"
+  watchdog_restored: "mddb-cms-wedge-watchdog.timer restarted 01:10, active"
+
+results:
+  db_bytes_pre: 69369376768
+  db_bytes_post: 5933895680
+  reclaim_gib: 59.1
+  docs_pre: 620819
+  docs_post: 625318
+  doc_count_assert: "pass — post > pre (catch-up writes after restart; no loss)"
+  write_probe: "0s (<10s gate)"
+  downtime: "~6min (01:00-01:06) — far under the approved ~1h"
+  df_avail: "60.9GB -> 54.9GB on controller reading; +59GiB effectively freed once mddb.db.precompact-1797875824 (69.37GB rollback, newest-1 kept by lane) is cleaned"
+  live_baseline: "mddb-compact-state.json cms.live_bytes self-corrected 10.29GB -> 5.93GB"
+  result_json: "reports/mddb-compact/mddb-compact-latest-cms.json (on tony-dell chaba checkout)"
+
+findings:
+  reindex_cost_profile: >
+    /v1/fts-reindex cost = DBScanC full-collection scan (~60min for 600k
+    job-runs docs incl. JSON parse) + RemoveDocs delete phase. First
+    attempt's scan was killed at ~7min by watchdog; second attempt's scan
+    took ~60min then delete phase hit WriteAdmissionError; third attempt
+    totalled 17min because surviving batches made deletes no-ops. A clean
+    first-time purge of this size likely needs ~70-90min inside the write
+    admission lottery.
+  write_admission_lottery: >
+    FTSIndex.RemoveDocs commits in 1000-doc bbolt batches; every batch
+    acquires a write-admission slot (MDDB_WRITE_MAX_INFLIGHT=16,
+    MDDB_WRITE_ADMISSION_WAIT=5s defaults). Under sustained live-write
+    saturation a single batch can wait >5s -> WriteAdmissionError -> HTTP
+    500, aborting the whole call. Committed batches persist (partial
+    progress), and a retry is cheap once most postings are gone — but a
+    first-pass purge needs either a quieter write window or admission
+    headroom (env bump / longer wait / per-batch retry in fork code).
+  watchdog_false_positive: >
+    mddb-cms-wedge-watchdog's write-canary (10s timeout) false-positives
+    under heavy-but-healthy IO (reindex scan). It restarted mddb-cms
+    mid-reindex at 23:06 — killing attempt 1. Suppressing
+    mddb-cms-wedge-watchdog.timer for the op window is REQUIRED, not
+    optional; restart it immediately after.
+  db_regrowth: >
+    mddb.db grew 65.34GB -> 69.37GB (+4GB) during the ~2h reindex
+    attempts — bbolt COW churn from delete batches + continued ingest.
+    Compact absorbed it all.
+  embed_queue: >
+    Pre-existing ollama embed-provider outage continued all night
+    (embed queue ~700-3000 deep, 504s). job-runs is embed+vector skip
+    listed so unaffected; ada-cms-pages embeds kept failing — unrelated
+    to this card, worth its own look if not already carded.
+  backup_unit_state: >
+    mddb-backup.service showed 'failed' (last-run result) during gate —
+    not running, gate passed. Tonight's 02:34 run unverified; worth a
+    glance.
+
+verification:
+  - "curl /health = 200 in 12ms post-compact"
+  - "/v1/stats totalDocuments=625,318, databaseSize=5,933,895,680"
+  - "job-runs documentCount=601,319 (ingest resumed post-restart)"
+  - "journalctl -u mddb-cms since 01:00: zero level=ERROR"
+  - "playbook PLAY RECAP ok=51 changed=8 failed=0 skipped=6"
+  - "watchdog timer active again"
+  - "rollback retained: mddb.db.precompact-1797875824 (69.37GB) — do NOT delete; lane keeps newest 1"
+
+followups:
+  - "If fts-reindex is ever needed on a fresh/large collection: schedule ~90min, suppress wedge-watchdog.timer, prefer a low-write window or raise MDDB_WRITE_MAX_INFLIGHT — the 5s admission wait is the failure mode, not the scan."
+  - "Consider a fork change: RemoveDocs per-batch admission retry/backoff, or exempt internal maintenance writes from the client-facing admission gate."
+  - "mddb-backup.service last state 'failed' — check next 02:34 run output."

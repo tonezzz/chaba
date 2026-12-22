@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-21 20:26
+updated: 2026-12-22 12:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,100 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-19 21:29
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: wiki-talk-watch — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-wiki-talk-watch-rec-e6
-- at: 2026-12-19 23:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: chaba-cached-videos (yt-live media cache -> CMS cached-videos-report)
-    — consecutive-failures:4 — journal: 79 attempt(s), 63 success(es), consec-fail=4 — last error: ''{"ok": true,
-    "job": "chaba-cached-videos", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "mddb_e'''
-  req: jhs-idc03-chaba-cached-videos-new-e4
-- at: 2026-12-19 23:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: chaba-starboard-tracker (Starboard catalogs tracker -> CMS page)
-    — consecutive-failures:4 — journal: 79 attempt(s), 62 success(es), consec-fail=4 — last error: ''{"ok": true,
-    "job": "chaba-starboard-tracker", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "md'''
-  req: jhs-idc03-chaba-starboard-tracker-new-e5
-- at: 2026-12-19 23:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: wiki-talk-watch (Wiki talk-page watch — classify + signed Ada
-    auto-reply) — timer-no-next-elapse — journal: 157 attempt(s), 157 success(es), consec-fail=0'
-  req: jhs-idc03-wiki-talk-watch-new-e6
-- at: 2026-12-19 23:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-cam-wall-pull-vps-rec-e30
-- at: 2026-12-19 23:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: jev-lane-probe — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-jev-lane-probe-rec-e17
-- at: 2026-12-20 01:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: chaba-standard-drift (Standard-drift digest -> CMS standard-drift)
-    — consecutive-failures:4 — journal: 41 attempt(s), 33 success(es), consec-fail=4 — last error: ''{"ok": true,
-    "job": "chaba-standard-drift", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "mddb_'''
-  req: jhs-idc03-chaba-standard-drift-new-e8
-- at: 2026-12-20 01:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: news-flood (Hourly flood-news refresh) — consecutive-failures:4
-    — journal: 41 attempt(s), 31 success(es), consec-fail=4 — last error: ''{"ok": true, "job": "news-flood", "service_result":
-    "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "mddb_error": "T'''
-  req: jhs-idc03-news-flood-new-e6
-- at: 2026-12-20 01:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: unit:board-api-watchdog (undeclared unit board-api-watchdog) —
-    undeclared-job-unit: installed on this host but not declared for it in ssot.jobs.yml (stale unit / host-move
-    drift)'
-  req: jhs-idc03-unit:board-api-watchdog-new-e0
-- at: 2026-12-20 01:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: media-inbox-update-kk — was failing (consecutive-failures:9), now
-    green.'
-  req: jhs-idc03-media-inbox-update-kk-rec-e12
-- at: 2026-12-20 01:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: ops-health-report — was failing (consecutive-failures:9), now green.'
-  req: jhs-idc03-ops-health-report-rec-e8
-- at: 2026-12-20 01:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: wiki-talk-watch — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-wiki-talk-watch-rec-e7
-- at: 2026-12-20 02:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: media-inbox-update-kk (Media inbox page family (kk lane)) — consecutive-failures:3
-    — journal: 168 attempt(s), 126 success(es), consec-fail=3 — last error: ''{"ok": true, "job": "media-inbox-update-kk",
-    "service_result": "timeout", "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
-    "mdd'''
-  req: jhs-idc03-media-inbox-update-kk-new-e12
-- at: 2026-12-20 02:25
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: ops-health-report (Ops health report every 15min) — consecutive-failures:3
-    — journal: 169 attempt(s), 128 success(es), consec-fail=3 — last error: ''{"ok": true, "job": "ops-health-report",
-    "service_result": "timeout", "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
-    "mddb_er'''
-  req: jhs-idc03-ops-health-report-new-e8
-- at: 2026-12-20 02:25
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: media-inbox-update-tony — was failing (consecutive-failures:5),
-    now green.'
-  req: jhs-idc03-media-inbox-update-tony-rec-e5
-- at: 2026-12-20 03:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: board-janitor (Board Janitor Tick (runs all kanban sweeps)) —
-    consecutive-failures:5 — journal: 172 attempt(s), 161 success(es), consec-fail=5 — last error: ''{"ok": true,
-    "job": "board-janitor", "service_result": "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "mddb_error":'''
-  req: jhs-idc03-board-janitor-new-e7
-- at: 2026-12-20 03:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: mddb-backup (MDDB nightly backup (native /v1/backup -> ~/mddb-backups))
-    — timer-no-next-elapse — journal: 2 attempt(s), 2 success(es), consec-fail=0'
-  req: jhs-idc03-mddb-backup-new-e7
 - at: 2026-12-20 03:23
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: media-inbox-update-tony (Media inbox page family (tony lane))
@@ -1069,5 +975,86 @@ comms:
   text: '[job-health-sweep] RECOVERED on idc03: mddb-cms-wedge-watchdog — was failing (consecutive-failures:9),
     now green.'
   req: jhs-idc03-mddb-cms-wedge-watchdog-rec-e10
+- at: 2026-12-21 21:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-cms-regen — was failing (consecutive-failures:43), now green.'
+  req: jhs-idc03-chaba-cms-regen-rec-e4
+- at: 2026-12-21 23:25
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: mddb-cms-wedge-watchdog (mddb-cms wedge watchdog (:11027 health
+    + write-canary probes -> alert + gated auto-restart)) — timer-inactive:inactive — journal: 1830 attempt(s),
+    363 success(es), consec-fail=0'
+  req: jhs-idc03-mddb-cms-wedge-watchdog-new-e10
+- at: 2026-12-22 00:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: media-inbox-update-kk (Media inbox page family (kk lane)) — consecutive-failures:5
+    — journal: 249 attempt(s), 49 success(es), consec-fail=5 — last error: ''{"ok": true, "job": "media-inbox-update-kk",
+    "service_result": "timeout", "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null,
+    "mdd'''
+  req: jhs-idc03-media-inbox-update-kk-new-e13
+- at: 2026-12-22 00:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: ada-spend-ledger — was failing (consecutive-failures:4), now green.'
+  req: jhs-idc03-ada-spend-ledger-rec-e2
+- at: 2026-12-22 01:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: mddb-cms-wedge-watchdog — was failing (timer-inactive:inactive),
+    now green.'
+  req: jhs-idc03-mddb-cms-wedge-watchdog-rec-e11
+- at: 2026-12-22 01:25
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: media-inbox-update-kk — was failing (consecutive-failures:5), now
+    green.'
+  req: jhs-idc03-media-inbox-update-kk-rec-e14
+- at: 2026-12-22 03:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: focus-dispatcher-overnight — was failing (zero-successes:2 attempt(s),
+    0 success(es) in journal window), now green.'
+  req: jhs-idc03-focus-dispatcher-overnight-rec-e3
+- at: 2026-12-22 04:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: kanban-sync (Kanban <-> CMS sync (xmatch)) — timer-no-next-elapse
+    — journal: 237 attempt(s), 56 success(es), consec-fail=0'
+  req: jhs-idc03-kanban-sync-new-e26
+- at: 2026-12-22 04:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: report-distill — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc03-report-distill-rec-e1
+- at: 2026-12-22 05:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: kanban-sync — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-kanban-sync-rec-e27
+- at: 2026-12-22 07:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: kanban-sync (Kanban <-> CMS sync (xmatch)) — timer-no-next-elapse
+    — journal: 230 attempt(s), 62 success(es), consec-fail=0'
+  req: jhs-idc03-kanban-sync-new-e27
+- at: 2026-12-22 07:27
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: job-run-distill — was failing (timer-no-next-elapse; zero-successes:2
+    attempt(s), 0 success(es) in journal window), now green.'
+  req: jhs-idc03-job-run-distill-rec-e11
+- at: 2026-12-22 08:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: ada-memory-merge-proposals — was failing (consecutive-failures:3),
+    now green.'
+  req: jhs-idc03-ada-memory-merge-proposals-rec-e1
+- at: 2026-12-22 08:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: chaba-education-report — was failing (zero-successes:2 attempt(s),
+    0 success(es) in journal window), now green.'
+  req: jhs-idc03-chaba-education-report-rec-e4
+- at: 2026-12-22 08:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: kanban-sync — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-kanban-sync-rec-e28
+- at: 2026-12-22 10:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: board-janitor — was failing (consecutive-failures:192), now green.'
+  req: jhs-idc03-board-janitor-rec-e9
+- at: 2026-12-22 12:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: tmp-reaper — was failing (consecutive-failures:10), now green.'
+  req: jhs-idc03-tmp-reaper-rec-e2
 action:
   status: done

@@ -22,6 +22,17 @@ const __dirname = dirname(__filename);
 
 // PostgreSQL connection setup
 const { Pool } = pg;
+
+// health_checks.timestamp (and the alerts timestamps) are TIMESTAMP
+// WITHOUT TIME ZONE columns storing UTC wall-clock — the DB session TZ is
+// Etc/UTC. node-pg's default parser for oid 1114 interprets naive
+// timestamps in the CLIENT's local TZ (Asia/Bangkok on tony-dell), which
+// shifted every last_checked/history timestamp +7h in JSON output and
+// made fresh rows look 7h stale. Parse them as UTC instants instead.
+pg.types.setTypeParser(pg.types.builtins.TIMESTAMP, (val) =>
+  val === null ? null : new Date(val.replace(" ", "T") + "Z")
+);
+
 const pool = new Pool({
   host: process.env.POSTGRES_HOST || "localhost",
   port: parseInt(process.env.POSTGRES_PORT, 10) || 5432,
@@ -1120,6 +1131,11 @@ server.setRequestHandler(ListToolsRequestSchema, async () => {
               type: "string",
               description: "Optional specific service name to check (checks all if not provided)",
             },
+            critical_only: {
+              type: "boolean",
+              description:
+                "If true, check only critical+important services (ssot.health.yml alerts.service_criticality) — cheap tick that still writes health_checks rows",
+            },
           },
         },
       },
@@ -1434,6 +1450,16 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
         const config = await loadHealthConfig();
         const results = [];
         const detectedProfile = config.profiles?.home ? "home" : "mobile";
+        const criticalIds = (() => {
+          if (!args.critical_only) return null;
+          const crit = [
+            ...(config.alerts?.service_criticality?.critical || []),
+            ...(config.alerts?.service_criticality?.important || []),
+          ];
+          // No criticality declared -> checking nothing would write zero
+          // rows; fall back to the full sweep instead.
+          return crit.length ? new Set(crit) : null;
+        })();
 
         for (const service of config.services || []) {
           const serviceName = service.name || service.id;
@@ -1446,6 +1472,9 @@ server.setRequestHandler(CallToolRequestSchema, async (request) => {
 
           // Specific service filtering
           if (args.service && serviceId !== args.service) continue;
+
+          // Critical-only filtering (same set quick_health uses)
+          if (criticalIds && !criticalIds.has(serviceId)) continue;
 
           const startTime = Date.now();
           let checkResult;

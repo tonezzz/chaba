@@ -1,0 +1,27 @@
+{
+  "unit": "ansible/playbooks/idc03-publish-outbox-drain.yml",
+  "purpose": "One-shot installer for the board-api publication outbox drain helper + 5-min user timer on idc03",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "at": "2026-12-21T21:40:00+07:00",
+  "strengths": [
+    "Textbook gated apply: idc03_pub_outbox_approved + card_id asserted before any mutation (ansible-change-procedure apply contract)",
+    "Controller-side sha256 pins on both installed scripts verified against repo copies (match)",
+    "Timestamped backups of every installed artifact before replace; rollback path documented in header",
+    "Post-install verification: systemd-analyze --user verify, daemon-reload, enable --now, is-active assert, py_compile of installed helpers",
+    "Narrow scope: hosts: idc03 only, become:false, user-scope units"
+  ],
+  "drift_or_risk": [
+    "DUAL OWNERSHIP: chaba-pub-outbox-drain is declared in ssot.jobs.yml (codified 2026-12-05) and rendered into systemd/generated/idc03/ by render-jobs.py — jobs-units-converge now owns installation fleet-wide. This playbook writes its own inline unit content that DIVERGES from the rendered manifest: OnBootSec=2min vs rendered 1min, and no ExecStopPost job-emit.py line. Re-running the playbook would regress the rendered unit and strip run-emission.",
+    "Playbook is a legacy one-shot installer superseded by the ssot.jobs.yml render path; per ssot.jobs.yml convention ('unit ownership moves here') it should be retired or reduced to a scripts-only installer that never writes unit files."
+  ],
+  "verdict": "drift",
+  "followups": [
+    {"kind": "card", "ref": "see drift card filed with this sweep", "note": "retire or rescope playbook so it cannot overwrite rendered chaba-pub-outbox-drain units"}
+  ],
+  "children": [],
+  "evidence": "read playbook + ssot.jobs.yml job entry + systemd/generated/idc03/chaba-pub-outbox-drain.{timer,service}; diffed inline content vs rendered manifest; sha256sum verified both script pins match"
+}

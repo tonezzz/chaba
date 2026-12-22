@@ -1,0 +1,175 @@
+id: fix-jev-retrain-post-deploy-health-check-715d1d
+title: Fix jev-retrain post-deploy health-check race
+column: done
+updated: 2026-12-22 07:18
+priority: high
+tags:
+- jev
+- ada-voice
+- timer-alert
+- health-check
+spec: Fix the post-deploy health-check race in ada-voice scripts/jev-retrain.sh exposed by timer-alert-idc02-jev-retrain.
+  On idc02 the 2026-12-20 05:00 +07 run completed corpus merge/train/checkpoint/deploy, restarted tony-omen jev-student.service
+  at 06:47:59 +07, then ran `sleep 12 && curl -s http://tony-omen.taila0626a.ts.net:8780/health` around 06:48:11;
+  Uvicorn finished startup at 06:48:14, curl exit 7 made ssh return 7 and jev-retrain.service failed even though
+  jev-student is healthy. Replace the fixed 12s sleep + single curl with a bounded readiness wait (for example `curl
+  -fsS --connect-timeout 2 --max-time 5 --retry 15 --retry-delay 2 --retry-connrefused $SERVE_URL/health` or an
+  equivalent shell loop) so deploy succeeds only after /health returns 200 and still fails if the service never
+  comes up. Keep the change shell-only in scripts/jev-retrain.sh; no unit changes. Verify with `bash -n` and shellcheck
+  if available. After merge, pull ~/CascadeProjects/ada-voice on idc02 with `git pull --ff-only` so the weekly timer
+  uses the fixed script; do not run the full retrain just for verification unless separately approved.
+action:
+  type: dispatch
+  repo: ada-voice
+  status: done
+  queued_at: 1797865439
+  lane: devin
+  lane_source: fallback
+  runner: idc02
+  attempts: 1
+  task_id: 20261221-220502-fix-the-post-deploy-health-che
+  sweep:
+    stale_running: 2026-12-21 22:11
+    merge_err: 2026-12-21 22:11
+    close_held: 2026-12-21 22:20
+    spec_cov_carded: fix-jev-retrain-post-deploy-health-check-715d1d-spec-gap
+  result: 'exit=0 ess are out of scope. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261221-220502-fix-the-post-deploy-health-che/transcript.json
+    | devin-task-20261221-220502-fix-the-post-deploy-health-che.service: Consumed 9.485s CPU time.'
+  verified: true
+note: Follow-up from timer-alert-idc02-jev-retrain investigation on 2026-12-21.
+ref: OPS-2951
+comms:
+- at: 2026-12-21 22:03
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 22:03
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-21 22:03
+  from: chaba
+  text: 'spec-refs: 5 refs — 5 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-21 22:03
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 22:03
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-21 22:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene'' (backlog/idle shares connect,
+    uvicorn)'
+- at: 2026-12-21 22:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares bounded, max)'
+- at: 2026-12-21 22:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares git,
+    pull, wait)'
+- at: 2026-12-21 22:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''or-gemini-25-flash-upstream-deprecated'' (backlog/idle shares available,
+    http, verification)'
+- at: 2026-12-21 22:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-idc02-jev-retrain'' (doing/running shares jev, retrain)'
+- at: 2026-12-21 22:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-lanes-panel-single-pane-for-queue-aa9eed'' (backlog/idle
+    shares readiness)'
+- at: 2026-12-21 22:03
+  from: devin
+  text: 'card stamped: spec_verified=2026-12-21 by devin: verified live on idc02/tony-omen during timer-alert-idc02-jev-retrain
+    investigation'
+- at: 2026-12-21 22:04
+  from: chaba
+  text: classified as devin (fallback conf 0.06)
+- at: 2026-12-21 22:04
+  from: devin
+  text: queued for processing
+- at: 2026-12-21 22:04
+  from: idc02
+  text: claimed
+- at: 2026-12-21 22:04
+  from: chaba
+  text: 'mn01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-21 22:05
+  from: chaba
+  text: started devin-task-20261221-220502-fix-the-post-deploy-health-che on idc02 (dispatch)
+- at: 2026-12-21 22:05
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-idc02-jev-retrain] no-op: fix already landed — 3rd live verificatio;
+    [timer-alert-idc02-jev-retrain] no-op: fix already landed — verified live on idc; [timer-alert-idc02-jev-retrain]
+    DIAGNOSED 2026-12-19: jev-retrain.service is sti; [timer-alert-idc02-jev-retrain] finished (failed): profile
+    admission refused — r; [timer-alert-idc02-jev-retrain] merge-sweep: verified gate failed — no delivered; [timer-alert-idc02-jev-retrain]
+    no-op: fix already landed — r'
+- at: 2026-12-21 22:06
+  from: devin
+  text: 'reproduced in worktree: scripts/jev-retrain.sh:59 still has sleep 12 && curl -s $SERVE_URL/health — race
+    confirmed. replacing with bounded curl --retry readiness wait (shell-only, no unit changes).'
+- at: 2026-12-21 22:08
+  from: devin
+  text: 'done: scripts/jev-retrain.sh:59 sleep 12 + single curl replaced with bounded readiness wait (curl -fsS
+    --connect-timeout 2 --max-time 5 --retry 15 --retry-delay 2 --retry-connrefused $SERVE_URL/health). bash -n
+    clean; shellcheck absent; curl retry semantics verified live (connrefused retries then 200, bounded exit 7 on
+    persistent failure). Commits cf667f5 + f94c296 on dispatch branch; outcome doc dispatch-outcome-20261221-220502-fix-the-post-deploy-health-che.md.
+    POST-MERGE STEP for operator/mer'
+- at: 2026-12-21 22:11
+  from: chaba
+  text: 'merge-sweep: devin-task-20261221-220502-fix-the-post-deploy-health-che no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-21 22:11
+  from: chaba
+  text: 'merge-sweep: landing devin-task-20261221-220502-fix-the-post-deploy-health-che failed: push: fatal: could
+    not read Username for ''https://github.com'': No such device or address — 2 commit(s) not in origin/main: work
+    stranded, not merged'
+- at: 2026-12-21 22:12
+  from: idc02
+  text: 'finished (ok): exit=0 ess are out of scope. | Conversation exported: ~/.local/share/devin-dispatch/tasks/20261221-220502-fix-the-post-d'
+- at: 2026-12-21 22:12
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-21 22:12
+  from: chaba
+  text: pushed dispatch/20261221-220502-fix-the-post-deploy-health-che to origin
+- at: 2026-12-21 22:12
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests -k 'not slow' -x
+    -q, 231.8s)
+- at: 2026-12-21 22:12
+  from: chaba
+  text: auto-merged 5019808a (dispatch/20261221-220502-fix-the-post-deploy-health-che) → origin/main
+- at: 2026-12-21 22:12
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261221-220502-fix-the-post-deploy-health-che,
+    branch dispatch/20261221-220502-fix-the-post-deploy-health-che'
+- at: 2026-12-21 22:20
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261221-220502-fix-the-post-deploy-health-che.md
+    declares not-done/partial: "After merge, git pull --ff-only ~/CascadeProjects/ada-voice ")'
+- at: 2026-12-21 22:20
+  from: chaba
+  text: 'merge-sweep: spec coverage incomplete — held in review; remainder auto-carded as fix-jev-retrain-post-deploy-health-check-715d1d-spec-gap
+    (1 item(s): After merge, git pull --ff-only ~/CascadeProjects/ada-voice on idc02)'
+- at: 2026-12-22 07:18
+  from: devin
+  text: 'verified closeout sweep: the original health-check fix merged to ada-voice main, and its spec-gap remainder
+    card is done — idc02 ~/CascadeProjects/ada-voice fast-forwarded to 5019808, retry-connrefused readiness wait
+    verified live, stale failed state cleared, jev-student /health OK, timer armed for 2026-12-27 05:00 +07. Closing
+    the parent fix card.'
+- at: 2026-12-22 07:18
+  from: chaba
+  text: 'merge guard: no session branch/worktree for 20261221-220502-fix-the-post-deploy-health-che — nothing to
+    verify'
+- at: 2026-12-22 07:18
+  from: devin
+  text: closed by devin
+- at: 2026-12-22 07:18
+  from: chaba
+  text: session volcano-ches… hidden on idc02
+spec_verified: '2026-12-21'
+claim:
+  since: 2026-12-21 22:04
+review_kind: verify

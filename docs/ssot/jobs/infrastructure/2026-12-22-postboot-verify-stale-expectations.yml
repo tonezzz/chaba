@@ -1,0 +1,88 @@
+id: postboot-verify-stale-expectations-tony-dell-cleanup
+title: Postboot verify stale expectations on tony-dell — checks repointed, dead units retired
+card: postboot-verify-stale-expectations-tony-dell
+date: 2026-12-22
+host: tony-dell (+ idc03 mask)
+summary: >-
+  Post-reboot post-restart-verify went red on tony-dell for services that
+  were deliberately retired. Root causes fixed: (1) ssot.operations.yml
+  tony_dell post_restart_checks still expected weaviate/mddb/mn-ha-dev
+  containers and a dell-local yomi-api/ha-live; all repointed to declared
+  reality. (2) Dead unit residue on dell: weaviate.service.parked removed,
+  stale generated mddb.service masked. (3) Same drift class found on idc03:
+  retired trade-api.service (OPS-2197) was crash-looping from a quadlet in
+  containers/systemd/migrated-off/ — masked.
+
+key_finding: >-
+  The podman quadlet generator RECURSES into
+  ~/.config/containers/systemd/migrated-off/ — files moved there keep
+  generating live systemd units. "migrated-off" is NOT inert. Dead
+  quadlets must ALSO be masked (systemctl --user mask <unit> -> /dev/null
+  symlink, the mn-ha-dev/kk-ha convention) or moved outside
+  ~/.config/containers/systemd entirely. On tony-dell every migrated-off
+  quadlet already had a mask EXCEPT mddb.service — which is why the
+  retired follower kept appearing as a generated unit and logging
+  'Unknown section Install-disabled' warnings.
+
+changes:
+  repo:
+    - file: docs/ssot/infrastructure/ssot.operations.yml
+      note: >-
+        tony_dell post_restart_checks: podman-core containers now
+        [redis, postgres, raceman] (weaviate dropped — lives on idc02);
+        podman-mddb replaced by mddb-plane http check ->
+        idc03:11023/v1/health (warn); yomi-api repointed 127.0.0.1:3000 ->
+        idc03.taila0626a.ts.net:3000 (warn — remote dep); ha-live repointed
+        tony-dell:8444 -> tony-omen.taila0626a.ts.net:8444 (warn — bridge
+        moved to omen). post_restart checklist text + mddb known_issue
+        updated to declared reality.
+    - file: docs/ssot/infrastructure/ssot.services.yml
+      note: mddb standby_follower status notes the 2026-12-22 unit cleanup.
+    - file: docs/ssot/infrastructure/ssot.audit.hosts.yml
+      note: >-
+        tony-dell mddb.service expected_state inactive -> absent (masked);
+        idc03 trade-api.service -> expected_state absent (retired OPS-2197,
+        masked — was crash-looping NRestarts=480 on denied image pull).
+  host_tony_dell:
+    - "rm ~/.config/systemd/user/weaviate.service.parked"
+    - "rm -rf ~/.config/systemd/user/mddb.service.d"
+    - "ln -sfn /dev/null ~/.config/systemd/user/mddb.service && systemctl --user daemon-reload"
+  host_idc03:
+    - "ln -sfn /dev/null ~/.config/systemd/user/trade-api.service && systemctl --user daemon-reload && systemctl --user stop trade-api.service"
+
+verification:
+  - >-
+    scripts/post-restart-verify.py --host tony-dell --force --exit-code
+    --ops <new ssot.operations.yml> on tony-dell: overall=warn,
+    must_failed=0, rc=0 (report:
+    ~/var/chaba/health/post-restart-verify-tony_dell-9c0efe34.json).
+  - >-
+    ansible/playbooks/host-postboot.yml --limit tony-dell run ON tony-dell
+    with the updated ssot.operations.yml temporarily installed in its
+    exec checkout (restored after): PLAY RECAP ok=11 failed=0,
+    "tony-dell postboot OK", ssot_verify_rc=0. Goes green fleet-wide
+    after this merges + chaba-repo-sync reaches the checkout.
+  - >-
+    tony_omen post_restart_checks audited live — all expectations still
+    true (weaviate-index.timer active, gdrive mounted, sensor-reader
+    :8001 200, GPU + 2.0GHz cap present, dell reachable). checks_common
+    unchanged. No idc01 references in postboot expectations.
+
+residual_warns_not_blocking:
+  - >-
+    failed-user-units (warn): db-freshness-watchdog + flood-alert failing
+    on dell — both already carded (job-chronic-db-freshness-watchdog,
+    cms-auto-flood-alert; flood-alert fix is PR #400 pending merge).
+  - >-
+    physical-seat-xorg / display-dp2 (warn): seat/display variance,
+    expected post-boot noise per severity_model.
+
+followups:
+  - >-
+    tony-dell ~/.config/systemd/user/ holds ~117 *.parked/*.bak files —
+    declared-or-dead violation at scale; carded OPS-2991 for a dedicated
+    sweep.
+  - >-
+    mn01 unreachable via ssh from this dispatch host (host-key)
+    and con01 denied pubkey — migrated-off audit covered idc02/idc03/
+    tony-omen/dell/mn01(local); con01 unchecked.

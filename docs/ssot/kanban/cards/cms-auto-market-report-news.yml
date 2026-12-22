@@ -6,11 +6,11 @@ column: review
 review_kind: triage
 generated: cms-auto-health
 priority: medium
-note: 'last_status=error — too many values to unpack (expected 2). last_run=2026-12-21T08:04:25+00:00 interval=60m
+note: 'last_status=error — too many values to unpack (expected 2). last_run=2026-12-22T01:35:45+00:00 interval=60m
   status=error. Page: https://idc03.taila0626a.ts.net/cms/#/market-report:news'
 help: 'Trigger a manual regen: cms_automation run_now for ''market-report:news'' (or POST /api/cms/pages/market-report:news/regenerate).
   If it repeats, check the page''s generator command in the registry doc.'
-updated: 2026-12-18 09:07
+updated: 2026-12-22 09:18
 comms:
 - at: 2026-12-16 08:50
   from: tony
@@ -19,3 +19,10 @@ comms:
   from: devin
   text: '2026-12-18 sweep: review-column auto card — condition not re-verified this pass (kk-mac unreachable/asleep;
     sdb already adjudicated false-positive 12-13). Left in review for next monitor cycle.'
+- at: 2026-12-22 09:18
+  from: devin
+  text: 'root cause verified live: the market-report:news registry feeds are corrupted into character lists, so
+    the override resolves to no usable feeds. Fix opened in https://github.com/tonezzz/chaba/pull/400 — malformed
+    registry feeds fall back to seed feeds, and the next successful write-back should repair the registry. Live
+    dry-run after patch exits rc=0 and renders current en/th market-news blocks. Do not close until merged, propagated,
+    and the real timer runs green.'

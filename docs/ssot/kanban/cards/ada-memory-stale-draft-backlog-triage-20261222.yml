@@ -1,0 +1,140 @@
+id: ada-memory-stale-draft-backlog-triage-20261222
+title: Triage & clear 71-83d stale Ada memory draft backlog across 10+ banks
+column: done
+updated: 2026-12-22 07:46
+priority: medium
+spec_verified: '2026-12-22'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: paid_frontier
+  status: done
+  queued_at: 1797897669
+  attempts: 1
+  runner: idc02
+  task_id: 20261222-072213-triage-clear-71-83d-stale-ada-
+  sweep:
+    stale_running: 2026-12-22 07:35
+  verified: true
+note: 'Context: ops-memory-standard (2026-12-21 12:38 ICT) flagged severe stale draft pile-up across 10+ Ada banks
+  (71-83d old vs 7-14d policy): developer-tony 2 active / 37 draft (18.5x), devin-handoff 26 active / 78 draft (3.0x),
+  personal-nhong 1 active / 10 draft (10x). ADA-2847 (ada-memory-staleness) and ADA-2855 (ada-memory-merge-proposals)
+  are now fixed, but the backlog remains.
+
+  Done conditions:
+
+  1. Diagnose why drafts are not promoting or expiring under scripts/ada/memory-staleness-sweep.py / mem'
+ref: ADA-2963
+comms:
+- at: 2026-12-22 06:58
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 06:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-mddb-cms-vector-search-latency-recall-20261222'' (backlog/queued
+    shares 20261222)'
+- at: 2026-12-22 06:58
+  from: tony
+  text: queued for processing
+- at: 2026-12-22 07:01
+  from: chaba
+  text: 'idc03 defers: fleet devin-lane gate: fleet devin concurrency cap reached — another session holds the slot'
+- at: 2026-12-22 07:01
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.90 > 0.7)'
+- at: 2026-12-22 07:01
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 07:01
+  from: chaba
+  text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 07:02
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 1.10 > 0.7)'
+- at: 2026-12-22 07:02
+  from: chaba
+  text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 07:05
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 07:11
+  from: chaba
+  text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 07:14
+  from: chaba
+  text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 07:21
+  from: idc02
+  text: claimed
+- at: 2026-12-22 07:22
+  from: chaba
+  text: started devin-task-20261222-072213-triage-clear-71-83d-stale-ada- on idc02 (dispatch executor=devin)
+- at: 2026-12-22 07:22
+  from: chaba
+  text: 'primer injected 8 lesson(s): [logs-auto-idc02-severe-add-failed] [triage 2026-11-26] Still active: another
+    ''m; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ; [fleet-jobs-chronic-failure-triage]
+    primer injected 8 lesson(s): [audit-fleet-fo; [god-benchmark-wiki-refresh] primer injected 8 lesson(s): ssot.jobs.yml
+    has mani; [kanban-review-heap-auto-triage-spec-gap-spec-gap] primer injected 8 lesson(s): ; [kanban-review-heap-auto-triage-spec-gap]
+    primer injected 8 l'
+- at: 2026-12-22 07:22
+  from: devin
+  text: dispatch started — reading card spec + memory-staleness-sweep code
+- at: 2026-12-22 07:25
+  from: devin
+  text: 'DIAGNOSIS: 522 status=draft docs live across 13 writable banks (421 conversation_memory extracts 65-86d,
+    78 devin-handoff, rest distill/gap/lane-retention). Root cause: (1) only promote path is manual vault-inbox
+    review (~900 files backlogged, last batch-triage was 2026-10-04); (2) memory-merge-proposals only scans drafts
+    <=14d so old drafts never get proposals; (3) memory-staleness-sweep only touches status=active — drafts have
+    NO expiry actuator; (4) leak: merge-proposals reject leaves status='
+- at: 2026-12-22 07:34
+  from: chaba
+  text: 'tony-omen defers: host overloaded (5m load/core 0.81 > 0.8)'
+- at: 2026-12-22 07:34
+  from: devin
+  text: 'DONE. Cleared backlog live: 454 status=draft docs >14d retracted across all 15 writable bank collections
+    (0 errors; verified post-run — only the <=14d cohort remains, 28 drafts). Recurrence fixed in code: memory-staleness-sweep.py
+    --apply (daily 08:30 on tony_omen) now runs a draft TTL pass retracting drafts >14d; --expire-drafts standalone,
+    --no-draft-expiry opts out. Root cause: drafts had NO expiry actuator — staleness-sweep only touches active,
+    merge-proposals only scans <=14d, vault-inbox r'
+- at: 2026-12-22 07:35
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-072213-triage-clear-71-83d-stale-ada- no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-22 07:36
+  from: chaba
+  text: 'merge-sweep: merged 29385d69 (dispatch/20261222-072213-triage-clear-71-83d-stale-ada- from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-072213-triage-clear-71-83d-stale-ada-.md)
+    — auto-closed'
+- at: 2026-12-22 07:36
+  from: local
+  text: 'pub milestone: card verified: ada-memory-stale-draft-backlog-triage-20261222 on idc03 — merged 29385d69
+    (dispatch/20261222-072213-triage-clear-71-83d-stale-ada- from idc02) -> origin/master — verified — auto- — merged
+    29385d69 (dispatch/20261222-072213-triage-clear-71-83d-stale-ada- from idc02) -> origin/master — verified —
+    auto-closed [evt-b7615531ca3c0148]'
+- at: 2026-12-22 07:36
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-072213-triage-clear-71-83d-stale-ada-,
+    branch dispatch/20261222-072213-triage-clear-71-83d-stale-ada- on idc02'
+- at: 2026-12-22 07:44
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 07:44
+  from: chaba
+  text: pushed dispatch/20261222-072213-triage-clear-71-83d-stale-ada- to origin
+- at: 2026-12-22 07:44
+  from: chaba
+  text: dispatch/20261222-072213-triage-clear-71-83d-stale-ada- already in origin/master (ancestor check after merge
+    failure)
+- at: 2026-12-22 07:46
+  from: devin
+  text: 'heads-up from ops-mddb-cms-vector-search-latency-recall-20261222-spec-gap: this card''s note was truncated
+    at the board-api 500-char cap at create — done-conditions past char 500 were lost before dispatch. If your outcome
+    declares spec items not-done for text you never saw, that is the known cause; fix merged on the spec-gap dispatch
+    branch.'
+claim:
+  since: 2026-12-22 07:21
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 07:36
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261222-072213-triage-clear-71-83d-stale-ada-.md

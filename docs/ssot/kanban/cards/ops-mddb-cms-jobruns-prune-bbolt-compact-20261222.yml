@@ -1,0 +1,116 @@
+id: ops-mddb-cms-jobruns-prune-bbolt-compact-20261222
+title: Prune >21d job-runs docs & offline-compact mddb-cms bbolt (~57 GB) on idc03
+column: done
+updated: 2026-12-22 07:46
+priority: high
+spec_verified: '2026-12-22'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: paid_frontier
+  status: done
+  queued_at: 1797897542
+  runner: idc03
+  attempts: 1
+  task_id: 20261222-065955-prune-21d-job-runs-docs-offlin
+  result: 20261222-065955-prune-21d-job-runs-docs-offlin finished (inactive) — see `devin-dispatch logs 20261222-065955-prune-21d-job-runs-docs-offlin`
+  verified: true
+note: 'Context: MEM-2945 (VECTOR_SKIP) stopped job-runs from loading/indexing vectors on boot, cutting startup vector
+  load from 354k to 22.5k docs, but 601,319 job-runs docs and legacy float32 vector bytes still occupy ~57 GB in
+  mddb-cms mddb.db on 4-core idc03 (boot still ~1m44s; page-cache pressure). Also check why timer prune-old-docs.service
+  (OPS-1679) failed.
+
+  Done conditions:
+
+  1. Run scripts/ada/prune-old-docs.py --dry-run against :11027 job-runs per docs/ssot/infrastructure/ssot.mddb-retention.yml'
+ref: MEM-2964
+comms:
+- at: 2026-12-22 06:59
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 06:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-stale-draft-backlog-triage-20261222'' (backlog/queued
+    shares 20261222)'
+- at: 2026-12-22 06:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-breadth-momentum-nb10'' (backlog/idle shares 21d)'
+- at: 2026-12-22 06:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-mddb-cms-vector-search-latency-recall-20261222'' (backlog/queued
+    shares 20261222)'
+- at: 2026-12-22 06:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-idc03-prune-old-docs'' (backlog/done shares prune)'
+- at: 2026-12-22 06:59
+  from: tony
+  text: queued for processing
+- at: 2026-12-22 07:00
+  from: chaba
+  text: dispatched 20261222-065955-prune-21d-job-runs-docs-offlin on chaba (executor=devin)
+- at: 2026-12-22 07:00
+  from: chaba
+  text: 'primer injected 8 lesson(s): [timer-alert-idc03-chaba-host-ready-check] primer injected 8 lesson(s): [timer-a;
+    idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ; [timer-alert-idc03-ada-memory-merge-proposals]
+    primer injected 8 lesson(s): [tim; [timer-alert-idc03-chaba-bge-education-shadow] primer injected 8 lesson(s):
+    [tim; [timer-alert-idc03-quadlet-catalog-audit] primer injected 8 lesson(s): [timer-al; prune-old-docs.py still
+    silently fails on ops host-logs (`lis'
+- at: 2026-12-22 07:01
+  from: local
+  text: 'pub progress: card start: ops-mddb-cms-jobruns-prune-bbolt-compact-20261222 on idc03 — dispatched 20261222-065955-prune-21d-job-runs-docs-offlin
+    on chaba — dispatched 20261222-065955-prune-21d-job-runs-docs-offlin on chaba [evt-972d764ea1771560]'
+- at: 2026-12-22 07:12
+  from: devin
+  text: 'progress: dry-run done — job-runs expired=0 (>21d on ts @:11027, deleteWhere, 2s). Compact already landed
+    last night via mddb-cms-job-runs-fts-reindex-purge-off-92c07f (64.6GiB->5.5GiB; db now 6.0GiB, 601,319 docs
+    = pre-ts residue + <21d). Timer-failure root cause found: NOT job-runs — host-logs on mddb-ops :11026 has 626,826
+    expired docs (917k total, ~3wk backlog); export streams fine (456MB/<60s) but a single 500-doc delete-batch
+    exceeds the 300s client timeout (only ~167 committed server-side'
+- at: 2026-12-22 07:20
+  from: devin
+  text: 'DONE. (1) Dry-run executed: job-runs expired=0 (>21d on ts @:11027, deleteWhere, 2s) — correct: meta.ts
+    began ~12-13, all ts docs <=9d; ~466k pre-ts docs are permanent residue per retention SSOT. Nothing to prune.
+    (2) The ~57GiB bbolt was ALREADY compacted last night by mddb-cms-job-runs-fts-reindex-purge-off-92c07f: 69.37GB->5.93GB,
+    boot 1m15s->774ms verified. (3) Timer failure root-caused: NOT job-runs — host-logs on mddb-ops :11026 has 626,826
+    expired docs (917k total, ~3wk backlog); export f'
+- at: 2026-12-22 07:21
+  from: chaba
+  text: run finished (inactive) → review
+- at: 2026-12-22 07:28
+  from: devin
+  text: 'verified closeout sweep: all visible done conditions are satisfied. Dry-run found zero expired job-runs
+    docs; the large bbolt compaction was already executed and verified in the durable trail docs/ssot/jobs/mddb/2026-12-22-mddb-cms-job-runs-fts-purge-compact.yml
+    (69.37GB -> 5.93GB, /health and stats verified); and the prune-old-docs timer failure was root-caused as mddb-ops
+    host-logs backlog rather than job-runs. Closing.'
+- at: 2026-12-22 07:28
+  from: chaba
+  text: 'unmerged commits remain on dispatch/20261222-065955-prune-21d-job-runs-docs-offlin — 1 commit(s) not in
+    origin/master: docs(mddb): job-runs prune dry-run + prune-old-docs timer diagnosis'
+- at: 2026-12-22 07:30
+  from: chaba
+  text: 'merge-sweep: merged f7e1c828 (dispatch/20261222-065955-prune-21d-job-runs-docs-offlin from idc03) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261222-065955-prune-21d-job-runs-docs-offlin.md)
+    — auto-closed'
+- at: 2026-12-22 07:30
+  from: local
+  text: 'pub milestone: card verified: ops-mddb-cms-jobruns-prune-bbolt-compact-20261222 on idc03 — merged f7e1c828
+    (dispatch/20261222-065955-prune-21d-job-runs-docs-offlin from idc03) -> origin/master — verified — auto- — merged
+    f7e1c828 (dispatch/20261222-065955-prune-21d-job-runs-docs-offlin from idc03) -> origin/master — verified —
+    auto-closed [evt-64a97a8eb25a83d6]'
+- at: 2026-12-22 07:30
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-065955-prune-21d-job-runs-docs-offlin,
+    branch dispatch/20261222-065955-prune-21d-job-runs-docs-offlin on idc03'
+- at: 2026-12-22 07:46
+  from: devin
+  text: 'audit note from ops-mddb-cms-vector-search-latency-recall-20261222-spec-gap: this card''s note hit the
+    board-api 500-char cap at create — any done-conditions past char 500 were silently dropped. Outcome doc spec_coverage
+    covers only the visible items; treat unseen-item risk accordingly.'
+claim:
+  since: 2026-12-22 07:00
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 07:30
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261222-065955-prune-21d-job-runs-docs-offlin.md

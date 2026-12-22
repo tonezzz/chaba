@@ -137,7 +137,8 @@ http://:80 {
 	}
 }
 
-:8080 {
+http://127.0.0.1:8080 {
+	bind 127.0.0.1
 	root * /srv/public
 
 	handle /health {
@@ -176,12 +177,20 @@ CADDY_POSTAMBLE = """
 }
 """
 
-# idc02 web-srv is the same route surface on a different site head: the
-# web quadlet publishes only 127.0.0.1:8099:80 (caddy-edge :8088 fronts
-# it), so the app site binds container-loopback explicitly. Derived from
-# CADDY_PREAMBLE so :80/global/pwa/sw.js edits stay shared.
-CADDY_IDC02_PREAMBLE = CADDY_PREAMBLE.replace(
-    "\n:8080 {\n", "\nhttp://127.0.0.1:8080 {\n\tbind 127.0.0.1\n", 1)
+# idc02 web-srv shares the same loopback-bound :8080 site head as
+# tony-dell-web (both sit behind a tailscale-serve/edge front that owns
+# the tailnet IP) — the preamble is emitted verbatim for both surfaces.
+# Derived from CADDY_PREAMBLE so :80/global/pwa/sw.js edits stay shared.
+CADDY_IDC02_PREAMBLE = CADDY_PREAMBLE
+
+# tony-omen web is the same route surface on a wildcard :8080 head: its
+# container is bridge-networked and publishes 127.0.0.1:8080 ->
+# container-IP:8080, so a container-loopback bind would be unreachable
+# through the published port (and no tailscale-serve owns omen :8080).
+# Derived from CADDY_PREAMBLE so :80/global/pwa/sw.js edits stay shared.
+CADDY_OMEN_PREAMBLE = CADDY_PREAMBLE.replace(
+    "\nhttp://127.0.0.1:8080 {\n\tbind 127.0.0.1\n",
+    "\n:8080 {\n", 1)
 
 # Edge-policy blocks emitted inside the app site for surfaces that list
 # them in `extra` — deliberately NOT registry routes: a retired-app
@@ -198,7 +207,8 @@ CADDY_YOLO_TOMBSTONE = """
 # `edges:` key or the surface is listed.
 CADDY_SURFACES = {
     # emit target is the gitignored scratch file; the committed/deployed
-    # copy is stacks/web/Caddyfile (tony-dell mount + tony-omen converge).
+    # copy is stacks/web/Caddyfile (tony-dell mount; tony-omen converges
+    # the dedicated tony-omen-web surface below instead).
     "tony-dell-web": {
         "out": CADDY_OUT,
         "preamble": CADDY_PREAMBLE,
@@ -210,6 +220,15 @@ CADDY_SURFACES = {
     "idc02-web-srv": {
         "out": IDC02_WEBSRV_OUT,
         "preamble": CADDY_IDC02_PREAMBLE,
+        "postamble": CADDY_POSTAMBLE,
+        "extra": [CADDY_YOLO_TOMBSTONE],
+    },
+    # emit target IS the ansible payload — caddy-converge.yml copies it
+    # to ~/chaba-bench/stacks/web/Caddyfile on the bridge-networked web
+    # container (wildcard :8080 head — see CADDY_OMEN_PREAMBLE).
+    "tony-omen-web": {
+        "out": REPO / "ansible/files/tony-omen/web/Caddyfile",
+        "preamble": CADDY_OMEN_PREAMBLE,
         "postamble": CADDY_POSTAMBLE,
         "extra": [CADDY_YOLO_TOMBSTONE],
     },

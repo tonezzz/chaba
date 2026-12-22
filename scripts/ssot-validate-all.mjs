@@ -498,7 +498,11 @@ def kanban_schema_lint(results):
                               is_err)
         text = '\\n'.join(str(data.get(k) or '')
                          for k in ('spec', 'brief'))
-        if INFRA_RE.search(text):
+        # Done-column cards are exempt — parity with card_schema.py
+        # (PR #386): a finished card's spec is history, not a live
+        # contract. Without this the CI lint kept warning on ~350
+        # done cards the write door already exempted.
+        if INFRA_RE.search(text) and str(col) != 'done':
             verified = _parse_day(data.get('spec_verified'))
             stale = verified is None or \
                 (today - verified).days > freshness_days

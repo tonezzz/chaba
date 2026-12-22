@@ -181,12 +181,16 @@ hosts:
       - name: mddb.service
         type: service
         scope: user
-        expected_state: inactive
+        expected_state: absent
         critical: false
-        note: Currently disabled — stopped standby since 2026-10-05; follower migrated to idc02
-          (100.123.163.11:11023). Verify-timeout loop on contended HDD could
-          never converge; quadlet + seeded data kept for manual fallback —
-          reseed before any restart, its LSN is stale
+        note: masked 2026-12-22 (card postboot-verify-stale-expectations-tony-dell) —
+          the quadlet generator recurses into containers/systemd/migrated-off/,
+          so the retired follower quadlet kept emitting a live generated unit;
+          mask matches the mn-ha-dev/kk-ha convention. Dormant seeded standby —
+          follower migrated to idc02 (100.123.163.11:11023), leader idc03;
+          stopped 2026-10-05 (verify-timeout loop on contended HDD); quadlet +
+          seeded data kept for manual fallback — reseed before any restart,
+          its LSN is stale
       - name: chaba-services-regen.timer
         type: timer
         scope: user
@@ -2591,7 +2595,8 @@ hosts:
          note: "migrated from tony-dell 2026-10-16/19 (OPS-0725 ph2/ph4b); moved idc03 -> idc02 2026-10-26 with mn-ha-dev (follows the dev instance it feeds); disabled on idc03"}
       - {name: overnight-assessment.timer, type: timer, scope: user, note: "migrated from tony-dell 2026-10-16/19 (OPS-0725 ph2/ph4b)"}
       - {name: qc-scoreboard.timer, type: timer, scope: user, note: "migrated from tony-dell 2026-10-16/19 (OPS-0725 ph2/ph4b)"}
-      - {name: trade-api.service, type: service, scope: user, note: "migrated from tony-dell 2026-10-16/19 (OPS-0725 ph2/ph4b)"}
+      - {name: trade-api.service, type: service, scope: user, expected_state: absent,
+         note: "RETIRED 2026-12-12 (OPS-2197, card trade-api-on-idc03-unhealthy-data-feeds-223dcf) — Dollar Price DB superseded by gold-thb-usd lab; quadlet moved to containers/systemd/migrated-off/ but the generator recurses there, so the unit kept crash-looping (NRestarts=480, image trade-trade-api:latest denied on docker.io). Masked 2026-12-22 (card postboot-verify-stale-expectations-tony-dell)."}
       - {name: yomi-api.service, type: service, scope: user, note: "migrated from tony-dell 2026-10-16/19 (OPS-0725 ph2/ph4b)"}
       - {name: yomi-backup.timer, type: timer, scope: user, note: "migrated from tony-dell 2026-10-16/19 (OPS-0725 ph2/ph4b)"}
       - {name: yomi-mddb-digest.timer, type: timer, scope: user, note: "migrated from tony-dell 2026-10-16/19 (OPS-0725 ph2/ph4b)"}
@@ -3223,8 +3228,8 @@ hosts:
       - name: wp-backup-pull.service
         reason: "WP plugin-dump pull gets HTTP 404 from Plesk host — endpoint drift, not host drift; tracked by timer-alert-idc02-wp-backup-pull (OPS-1344)"
       - name: jev-retrain.service
-        reason: "Jev student retrain exited 255/EXCEPTION on 2026-11-29 05:20 at step [4/5] deploy to idc01. The script (~/CascadeProjects/ada-bridge/scripts/jev-retrain.sh) sets IDC01=idc01 and scp/ssh to it; idc01 is retired with dead SSH. This is an obsolete deploy target, not a host drift issue. Needs an owner decision to retire or retarget the pipeline; do not clear yet."
-        action: owner-decision-retire-or-retarget-idc01
+        reason: "Jev student retrain exited 7/NOTRUNNING on 2026-12-20 06:48 after a successful deploy: tony-omen jev-student restarted at 06:47:59 but finished Uvicorn startup at 06:48:14, while jev-retrain.sh's fixed `sleep 12` health check ran at ~06:48:11 and curl could not connect yet. Original 2026-11-29 05:20 failure was the retired idc01 deploy target; PR #29 retarget landed 2026-12-19. Fix is queued as OPS-2951; do not clear until the next green weekly run."
+        action: fix-health-check-race-then-next-green-run
   con01:
     tailscale_ip: 100.72.146.39
     description: "Public VPS — Contabo Cloud VPS 8, EU region (8 vCPU/23G/290G,

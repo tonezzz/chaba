@@ -1,0 +1,76 @@
+title: tony-dell lab-data offsite restic leg — gold-thb-usd-causality/data -> idc03
+date: 2026-12-14
+host: tony-dell
+card: backup-second-copy-sdb
+
+summary: >
+  Card backup-second-copy-sdb (OPS-2402). VERIFY FIRST: /dev/sdb (HGST
+  HTS721010A9E630, /dell-backup) is NOT actively degrading — 0 kernel
+  ATA/sdb/I/O errors in 30d, smartd shows only routine temp/spin-up
+  variance (no realloc/pending/UNC attr changes in 30d), matching the
+  closed hw-auto-tony-dell-sdb verdict (interface_crc_errors = interface
+  flag, media healthy). smartctl itself needs root (no NOPASSWD rule);
+  smartd+journal are the watch path.
+
+  WORK: a second restic repo OFF sdb already existed —
+  dell-restic-offsite-copy.sh (weekly Sun 06:00) copies critical-tagged
+  main snapshots + all restic-fleet/<host> repos to
+  sftp:tony@idc03:restic-offsite (repo ~41G, idc03 105G free). The gap:
+  main-repo copies are --tag critical only, so the 65-102GiB home-tier
+  snapshots were never copied — and the gitignored lab data dir
+  experiments/gold-thb-usd-causality/data (~978MiB, 2777 files in the
+  2026-12-13 home snap) lived ONLY on sdb.
+
+  Fix: dell-restic-offsite-copy.sh gained a lab-data leg — a direct
+  `restic backup` of the lab dir into the same offsite repo with
+  --tag lab-data (~1GiB, weekly, own prune group via group-by host,tags
+  keep-last 4 + keep-weekly 4). Home snaps can't be copied wholesale
+  (too big for idc03's remaining space); a targeted dir backup is the
+  simple correct scope.
+
+what_changed:
+  files:
+    - ansible/files/tony-dell/local-bin/dell-restic-offsite-copy.sh
+      # +lab-data leg; deployed to ~/.local/bin/ (ansible:
+      # tony-dell-base.yml converges it; install is owner tony 0755)
+    - docs/ssot/ssot.backup-repos.yml
+      # restic-tony-dell-offsite note documents the lab-data leg
+  no_new_units: >
+    Rides the existing weekly dell-restic-offsite.timer — no ssot.jobs.yml
+    or systemd changes, heartbeat coverage unchanged
+    (restic-tony-dell-offsite, stale_after_h 190).
+
+incidents_found:
+  - >
+    dell-restic-critical.service FAILED 2026-12-14 03:30:53 —
+    "Write: write /tmp/restic-temp-pack-3740135907: disk quota exceeded".
+    /tmp is tmpfs 7.5G (usrquota); it was full at run time and has since
+    drained (988MiB used now). Likely a transient overnight /tmp spike
+    (takeout-nest-pack-worker was active in the same window). Last good
+    critical snap: 2026-12-13 03:30 (d264f2d2). Next run 2026-12-15
+    03:30 — if it fails again, timer-alert/job-health surfaces it;
+    consider TMPDIR on a real disk for restic units if recurrent.
+
+verification:
+  sdb_health: >
+    journalctl -k --since '30 days ago' | grep -icE 'sdb|ata|I/O error|
+    medium error' = 0; journalctl smartd sdb non-routine attrs (excl.
+    temp/spin-up/power-on counters) over 30d = 0 changes.
+  snapshot_freshness: >
+    /dell-backup/restic: critical daily thru 2026-12-13 (today's run
+    failed — see incidents), home weekly 2026-12-13 02:03 (65.9GiB).
+    idc03 offsite repo: 40 snapshots, newest 2026-12-13 across
+    critical+fleet-critical groups.
+  lab_coverage_before: >
+    home snap 489d8ab5 contains 2777 files under
+    /home/tony/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data/
+    — data/ is NOT excluded by dell-restic-backup.sh home excludes.
+  lab_offsite: >
+    manual run of the new leg 2026-12-14 ~13:50 created the first
+    lab-data snapshot on sftp:tony@idc03:restic-offsite; restore-test of
+    one lab CSV documented on card backup-second-copy-sdb.
+
+rollback: >
+  Revert the one-file script change (ansible/files + redeploy) — the
+  offsite repo simply stops receiving lab-data snapshots; existing
+  snapshots remain until monthly prune ages them out.

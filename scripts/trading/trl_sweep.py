@@ -91,11 +91,27 @@ def board_call(method: str, path: str, payload: dict | None = None) -> dict:
 
 
 def fetch_cards(limit: int = 5000) -> list[dict]:
-    out = board_call("GET", f"/cards?fields={CARD_FIELDS}&limit={limit}")
-    cards = out.get("cards")
-    if cards is None and isinstance(out, list):
-        cards = out
-    return cards or []
+    """All cards matching CARD_FIELDS, paginating /cards (cap 1000/page)
+    until the filtered set is exhausted. A single page silently drops
+    cards once the board passes CARDS_MAX_LIMIT — observed 2026-12-22:
+    exactly 1000 returned and in-scope awaiting-entry cards sat beyond
+    the window (trl-scoreboard intake read 0 vs the real backlog)."""
+    out: list[dict] = []
+    offset = 0
+    while len(out) < limit:
+        resp = board_call("GET", f"/cards?fields={CARD_FIELDS}"
+                                f"&limit=1000&offset={offset}")
+        if isinstance(resp, list):      # legacy full-dump payload
+            return resp
+        cards = resp.get("cards") or []
+        out.extend(cards)
+        if not resp.get("truncated") or not cards:
+            break
+        total = resp.get("total")
+        if total is not None and len(out) >= total:
+            break
+        offset += len(cards)
+    return out
 
 
 def post_comment(card_id: str, text: str, frm: str = "chaba") -> dict:

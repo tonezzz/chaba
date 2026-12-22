@@ -1,7 +1,7 @@
 id: trl-scoreboard-page
 title: 'TRL scoreboard: single review surface — every strategy x every stage x verdict x artifact link'
-column: backlog
-updated: 2026-12-21 20:45
+column: done
+updated: 2026-12-22 01:51
 brief: '''Bring all info on the table for team review.'' A generated scoreboard (markdown + ada-cms-pages report)
   showing the full funnel: ideas -> screened -> PIT-clean -> cost-survived -> book-positive -> stress-passed ->
   verdict -> paper -> live. Per strategy: current stage, gate status, key metrics, artifact links, days-in-stage.
@@ -24,7 +24,12 @@ action:
   repo: chaba
   executor: devin
   target_host: idc03
-  status: queued
+  status: done
+  runner: idc03
+  attempts: 1
+  task_id: 20261222-013233-on-idc03-scripts-trading-trl-s
+  result: 20261222-013233-on-idc03-scripts-trading-trl-s finished (inactive) — see `devin-dispatch logs 20261222-013233-on-idc03-scripts-trading-trl-s`
+  verified: true
 ref: KNB-2600
 comms:
 - at: 2026-12-15 19:25
@@ -193,5 +198,70 @@ comms:
 - at: 2026-12-21 20:45
   from: chaba
   text: 'idc03 defers: runner at local cap (1/1) — remote slots unaffected'
-claim: {}
+- at: 2026-12-22 01:31
+  from: idc03
+  text: claimed
+- at: 2026-12-22 01:32
+  from: chaba
+  text: started devin-task-20261222-013233-on-idc03-scripts-trading-trl-s on idc03 (dispatch executor=devin)
+- at: 2026-12-22 01:32
+  from: chaba
+  text: 'primer injected 8 lesson(s): Parent/program cards whose spec is a standing directive produce best as a
+    dated ; [trl-schema-and-registry] primer injected 8 lesson(s): `lane_gate.py review` run; Dispatch worktrees
+    for this program need NO data copy when the task is a verdict; Job-side report commits on exec checkouts need
+    the vi-paper-commit.sh pattern (p; The wiki bot account can WRITE Reports:/Education: via board-api /wiki/page
+    but ; `docs/reports/` IS tracked in chaba (unlike root `reports/`);'
+- at: 2026-12-22 01:35
+  from: devin
+  text: 'dispatch started: exploring TRL schema/sweep/registry — building scripts/trading/trl-scoreboard.py (strategy
+    x stage x verdict funnel -> scoreboard-<date>.md + CMS page via /report), unittest on fixtures'
+- at: 2026-12-22 01:43
+  from: devin
+  text: 'DONE (dispatch 20261222-013233, commit 89577ee2a49 on dispatch branch): scripts/trading/trl-scoreboard.py
+    builds the strategy x stage funnel — artifacts grouped by strategy id (highest stage, latest created wins),
+    registry family/status join, board card states via /cards w/ stage-map.json degrade. Columns per spec (strategy,
+    family, stage, verdict, sharpe/excess/IC, cost-verdict, pit-verdict, paper-age, artifact) + gate/days/card extras,
+    sorted stage desc; registry-only + intake sections. Writes'
+- at: 2026-12-22 01:43
+  from: chaba
+  text: run finished (inactive) → review
+- at: 2026-12-22 01:49
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 01:49
+  from: chaba
+  text: pushed dispatch/20261222-013233-on-idc03-scripts-trading-trl-s to origin
+- at: 2026-12-22 01:49
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 01:49
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 01:49
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 01:49
+  from: chaba
+  text: auto-merged 45f8019a (dispatch/20261222-013233-on-idc03-scripts-trading-trl-s) → origin/master
+- at: 2026-12-22 01:49
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-013233-on-idc03-scripts-trading-trl-s,
+    branch dispatch/20261222-013233-on-idc03-scripts-trading-trl-s'
+- at: 2026-12-22 01:51
+  from: chaba
+  text: 'merge-sweep: dispatch/20261222-013233-on-idc03-scripts-trading-trl-s already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261222-013233-on-idc03-scripts-trading-trl-s.md) — auto-closed'
+- at: 2026-12-22 01:51
+  from: local
+  text: 'pub milestone: card verified: trl-scoreboard-page on idc03 — dispatch/20261222-013233-on-idc03-scripts-trading-trl-s
+    already in origin/master — verified — auto-closed — dispatch/20261222-013233-on-idc03-scripts-trading-trl-s
+    already in origin/master — verified — auto-closed [evt-3937f692756b434d]'
+claim:
+  since: 2026-12-22 01:31
 spec_verified: '2026-12-19'
+review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 01:51
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261222-013233-on-idc03-scripts-trading-trl-s.md

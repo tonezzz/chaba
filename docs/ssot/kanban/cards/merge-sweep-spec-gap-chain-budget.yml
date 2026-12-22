@@ -1,0 +1,69 @@
+id: merge-sweep-spec-gap-chain-budget
+title: 'merge-sweep: bound spec-gap follow-up chains'
+column: backlog
+updated: 2026-12-21 22:03
+brief: Prevent unchanged spec-gap prerequisites from consuming unlimited fresh dispatch budgets across recursive
+  follow-up cards.
+priority: medium
+tags:
+- board-automation
+- merge-sweep
+spec: 'Devin Review on PR #394 identified a real pre-existing policy gap: spec-gap follow-up cards can recurse when
+  a follow-up reports the same uncovered prerequisite. Each fresh child gets a fresh dispatch attempt budget, so
+  an unchanged gap can produce repeated dispatches across generations. PR #394 intentionally fixes only duplicate-id/idempotence
+  collisions; it must not redesign the recursion policy in the same patch.
+
+
+  Design and implement a chain-wide attempt/progress budget for spec-gap follow-ups. Requirements:
+
+  1. Detect ancestry across legacy `-spec-gap` ids and hash-suffixed `-gap-<sha>` ids without relying on ambiguous
+  truncation.
+
+  2. Carry or derive a chain generation/attempt count so a repeated unchanged gap stops spawning fresh dispatches
+  after a bounded budget.
+
+  3. Distinguish "no progress / same uncovered items" from genuinely new uncovered work; new evidence may continue
+  within policy.
+
+  4. When budget is exhausted, leave the card in review or backlog with a clear human request/options instead of
+  silently suppressing the gap.
+
+  5. Add regression tests covering short legacy chains, long hash-suffixed chains, duplicate same-gap reporting,
+  and genuinely changed gap text.
+
+
+  Evidence: PR #394 review thread "Unbounded dispatches for unchanged spec gaps"; merge-sweep `_maybe_card_spec_gap`/`drain_verified`
+  behavior; observed long `ops-report-distill-*spec-gap*` chains.'
+ref: OPS-2952
+comms:
+- at: 2026-12-21 22:03
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-21 22:03
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-21 22:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares drain, exhausted,
+    text)'
+- at: 2026-12-21 22:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares collision,
+    duplicate)'
+- at: 2026-12-21 22:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ncm-code-blocks-detail-composer'' (lab/idle shares design, generation)'
+- at: 2026-12-21 22:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-lifecycle-program'' (backlog/idle shares design, produce)'
+- at: 2026-12-21 22:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trl-scoreboard-page'' (backlog/queued shares instead, reporting)'
+- at: 2026-12-21 22:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares generation)'
+- at: 2026-12-21 22:03
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-repos-conf-drift-ada-pi-legacy-827316'' (backlog/idle
+    shares legacy)'

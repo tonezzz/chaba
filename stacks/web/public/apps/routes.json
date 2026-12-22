@@ -1,14 +1,23 @@
 {
-  "generated": "2026-12-19 16:12 +07",
+  "generated": "2026-12-22 12:02 +07",
   "schema": 1,
   "edges": {
     "tony-dell-web": {
       "kind": "caddy-container",
-      "listen": "http://:80 (lan), tailnet via host",
+      "listen": "http://:80 (lan+tailnet-IP), app site http://127.0.0.1:8080 loopback-only (bind 127.0.0.1)",
       "serves": [
         "lan",
         "tailnet"
-      ]
+      ],
+      "note": "app site MUST stay loopback-bound — tailscale-serve-8080.service owns tailnet-IP:8080 (https); wildcard :8080 raced it at boot (card tony-dell-caddy-8080-vs-tailscale-serve-race, fixed 2026-12-22)"
+    },
+    "tony-omen-web": {
+      "kind": "caddy-container",
+      "listen": "container :80/:8080 wildcard; host publishes 127.0.0.1:8080-8081 only",
+      "serves": [
+        "local"
+      ],
+      "note": "same route surface, wildcard :8080 head REQUIRED — bridge-networked publish forwards to container-IP, so the dell loopback bind would be unreachable (render-routes.py surface tony-omen-web -> ansible/files/tony-omen/web/Caddyfile)"
     },
     "mn01-web": {
       "kind": "caddy",
@@ -433,6 +442,12 @@
       "kind": "static",
       "path": "/apps/viz",
       "owner": "chaba"
+    },
+    "navidrome": {
+      "kind": "proxy",
+      "path": "/apps/navidrome",
+      "owner": "chaba",
+      "local": true
     },
     "vms-snap": {
       "kind": "proxy",

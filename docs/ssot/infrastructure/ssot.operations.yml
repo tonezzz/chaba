@@ -437,12 +437,18 @@ host_notes:
         comparison is meaningful.
     post_restart:
       - >-
-        Podman rootless containers auto-start; verify redis, postgres, weaviate,
-        raceman, mddb are running (podman ps).
+        Podman rootless containers auto-start; verify redis, postgres
+        (chaba-postgres-16), raceman-php are running (podman ps). weaviate
+        moved to idc02 (2026-10-19), mddb is a dormant seeded standby on
+        dell (leader idc03, followers idc02+con01), mn-ha-dev moved to
+        mn01 (2026-11-25) — none are expected containers here.
       - >-
         systemd --user units: mcp-debug-sse, yomi timers, chaba-audit timers,
         mcp-health timer, tony-dell-health-snapshot timer.
-      - Home Assistant + mn-ha-dev reachable; ha-live via Tailscale Serve 8444.
+      - >-
+        mn-ha-dev reachable on mn01 (:8124); ha-live bridge runs on
+        tony-omen via Tailscale Serve :8444; yomi-api lives on idc03 :3000;
+        mddb leader plane on idc03 :11023.
       - gpu-queue on tony-dell:3001 and Caddy on tony-dell:8080 answer.
       - Re-run mcp-health; compare against pre_shutdown snapshot.
       - >-
@@ -453,12 +459,14 @@ host_notes:
       - id: podman-core
         label: Core rootless containers running
         type: podman
-        containers: [redis, postgres, weaviate, raceman]
+        containers: [redis, postgres, raceman]
         severity: must
-      - id: podman-mddb
-        label: mddb container running (4-8 min init is normal)
-        type: podman
-        containers: [mddb]
+      - id: mddb-plane
+        label: mddb leader plane on idc03 healthy (dell keeps dormant seeded standby only)
+        type: http
+        url: http://idc03.taila0626a.ts.net:11023/v1/health
+        expect_status: 200
+        timeout: 15
         severity: warn
       - id: gpu-queue
         label: gpu-queue answers :3001
@@ -467,11 +475,12 @@ host_notes:
         expect_status: 200
         severity: must
       - id: yomi-api
-        label: yomi-api answers :3000
+        label: yomi-api on idc03 answers :3000 (migrated off dell 2026-10-19)
         type: http
-        url: http://127.0.0.1:3000/api/yomi/health
+        url: http://idc03.taila0626a.ts.net:3000/api/yomi/health
         expect_status: 200
-        severity: must
+        timeout: 15
+        severity: warn
       - id: caddy-tailnet
         label: Caddy serves apps via tailnet :8080
         type: http
@@ -479,10 +488,22 @@ host_notes:
         expect_status: 200
         timeout: 15
         severity: must
+      - id: caddy-8080-bind-owner
+        label: :8080 binds disjoint — caddy loopback-only, tailscaled owns tailnet IP (no EADDRINUSE race)
+        type: command
+        shell: >-
+          addrs=$(ss -tlnH 'sport = :8080' | awk '{print $4}' | sed -E 's/%[^:]*//' | sort -u);
+          printf 'listening :8080 -> %s\n' "$(printf '%s\n' "$addrs" | tr '\n' ' ')";
+          bad=$(printf '%s\n' "$addrs" | grep -vE '^(127\.0\.0\.1:8080|\[?::1\]?:8080|100\.68\.142\.13:8080|\[?fd7a:[0-9a-fA-F:]+\]?:8080)$' || true);
+          [ -z "$bad" ] || { echo "unexpected :8080 bind(s): $bad" >&2; exit 1; };
+          printf '%s\n' "$addrs" | grep -qx '100\.68\.142\.13:8080' || { echo 'tailnet-IPv4:8080 missing — tailscale-serve-8080 not bound' >&2; exit 1; };
+          printf '%s\n' "$addrs" | grep -qx '127\.0\.0\.1:8080' || { echo 'loopback:8080 missing — web caddy not bound' >&2; exit 1; }
+        timeout: 15
+        severity: must
       - id: ha-live
-        label: ha-live via Tailscale Serve :8444
+        label: ha-live bridge on tony-omen via Tailscale Serve :8444
         type: http
-        url: https://tony-dell.taila0626a.ts.net:8444
+        url: https://tony-omen.taila0626a.ts.net:8444
         expect_status: [200, 401, 403]
         timeout: 15
         severity: warn
@@ -519,7 +540,10 @@ host_notes:
         tailnet-IP ports at boot; any 0.0.0.0 container bind on the same port
         gets EADDRINUSE. Policy: containers bind 127.0.0.1, serve handles
         tailnet (decided 2026-09-07; see runbook).
-      - mddb takes ~4-8 min to bind ports after start; wait before restarting.
+      - mddb leader (idc03) takes ~4-8 min to bind ports after start; wait
+        before restarting. tony-dell keeps only a dormant seeded standby —
+        its quadlet sits in containers/systemd/migrated-off/, reseed before
+        any restart (LSN stale).
       - >-
         Physical monitor is on the Intel iGPU (card1-DP-2), NOT the AMD card
         (card2). Seat decision 2026-12-01 (card

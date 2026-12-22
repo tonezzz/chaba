@@ -1,7 +1,7 @@
 id: ops-deploy-ada-ha-tony-20261221
 title: 'ops: merge DEV-2906 & deploy ada-voice main (ADA-2900 + DEV-2906) to ada-ha-tony on idc03'
-column: review
-updated: 2026-12-21 12:37
+column: done
+updated: 2026-12-22 12:29
 brief: Merge pushed DEV-2906 branch (dispatch/25691221-111731-repro-evidence-mddb-ops-11025-, held by 300s test-gate
   timeout despite 2130 tests passing) to origin/main, then pull/deploy ada-voice main to ada-ha-tony on idc03 (includes
   ADA-2900 :11027 circuit breaker + DEV-2906 revoice fix).
@@ -33,17 +33,19 @@ action:
   executor: devin
   lane: free_lane
   status: done
-  queued_at: 1797829942
-  runner: idc02
-  attempts: 1
-  task_id: 20261221-121308-goal-land-dev-2906-and-deploy-
+  queued_at: 1797914661
+  attempts: 2
   sweep:
     stale_running: 2026-12-21 12:36
     merge_err: 2026-12-21 12:36
-  result: 'exit=0 : ~/.local/share/devin-dispatch/tasks/20261221-121308-goal-land-dev-2906-and-deploy-/transcript.json
-    | devin-task-20261221-121308-goal-land-dev-2906-and-deploy-.service: Consumed 2min 28.152s CPU time, 1.3G memory
-    peak, 0B memory swap peak.'
-  verified: false
+    zero_commit: 2026-12-22 11:44
+  result: 'exit=0 87761f8587395b3e1a04b5386b2611252cd1, org.opencontainers.image.title=github-mcp-server) | devin-task-25691222-115500-goal-land-dev-2906-and-deploy-.service:
+    Consumed 2min 52.254s CPU time over 6min 12.496s wall clock time, 1.8G memory peak.'
+  verified: true
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=0; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  runner: tony-dell
+  task_id: 25691222-115500-goal-land-dev-2906-and-deploy-
 ref: OPS-2909
 comms:
 - at: 2026-12-21 12:12
@@ -147,7 +149,105 @@ comms:
 - at: 2026-12-21 12:37
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/main'
+- at: 2026-12-22 11:44
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — branch head == base tip
+    — nothing committed; unit: exit_code=0; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced nothi (column -> backlog)'
+- at: 2026-12-22 11:44
+  from: chaba
+  text: 'tony-macbook defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 11:44
+  from: chaba
+  text: 'kk-mac defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /Users/kkkakk/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 11:44
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-22 11:45
+  from: chaba
+  text: 'tony-dell defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 11:45
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.10 > 0.7)'
+- at: 2026-12-22 11:45
+  from: chaba
+  text: 'idc03 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 11:45
+  from: chaba
+  text: 'idc02 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 11:45
+  from: chaba
+  text: 'mn01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 11:45
+  from: chaba
+  text: 'con01 defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 11:45
+  from: chaba
+  text: 'tony-omen defers: push guard: no push:ada-voice label and `git push --dry-run` fails in /home/tony/CascadeProjects/ada-voice
+    — this host can''t land the branch, so the card stays queued for a host with push creds (card runner-push-cred-gap)'
+- at: 2026-12-22 11:54
+  from: tony-dell
+  text: claimed
+- at: 2026-12-22 11:55
+  from: chaba
+  text: started devin-task-25691222-115500-goal-land-dev-2906-and-deploy- on tony-dell (dispatch executor=devin)
+- at: 2026-12-22 11:55
+  from: chaba
+  text: 'primer injected 8 lesson(s): A dispatch "no committed deliverable" verify can be wrong when the branch
+    was pu; Card spec named tony-dell as ada-voice edit point, but dispatch ran on tony-macb; [ops-deploy-ada-ha-tony-20261221]
+    merge-sweep: landing devin-task-20261221-12130; Dispatch auto-merge can strand a completed worktree commit when
+    master moves mid; Dispatch branches for blocked sessions stay LOCAL-ONLY (never pushed); a later a; Dispatch
+    branches go stale fast (kanban-commit every ~15min +'
+- at: 2026-12-22 12:00
+  from: devin
+  text: DEV-2906 (010c155e) + ADA-2900 (f98aa302/548a0e15) confirmed already on origin/main; dispatch branch had
+    0 ahead. Fixed date-bomb in test_market_quote (age_days broke on 2026-12-22 rollover, would fail deploy pytest
+    gate) — c601aa18 pushed ff to main. Full suite 2133 passed. Deploying ada-ha-tony on idc03 next.
+- at: 2026-12-22 12:01
+  from: devin
+  text: 'DONE: ada-ha-tony on idc03 deployed at c601aa18 (+docs f4d42243 pulled). /api/health 200, ok:true, 25 banks,
+    cm errors:{}; journalctl clean startup. DEV-2906+ADA-2900 confirmed on origin/main; comments posted on both
+    cards (already in done). Outcome doc: dispatch-outcome-25691222-115500-goal-land-dev-2906-and-deploy-.md on
+    main.'
+- at: 2026-12-22 12:02
+  from: tony-dell
+  text: 'finished (ok): exit=0 87761f8587395b3e1a04b5386b2611252cd1, org.opencontainers.image.title=github-mcp-server)
+    | devin-task-25691222-115'
+- at: 2026-12-22 12:02
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-22 12:02
+  from: chaba
+  text: session produced no commits — the branch head is just an old base commit; NOT verified (merge-sweep counts
+    this a failed dispatch attempt)
+- at: 2026-12-22 12:02
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691222-115500-goal-land-dev-2906-and-deploy-,
+    branch dispatch/25691222-115500-goal-land-dev-2906-and-deploy-'
+- at: 2026-12-22 12:13
+  from: chaba
+  text: 'merge-sweep: dispatch/25691222-115500-goal-land-dev-2906-and-deploy- already in origin/main — marked verified
+    (exit_code=0; outcome doc dispatch-outcome-25691222-115500-goal-land-dev-2906-and-deploy-.md) — auto-closed'
+- at: 2026-12-22 12:13
+  from: local
+  text: 'pub milestone: card verified: ops-deploy-ada-ha-tony-20261221 on idc03 — dispatch/25691222-115500-goal-land-dev-2906-and-deploy-
+    already in origin/main — verified — auto-closed — dispatch/25691222-115500-goal-land-dev-2906-and-deploy- already
+    in origin/main — verified — auto-closed [evt-167a3cfabcbb359f]'
+- at: 2026-12-22 12:29
+  from: chaba
+  text: '[strand-err:49c53679f9e2] merge-sweep: landing verified strand dispatch/20261221-121308-goal-land-dev-2906-and-deploy-
+    on ada-voice failed: push: fatal: could not read Username for ''https://github.com'': No such device or address
+    — 1 commit(s) not in origin/main: work still stranded'
 spec_verified: '2026-12-21'
 claim:
-  since: 2026-12-21 12:12
+  since: 2026-12-22 11:54
 review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 12:13
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691222-115500-goal-land-dev-2906-and-deploy-.md

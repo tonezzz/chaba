@@ -1,0 +1,185 @@
+id: gold-jump-hazard-daily
+title: 'Gold jump-hazard: upstream --label{up,dn,abs2} + daily scoring step in gold-thb-usd-lab'
+column: done
+updated: 2026-12-22 04:21
+brief: 'OPS-2300/OPS-2302 follow-up (Tony 2026-12-13: ''proceed'' on daily accumulation). Two parts: (1) generalize
+  research/jump_hazard.py with --label so up/dn/abs2 jump models coexist; (2) wire daily scoring into the gold-thb-usd-lab
+  06:30 chain so data/jump_hazard_*.csv accumulates — the ~30-60d live-evidence clock that gates any future alert
+  slot.'
+priority: medium
+tags:
+- gold
+- gold-lab
+- risk
+spec: In experiments/gold-thb-usd-causality/ + docs/ssot/infrastructure/ssot.jobs.yml. Research/observational only
+  — NO changes to score_window gates, paper_trade ledgers, or any trading surface; this card only produces daily
+  hazard CSVs.
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: fallback
+  repo: chaba
+  attempts: 2
+  sweep:
+    stale_running: 2026-12-13 16:08
+    zero_commit: 2026-12-13 16:08
+  verified: true
+  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: no exit record; retry
+    hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
+  runner: idc02
+comms:
+- at: 2026-12-13 16:03
+  from: chaba
+  text: classified as devin (fallback conf 0.30)
+- at: 2026-12-13 16:03
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-13 16:03
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.14 > 0.7)'
+- at: 2026-12-13 16:04
+  from: tony-macbook
+  text: claimed
+- at: 2026-12-13 16:04
+  from: devin
+  text: 'DETAILED SPEC (for the dispatched agent):
+
+
+    PART 1 — research/jump_hazard.py --label {up,dn,abs2}
+
+    - A proven scratch patch exists: tony-dell:~/gold-jump-spliced/jump_hazard_dn.py (ssh tony-dell). It adds --label,
+    suffixes ckpt names jump_hazard_preds_{label}_{set}_h{h}_{model}.csv, writes jump_hazard_{label}.csv + jump_hazard_report_{label}.json,
+    uses y_{label}_h{h} for walk_forward + lr_walk_contribs, and event_study(..., ascending=(label==''dn'')) via
+    nsmallest for down-jumps. Generalize to all t'
+- at: 2026-12-13 16:05
+  from: chaba
+  text: started devin-task-20261213-160502-in-experiments-gold-thb-usd-ca on tony-macbook (dispatch)
+- at: 2026-12-13 16:05
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set;
+    Dispatch worktrees lack the gitignored experiment `data/` — point `--data` at th; gold-paper-trade writes ledgers
+    under ~/gold-eval/paper on tony-dell (runtime, n; [bank-tx-index-structured-transaction-tab-60b800] primer injected
+    8 lesson(s): [; [gold-jump-hazard-bakeoff] LANE-D RECON (Tony asked, verified live 2026-12-13 — ; [gold-jump-hazard-bakeoff]
+    primer injected 8 lesson(s): [gold'
+- at: 2026-12-13 16:08
+  from: chaba
+  text: 'merge-sweep: devin-task-20261213-160502-in-experiments-gold-thb-usd-ca no longer active on tony-macbook
+    but card still says running — sweeping its branch'
+- at: 2026-12-13 16:08
+  from: chaba
+  text: 'merge-sweep: verified gate failed — no delivered work — head is an old base commit — nothing committed;
+    unit: no exit record; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session
+    legitimately produced nothing; auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-13 16:08
+  from: idc02
+  text: claimed
+- at: 2026-12-13 16:09
+  from: chaba
+  text: started devin-task-20261213-160921-in-experiments-gold-thb-usd-ca on idc02 (dispatch)
+- at: 2026-12-13 16:09
+  from: chaba
+  text: 'primer injected 8 lesson(s): Dispatch worktrees on con01 have no `experiments/gold-thb-usd-causality/data/set;
+    Dispatch worktrees lack the gitignored experiment `data/` — point `--data` at th; gold-paper-trade writes ledgers
+    under ~/gold-eval/paper on tony-dell (runtime, n; idc02''s kanban-dispatch.service was a linked unit running
+    a stale scripts/-only ; [bank-tx-index-structured-transaction-tab-60b800] primer injected 8 lesson(s): [; [gold-jump-hazard-bakeoff]
+    LANE-D RECON (Tony asked, verified'
+- at: 2026-12-13 16:09
+  from: devin
+  text: 'attempt 2 on idc02: reading card spec + jump_hazard.py + jobs chain; will generalize --label {up,dn,abs2}
+    and wire daily scoring into gold-thb-usd-lab 06:30 chain'
+- at: 2026-12-13 16:09
+  from: devin
+  text: 'started on tony-macbook worktree. Card comms spec was truncated at source (~1000 char cap) — working from
+    brief + PART1 detail: generalizing research/jump_hazard.py --label{up,dn,abs2} per the proven tony-dell scratch
+    patch, plus incremental ckpt extension so the 06:30 chain can append daily rows (full walk-forward ckpts otherwise
+    freeze at first run).'
+- at: 2026-12-13 16:21
+  from: devin
+  text: 'attempt 2 progress: adopted the proven ~/gold-jump-daily/jump_hazard.py scratch (byte-identical, found
+    on tony-dell — attempt-1 did the work, died at commit). Committed it to research/jump_hazard.py + wired 3 label
+    runs into gold-thb-usd-lab 06:30 chain (ssot.jobs.yml + regenerated unit). Live bootstrap verified: jump_hazard_up.csv
+    accumulating through 2026-12-11, h5 primary=B_credit_fred|lr. dn/abs2 bootstraps running on tony-dell now.'
+- at: 2026-12-13 16:22
+  from: devin
+  text: 'up-label seed run DONE on tony-dell exec data: jump_hazard_up.csv (5451 rows thru 2026-12-11) + report_up.json
+    written; h5 primary B_credit_fred|lr lift 4.078 matches research baseline; tail days now scored (predict-all
+    change). ssot.jobs.yml 06:30 chain updated with 3 label runs. dn+abs2 seed runs in flight (another agent also
+    launched them — same scratch script, idempotent). Next: incremental-rerun verification.'
+- at: 2026-12-13 16:31
+  from: devin
+  text: 'DONE (attempt 2). Commit c8d2d122d6a: research/jump_hazard.py --label {up,dn,abs2} (per-label jump_hazard_{label}.csv
+    + report + preds ckpts; incremental ckpt extension; predict-all-test-days so newest bar scores daily; sticky
+    primary) + gold-thb-usd-lab 06:30 chain runs all 3 labels (ssot.jobs.yml + regenerated unit; log ~/gold-eval/jump-hazard.log)
+    + jobs doc docs/ssot/jobs/experiments/2026-12-13-gold-jump-hazard-daily.yml. Verified live on tony-dell: all
+    3 labels bootstrapped, jump_hazard_{up'
+- at: 2026-12-13 16:32
+  from: chaba
+  text: 'merge-sweep: merged fce99e37 (dispatch/20261213-160921-in-experiments-gold-thb-usd-ca from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261213-160921-in-experiments-gold-thb-usd-ca.md)
+    — auto-closed'
+- at: 2026-12-13 16:32
+  from: local
+  text: 'pub milestone: card verified: gold-jump-hazard-daily on idc03 — merged fce99e37 (dispatch/20261213-160921-in-experiments-gold-thb-usd-ca
+    from idc02) -> origin/master — verified — auto- — merged fce99e37 (dispatch/20261213-160921-in-experiments-gold-thb-usd-ca
+    from idc02) -> origin/master — verified — auto-closed [evt-9353a8061225b862]'
+- at: 2026-12-13 16:32
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-160921-in-experiments-gold-thb-usd-ca,
+    branch dispatch/20261213-160921-in-experiments-gold-thb-usd-ca on idc02'
+- at: 2026-12-13 16:36
+  from: devin
+  text: 'no-op: superseded attempt — this session (160502) was declared dead at 16:08 and attempt 2 (160921) adopted
+    my scratch work on tony-dell (~/gold-jump-daily/jump_hazard.py, md5-verified byte-identical), committed c8d2d122d6a,
+    merged fce99e37, card verified+closed 16:32. I independently re-verified the same live artifacts before discovering
+    the merge: jump_hazard_{up,dn,abs2}.csv + reports + 12 ckpts each on exec data thru 2026-12-11; incremental
+    [ckpt+] rerun reproduced jump_hazard_up.csv byte-id'
+- at: 2026-12-13 16:40
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 16:40
+  from: chaba
+  text: pushed dispatch/20261213-160921-in-experiments-gold-thb-usd-ca to origin
+- at: 2026-12-13 16:40
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-13 16:47
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-13 16:47
+  from: chaba
+  text: pushed dispatch/20261213-160502-in-experiments-gold-thb-usd-ca to origin
+- at: 2026-12-13 16:47
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-13 16:47
+  from: chaba
+  text: test gate passed (/home/tony/.local/bin/uv run --quiet --no-project --with=pytest --with=pyyaml python -m
+    pytest tests/board/test_merge_sweep.py tests/board/test_dispatch_close_out.py tests/board/test_claim_order.py
+    tests/board/test_queue_time_classify.py tests/board/test_lane_envelope_staging.py tests/board/test_runner_agent_lane.py
+    tests/board/test_runner_agent_reconcile.py tests/board/test_worktree_gc.py tests/board/test_runner_push_guard.py
+    tests/board/test_board_api_mutations.py tests/board
+- at: 2026-12-13 16:47
+  from: chaba
+  text: auto-merged 7c324370 (dispatch/20261213-160502-in-experiments-gold-thb-usd-ca) → origin/master
+- at: 2026-12-13 16:47
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261213-160502-in-experiments-gold-thb-usd-ca,
+    branch dispatch/20261213-160502-in-experiments-gold-thb-usd-ca'
+- at: 2026-12-14 18:42
+  from: devin
+  text: '2026-12-14 — both legs moved to 35y masters (commits 073219ce84d, 2d5e8830f7f, 0b4546ff48b on master).
+    USD leg: xau_usd_spliced.csv (Perth 1991-2000 + GC=F) under live xau_usd.csv GC=F tail — 10,986 rows 1991-06-21->2026-12-13,
+    132 up-jump events vs ~75. THB leg: FRED DEXTHUS 1991+ head under live usd_thb.csv tail — 9,439 rows, captures
+    1997 baht crisis (XAU/THB +20.9% on 1997-07-02). New cols: streak_{,evt_,ens_}h{1,5} = consecutive days score>=0.90
+    (persistence signal for future alert rule; ev'
+- at: 2026-12-22 04:21
+  from: tony
+  text: archived (7d in done, verified)
+ref: OPS-2309
+claim:
+  since: 2026-12-13 16:08
+auto_close:
+  by: merge-sweep
+  at: 2026-12-13 16:32
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261213-160921-in-experiments-gold-thb-usd-ca.md

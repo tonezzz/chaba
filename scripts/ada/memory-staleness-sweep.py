@@ -21,6 +21,8 @@ Suggested timers: sweep weekly, --apply daily (consumes answers).
 Usage:
   memory-staleness-sweep.py             # ask about the stalest doc
   memory-staleness-sweep.py --apply     # consume a pending iPhone verdict
+                                        # + expire stale drafts
+  memory-staleness-sweep.py --expire-drafts  # draft TTL pass only
   memory-staleness-sweep.py --dry-run   # report only
 """
 
@@ -58,6 +60,15 @@ HA_SSH_HOST = os.environ.get("ADA_HA_SSH_HOST", "tony-omen")
 SWEEP_INSTANCE = "tony"
 MAX_AGE_DAYS = 90
 REASK_DAYS = 30
+# Draft TTL: status=draft docs are the unreviewed extract queue. The only
+# promote path is human review (vault inbox -> consolidate-memory) and the
+# only automated triage is memory-merge-proposals, which scans drafts
+# <=14d. Without an expiry actuator drafts pile up forever — the
+# 2026-12-22 backlog was 482 drafts, oldest 86d (card
+# ada-memory-stale-draft-backlog-triage-20261222). Drafts older than this
+# are retracted in the daily --apply pass; the vault inbox keeps the
+# review copy and retracted docs stay auditable via include_inactive.
+DRAFT_EXPIRE_DAYS = 14
 HELPER = "input_text.devin_confirmation"
 NOTIFY_SERVICE = "mobile_app_tony_ip"
 TAG_PREFIX = "stale-"
@@ -214,6 +225,94 @@ def tag_for(collection: str, key: str) -> str:
     return TAG_PREFIX + hashlib.sha1(f"{collection}:{key}".encode()).hexdigest()[:8]
 
 
+# ------------------------------------------------------------- draft TTL
+
+def _doc_day(doc: dict) -> str:
+    """ISO day a draft was written — meta.ts/valid_from/last_verified,
+    else addedAt. '' when nothing parses (treated as not-stale: never
+    retract on a missing clock)."""
+    meta = doc.get("meta") or {}
+    for field in ("ts", "valid_from", "last_verified"):
+        v = _meta_first(meta, field)
+        if v and re.match(r"\d{4}-\d{2}-\d{2}", v):
+            return v[:10]
+    ts = doc.get("addedAt")
+    if isinstance(ts, (int, float)) and ts > 0:
+        return date.fromtimestamp(ts).isoformat()
+    return ""
+
+
+def writable_bank_collections() -> list[tuple[str, str]]:
+    """(bank, collection) for every writable bank, all {instance}
+    expansions. Draft expiry is queue hygiene, not instance-scoped recall
+    — it covers the same set memory-standard measures (incl. kk-scoped
+    banks the iPhone sweep never asks about)."""
+    out = []
+    for name, spec in load_banks().items():
+        if not spec.get("writable"):
+            continue
+        coll = str(spec.get("mddb_collection") or "")
+        if not coll:
+            continue
+        if "{instance}" in coll:
+            for inst in spec.get("instances") or [SWEEP_INSTANCE]:
+                out.append((name, coll.replace("{instance}", inst)))
+        else:
+            out.append((name, coll))
+    return out
+
+
+def expire_stale_drafts(max_age_days: int, dry: bool) -> int:
+    """Retract status=draft docs older than the review window.
+
+    Drafts are the unreviewed extract queue: the promote path is human
+    review (vault inbox -> consolidate-memory) and the only automated
+    triage (memory-merge-proposals) scans drafts <=14d — so without this
+    pass drafts never expire. Retract (not delete): the doc stays
+    auditable via include_inactive and the vault inbox keeps the review
+    copy. Returns the number retracted."""
+    today = date.today().isoformat()
+    cutoff = (date.today() - timedelta(days=max_age_days)).isoformat()
+    retracted = kept = errors = 0
+    seen: set[str] = set()
+    for bank, coll in writable_bank_collections():
+        if coll in seen:
+            continue
+        seen.add(coll)
+        docs = _post("/search", {
+            "collection": coll,
+            "filterMeta": {"status": ["draft"]},
+            "limit": 1000, "includeContent": False})
+        for d in docs or []:
+            if not isinstance(d, dict):
+                continue
+            born = _doc_day(d)
+            if not born or born >= cutoff:
+                kept += 1
+                continue
+            key = d.get("key")
+            age = (date.today() - date.fromisoformat(born)).days
+            meta = dict(d.get("meta") or {})
+            meta["status"] = ["retracted"]
+            meta["retracted_reason"] = [
+                f"draft TTL: unreviewed {age}d > {max_age_days}d — review "
+                "copy retained in docs/ada-memory/inbox/ + retracted doc "
+                f"(memory-staleness-sweep {today})"]
+            meta["last_verified"] = [today]
+            print(f"  {'(dry) ' if dry else ''}retract {coll}:{key} "
+                  f"({age}d)")
+            if not dry:
+                r = _post("/update", {"collection": coll, "key": key,
+                                      "lang": "en", "meta": meta})
+                if r is None or r == "missing":
+                    errors += 1
+                    continue
+            retracted += 1
+    print(f"draft TTL: {retracted} retracted, {kept} kept "
+          f"(<={max_age_days}d or undated), {errors} error(s)")
+    return retracted
+
+
 def ask_iphone(doc: dict, tag: str, dry: bool) -> bool:
     question = f'Still true? "{doc["snippet"]}" [{tag}]'
     if len(question) > 240:
@@ -306,6 +405,12 @@ def main() -> int:
                                  formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--apply", action="store_true",
                     help="consume a pending iPhone verdict")
+    ap.add_argument("--expire-drafts", action="store_true",
+                    help="only run the draft TTL pass (no iPhone flow)")
+    ap.add_argument("--expire-days", type=int, default=DRAFT_EXPIRE_DAYS,
+                    help="retract status=draft docs older than this many days")
+    ap.add_argument("--no-draft-expiry", action="store_true",
+                    help="skip the draft TTL pass in --apply mode")
     ap.add_argument("--max-age", type=int, default=MAX_AGE_DAYS,
                     help="last_verified older than this many days is stale")
     ap.add_argument("--min-uses", type=int, default=0,
@@ -315,8 +420,29 @@ def main() -> int:
     args = ap.parse_args()
 
     state = load_state()
+    if args.expire_drafts:
+        n = expire_stale_drafts(args.expire_days, args.dry_run)
+        if n and not args.dry_run:
+            emit_event(
+                "Ada memory: stale drafts expired",
+                f"{n} status=draft doc(s) older than {args.expire_days}d "
+                "retracted by the draft TTL pass. Review copies remain in "
+                "docs/ada-memory/inbox/; retracted docs stay auditable.",
+                False)
+        return 0
     if args.apply:
-        return apply_pending(state, args.dry_run)
+        rc = apply_pending(state, args.dry_run)
+        if not args.no_draft_expiry:
+            n = expire_stale_drafts(args.expire_days, args.dry_run)
+            if n and not args.dry_run:
+                emit_event(
+                    "Ada memory: stale drafts expired",
+                    f"{n} status=draft doc(s) older than "
+                    f"{args.expire_days}d retracted by the daily draft TTL "
+                    "pass. Review copies remain in docs/ada-memory/inbox/; "
+                    "retracted docs stay auditable.",
+                    False)
+        return rc
 
     # One question at a time — the helper is single-slot and shared.
     if state.get("pending"):

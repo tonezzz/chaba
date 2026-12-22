@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-21 19:26
+updated: 2026-12-22 12:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,113 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-18 19:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: flood-alert — was failing (consecutive-failures:30), now green.'
-  req: jhs-tony_dell-flood-alert-rec-e13
-- at: 2026-12-18 20:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: flood-alert (Flood situation alert push (severity watchdog
-    -> HA/ntfy)) — consecutive-failures:6 — journal: 368 attempt(s), 210 success(es), consec-fail=6 — last error:
-    ''ValueError: too many values to unpack (expected 2, got 14)'''
-  req: jhs-tony_dell-flood-alert-new-e13
-- at: 2026-12-18 20:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: nest-queue-health — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-tony_dell-nest-queue-health-rec-e53
-- at: 2026-12-18 20:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: takeout-nest-pack-worker — was failing (timer-no-next-elapse),
-    now green.'
-  req: jhs-tony_dell-takeout-nest-pack-worker-rec-e38
-- at: 2026-12-18 20:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: tony-dell-monitor — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-tony_dell-tony-dell-monitor-rec-e45
-- at: 2026-12-18 21:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: google-calendar-token-watch (Google Calendar OAuth token freshness
-    watch — refresh probe + consent-age fuse) — units-missing:google-calendar-token-watch.service,google-calendar-token-watch.timer'
-  req: jhs-tony_dell-google-calendar-token-watch-new-e0
-- at: 2026-12-18 21:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: nest-queue-health (Nest queue health snapshot — ada-nest +
-    kk-llm + video + KK worker) — timer-no-next-elapse — journal: 2779 attempt(s), 2778 success(es), consec-fail=0'
-  req: jhs-tony_dell-nest-queue-health-new-e53
-- at: 2026-12-18 21:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: set-anomaly-scan (SET daily anomaly scan — top/bottom movers
-    + recurring-pattern hypothesis cards) — units-missing:set-anomaly-scan.service,set-anomaly-scan.timer'
-  req: jhs-tony_dell-set-anomaly-scan-new-e0
-- at: 2026-12-18 22:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: devnest-capacity-broker (DevNest shared capacity broker) —
-    timer-no-next-elapse — journal: 1022 attempt(s), 271 success(es), consec-fail=0'
-  req: jhs-tony_dell-devnest-capacity-broker-new-e12
-- at: 2026-12-18 22:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: opencode-models-sync (OpenCode models sync — provider map
-    + profile allowlist drift check) — consecutive-failures:3 — journal: 87 attempt(s), 84 success(es), consec-fail=3
-    — last error: ''  "profile_route_missing: ssot-research allows litellm/gemini-3.5-flash, litellm/gemini-3.5-flash-free
-    \u2014 no such route"'''
-  req: jhs-tony_dell-opencode-models-sync-new-e0
-- at: 2026-12-18 23:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: queue-mgr (Queue mgr — mirror ada-nest Drive queue to WP nest_job)
-    — timer-no-next-elapse — journal: 1053 attempt(s), 1053 success(es), consec-fail=0'
-  req: jhs-tony_dell-queue-mgr-new-e39
-- at: 2026-12-18 23:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: nest-queue-health — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-tony_dell-nest-queue-health-rec-e54
-- at: 2026-12-19 00:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: aihub-devin-usage-freshness (AI Hub Devin usage dump freshness
-    (bridge capture staleness)) — timer-no-next-elapse — journal: 14 attempt(s), 14 success(es), consec-fail=0'
-  req: jhs-tony_dell-aihub-devin-usage-freshness-new-e1
-- at: 2026-12-19 00:23
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: queue-mgr — was failing (timer-no-next-elapse), now green.'
-  req: jhs-tony_dell-queue-mgr-rec-e40
-- at: 2026-12-19 01:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: takeout-nest-pack-worker (Takeout-nest pack worker — tony-dell)
-    — timer-no-next-elapse — journal: 5359 attempt(s), 5359 success(es), consec-fail=0'
-  req: jhs-tony_dell-takeout-nest-pack-worker-new-e38
-- at: 2026-12-19 01:23
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: aihub-devin-usage-freshness — was failing (timer-no-next-elapse),
-    now green.'
-  req: jhs-tony_dell-aihub-devin-usage-freshness-rec-e2
-- at: 2026-12-19 02:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: kk-mac-model-status (Refresh kk-mac model status annotation
-    (OpenChamber picker)) — timer-no-next-elapse — journal: 5423 attempt(s), 5423 success(es), consec-fail=0'
-  req: jhs-tony_dell-kk-mac-model-status-new-e24
-- at: 2026-12-19 02:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: market-calls-score (Market-Outlook auto-scorer — CALL| lines
-    vs actuals -> Market-Calls-Scorecard) — units-missing:market-calls-score.service,market-calls-score.timer'
-  req: jhs-tony_dell-market-calls-score-new-e0
-- at: 2026-12-19 02:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: nest-queue-health (Nest queue health snapshot — ada-nest +
-    kk-llm + video + KK worker) — timer-no-next-elapse — journal: 2715 attempt(s), 2714 success(es), consec-fail=0'
-  req: jhs-tony_dell-nest-queue-health-new-e54
-- at: 2026-12-19 02:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: signal-screen-refresh (Signal x horizon screen refresh — eligible-cell
-    canon regeneration) — units-missing:signal-screen-refresh.service,signal-screen-refresh.timer'
-  req: jhs-tony_dell-signal-screen-refresh-new-e0
-- at: 2026-12-19 02:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: tony-dell-mcp-health (Query tony-omen mcp-health critical
-    score (every 5min)) — consecutive-failures:7 — journal: 1089 attempt(s), 1054 success(es), consec-fail=7 — last
-    error: ''{"timestamp":"2026-12-18T19:22:24Z","mcp-health":"failed"}'''
-  req: jhs-tony_dell-tony-dell-mcp-health-new-e17
 - at: 2026-12-19 03:25
   from: chaba
   text: '[job-health-sweep] RECOVERED on tony_dell: kk-mac-model-status — was failing (timer-no-next-elapse), now
@@ -1058,5 +951,112 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on tony_dell: flood-alert — was failing (consecutive-failures:3), now green.'
   req: jhs-tony_dell-flood-alert-rec-e21
+- at: 2026-12-21 21:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: devnest-capacity-broker (DevNest shared capacity broker) —
+    consecutive-failures:14 — journal: 957 attempt(s), 394 success(es), consec-fail=14 — last error: ''{"ok": true,
+    "job": "devnest-capacity-broker", "service_result": "timeout", "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
+    "mddb": "mddb 20'''
+  req: jhs-tony_dell-devnest-capacity-broker-new-e15
+- at: 2026-12-21 21:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: flood-alert (Flood situation alert push (severity watchdog
+    -> HA/ntfy)) — consecutive-failures:6 — journal: 343 attempt(s), 119 success(es), consec-fail=6 — last error:
+    ''ValueError: too many values to unpack (expected 2, got 14)'''
+  req: jhs-tony_dell-flood-alert-new-e21
+- at: 2026-12-22 01:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: devin-watchdog (Devin desktop watchdog) — timer-no-next-elapse
+    — journal: 539 attempt(s), 539 success(es), consec-fail=0'
+  req: jhs-tony_dell-devin-watchdog-new-e14
+- at: 2026-12-22 01:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: flood-alert — was failing (consecutive-failures:18), now green.'
+  req: jhs-tony_dell-flood-alert-rec-e22
+- at: 2026-12-22 02:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: flood-alert (Flood situation alert push (severity watchdog
+    -> HA/ntfy)) — consecutive-failures:5 — journal: 332 attempt(s), 113 success(es), consec-fail=5 — last error:
+    ''ValueError: too many values to unpack (expected 2, got 14)'''
+  req: jhs-tony_dell-flood-alert-new-e22
+- at: 2026-12-22 02:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: devin-watchdog — was failing (timer-no-next-elapse), now green.'
+  req: jhs-tony_dell-devin-watchdog-rec-e15
+- at: 2026-12-22 03:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: opencode-models-verify (OpenCode models live-verify - probe
+    picker maps, auto-toggle dead models) — timer-no-next-elapse — journal: 84 attempt(s), 84 success(es), consec-fail=0'
+  req: jhs-tony_dell-opencode-models-verify-new-e38
+- at: 2026-12-22 04:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: opencode-models-verify — was failing (timer-no-next-elapse),
+    now green.'
+  req: jhs-tony_dell-opencode-models-verify-rec-e39
+- at: 2026-12-22 06:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: opencode-models-verify (OpenCode models live-verify - probe
+    picker maps, auto-toggle dead models) — timer-no-next-elapse — journal: 87 attempt(s), 87 success(es), consec-fail=0'
+  req: jhs-tony_dell-opencode-models-verify-new-e39
+- at: 2026-12-22 07:28
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: ansible-converge-check (Ansible converge-check digest (--check
+    --diff per host -> per-host board cards, whitelisted auto-apply, advisory consultant lane)) — timer-no-next-elapse
+    — journal: 3 attempt(s), 3 success(es), consec-fail=0'
+  req: jhs-tony_dell-ansible-converge-check-new-e9
+- at: 2026-12-22 07:28
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: global-index-bars — was failing (consecutive-failures:3), now
+    green.'
+  req: jhs-tony_dell-global-index-bars-rec-e2
+- at: 2026-12-22 07:28
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: opencode-models-verify — was failing (timer-no-next-elapse),
+    now green.'
+  req: jhs-tony_dell-opencode-models-verify-rec-e40
+- at: 2026-12-22 08:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: ansible-converge-check — was failing (timer-no-next-elapse),
+    now green.'
+  req: jhs-tony_dell-ansible-converge-check-rec-e10
+- at: 2026-12-22 08:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: chaba-services-regen — was failing (consecutive-failures:3),
+    now green.'
+  req: jhs-tony_dell-chaba-services-regen-rec-e1
+- at: 2026-12-22 09:23
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: cms-h3-publish (Publish public CMS pages to chaba.h3 every
+    15min) — timer-no-next-elapse — journal: 251 attempt(s), 251 success(es), consec-fail=0'
+  req: jhs-tony_dell-cms-h3-publish-new-e22
+- at: 2026-12-22 10:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: devin-vacuum-idle (Devin sessions.db idle-window vacuum (patient
+    waiter)) — units-missing:devin-vacuum-idle.service,devin-vacuum-idle.timer'
+  req: jhs-tony_dell-devin-vacuum-idle-new-e0
+- at: 2026-12-22 10:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: news-feed-health (Weekly news feed-health + source-diversity
+    digest) — units-missing:news-feed-health.service,news-feed-health.timer'
+  req: jhs-tony_dell-news-feed-health-new-e0
+- at: 2026-12-22 10:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: cms-h3-publish — was failing (timer-no-next-elapse), now green.'
+  req: jhs-tony_dell-cms-h3-publish-rec-e23
+- at: 2026-12-22 10:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: wp-cam-snapshot — was failing (consecutive-failures:336), now
+    green.'
+  req: jhs-tony_dell-wp-cam-snapshot-rec-e3
+- at: 2026-12-22 12:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: opencode-models-verify (OpenCode models live-verify - probe
+    picker maps, auto-toggle dead models) — timer-no-next-elapse — journal: 78 attempt(s), 78 success(es), consec-fail=0'
+  req: jhs-tony_dell-opencode-models-verify-new-e40
+- at: 2026-12-22 12:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: devnest-capacity-broker — was failing (consecutive-failures:176),
+    now green.'
+  req: jhs-tony_dell-devnest-capacity-broker-rec-e16
 action:
   status: done

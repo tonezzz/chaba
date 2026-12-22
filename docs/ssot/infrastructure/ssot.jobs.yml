@@ -738,7 +738,11 @@ jobs:
     deduped alert to board-api card mddb-cms-wedge-alert, and after 3
     (~6min) it auto-restarts mddb-cms.service — gated by the same
     mddb-backup active/activating guard as restart-with-health.sh /
-    ops-daily-restart.sh, a 20min cooldown, a 6/day restart budget, and a
+    ops-daily-restart.sh, a 20min cooldown, a 12/day restart budget
+    (raised from 6 on 2026-12-21 — a multi-episode day exhausted 6 by
+    ~01:50 and left the 17:14 job-runs vector-rebuild wedge
+    un-restarted ~25min; card
+    ops-mddb-cms-jobruns-vector-rebuild-wedge-20261221), and a
     skip while the unit is activating/reloading (bbolt replay + vector
     rebuild ~1-3min). Post-restart it polls /health 90s and comments the
     outcome; recovery posts RECOVERED. Unlike litellm-liveliness-watchdog
@@ -1307,8 +1311,13 @@ jobs:
     probe of embed-pool-shim /health: wins==0 over the sample window
     (traffic-floored), last_ms > 3x primary median, dead==true while the
     host still accepts TCP (ollama up but embeds failing = GPU/driver
-    regression signature, OPS-1882 class). Deferred overflow legs are
-    excluded by design. Findings -> deduped board-api /inbox 12h per
+    regression signature, OPS-1882 class). Deferred overflow legs skip
+    those legs (opportunistic by design) but get an availability leg
+    since 2026-12-22 (card ops-embed-pool-degraded-to-single-upstre):
+    each defer upstream gets a direct tiny /api/embed probe (parallel,
+    16s timeout — race stats cannot judge legs that only run when
+    primaries stall); 0 able -> high inbox, 1 able of >1 -> medium.
+    Findings -> deduped board-api /inbox 12h per
     condition, never Telegram; exit 0 on completed check (OPS-0581).
     State ~/.local/state/embed-upstream-watch.json. All thresholds env-
     tunable (EMBED_WATCH_*) for MEM-1881 capacity work. Trail doc
@@ -3789,6 +3798,29 @@ jobs:
     Script live-smoked on idc03 2026-10-28 (verdict alert: bench at cap,
     chaba 99%); timer installed 2026-11-25. Hourly cadence — psql read is
     one query; LINE noise bounded by the resend gap.'
+- id: llm-usage-digest
+  name: LLM usage digest — LiteLLM spend/budgets/probes -> board-api /report
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 07:20:00'
+  persistent: true
+  timeout: 10m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/litellm/usage-digest.py --days 1
+  cwd: '%h/CascadeProjects/chaba'
+  env_file: '%h/.config/secrets/litellm.env'
+  condition_path: '%h/CascadeProjects/chaba/scripts/litellm/usage-digest.py'
+  note: 'SEC-1689 P3 / card ansible-llm-key-inventory-verify-report.
+    Daily digest of LiteLLM_SpendLogs (joined to
+    LiteLLM_VerificationToken for key_alias attribution — the P2
+    devnest/ocb lane keys get their own spend lines), per-key budgets
+    from LiteLLM_VerificationToken + proxy-wide cap, and read-only
+    GET /v1/models probes per LITELLM_KEY_* in litellm-keys.env
+    (fingerprints only). Posts one markdown note per run to board-api
+    /report slug llm-usage-digest (ada-cms-pages dossier — pull-model,
+    no ansible at report time). psql via `podman exec litellm-db`;
+    LITELLM_MASTER_KEY from env_file covers the off-host API fallback.
+    Script self-tested + live dry-run on idc03 2026-12-05.'
 - id: consumer-canary
   name: Consumer canary — retired-hostname audit of live surfaces
   host: idc03
@@ -5934,7 +5966,11 @@ jobs:
   persistent: true
   timeout: infinity
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/memory-staleness-sweep.py --apply
-  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
+  note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up). Since
+    2026-12-22 --apply also runs the draft TTL pass: status=draft docs
+    older than 14d are retracted (review copy stays in the vault inbox;
+    card ada-memory-stale-draft-backlog-triage-20261222). --expire-drafts
+    runs the pass standalone; --no-draft-expiry opts out.'
 - id: ada-review-refresh
   name: Daily refresh of the ada-review corpus + digest
   host: tony_omen
@@ -6031,6 +6067,56 @@ jobs:
   condition_path: '!/home/tony/.config/Devin/code.lock'
   exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devin/devin-cleanup.py
   note: 'codified 2026-12-05 (timer-catalog batch-2 follow-up).'
+
+- id: devin-vacuum-idle
+  name: Devin sessions.db idle-window vacuum (patient waiter)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 00,06,12,18:10:00'
+  persistent: true
+  timeout: 8h
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devin/session-prune.py --vacuum-only --vacuum-wait 19800
+  note: 'Added 2026-12-07 (card devin-sessions-db-prune, AUD-1944 #5). Fires
+    4x/day; each run waits up to 5.5h for two consecutive clear checks (no
+    devin-desktop/devin acp process AND no fuser on sessions.db), then runs
+    vacuum-devin-db.sh (consistent .backup -> VACUUM -> integrity_check ->
+    backup rotation). Replaces the never-firing 90s vacuum attempt inside
+    the weekly session-prune — every weekly run logged "vacuum: skipped
+    (devin/db still open)". Windows cover ~22h/day in 5.5h stretches; any
+    idle gap inside a window triggers the vacuum. 2026-12-07 census:
+    tony_dell sessions.db 5.7G with 4.2G freelist — one successful vacuum
+    reclaims most of it.'
+- id: devin-vacuum-idle
+  name: Devin sessions.db idle-window vacuum (patient waiter)
+  host: macbook
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 00,06,12,18:10:00'
+  persistent: true
+  timeout: 8h
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devin/session-prune.py --vacuum-only --vacuum-wait 19800
+  note: 'Added 2026-12-07 (card devin-sessions-db-prune, AUD-1944 #5) — see
+    tony_dell entry. NOTE: session-prune.py''s clear-check uses fuser, which
+    macOS lacks — the pgrep devin-desktop/devin-acp probe is the real gate
+    there (a stray non-devin reader could slip the fuser half, but
+    vacuum-devin-db.sh re-checks pgrep and sqlite itself refuses a locked
+    vacuum). macbook sessions.db auto_vacuum=FULL, so the weekly
+    devin-cleanup deletes reclaim space without needing this vacuum — this
+    job is the belt-and-suspenders compactor for whatever freelist remains.
+    fuser-missing caveat: verify first live run on macbook.'
+- id: devin-vacuum-idle
+  name: Devin sessions.db idle-window vacuum (patient waiter)
+  host: tony_omen
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 00,06,12,18:10:00'
+  persistent: true
+  timeout: 8h
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/devin/session-prune.py --vacuum-only --vacuum-wait 19800
+  note: 'Added 2026-12-07 (card devin-sessions-db-prune, AUD-1944 #5) — see
+    tony_dell entry. Omen had the same starvation (5.8G db, every weekly
+    vacuum skipped while devin ran).'
 - id: focus-dispatcher
   name: Focus dispatcher for chaba (every 30min)
   host: tony_omen
@@ -6750,6 +6836,40 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     Install: render-jobs.py --host tony_dell --ids
     set50-review-watch --install after merge + repo-sync on
     tony-dell.'
+- id: set-flow-daily
+  name: SET investor-type flow collector — daily trailing-5d accrual (foreign/institution/proprietary/individual net THB)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 08:45:00'
+  persistent: true
+  timeout: 5m
+  exec: /usr/bin/xvfb-run -a %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/.venv/bin/python %h/CascadeProjects/chaba/experiments/fdi-sector-impact/research/fetch_set_investor_type.py
+  condition_path: '%h/CascadeProjects/chaba/experiments/fdi-sector-impact/research/fetch_set_investor_type.py'
+  note: 'Card lab-set-foreign-flow-signal addendum (Tony 2026-12-18):
+    "arm a daily snapshot job on the set.or.th investor-type endpoint
+    (trailing ~5d rolling) — becomes our own daily history in ~3
+    months regardless of study outcome." The collector
+    research/fetch_set_investor_type.py was committed with the flow
+    study but NEVER armed — no unit, no set_flow_daily.csv; every day
+    unarmed is a day of trailing-5d history lost permanently (the API
+    serves only ~5 trading days back, date params ignored). Daily
+    08:45 ICT: warmed-Chrome playwright fetch of
+    /api/set/market/{SET,MAI}/investor-type-chart (no period -> ~5d
+    daily net buy/sell per type in THB; ?period=1Y -> 13 monthly
+    points) -> upsert experiments/fdi-sector-impact/data/
+    set_flow_{daily,monthly_api}.csv (gitignored data dir). Idempotent
+    by (date,market,type) key; re-runs safe. Composition caveat:
+    investor-type buckets changed 2025-11-16 (TRS foreign->
+    proprietary) — pre/post not strictly comparable (flow_study
+    2026-12-18). Study verdict context: cross-sectional sector signal
+    exists (tourism/estates/operations +3.6-7.2% 3m excess after
+    foreign-buy z>1.5; petrochem_utilities -4.7% after sell z<-1.5)
+    but NO standalone timing rule survives costs — this job accrues
+    the daily series that makes 5d/20d flow z-scores testable going
+    forward. persistent=true critical: gap >5 trading days =
+    permanent hole. Install: render-jobs.py --host tony_dell --ids
+    set-flow-daily --install after merge + repo-sync on tony-dell.'
 - id: set-sector-paper
   name: SET sector-momentum paper ledger — monthly mark-only refresh (LO gated + LS v3 borrow-aware + flat-gold OOS)
   host: tony_dell
@@ -8535,7 +8655,7 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
   on_calendar: '*-*-* 07:00:00'
   persistent: true
   timeout: 10m
-  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python portfolio_snapshot.py && python3 %h/CascadeProjects/chaba/scripts/lesson-add.py --topic Portfolio-Morning-Review --level working --source link --content-file %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data/portfolio_brief.wikitext --format wikitext || true"
+  exec: /usr/bin/bash -c "cd %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality && .venv/bin/python portfolio_snapshot.py && .venv/bin/python live/set_positions_risk.py --insert %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data/portfolio_brief.wikitext && python3 %h/CascadeProjects/chaba/scripts/lesson-add.py --topic Portfolio-Morning-Review --level working --source link --content-file %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data/portfolio_brief.wikitext --format wikitext || true"
   note: 'card portfolio-morning-advice-brief — daily per-asset buy/sell
     advice lines for every tracked holding -> Education:Portfolio-Morning-Review
     (wikitext with PORTFOLIO| parse block), consumed by ada morning-brief
@@ -8545,7 +8665,12 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     per asset (funds on KAsset NAV, indices/ETF on close), gold =
     OOS-ledger pos + step_advisor bias + spot vs GATA floor, USD/THB vs
     30.90/34.85 bands. Monitoring surface, not validated alpha —
-    stock-level picks excluded per PIT verdict (OPS-2388).'
+    stock-level picks excluded per PIT verdict (OPS-2388).
+    2026-12-22: live/set_positions_risk.py --insert splices the SET
+    real-book risk table (set_positions_live.json positions x
+    set_trail_state stops x SMA200/52w metrics x foreign-flow sector
+    labels, DUST class for sub-1%/<1kTHB) into the brief before
+    lesson-add — descriptive only, no trade instructions.'
 - id: market-calls-score
   name: Market-Outlook auto-scorer — CALL| lines vs actuals -> Market-Calls-Scorecard
   host: tony_dell
@@ -9383,38 +9508,37 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     `touch ~/.config/gmail-mail-archive.off`. Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — board_notify tg hits ada-tg-relay 127.0.0.1:8911 which is loopback on idc03 only; dell pushes get connection refused.'
 
 - id: gmail-netdata-digest
-  name: Netdata alert-mail digest — day/week/month/year -> email + TG, trash after digest
+  name: Netdata alert-mail digest — day/week/month/year -> email + TG, trash after digest (digest-engine source netdata-mail)
   host: idc03
   dispatch: systemd
   emit_run: true
   on_calendar: '*-*-* 06:45:00'
   persistent: true
   timeout: 20m
-  condition_path: '%h/CascadeProjects/chaba/scripts/ops/gmail-netdata-digest.py'
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/digest-engine.py'
   env:
-    BOARD_NOTIFY_CHANNEL: tg
     BOARD_NOTIFY_TG_CHAT_ID: '-5410424865'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/gmail-netdata-digest.py
-  note: 'Card netdata-mail-digest-lane (ref OPS-1733). Daily 06:45 drain
-    of the Archive/Monitoring/Netdata Gmail label (fed by
-    gmail-mail-watch 15m fast-file, hourly gmail-netdata-hygiene, and
-    this archive job''s ~1d SHORT_FUSE for netdata.cloud). Ingests
-    unlabeled mail (format=full, 4-threaded) into per-day stats
-    buckets, then sends deterministic digests — day (every run with
-    pending mail), week (Sun, >7d catch-up), month (1st, >40d), year
-    (Jan 1, >400d) — as counts by host / alert class / Raised->Recovered
-    transitions with repeat-alert storms collapsed. Rollups read the
-    persisted stats store, not raw mail. Delivery is BOTH
-    scripts/gmail.py mail-send to self AND board_notify tg (ada-tg-
-    relay 127.0.0.1:8911 loopback); channels tracked per cadence-window
-    so a failed channel retries without duplicating. After the day
-    digest lands: Netdata/Digested-<cad> marker labels then Trash
-    (batchModify TRASH, /trash fallback — 30d recovery). State
-    ~/.local/state/gmail-netdata-digest/state.json; OFF SWITCH:
-    `touch ~/.config/gmail-netdata-digest.off`. condition_path keeps
-    the unit inert until the script reaches the idc03 exec checkout
-    post-merge. Canonical idc03 (OPS-2274 dedup) — board_notify tg is
-    idc03-loopback only.'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/digest-engine.py --source netdata-mail
+  note: 'Card netdata-mail-digest-lane (ref OPS-1733); MIGRATED to the
+    digest engine 2026-12-22 (card digest-engine-multi-source tenant
+    3) — same 06:45 slot, now `digest-engine.py --source netdata-mail`
+    driving scripts/ops/digest_sources/netdata_mail.py, an adapter
+    over the proven gmail-netdata-digest.py functions (manual runs of
+    that script execv into the same engine path). Daily drain of the
+    Archive/Monitoring/Netdata Gmail label into per-day stats buckets,
+    then deterministic digests — day (every run with pending mail),
+    week (Sun, >7d catch-up), month (1st, >40d), year (Jan 1, >400d) —
+    counts by host / alert class / Raised->Recovered with storms
+    collapsed. Rollups read persisted stats, not raw mail. Delivery is
+    BOTH gmail.py mail-send to self AND board_notify tg (ada-tg-relay
+    127.0.0.1:8911 loopback) via the engine''s per-window channel
+    tracking — a failed channel retries without duplicating. After the
+    day digest lands: Netdata/Digested-<cad> markers then Trash.
+    State moved to ~/.local/state/digest-engine/netdata-mail/state.json
+    (legacy file auto-migrated); OFF SWITCHES:
+    `touch ~/.config/digest-engine/netdata-mail.off` OR the legacy
+    `touch ~/.config/gmail-netdata-digest.off` (both honored). Canonical
+    idc03 (OPS-2274 dedup) — board_notify tg is idc03-loopback only.'
 
 - id: hotmail-mail-archive
   name: Hotmail auto-archive — read inbox mail -> Archive/<topic>/ sweep
@@ -9560,30 +9684,43 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     entry for details.'
 
 - id: mail-finance-digest
-  name: Weekly finance-mail digest — banks/receipts -> TG + mark read
+  name: Weekly finance-mail digest — banks/receipts -> email + TG + mark read (digest-engine source mail-finance)
   host: idc03
   dispatch: systemd
   emit_run: true
   on_calendar: Mon *-*-* 07:30:00
   persistent: true
   timeout: 15m
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/digest-engine.py'
   env:
-    BOARD_NOTIFY_CHANNEL: tg
     BOARD_NOTIFY_TG_CHAT_ID: '-5410424865'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/mail-finance-digest.py
-  note: 'Card mail-notification-distillation (OPS-2019) follow-up.
-    Weekly (Mon 07:30) scan of BOTH inboxes for finance-sender mail in
-    the last MAIL_FINANCE_DIGEST_WINDOW_D (8d, 1d overlap + done-state
-    dedup): banks (krungthai/ktc/kbank/scb/truecorp), gold wallet
-    (ylg), bills (mea/mwa/secureserver), payments (link.com/stripe/
-    anthropic), billing (readyidc/aws/godaddy/google-billing/monee).
-    ttbwealth research deliberately excluded. Compiles ONE
-    board_notify tg digest grouped Statements / Receipts & invoices /
-    Alerts & confirmations / Other (EN+TH subject keywords), then marks
-    items read — they stay in inbox until the daily archive jobs file
-    them under Archive/Finance/* (30d) or the 7d noise rule. Digest is
-    the review surface; raw mail becomes redundant. OFF SWITCH:
-    `touch ~/.config/mail-finance-digest.off`. Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — board_notify tg hits ada-tg-relay 127.0.0.1:8911 which is loopback on idc03 only; dell pushes get connection refused.'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/digest-engine.py --source mail-finance
+  note: 'Card mail-notification-distillation (OPS-2019) follow-up;
+    MIGRATED to the digest engine 2026-12-22 (card
+    digest-engine-multi-source tenant 4) — same Mon 07:30 slot, now
+    `digest-engine.py --source mail-finance` driving
+    scripts/ops/digest_sources/mail_finance.py, an adapter over the
+    proven mail-finance-digest.py functions (manual runs of that
+    script execv into the same engine path). Weekly (Mon 07:30 + 7d
+    catch-up) scan of BOTH inboxes for finance-sender mail in the last
+    MAIL_FINANCE_DIGEST_WINDOW_D (8d, 1d overlap + done-state dedup):
+    banks (krungthai/ktc/kbank/scb/truecorp), gold wallet (ylg), bills
+    (mea/mwa/secureserver), payments (link.com/stripe/anthropic),
+    billing (readyidc/aws/godaddy/google-billing/monee). ttbwealth
+    research deliberately excluded. Compiles ONE digest grouped
+    Statements / Receipts & invoices / Alerts & confirmations / Other
+    (EN+TH subject keywords), delivered email+TG via the engine
+    (legacy was TG-only — engine adds the standard self-email), then
+    marks items read — they stay in inbox until the daily archive jobs
+    file them under Archive/Finance/* (30d) or the 7d noise rule.
+    Undelivered rows persist in engine state and retry next run.
+    State moved to ~/.local/state/digest-engine/mail-finance/state.json
+    (legacy file auto-migrated); OFF SWITCHES:
+    `touch ~/.config/digest-engine/mail-finance.off` OR the legacy
+    `touch ~/.config/mail-finance-digest.off` (both honored).
+    Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed
+    — board_notify tg hits ada-tg-relay 127.0.0.1:8911 which is loopback
+    on idc03 only; dell pushes get connection refused.'
 
 
 - id: lab-news-headlines-archive
@@ -9606,6 +9743,33 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     Script default is dry-run; the job runs --apply. First eligible
     file ~2027-01 (JSONL persistence began 2026-12-13). Added
     2026-12-13.'
+- id: news-feed-health
+  name: Weekly news feed-health + source-diversity digest
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: Sun *-*-* 12:30:00
+  persistent: true
+  timeout: 15m
+  condition_path: '%h/CascadeProjects/chaba/scripts/ada/news-feed-health.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ada/news-feed-health.py
+  note: 'card news-feed-health-monitor — weekly check that the news
+    feeds actually return items. Counts usable RSS items per feed in
+    the trailing 7d for every feed in scripts/ada/news-feeds.json
+    ("event_driven" gn-flood-* feeds skip the count floor — zero is
+    normal in dry season; they flag on fetch-error/empty-feed) plus
+    every lab Google-News query in the gold lab''s news_sentiment.py
+    ASSETS (require/drop filters reused via import). Flags feeds below
+    floor (default 3 usable/wk, per-feed min_weekly override) and
+    per-asset source concentration in news_headlines_*.jsonl
+    (top1 >= 50% or <= 2 distinct sources, n >= 10). Output is a
+    compact digest comment on the monitor card via board-api
+    /comment — NOT a new alert channel — plus the full report in the
+    journal. Zero-yield streaks persist in
+    ~/.local/state/news-feed-health/state.json. Runs on tony_dell
+    because the lab JSONL lives there. Added 2026-12-14; install
+    after merge + repo-sync: render-jobs.py --host tony_dell --ids
+    news-feed-health --install.'
 - id: wp-news-retention
   name: Weekly WP news retention — trash publish items >90d old
   host: idc03
@@ -10897,6 +11061,133 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     after set-lowvol-paper (08:10, which also rebuilds _tr — the
     rebuild here is belt-and-braces for lowvol-failure
     independence).'
+- id: hardware-census-weekly
+  name: Fleet hardware + drive-health census — weekly SMART/NVMe probe -> per-drive trend JSONL
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Sun *-*-* 05:30:00'
+  persistent: true
+  timeout: 20m
+  cwd: '%h/CascadeProjects/chaba/ansible'
+  condition_path: '%h/CascadeProjects/chaba/ansible/playbooks/hardware-census.yml'
+  exec: /usr/bin/ansible-playbook playbooks/hardware-census.yml
+  note: 'Card OPS-2095 (2026-12-22, Tony decision WATCH-not-replace on
+    tony-dell sdb degrading — see hw-auto-tony-dell-sdb comms). The
+    playbook ansible/playbooks/hardware-census.yml shipped 2026-12-08
+    with a per-drive trend feed (per-host JSON -> delegated append to
+    tony-dell ~/var/chaba/health/hw-census-trend.jsonl, same pattern
+    as disk-trend.jsonl) but was never scheduled — history only
+    accrued on manual runs. Weekly Sunday 05:30 probes every inventory
+    host (all:!macos:!disabled): system/chassis/block/SMART-or-NVMe
+    per disk/sensors/lspci/lsusb, grades each drive
+    ok|warn|crit|unknown. Read-only end to end (probe task
+    check_mode:no + changed_when:false + failed_when:false; become
+    scoped to the probe only for smartctl/dmidecode). Artifacts land
+    under reports/ansible-benchmark/hardware-census/<ts>/ on the
+    controller (gitignored); the trend JSONL is the longitudinal
+    store — this job exists so drive decay (sdb CRC/realloc, NVMe
+    wear/temp) is captured proactively instead of discovered at
+    boot-hang time. persistent=true; unreachable hosts report, never
+    fail the run. Bare ansible-playbook (not ansible-run.sh) matches
+    the read-only guard lane convention (verify-runner-tools-sync,
+    disk-headroom) — no mutation gate needed. Units auto-install via
+    converge-check jobs-units-converge COPY+ACTIVATE within one daily
+    cycle post-merge; no manual render-jobs --install required.'
+- id: digest-engine-fleet-health
+  name: Fleet-health digest — daily what-broke/what-recovered -> email + TG (digest-engine source fleet-health)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 07:10:00'
+  persistent: true
+  timeout: 10m
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/digest-engine.py'
+  env:
+    BOARD_NOTIFY_TG_CHAT_ID: '-5410424865'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/digest-engine.py --source fleet-health
+  note: 'Card digest-engine-multi-source tenant 1 — first non-mail
+    source on the digest engine. Daily 07:10 (after the 06:45 mail
+    digest) "what broke / what recovered" pulse: job-runs MDDB
+    envelopes (fleet mirror of per-host job-runs.jsonl via job-emit)
+    over a 24h window with 48h fetch for recovery context — BROKEN
+    (latest run failed), RECOVERED (fail->ok in window), FLAKY
+    (>=3 fail+success); plus timer-timeline rollup diff (NEW/changed,
+    still failing, recovered timers) and local systemctl --user failed
+    units on idc03. Week (Sun) / month (1st) / year (Jan 1) rollups
+    read persisted per-day buckets in
+    ~/.local/state/digest-engine/fleet-health/state.json — never
+    re-scan MDDB. Deterministic template, no LLM. Day always sends
+    (all-clear included — it is the fleet pulse); empty rollups mark
+    the window processed without sending. Delivery email+TG via the
+    engine''s per-window channel tracking. OFF SWITCH:
+    `touch ~/.config/digest-engine/fleet-health.off`. Env:
+    FLEET_HEALTH_WINDOW_H (24), FLEET_HEALTH_FETCH_H (48),
+    FLEET_HEALTH_LOCAL_UNITS (1), FLEET_HEALTH_MAX_JOBS (15).
+    Canonical idc03 — board_notify tg is idc03-loopback only.'
+
+- id: digest-engine-tierc-mail
+  name: Tier-C mail noise digest — day/week/month/year -> email + TG, Digest/TierC mark (digest-engine source tierc-mail)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 07:30:00'
+  persistent: true
+  timeout: 20m
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/digest-engine.py'
+  env:
+    BOARD_NOTIFY_TG_CHAT_ID: '-5410424865'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/digest-engine.py --source tierc-mail
+  note: 'Card digest-engine-multi-source tenant 2 — OPS-2680 Phase B
+    consumer: steady-state tier-C mail noise digest. Daily 07:30 scans
+    Gmail in:anywhere newer_than:TIERC_WINDOW_D (9d) across from:
+    tokens built from every tier-C rule in
+    docs/ssot/apps/ssot.apps.mail-triage.yml, metadata-fetches
+    candidates and keeps classify()==C only (skips Digest/*-marked).
+    Day digest (only when pending non-empty) groups by triage group
+    (marketing/social/notifications/saas/dev) + top senders + latest
+    samples; week/month/year rollups read persisted daily buckets.
+    After the day digest lands, pending ids get the Digest/TierC
+    marker label — TRASH IS OFF by default (TIERC_TRASH=1 env enables;
+    the rules file is still proposed-v1 so new-arrival trash waits for
+    Tony''s call — see card comms). Marked mail is skipped forever;
+    unmarked pending retries next run. State
+    ~/.local/state/digest-engine/tierc-mail/state.json. OFF SWITCH:
+    `touch ~/.config/digest-engine/tierc-mail.off`. Env:
+    TIERC_WINDOW_D (9), TIERC_INGEST_CAP (3000), TIERC_TRASH (0),
+    TIERC_RULES. Canonical idc03 — board_notify tg is idc03-loopback
+    only.'
+
+- id: spec-refs-sweep
+  name: 'Spec-refs freshness sweep (weekly — spec-refs-verify evidence comments on lint-flagged live cards + digest summary)'
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: 'Mon *-*-* 06:30:00'
+  persistent: true
+  timeout: 20m
+  cwd: '%h/CascadeProjects/chaba-tony-dell'
+  condition_path: '%h/CascadeProjects/chaba-tony-dell/scripts/ops/spec-refs-sweep.py'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba-tony-dell/scripts/ops/spec-refs-sweep.py --live
+  note: 'card kanban-spec-freshness-scheduled-sweep (2026-12-22). The
+    spec_freshness lint warns on every live-column card whose spec/brief
+    cites infra without a fresh spec_verified (90d) — baseline ~400
+    warnings, all missing stamps, growing faster than humans stamp.
+    This job runs scripts/spec-refs-verify.py (--live: + tailscale
+    status) over the flagged set in the served checkout (writer tree =
+    freshest cards) and posts one evidence comment per flagged card —
+    "spec-refs-verify YYYY-MM-DD: N refs, X ok, Y stale, Z missing" +
+    unresolved refs — plus a weekly summary comment on the standing
+    digest card spec-refs-sweep (auto-created review/triage, fix-guard
+    pattern). It NEVER stamps spec_verified: verification is
+    mechanical, stamping is a judgment call (SYS-0004 retired-host
+    precedent); stale/missing refs are triage flags, not auto-fixes.
+    First run 2026-12-22: 252 live cards scanned, 58 flagged, 125 refs
+    (124 ok / 0 stale / 1 missing). ~58 board writes/run at 0.4s
+    spacing — well inside board-api lock tolerance. condition_path
+    skips the unit until the script lands on the served checkout
+    post-merge. Install after merge:
+    scripts/render-jobs.py --host idc03 --ids spec-refs-sweep --install.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

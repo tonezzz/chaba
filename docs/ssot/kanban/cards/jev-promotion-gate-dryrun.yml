@@ -1,7 +1,7 @@
 id: jev-promotion-gate-dryrun
 title: 'Jev promotion-gate dry run: backtest /v1/systemone promote/kill judgments against known trading verdicts'
-column: backlog
-updated: 2026-12-21 20:50
+column: done
+updated: 2026-12-22 02:05
 brief: 'Before Jev ever gates a real strategy promotion, validate it: feed /v1/systemone the evidence dossiers of
   KNOWN outcomes — sector-mom12 (survivor), mom6 (retire), candlestick (negative), MAI dual-mom (demote), VI-US
   rank (artifact), gold-regime (regime-conditional), dividend-owner (lead). Score its promote/hold/kill + confidence
@@ -25,17 +25,18 @@ action:
   repo: chaba
   executor: devin
   target_host: idc03
-  status: queued
-  attempts: 1
-  result: ' finished (unknown) — see `devin-dispatch logs `'
-  verified: false
+  status: done
+  attempts: 2
+  result: 20261222-015724-on-idc03-or-tony-dell-needs-v1 finished (inactive) — see `devin-dispatch logs 20261222-015724-on-idc03-or-tony-dell-needs-v1`
+  verified: true
   last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: unit ExecMainStatus=0
     Result=success; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately
     produced nothing'
   sweep:
     zero_commit: 2026-12-21 20:50
-    zero_commit_streak: 1
   queued_at: 1797861016
+  runner: idc03
+  task_id: 20261222-015724-on-idc03-or-tony-dell-needs-v1
 ref: OPS-2582
 comms:
 - at: 2026-12-15 17:27
@@ -245,7 +246,106 @@ comms:
   text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — head is an old base commit
     — nothing committed; unit: unit ExecMainStatus=0 Result=success; retry hint: land a deliverable, or post ''no-op:
     <reason>'' to card comms when the session (column -> backlog)'
+- at: 2026-12-21 21:20
+  from: devin
+  text: 'DONE (dispatch 20261221-204512, idc03). Re-ran the dry run the 2026-12-15 free-lane session never wrote
+    up: 9 known-verdict dossiers x full+blind variants, noul promote? + choice promote/hold/kill per dossier, 5
+    /v1/systemone backends. RESULT on jevos-v5 (the production decision layer, released 2026-12-20 — postdates the
+    prior run): perfect noul separation both variants — sector-mom12 #1 full / #2 blind (promote pair top), mom6
+    0.026 + candlestick 0.019 = two lowest scores killed at ~0.96 conf, '
+- at: 2026-12-21 21:26
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-21 21:26
+  from: chaba
+  text: pushed dispatch/20261221-204512-on-idc03-or-tony-dell-needs-v1 to origin
+- at: 2026-12-21 21:26
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-21 21:26
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-21 21:26
+  from: chaba
+  text: auto-merged ac2acb00 (dispatch/20261221-204512-on-idc03-or-tony-dell-needs-v1) → origin/master
+- at: 2026-12-21 21:26
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261221-204512-on-idc03-or-tony-dell-needs-v1,
+    branch dispatch/20261221-204512-on-idc03-or-tony-dell-needs-v1'
+- at: 2026-12-22 01:32
+  from: chaba
+  text: 'idc03 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 01:56
+  from: idc03
+  text: claimed
+- at: 2026-12-22 01:57
+  from: chaba
+  text: started devin-task-20261222-015724-on-idc03-or-tony-dell-needs-v1 on idc03 (dispatch executor=devin)
+- at: 2026-12-22 01:57
+  from: chaba
+  text: 'primer injected 8 lesson(s): [jev-promotion-gate-dryrun] DONE (dispatch 20261221-204512, idc03). Re-ran
+    the d; [jev-promotion-gate-dryrun] IN-SESSION RESULT (free-lane, 2026-12-15 ~21:30) — d; VI survivorship/PIT
+    audit was already done by same-day sibling cards (edge-exhau; [signal-geom-regime-overlay] primer injected 8
+    lesson(s): Dispatch worktrees for; [trading-verdicts-weaviate] primer injected 8 lesson(s): `docs/reports/`
+    IS trac; Dispatch worktrees for this program need NO data copy when th'
+- at: 2026-12-22 01:58
+  from: devin
+  text: 'attempt-2 dispatch picked up: verified the dry-run deliverable already merged to master via dispatch 20261221-204512
+    (commit 7023dda9525, auto-merge ac2acb00 @21:26) — report docs/reports/edge-exhaust/jev-gate-dryrun-2026-12-21.md
+    + run_dryrun.py + results-*.json all present. This retry is a no-op; writing outcome doc and closing.'
+- at: 2026-12-22 01:58
+  from: devin
+  text: 'no-op: spec already satisfied upstream — dispatch 20261221-204512 merged the full dry run to master at
+    2026-12-21 21:26 (7023dda9525 via ac2acb00): docs/reports/edge-exhaust/jev-gate-dryrun-2026-12-21.md + run_dryrun.py
+    + results-*.json. This attempt only adds the outcome doc (79d64c68b68).'
+- at: 2026-12-22 01:58
+  from: devin
+  text: 'FINAL (attempt 2): no new work needed — verified the merged report covers every spec item. Headline result
+    stands: on jevos-v5 (production /v1/systemone layer) the gate shows perfect noul separation on 9 known-verdict
+    dossiers (sector-mom12 #1 full/#2 blind; mom6 0.026 + candlestick 0.019 killed at ~0.96 conf; zero errors @0.5),
+    but n=9 agent-written dossiers is a smoke test — recommendation in report is advisory-only, pinned to jevos-v5,
+    revisit after ~20-30 prospective dossiers. Deliverables: '
+- at: 2026-12-22 02:00
+  from: chaba
+  text: run finished (inactive) → review
+- at: 2026-12-22 02:04
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 02:04
+  from: chaba
+  text: pushed dispatch/20261222-015724-on-idc03-or-tony-dell-needs-v1 to origin
+- at: 2026-12-22 02:04
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 02:04
+  from: chaba
+  text: merge push needed 3 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 02:04
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 02:04
+  from: chaba
+  text: auto-merged 212de48e (dispatch/20261222-015724-on-idc03-or-tony-dell-needs-v1) → origin/master
+- at: 2026-12-22 02:04
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-015724-on-idc03-or-tony-dell-needs-v1,
+    branch dispatch/20261222-015724-on-idc03-or-tony-dell-needs-v1'
+- at: 2026-12-22 02:05
+  from: chaba
+  text: 'merge-sweep: dispatch/20261222-015724-on-idc03-or-tony-dell-needs-v1 already in origin/master — marked
+    verified (exit_code=0; outcome doc dispatch-outcome-20261222-015724-on-idc03-or-tony-dell-needs-v1.md) — auto-closed'
+- at: 2026-12-22 02:05
+  from: local
+  text: 'pub milestone: card verified: jev-promotion-gate-dryrun on idc03 — dispatch/20261222-015724-on-idc03-or-tony-dell-needs-v1
+    already in origin/master — verified — auto-closed — dispatch/20261222-015724-on-idc03-or-tony-dell-needs-v1
+    already in origin/master — verified — auto-closed [evt-90fcd41ea1e850a2]'
 claim:
-  since: 2026-12-21 20:43
+  since: 2026-12-22 01:56
 spec_verified: '2026-12-19'
 review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 02:05
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261222-015724-on-idc03-or-tony-dell-needs-v1.md

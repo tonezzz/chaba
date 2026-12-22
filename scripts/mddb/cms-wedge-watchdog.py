@@ -57,7 +57,10 @@ Each run:
      ops-daily-restart.sh), while the target unit itself is
      activating/reloading (mid bbolt replay / vector rebuild), inside the
      restart cooldown (MDDB_CMS_RESTART_COOLDOWN_S, default 20min), or
-     past the daily budget (MDDB_CMS_MAX_RESTARTS_PER_DAY, default 6).
+     past the daily budget (MDDB_CMS_MAX_RESTARTS_PER_DAY, default 12 —
+     raised from 6 on 2026-12-21 after a multi-episode day exhausted the
+     budget by ~01:50 and left a live wedge un-restarted for ~25min;
+     cooldown + backup/activating guards remain the loop bound).
   6. Post-restart it polls health+canary for
      MDDB_CMS_POST_RESTART_WAIT_S (default 120s — /health returns 503
      through the bbolt replay + vector-index rebuild, ~60-110s observed)
@@ -137,7 +140,7 @@ QUEUE_OK_DEPTH = int(os.environ.get("MDDB_CMS_QUEUE_OK_DEPTH", "500"))
 ALERT_AFTER = int(os.environ.get("MDDB_CMS_ALERT_AFTER", "2"))
 RESTART_AFTER = int(os.environ.get("MDDB_CMS_RESTART_AFTER", "3"))
 RESTART_COOLDOWN_S = int(os.environ.get("MDDB_CMS_RESTART_COOLDOWN_S", "1200"))
-MAX_RESTARTS_PER_DAY = int(os.environ.get("MDDB_CMS_MAX_RESTARTS_PER_DAY", "6"))
+MAX_RESTARTS_PER_DAY = int(os.environ.get("MDDB_CMS_MAX_RESTARTS_PER_DAY", "12"))
 POST_RESTART_WAIT_S = int(os.environ.get("MDDB_CMS_POST_RESTART_WAIT_S", "120"))
 RESTART_SUBPROC_TIMEOUT_S = int(
     os.environ.get("MDDB_CMS_RESTART_SUBPROC_TIMEOUT_S", "150"))

@@ -1,0 +1,129 @@
+id: vi-us-extension-design-pilot-scoring-for-761d8c
+title: 'VI-US extension: design + pilot scoring for US-listed names'
+column: done
+updated: 2026-12-22 04:21
+priority: medium
+tags:
+- vi
+- us-expansion
+spec: 'Follow-on to OPS-2275 (VI-US expansion research — rails done: TNS Global etc.). Half-step already taken:
+  vi-assess.py drafts include a few US names, but the scorecard/gate was never extended to US listings.
+
+
+  TASK (design first, pilot second — do NOT build production scoring yet):
+
+  1. DESIGN doc: what changes vs the Thai pipeline — fundamentals source (EDGAR companyfacts is free/PIT-safe vs
+  yfinance), currency handling (USD scores vs THB), liquidity universe definition for US, sector map source (GICS
+  vs SET classification), dividend/owner-alignment field equivalents. Map each scorecard subscore to its US data
+  source; flag subscores with no clean equivalent.
+
+  2. PILOT: hand-score or script-score ~10 well-known US names spanning sectors (e.g. a bank, an industrial, a consumer
+  name, a REIT) through whatever partial pipeline is feasible; compare machine output vs known fundamentals for
+  sanity.
+
+  3. OUTPUT: docs/reports/vi-us-extension-<date>.md — go/no-go recommendation with cost estimate for full extension.
+
+
+  CONSTRAINT: advisory/design only — no changes to live vi-score.py gate or selection. US names stay out of the
+  paper book until a separate promotion decision.
+
+
+  DONE WHEN: design doc + pilot table committed; recommendation states whether US extension is worth a build card.'
+action:
+  type: dispatch
+  repo: chaba
+  status: done
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+  runner: idc02
+  attempts: 1
+  task_id: 20261214-134924-follow-on-to-ops-2275-vi-us-ex
+  sweep:
+    stale_running: 2026-12-14 14:03
+  verified: true
+ref: OPS-2407
+comms:
+- at: 2026-12-14 13:47
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-14 13:47
+  from: chaba
+  text: classified as free_lane (kw:design doc conf 1.00)
+- at: 2026-12-14 13:47
+  from: chaba
+  text: lane_envelope not staged (code-intent) — fell back to executor=devin
+- at: 2026-12-14 13:47
+  from: devin
+  text: queued for processing
+- at: 2026-12-14 13:47
+  from: chaba
+  text: 'tony-dell defers: host overloaded (5m load/core 0.74 > 0.7)'
+- at: 2026-12-14 13:48
+  from: chaba
+  text: 'tony-dell defers: runner at cap (0/0 local, 0/0 remote)'
+- at: 2026-12-14 13:48
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.48 > 0.75)'
+- at: 2026-12-14 13:48
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.00 > 0.7)'
+- at: 2026-12-14 13:48
+  from: idc02
+  text: claimed
+- at: 2026-12-14 13:48
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
+- at: 2026-12-14 13:49
+  from: chaba
+  text: started devin-task-20261214-134924-follow-on-to-ops-2275-vi-us-ex on idc02 (dispatch executor=devin)
+- at: 2026-12-14 13:49
+  from: chaba
+  text: 'primer injected 8 lesson(s): idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only
+    ; [set-factor-paper-liqgate] primer injected 8 lesson(s): A card''s "likely also af; `docs/reports/` IS tracked
+    in chaba (unlike root `reports/`); prior-run JSON art; lane_gate `review` writes `<date>-promotion-review.json`
+    — a second same-day rev; no chaba-audit.service/chaba-audit-full.service entries exist in ssot.audit.host; [litellm-cache-prod-enable]
+    primer injected 8 lesson(s): [lit'
+- at: 2026-12-14 13:52
+  from: devin
+  text: 'started: read vi-score.py/vi-assess.py + run-1/run-2 scorecards. Plan: EDGAR companyfacts pilot scorer
+    reusing vi-score score()/IV unchanged, ~12 US names across sectors, then design doc + go/no-go report.'
+- at: 2026-12-14 14:02
+  from: devin
+  text: 'DONE (dispatch idc02-side worktree). Deliverables: docs/reports/vi-us-extension-2026-12-14.md (design:
+    EDGAR companyfacts recommended — free/PIT-capable vs Yahoo; currency unitless; US liquidity universe via index+ADV
+    filter; Yahoo sector labels; subscore->source map with no-clean-equivalent flags: insider%, bank/REIT/utility
+    legs), scripts/vi-us-edgar-pilot.py (pilot scorer reusing vi-score score()/IV UNMODIFIED), pilot JSONs docs/reports/vi-us-edgar-pilot-v{1,2}-2026-12-14.json,
+    jobs trail doc'
+- at: 2026-12-14 14:03
+  from: chaba
+  text: 'merge-sweep: devin-task-20261214-134924-follow-on-to-ops-2275-vi-us-ex no longer active on idc02 but card
+    still says running — sweeping its branch'
+- at: 2026-12-14 14:04
+  from: chaba
+  text: 'merge-sweep: merged 8cd42cd8 (dispatch/20261214-134924-follow-on-to-ops-2275-vi-us-ex from idc02) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261214-134924-follow-on-to-ops-2275-vi-us-ex.md)
+    — auto-closed'
+- at: 2026-12-14 14:04
+  from: local
+  text: 'pub milestone: card verified: vi-us-extension-design-pilot-scoring-for-761d8c on idc03 — merged 8cd42cd8
+    (dispatch/20261214-134924-follow-on-to-ops-2275-vi-us-ex from idc02) -> origin/master — verified — auto- — merged
+    8cd42cd8 (dispatch/20261214-134924-follow-on-to-ops-2275-vi-us-ex from idc02) -> origin/master — verified —
+    auto-closed [evt-d8d98bd16355bd5d]'
+- at: 2026-12-14 14:04
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-134924-follow-on-to-ops-2275-vi-us-ex,
+    branch dispatch/20261214-134924-follow-on-to-ops-2275-vi-us-ex on idc02'
+- at: 2026-12-14 14:08
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-22 04:21
+  from: tony
+  text: archived (7d in done, verified)
+claim:
+  since: 2026-12-14 13:48
+auto_close:
+  by: merge-sweep
+  at: 2026-12-14 14:04
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261214-134924-follow-on-to-ops-2275-vi-us-ex.md

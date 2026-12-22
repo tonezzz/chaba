@@ -1,0 +1,41 @@
+id: ada-memory-search-rerank-flags-20261222
+title: Propagate reranked/refined_age_s flags through ada_memory_search tool output
+date: 2026-12-22
+card: ada-memory-search-propagate-rerank-flags
+hosts: [idc03, idc02]
+repo: [chaba, ada-voice]
+status: staged   # Drop 30 patch staged in chaba integrations/ada-voice; ada-voice apply + deploy pending
+
+found_during: >
+  prod-rerank-async lab verify 2026-12-20 (card
+  prod-rerank-async-wire-memory-search-den-143170) — caveat recorded in
+  docs/kb/async-rerank-memory-search.md §Lab verification caveat and
+  docs/ssot/jobs/voice/2026-12-20-async-rerank-memory-search.yml
+  lab_verification_2026-12-20.caveat.
+
+gap: >
+  memory_ops.memory_search returns {reranked: true, refined_age_s} on a
+  refine-cache hit (both bank='all'/comma fan-out and single-bank paths),
+  but tool_runner.ada_memory_search (backend/tool_runner/memory.py)
+  only reads res[hits]/degraded/error and reshapes the response — the
+  flags never reached the tool output. Cosmetic/observability only:
+  refined hits were already distinguishable via per-hit rerank_score and
+  banks_ms=0 in the 'memory_search tool timing' log line.
+
+what_changed:
+  chaba:
+    - 'integrations/ada-voice/backend/tool_runner.memory.rerank-flags.patch
+      (Drop 30) — captures res.get("reranked")/res.get("refined_age_s")
+      in the banks branch; adds reranked:true (+ refined_age_s when
+      present) to the ada_memory_search result only on a refine hit, so
+      the default output shape is unchanged.'
+    - 'integrations/ada-voice/README.md — Drop 30 section (install +
+      verified notes).'
+  ada-voice (staged, unmerged):
+    - 'backend/tool_runner/memory.py — pending apply of the drop patch.'
+
+verify: >
+  git apply --check clean vs ada-voice origin/main @ f4d42243; patched
+  file parses (ast.parse). After upstream apply: tool-lint + pytest,
+  deploy-ada.sh idc02 staging first, then confirm a refine-cache hit
+  returns reranked:true in the tool output.

@@ -463,12 +463,34 @@
             TS=$(date +%s)
             BR="rescue/$(hostname)-wip-$TS"
             git -C "$REPO" checkout -q -b "$BR" || { echo '{"class":"'"$CLASS"'","error":"rescue branch failed"}'; exit 1; }
-            git -C "$REPO" add -u
+            EXCL_JSON='{{ repo_sync_rescue_excludes | default([]) | to_json }}'
+            mapfile -t _EXCL < <(python3 -c 'import json,sys;[print(p) for p in json.loads(sys.argv[1])]' "$EXCL_JSON")
+            # unstage pre-staged files under the exclude paths so they
+            # cannot ride into the rescue commit via the index
+            # NB: bash array-length expansion cannot appear anywhere in
+            # this script — its brace+hash sequence trips the jinja
+            # comment scanner; use "[*]:-" emptiness tests instead
+            if [ -n "${_EXCL[*]:-}" ]; then
+              git -C "$REPO" reset -q -- "${_EXCL[@]}" 2>/dev/null || true
+            fi
+            EXCL_ARGS=()
+            for _p in ${_EXCL[@]+"${_EXCL[@]}"}; do EXCL_ARGS+=(":(exclude)$_p"); done
+            if [ -n "${EXCL_ARGS[*]:-}" ]; then
+              git -C "$REPO" add -u -- . "${EXCL_ARGS[@]}"
+            else
+              git -C "$REPO" add -u
+            fi
             if ! git -C "$REPO" diff --cached --quiet; then
               git -C "$REPO" -c user.name="Ansible RepoSyncRecover" \
                 -c user.email="ansible-recover@chaba.local" \
                 commit --no-verify -q -m "WIP rescue: tracked checkout changes preserved by repo-sync-recover ($TS)" \
                 || { git -C "$REPO" checkout -q master 2>/dev/null; echo '{"class":"'"$CLASS"'","error":"rescue commit failed"}'; exit 1; }
+              # guard: flag producer-data paths that still landed in the
+              # rescue commit (exclude list narrowed/missed) so a data
+              # wipe stays visible in the report instead of silent
+              DATA_PATHS=$(git -C "$REPO" diff --name-only 'HEAD^' HEAD \
+                | python3 -c 'import json,sys,re;print(json.dumps([l.strip() for l in sys.stdin if re.match("^experiments/(.*/)?data/", l.strip())]))' 2>/dev/null || echo '[]')
+              [ "$DATA_PATHS" = "[]" ] || RESULT="$RESULT, \"rescue_data_paths\": $DATA_PATHS"
               if timeout 60 git -C "$REPO" push -q origin "$BR" 2>/dev/null; then
                 RESULT="$RESULT"' ,"rescue_branch": "'"$BR"'", "rescue_pushed": true'
               else
@@ -479,6 +501,18 @@
               fi
             fi
             git -C "$REPO" checkout -q master || { echo '{"class":"'"$CLASS"'","error":"return to master failed"}'; exit 1; }
+            # Guard: flag excluded-pattern paths that still landed in the
+            # rescue commit (pattern miss) so a data wipe stays visible in
+            # the report; rescue_excluded_dirty counts the excluded paths
+            # left dirty in the worktree — the appends the rescue preserved.
+            if [ -n "$COMMITTED" ] && [ "${#DATA_PAT[@]}" -gt 0 ]; then
+              DIP=$(git -C "$REPO" diff --name-only "${BR}^" "$BR" -- "${DATA_PAT[@]}" | tr '\n' ',' | sed 's/,$//; s/"/\\"/g')
+              [ -n "$DIP" ] && RESULT="$RESULT"' ,"rescue_data_paths": "'"$DIP"'"'
+            fi
+            if [ "${#DATA_PAT[@]}" -gt 0 ]; then
+              EXCL=$(git -C "$REPO" status --porcelain -- "${DATA_PAT[@]}" | wc -l | tr -d ' ')
+              RESULT="$RESULT"' ,"rescue_excluded_dirty": '"$EXCL"
+            fi
           fi
           BEFORE=$(git -C "$REPO" rev-parse --short HEAD)
           # fast path: plain ff-only merge — no locks, no autostash, no
@@ -673,6 +707,18 @@
             {%- set _ = parts.append(h ~ ':UNPROBED') -%}
           {%- endfor -%}
           {{ parts | join('|') }}
+        # hosts whose rescue commit still carried experiments/**/data/
+        # paths — the exclude list missed them; the wipe risk is live
+        rescue_data_hosts: >-
+          {{
+            audited_hosts
+            | select('in', hostvars)
+            | map('extract', hostvars)
+            | selectattr('recover_result.stdout', 'defined')
+            | selectattr('recover_result.stdout', 'search', 'rescue_data_paths')
+            | map(attribute='inventory_hostname')
+            | list
+          }}
 
     - name: Ensure report dir exists
       ansible.builtin.file:

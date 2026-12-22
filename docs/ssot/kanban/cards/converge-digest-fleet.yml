@@ -1,7 +1,7 @@
 id: converge-digest-fleet
 title: Ansible converge digest — fleet drift (--check --diff)
 column: review
-updated: 2026-12-21 07:40
+updated: 2026-12-22 07:39
 brief: Scheduled converge-check (scripts/ops/converge-check.py, OPS-1675) ran the safe converge playbooks with --check
   --diff across the fleet and found pending changes. ONE card batches every host (was per-host cards — card kanban-review-heap-auto-triage);
   each comment is prefixed by host and lists the playbook, the would-change tasks, diff excerpts and the exact apply
@@ -75,3 +75,35 @@ comms:
     - auto-applied idc03-base.yml@idc03 — verified clean (file)
 
     - auto-applied jobs-units-converge.yml@idc03 — verified clean (copy)'
+- at: 2026-12-22 07:39
+  from: chaba
+  text: "[converge-check 2026-12-22 07:20] consultant verdicts on con01 (advisory — deterministic policy unchanged;
+    totals 106 calls / 1 agree / 1 disagree / 104 errors):\n  - fleet-restic.yml: consult=answer (consult-flash,
+    DISAGREES w/ policy) — Routine update of standard backup script and systemd unit files from the declared source
+    of truth.\n  - emergency-watchdog.yml: consult=escalate (consult-flash, agrees w/ policy) — The changes involve
+    critical emergency watchdog and brake governance systems, whic"
+- at: 2026-12-22 07:39
+  from: chaba
+  text: "[converge-check 2026-12-22 07:20] consultant verdicts on idc02 (advisory — deterministic policy unchanged;
+    totals 111 calls / 3 agree / 4 disagree / 104 errors):\n  - systemd-governance.yml: consult=escalate (consult-pro,
+    agrees w/ policy) — The drift report explicitly flags a potential uncodified manual override in the systemd
+    drop-in directory, which requires human review to pr\n  - fleet-restic.yml: consult=answer (consult-flash, DISAGREES
+    w/ policy) — Standard alignment of backup script, servi"
+- at: 2026-12-22 07:39
+  from: chaba
+  text: "[converge-check 2026-12-22 07:20] idc02 — 6 playbook(s) would change:\n- systemd-governance.yml: drift
+    — in sync [+check-diff drift: report-mode verdict clean — content drift the stat checks don't cover] [auto-apply
+    skipped: manual-pattern [systemd drop-in dir — uncodified manual override possible; codify or revert]]\n    would
+    change: Ensure user drop-in directories exist\n      --- before\n      +++ after\n      @@ -1,4 +1,4 @@\n       {\n
+    \          \"path\": \"/home/tony/.config/systemd/user/open-jev.s"
+- at: 2026-12-22 07:39
+  from: chaba
+  text: '[converge-check 2026-12-22 07:20] auto-apply results on idc03:
+
+    - auto-applied idc03-base.yml@idc03 — verified clean (file)'
+- at: 2026-12-22 07:39
+  from: chaba
+  text: "[converge-check 2026-12-22 07:20] consultant verdicts on idc03 (advisory — deterministic policy unchanged;
+    totals 112 calls / 3 agree / 5 disagree / 104 errors):\n  - deploy-nesttools-surfaces.yml: consult=answer (consult-flash,
+    DISAGREES w/ policy) — No changes were detected by the dry run, indicating the system is already in the desired
+    state."

@@ -1,7 +1,7 @@
 id: honor-phone-devnest-edge-eval
 title: Honor phone as pilot DevNest — edge compute + Ada comms interface eval
 column: backlog
-updated: 2026-12-21 18:11
+updated: 2026-12-22 11:58
 spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone as (1) pilot DevNest supplying processing/AI
   to a companion app on iPhone, (2) edge-computing node on the Honor itself, (3) communication device interface
   with Ada/Chaba/Kaewta where a novice can grab the phone and ask questions immediately.
@@ -652,3 +652,389 @@ comms:
   text: "[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 \"ssh -q -oBatchMode=yes tony@100.102.134.91
     'EP=\\$(cat \\$HOME/.local/stat`:\nmWakefulness=Awake\n  mCurrentFocus=Window{e72565f u0 ai.cognition.devin/ai.cognition.devin.MainActivity}\n1797849470
     29425\nRC:0"
+- at: 2026-12-21 21:23
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''EP=\$(cat
+    \$HOME/.local/state/phone-watchdog.adb-endpoint); \$HOME/platform-tools/adb -s \$EP shell \"dumpsys power |
+    grep mWakefulness=; dumpsys window | grep mCurrentFocus | head -1; cat /sdcard/Android/media/com.termux/watchdog-thaw.stamp
+    2>/dev/null | tail -1\"''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 21:25
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 \"ssh -q -oBatchMode=yes tony@100.102.134.91
+    'EP=\\$(cat \\$HOME/.local/stat`:\nmWakefulness=Awake\n  mCurrentFocus=Window{1a5f573 u0 com.android.chrome/org.chromium.chrome.browser.webapps.WebappActivity}\n1797862890
+    6279\nRC:0"
+- at: 2026-12-21 21:29
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''EP=\$(cat
+    \$HOME/.local/state/phone-watchdog.adb-endpoint); \$HOME/platform-tools/adb -s \$EP shell \"dumpsys power |
+    grep -E ''mWakefulness=|mDreamingLockscreen=''; dumpsys window | grep mCurrentFocus | head -1; cat /sdcard/Android/media/com.termux/watchdog-thaw.stamp
+    2>/dev/null | tail -1; date +%s\"''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 21:29
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''EP=\$(cat \$HOME/.local/stat`:
+
+    bash: -c: line 1: unexpected EOF while looking for matching `"''
+
+    RC:0'
+- at: 2026-12-21 21:29
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''ls
+    -l /tmp/v39* 2>/dev/null | cut -c1-120; echo REC; tail -5 /tmp/v39-recovery-watch.log 2>/dev/null | cut -c1-120''"
+    2>&1; echo RC:$?; true'
+- at: 2026-12-21 21:29
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''tail
+    -12 \$HOME/.local/state/phone-watchdog.log 2>/dev/null | cut -c1-110''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 21:31
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''EP=\$(cat
+    \$HOME/.local/state/phone-watchdog.adb-endpoint); \$HOME/platform-tools/adb -s \$EP shell \"dumpsys power |
+    grep mWakefulness=; dumpsys window | grep mDreamingLockscreen= | head -1; dumpsys window | grep mCurrentFocus
+    | head -1; cat /sdcard/Android/media/com.termux/watchdog-thaw.stamp 2>/dev/null | tail -1; date +%s\"''" 2>&1;
+    echo RC:$?; true'
+- at: 2026-12-21 21:31
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''ls -l /tmp/v39* 2>/dev/null `:
+
+    -rwxrwxr-x 1 tony tony    2273 Dec 21 18:41 /tmp/v39-locked-sampler.sh
+
+    -rw-rw-r-- 1 tony tony    1859 Dec 21 18:55 /tmp/v39-locked-verify.csv
+
+    -rw-rw-r-- 1 tony tony 4177468 Dec 21 17:29 /tmp/v39-logcat.txt
+
+    -rw-rw-r-- 1 tony tony    5602 Dec 21 17:55 /tmp/v39-monitor.csv
+
+    -rw-rw-r-- 1 tony tony       0 Dec 21 17:42 /tmp/v39-monitor.nohup
+
+    -rwxrwxr-x 1 ton'
+- at: 2026-12-21 21:31
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''tail -12 \$HOME/.local/state`:
+
+    2026-12-21T18:57:23+07:00 heartbeat tick=700 mode=guard locked=no ssh=fail ep=none
+
+    2026-12-21T19:23:56+07:00 heartbeat tick=750 mode=guard locked=no ssh=fail ep=none
+
+    2026-12-21T19:50:22+07:00 heartbeat tick=800 mode=guard locked=no ssh=fail ep=none
+
+    2026-12-21T20:16:28+07:00 heartbeat tick=850 mode=guard locked=no ssh=fail ep=none
+
+    2026-12-21T20:42:06+07'
+- at: 2026-12-21 21:33
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 \"ssh -q -oBatchMode=yes tony@100.102.134.91
+    'EP=\\$(cat \\$HOME/.local/stat`:\nmWakefulness=Awake\n    mShowingDream=false mDreamingLockscreen=false\n  mCurrentFocus=Window{e72565f
+    u0 ai.cognition.devin/ai.cognition.devin.MainActivity}\n1797862890 6279\n1797863634\nRC:0"
+- at: 2026-12-21 21:39
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''tail
+    -3 \$HOME/.local/state/phone-watchdog.log 2>/dev/null | cut -c1-150''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 21:39
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''cat
+    /tmp/v39-locked-sampler.sh 2>/dev/null | head -80 | cut -c1-130''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 21:40
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''tail -3 \$HOME/.local/state/`:
+
+    2026-12-21T21:28:36+07:00 heartbeat tick=1050 mode=guard locked=no ssh=ok ep=100.92.65.6:5555
+
+    2026-12-21T21:33:41+07:00 heartbeat tick=1100 mode=guard locked=no ssh=ok ep=100.92.65.6:5555
+
+    2026-12-21T21:38:45+07:00 heartbeat tick=1150 mode=guard locked=yes ssh=ok ep=100.92.65.6:5555
+
+    RC:0'
+- at: 2026-12-21 21:40
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''cat /tmp/v39-locked-sampler.`:
+
+    #!/usr/bin/env bash
+
+    # v3.9 locked-window verifier — samples phone state every ~15s for $DUR secs.
+
+    # Run on idc03. Output CSV: ts,wake,lock,focus,stamp_age_s,ssh,phoneapp,freeze_uid,frozen_pids,total_pids
+
+    set -u
+
+    EPFILE=$HOME/.local/state/phone-watchdog.adb-endpoint
+
+    ADB=$HOME/platform-tools/adb
+
+    KEY=$HOME/.ssh/id_ed25519_phone
+
+    OUT=${1:-/tmp/v39-locked-ver'
+- at: 2026-12-21 21:40
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''cp
+    /tmp/v39-locked-verify.csv /tmp/v39-locked-verify-1838.csv 2>/dev/null; rm -f /tmp/v39-locked-verify.csv; nohup
+    /tmp/v39-locked-sampler.sh >/tmp/v39sampler.out 2>&1 & echo PID:\$!''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 21:41
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''grep
+    -n -E \"DUR|while|sleep|OUT=\" /tmp/v39-locked-sampler.sh 2>/dev/null | cut -c1-130''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 21:42
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''cp /tmp/v39-locked-verify.cs`:
+
+    PID:2071423
+
+    RC:0'
+- at: 2026-12-21 21:42
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''grep -n -E \"DUR|while|sleep`:
+
+    2:# v3.9 locked-window verifier — samples phone state every ~15s for $DUR secs.
+
+    8:OUT=${1:-/tmp/v39-locked-verify.csv}
+
+    9:DUR=${2:-780}
+
+    17:end=$(( $(date +%s) + DUR ))
+
+    18:while [ "$(date +%s)" -lt "$end" ]; do
+
+    32:  sleep 15
+
+    RC:0'
+- at: 2026-12-21 21:44
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''echo
+    CSV; tail -5 /tmp/v39-locked-verify.csv 2>/dev/null | cut -c1-150; echo OUT; tail-3(){ tail -3 \$1; }; tail
+    -3 /tmp/v39sampler.out 2>/dev/null | cut -c1-140''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 21:46
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''echo CSV; tail -5 /tmp/v39-l`:
+
+    CSV
+
+    2026-12-21T21:45:36+07:00,Awake,true,Window{1447e2f u0 NotificationShade},3,ok,200,0,1/3
+
+    2026-12-21T21:45:54+07:00,Awake,true,Window{1447e2f u0 NotificationShade},1,ok,200,0,2/3
+
+    2026-12-21T21:46:11+07:00,Dozing,true,Window{1447e2f u0 NotificationShade},5,ok,200,0,1/3
+
+    2026-12-21T21:46:30+07:00,Awake,true,Window{1447e2f u0 NotificationShade},2,ok,200'
+- at: 2026-12-21 21:49
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''echo
+    aW1wb3J0IHN5cyxjc3YsY29sbGVjdGlvbnMKcD1zeXMuYXJndlsxXQpyb3dzPWxpc3QoY3N2LnJlYWRlcihvcGVuKHApKSkKbj1sZW4ocm93cykKaWYgbm90IG46IHByaW50KCdyb3dzOjAnKTsgcmFpc2UgU3lzdGVtRXhpdApmaXJzdCxsYXN0PXJvd3NbMF1bMF0scm93c1stMV1bMF0Kd2FrZT1jb2xsZWN0aW9ucy5Db3VudGVyKHJbMV0gZm9yIHIgaW4gcm93cyBpZiBsZW4ocik+MSkKbG9jaz1zdW0oMSBmb3IgciBpbiByb3dzIGlmIGxlbihyKT4yIGFuZCByWzJdPT0ndHJ1ZScpCm5zPXN1bSgxIGZvciByIGluIHJv'
+- at: 2026-12-21 21:50
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''F=/tmp/v39-locked-verify.csv;echo
+    R:\$(wc -l <\$F) L:\$(grep -c ,true, \$F) S:\$(grep -c ,ok, \$F) A:\$(grep -c ,200, \$F) T:\$(grep -c com.termux
+    \$F) N:\$(grep -c NotificationShade \$F) M:\$(cut -d, -f5 \$F|sort -n|tail -1);cut -d, -f2 \$F|sort|uniq -c''"
+    2>&1; echo RC:$?; true'
+- at: 2026-12-21 21:50
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''echo aW1wb3J0IHN5cyxjc3YsY29`:
+
+    __ERR__ Command ''ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''echo
+    aW1wb3J0IHN5cyxjc3YsY29sbGVjdGlvbnMKcD1zeXMuYXJndlsxXQpyb3dzPWxpc3QoY3N2LnJlYWRlcihvcGVuKHApKSkKbj1sZW4ocm93cykKaWYgbm90IG46IHByaW50KCdyb3dzOjAnKTsgcmFpc2UgU3lzdGVtRXhpdApmaXJzdCxsYXN0PXJvd3NbMF1bMF0scm93c1stMV1bMF0Kd2FrZT1jb2xsZWN0aW9ucy5Db3Vud'
+- at: 2026-12-21 21:51
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 \"ssh -q -oBatchMode=yes tony@100.102.134.91
+    'F=/tmp/v39-locked-verify.csv`:\nR:32 L:31 S:31 A:31 T:0 N:31 M:8\n      7 Asleep\n     21 Awake\n      3 Dozing\n
+    \     1 wake\nRC:0"
+- at: 2026-12-21 21:57
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''F=/tmp/v39-locked-verify.csv;echo
+    R:\$(wc -l <\$F) L:\$(grep -c ,true, \$F) S:\$(grep -c ,ok, \$F) A:\$(grep -c ,200, \$F) T:\$(grep -c com.termux
+    \$F) N:\$(grep -c NotificationShade \$F) M:\$(cut -d, -f5 \$F|sort -n|tail -1);cut -d, -f2 \$F|sort|uniq -c''"
+    2>&1; echo RC:$?; true'
+- at: 2026-12-21 21:57
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''F=/tmp/v39-locked-verify.csv;echo
+    FIRST:\$(head -2 \$F|tail -1);echo LAST:\$(tail -1 \$F);echo PROC:\$(pgrep -fc v39-locked-sampler.sh 2>/dev/null||echo
+    0)''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 21:59
+  from: chaba
+  text: "[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 \"ssh -q -oBatchMode=yes tony@100.102.134.91
+    'F=/tmp/v39-locked-verify.csv`:\nR:50 L:48 S:48 A:48 T:0 N:48 M:8\n     14 Asleep\n     31 Awake\n      1 DONE
+    2026-12-21T21:55:46+07:00\n      3 Dozing\n      1 wake\nRC:0"
+- at: 2026-12-21 21:59
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''F=/tmp/v39-locked-verify.csv`:
+
+    FIRST:2026-12-21T21:42:35+07:00,Awake,true,Window{1447e2f u0 NotificationShade},2,ok,200,0,0/3
+
+    LAST:DONE 2026-12-21T21:55:46+07:00
+
+    PROC:2
+
+    RC:0'
+- at: 2026-12-21 22:00
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''F=/tmp/v39-locked-verify.csv;echo
+    LASTDATA:\$(grep ^2026 \$F|tail -1);echo BAD:\$(grep ^2026 \$F|grep -Ev ",true,.*,ok,200,0,"|wc -l)''" 2>&1;
+    echo RC:$?; true'
+- at: 2026-12-21 22:02
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''F=/tmp/v39-locked-verify.csv`:
+
+    LASTDATA:2026-12-21T21:55:31+07:00,Asleep,true,Window{1447e2f u0 NotificationShade},3,ok,200,0,2/3
+
+    BAD:0
+
+    RC:0'
+- at: 2026-12-21 22:02
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''echo
+    LEN:\$(gzip -c /tmp/v39-locked-verify.csv 2>/dev/null|base64|tr -d "\n"|wc -c)''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 22:04
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''echo LEN:\$(gzip -c /tmp/v39`:
+
+    LEN:719
+
+    RC:0'
+- at: 2026-12-21 22:08
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''gzip
+    -c /tmp/v39-locked-verify.csv|base64|tr -d "\n"|cut -c1-360''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 22:08
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''gzip
+    -c /tmp/v39-locked-verify.csv|base64|tr -d "\n"|cut -c361-719''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 22:08
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''gzip -c /tmp/v39-locked-veri`:
+
+    H4sICPI9KWsAA3YzOS1sb2NrZWQtdmVyaWZ5LmNzdgC1lz9vwjAQxfd+CvYa1T7b+XNbJbrSoZU6
+
+    oggMRNA4IkFIVP3udVELpbEccUE4oVfTu/e853rih2yjWFbO9+wpZ3vK1bV2Xs5y1Zm5s7VmpVr
+
+    W5isLNlyZ8zRzPb5wh3t0RSzMl9UrLZ1tj0d74BDNBYwBvEKAhWg1Pc8Rs7Z4+kr9W5v2FteLOzh
+
+    QygVG1iO9w0tXW+zOdZdviZZ0tzCcDZjcM3B/d70E2wVoQwfIChiZYIk9+wBN7zIvVDWR9IQsf
+
+    GRSx5KilZAVEsGgB66Q72COFQGWotoaU/ZWskLJu5fsMZxCFQ'
+- at: 2026-12-21 22:08
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''gzip -c /tmp/v39-locked-veri`:
+
+    RC:0'
+- at: 2026-12-21 22:11
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''echo
+    LEN:\$(gzip -c /tmp/v39-locked-verify.csv 2>/dev/null|base64 -w0|wc -c)''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 22:11
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''gzip
+    -c /tmp/v39-locked-verify.csv|base64 -w0|cut -c1-240''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 22:11
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''gzip
+    -c /tmp/v39-locked-verify.csv|base64 -w0|cut -c241-480''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 22:11
+  from: devin
+  text: 'phone-cmd: exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91 ''gzip
+    -c /tmp/v39-locked-verify.csv|base64 -w0|cut -c481-719''" 2>&1; echo RC:$?; true'
+- at: 2026-12-21 22:13
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''echo LEN:\$(gzip -c /tmp/v39`:
+
+    LEN:716
+
+    RC:0'
+- at: 2026-12-21 22:13
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''gzip -c /tmp/v39-locked-veri`:
+
+    H4sICPI9KWsAA3YzOS1sb2NrZWQtdmVyaWZ5LmNzdgC1lz9vwjAQxfd+CvYa1T7b+XNbJbrSoZU6oggMRNA4IkFIVP3udVELpbEccUnE4oVfTu/e853rih2yjWFbO9+wpZ3vK1bV2Xs5y1Zm5s7VmpVrW5isLNlyZ8zRzPb5wh3t0RSzMl9UrLZ1tj0d74BDNBYwBvEKAhWg1Pc8Rs7Z4+kr9W5v2FteLOzhQygVG1iO9nw0
+
+    RC:0'
+- at: 2026-12-21 22:13
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''gzip -c /tmp/v39-locked-veri`:
+
+    tXW+zOdZndviZZ0tzCcDZjcM3B/d70E2wVoQwfIChiZYIk9+wBN7zIvVDWR9IQsfGRSx5KilZAVEsGgB66Q72COFQnGWotoaU/ZWskLJu5fsMZxCFQ2ihUZO7V4clEKjSKgiy5aSJVWLNrCmRiRsiwiFGCbVEd1w0FIy2XAq6GSHHEbkGKEPkb0ly7iH+8LTvhi1pJIhSE6Qp91D4hEjQaDO1Kv0QROsqDP1ynEeMHmOhH2R
+
+    RC:0'
+- at: 2026-12-21 22:13
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''gzip -c /tmp/v39-locked-veri`:
+
+    /pkj9PB5mpeipEqRBDOSOstR/aZCZM2Ry+4iN7VwYEE1cvAicuDLGLlVi6iFrKGHVHtUFpf1sMtQ9ZKBvBOFnfG9vXRfPD3OAOTUlARvZQcW8RC5dmBJDUlwc3FgRQ1JOH3uPaIHGX2OfB7X/Y4+R5bU9rWJoantC1fsHiR8mFgrBPIlF461oj/7wiqrgZ592r1IqJtL3AKWZCv/a9/kefo0auB/V/G7L0tH4CAuEQAA
+
+    RC:0'
+- at: 2026-12-22 10:00
+  from: devin
+  text: 'phone-cmd: exec echo P:$(pgrep -af "sshd|nest-agent|phoneapp|crond" | head -8 | tr "\n" ";"); true'
+- at: 2026-12-22 10:03
+  from: devin
+  text: 'CHECK 2026-12-22: phone renamed honor-x5d -> chaba-phone on tailnet; LAN IP moved .78 -> .79 (DHCP). dell
+    ~/.ssh/config ''honor-phone'' now points at tailnet IP 100.92.65.6:8022 — survives DHCP + works off-LAN.
+
+
+    STATE: Tailscale app alive (ping OK) but ALL Termux-side services dead — sshd refused, phoneapp :8000 dead,
+    nest-agent not polling. Cause: Android killed Termux (doze/battery) — Termux has no foreground service so this
+    WILL recur. Termux:Boot only fires after the app is opened once post-bo'
+- at: 2026-12-22 11:55
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''echo LEN:\$(gzip -c /tmp/v39`:
+
+    LEN:0
+
+    RC:0'
+- at: 2026-12-22 11:55
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec ssh -q -oBatchMode=yes tony@100.72.146.39 "ssh -q -oBatchMode=yes tony@100.102.134.91
+    ''gzip -c /tmp/v39-locked-veri`:
+
+    gzip: /tmp/v39-locked-verify.csv: No such file or directory
+
+    RC:0'
+- at: 2026-12-22 11:55
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec echo P:$(pgrep -af "sshd|nest-agent|phoneapp|crond" | head -8 | tr "\n" ";");
+    true`:
+
+    P:7777 /data/data/com.termux/files/usr/bin/sh /data/data/com.termux/files/home/svc.sh nest-agent python3 /data/data/com.termux/files/home/nest-agent.py;7783
+    /data/data/com.termux/files/usr/bin/sh /data/data/com.termux/files/home/svc.sh phoneapp python3 /data/data/com.termux/files/home/phoneapp.py;7788
+    python3 /data/data/com.termux/files/home/nest-agent.py;7797 python3 /data/data/com.t'
+- at: 2026-12-22 11:56
+  from: devin
+  text: 'phone-cmd: status'
+- at: 2026-12-22 11:57
+  from: devin
+  text: 'SINGLE-PLANE CONTROL for all chaba-phone sessions (Tony 2026-12-22): canonical state now lives in MDDB
+    collection ''chaba-phone'', doc key ''device-state'' — identity, access paths, service manifest, credential
+    registry (names only, never secrets), kill switches, known limitations, history. Session protocol: START = read
+    this doc + card comms_tail=40; VERIFY live state before trusting doc; WORK via phone-cmd channel or ssh with
+    comms note; END = update doc revision + card comms. On-device plane stay'
+- at: 2026-12-22 11:57
+  from: devin
+  text: 'phone-cmd: exec mkdir -p ~/.ssh && grep -qF "AAAAC3NzaC1lZDI1NTE5AAAAIDguS1vFz1bG7251BrZYJ2ikfmMCAHrdnzgWRV/DrSkm"
+    ~/.ssh/authorized_keys 2>/dev/null || echo "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIDguS1vFz1bG7251BrZYJ2ikfmMCAHrdnzgWRV/DrSkm
+    tony-dell" >> ~/.ssh/authorized_keys; chmod 700 ~/.ssh; chmod 600 ~/.ssh/authorized_keys; wc -l ~/.ssh/authorized_keys'
+- at: 2026-12-22 11:58
+  from: chaba
+  text: '[honor-x5d] phone-cmd `status`:
+
+    {"dev": "honor-naa-lx2", "batt_pct": 70, "batt_status": "CHARGING", "batt_temp_c": 38.9, "wifi_ip": "192.168.2.79",
+    "wifi_rssi": -50, "uptime": "up 6 minutes", "last_gps": null, "last_telemetry": "2026-12-22T04:56:54.820912+00:00"}'
+- at: 2026-12-22 11:58
+  from: chaba
+  text: '[honor-x5d] phone-cmd `exec mkdir -p ~/.ssh && grep -qF "AAAAC3NzaC1lZDI1NTE5AAAAIDguS1vFz1bG7251BrZYJ2ikfmMCAHrdnzgWRV/DrSkm"
+    ~/.ssh/authorize`:
+
+    3 /data/data/com.termux/files/home/.ssh/authorized_keys'

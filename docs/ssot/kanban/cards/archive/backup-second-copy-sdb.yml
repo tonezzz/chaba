@@ -1,0 +1,173 @@
+id: backup-second-copy-sdb
+title: Backups single-copy on degrading sdb — verify SMART + add off-host restic repo
+column: done
+updated: 2026-12-22 04:21
+brief: 'Weakpoint sweep 2026-12-14: /dell-backup = /dev/sdb1 (916G, 37% used) is the ONLY restic repo for tony-dell
+  critical+home tiers AND holds the lab data (experiments/gold-thb-usd-causality/data — gitignored, irreplaceable
+  history). The ''Drive tony-dell sdb degrading'' card was closed by Tony — but no second copy exists. If sdb dies,
+  both the live data AND its only backup go together.'
+priority: high
+tags:
+- backup
+- tony-dell
+spec: 'VERIFY FIRST: smartctl -H/-A /dev/sdb — is it actually degrading now or was the card closed after a fix/replacement?
+  Check restic snapshots freshness (dell-restic-backup.sh critical|home runs).\n\nWORK: add a second restic repository
+  OFF the failing disk — options: (a) idc02 or idc03 via restic over ssh/tailscale (mddb-backup-offload already
+  ships idc03->idc02, same pattern), (b) rclone to cloud if a remote exists in SSOT. Keep it simple: weekly restic
+  copy or restic copy snapshots to a second repo. Lab data dir specifically deserves inclusion (critical tier may
+  already cover ~/CascadeProjects — verify data/ isn''t excluded).\n\nDone-when: restic snapshots exist on a second
+  host AND a restore-test of one lab CSV is documented on the card.'
+ref: OPS-2402
+comms:
+- at: 2026-12-14 13:43
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-14 13:43
+  from: chaba
+  text: classified as devin (kw:experiment conf 1.00)
+- at: 2026-12-14 13:43
+  from: devin
+  text: queued for processing
+- at: 2026-12-14 13:43
+  from: chaba
+  text: 'idc02 defers: provider rate-limited — devin lane claims held (source=fleet host=canary-test expires=2026-12-14T06:48:01Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 13:44
+  from: chaba
+  text: 'tony-macbook defers: provider rate-limited — devin lane claims held (source=fleet host=canary-test expires=2026-12-14T06:48:01Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 13:44
+  from: tony-dell
+  text: claimed
+- at: 2026-12-14 13:44
+  from: chaba
+  text: 'mn01 defers: provider rate-limited — devin lane claims held (source=fleet host=canary-test expires=2026-12-14T06:48:01Z)
+    while the cooldown runs; lanes on other providers keep flowing (devin-lane-rate-limit-governance)'
+- at: 2026-12-14 13:44
+  from: chaba
+  text: started devin-task-25691214-134448-verify-first-smartctl-h-a-dev- on tony-dell (dispatch)
+- at: 2026-12-14 13:44
+  from: chaba
+  text: 'primer injected 8 lesson(s): [gdrive-dr-backup-tier] FOLLOW-UP FIX (found during idc02-disk card probe
+    ~20:10; Dispatch worktrees lack the live `experiments/gold-thb-usd-causality/data/` CSVs; [idc02-disk-97-12g-free-backup-container-a7a6d2]
+    mddb-backups-idc03 retention SH; [idc03-disk-89-mddb-data-93g-backups-68g-a1521b] progress: restic-offsite prune
+    ; /home/tony/ansible on idc02 is a git repo with history but ALL working files unt; Dispatch worktrees on con01
+    have no `experiments/gold-thb-usd'
+- at: 2026-12-14 13:45
+  from: devin
+  text: 'dispatch started: verifying sdb SMART state + restic freshness first, then adding off-host second repo'
+- at: 2026-12-14 13:48
+  from: tony-dell
+  text: 'finished (failed): no exit record — unit gone reports collected defaults (unproven, not ok) me=io.github.github/github-mcp-server,
+    org.open — auto-retry queued (attempt 2/2) (column -> backlog)'
+- at: 2026-12-14 13:48
+  from: chaba
+  text: 'tony-dell retry backoff: fail 1/3 — next claim not before 12-14 14:18'
+- at: 2026-12-14 13:48
+  from: chaba
+  text: 'tony-dell defers: runner at cap (0/0 local, 0/0 remote)'
+- at: 2026-12-14 13:48
+  from: chaba
+  text: 'mn01 defers: host overloaded (5m load/core 1.48 > 0.75)'
+- at: 2026-12-14 13:48
+  from: chaba
+  text: 'idc03 defers: host overloaded (5m load/core 2.00 > 0.7)'
+- at: 2026-12-14 13:48
+  from: con01
+  text: claimed
+- at: 2026-12-14 13:49
+  from: chaba
+  text: started devin-task-20261214-134910-verify-first-smartctl-h-a-dev- on con01 (dispatch)
+- at: 2026-12-14 13:49
+  from: chaba
+  text: 'primer injected 8 lesson(s): [gdrive-dr-backup-tier] FOLLOW-UP FIX (found during idc02-disk card probe
+    ~20:10; Dispatch worktrees lack the live `experiments/gold-thb-usd-causality/data/` CSVs; Dispatch worktrees
+    on con01 have no `experiments/gold-thb-usd-causality/data/set; [idc02-disk-97-12g-free-backup-container-a7a6d2]
+    mddb-backups-idc03 retention SH; [idc03-disk-89-mddb-data-93g-backups-68g-a1521b] progress: restic-offsite prune
+    ; /home/tony/ansible on idc02 is a git repo with history but AL'
+- at: 2026-12-14 13:50
+  from: devin
+  text: 'attempt 2 on con01: found existing dell-restic-offsite job (critical-tag -> sftp:idc03:restic-offsite).
+    Verifying sdb SMART + snapshot freshness now; checking whether lab data (home tier) is covered off-host.'
+- at: 2026-12-14 13:50
+  from: devin
+  text: 'verify: sdb NOT actively degrading — 0 kernel ATA/sdb errors in 30d, smartd shows only routine temp/spin-up
+    variance (30d), consistent with closed hw-auto card verdict (interface_crc_errors flag is interface-level).
+    restic freshness: critical daily OK thru 12-13 (today 03:30 run FAILED on transient /tmp tmpfs-full EDQUOT —
+    next run tomorrow), home weekly OK 12-13. FOUND: offsite second repo ALREADY EXISTS (dell-restic-offsite ->
+    sftp:tony@idc03:restic-offsite, weekly, 40 snaps fresh 12-13) but o'
+- at: 2026-12-14 13:52
+  from: devin
+  text: 'DONE. Second repo existed already (sftp:tony@idc03:restic-offsite, weekly, 40 fresh snaps) — the real gap
+    was lab data living only in home-tier snaps on sdb. Added lab-data leg to dell-restic-offsite-copy.sh (ansible/files/tony-dell/local-bin/,
+    deployed to ~/.local/bin): direct restic backup of experiments/gold-thb-usd-causality/data -> idc03 repo, --tag
+    lab-data, rides existing weekly timer, own prune group. FIRST SNAPSHOT: 73a77d66 on idc03, 2026-12-14 13:50,
+    962MiB/6401 files. RESTORE-TEST: r'
+- at: 2026-12-14 13:55
+  from: devin
+  text: 'VERIFY done: sdb NOT actively degrading — 0 ATA/sdb errors in 14d kernel log, smartd 14d shows only temp(52-61C)/spin-up
+    variance, prior card hw-auto-tony-dell-sdb closed as false-positive. Restic fresh: home 12-13, critical daily.
+    GAP confirmed: home tier (incl. lab data/) has ZERO off-host copies — offsite-copy + gdrive mirror both copy
+    only tag=critical (restic copy latest always resolves to the daily critical snap). FIX: added lab tier — dell-restic-backup.sh
+    lab mode (daily 04:30, tag=lab) '
+- at: 2026-12-14 13:58
+  from: devin
+  text: 'DONE (attempt 2, con01; commit 84403be8986 on dispatch branch). VERIFY: sdb NOT actively degrading — 0
+    sdb/ATA errors in 14d kernel log; smartd 14d shows only routine temp 52-61C + spin-up variance; prior card hw-auto-tony-dell-sdb
+    closed as false-positive 12-13. Backups fresh: critical daily (last 12-14 03:30), home weekly (12-13), offsite
+    weekly (12-13). GAP confirmed+fixed: home tier incl. lab data/ had ZERO off-host copies — both dell-restic-offsite-copy
+    and the gdrive s2g mirror copy only t'
+- at: 2026-12-14 14:02
+  from: chaba
+  text: 'merge-sweep: devin-task-20261214-134910-verify-first-smartctl-h-a-dev- no longer active on con01 but card
+    still says running — sweeping its branch'
+- at: 2026-12-14 14:02
+  from: chaba
+  text: 'merge-sweep: merged 845e7d03 (dispatch/20261214-134910-verify-first-smartctl-h-a-dev- from con01) -> origin/master
+    — marked verified (exit_code=0; outcome doc dispatch-outcome-20261214-134910-verify-first-smartctl-h-a-dev-.md)
+    — auto-closed'
+- at: 2026-12-14 14:02
+  from: local
+  text: 'pub milestone: card verified: backup-second-copy-sdb on idc03 — merged 845e7d03 (dispatch/20261214-134910-verify-first-smartctl-h-a-dev-
+    from con01) -> origin/master — verified — auto- — merged 845e7d03 (dispatch/20261214-134910-verify-first-smartctl-h-a-dev-
+    from con01) -> origin/master — verified — auto-closed [evt-28129979f5dfadde]'
+- at: 2026-12-14 14:03
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261214-134910-verify-first-smartctl-h-a-dev-,
+    branch dispatch/20261214-134910-verify-first-smartctl-h-a-dev- on con01'
+- at: 2026-12-14 14:07
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-14 14:07
+  from: chaba
+  text: pushed dispatch/20261214-134910-verify-first-smartctl-h-a-dev- to origin
+- at: 2026-12-14 14:07
+  from: chaba
+  text: 'test gate failed — merge held: suite timeout (240s)'
+- at: 2026-12-22 04:21
+  from: tony
+  text: archived (7d in done, verified)
+action:
+  type: dispatch
+  status: done
+  lane: devin
+  lane_source: kw
+  repo: chaba
+  attempts: 2
+  result: no exit record — unit gone reports collected defaults (unproven, not ok) me=io.github.github/github-mcp-server,
+    org.opencontainers.image.created=2026-08-25T14:04:43.052Z, org.opencontainers.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1,
+    org.opencontainers.image.description=GitHub's officia
+  last_failure: no exit record — unit gone reports collected defaults (unproven, not ok) me=io.github.github/github-mcp-server,
+    org.opencontainers.image.created=2026-08-25T14:04:43.052Z, org.opencontainers.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1,
+    org.opencontainers.image.descript
+  runner: con01
+  task_id: 20261214-134910-verify-first-smartctl-h-a-dev-
+  sweep:
+    stale_running: 2026-12-14 14:02
+  verified: true
+claim:
+  since: 2026-12-14 13:48
+auto_close:
+  by: merge-sweep
+  at: 2026-12-14 14:02
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261214-134910-verify-first-smartctl-h-a-dev-.md

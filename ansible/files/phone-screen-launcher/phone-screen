@@ -1,0 +1,95 @@
+#!/usr/bin/env bash
+# phone-screen — mirror the chaba-phone (Honor) screen via scrcpy over adb.
+#
+# Installed by ansible/playbooks/phone-screen-launcher.yml (card
+# phone-remote-screen-icon-tony-dell). User-level only; rollback = remove
+# this file plus ~/Desktop/"Phone Screen".desktop.
+#
+# Device order (spec): tailnet 100.92.65.6:5555 first, then adb mDNS
+# wireless-debugging endpoints (_adb-tls-connect / _adb._tcp — pairing
+# ports are skipped, they need interactive `adb pair`), then any serial
+# already present in `adb devices`. First serial in `device` state wins.
+#
+# Every adb connect is wrapped in `timeout` so a filtered/absent phone
+# fails fast instead of hanging the launcher. Any failure path prints to
+# stderr, fires notify-send, raises a zenity dialog when a DISPLAY exists,
+# and exits nonzero.
+
+set -uo pipefail
+
+PHONE_TAILNET_HOST="${PHONE_SCREEN_TAILNET_HOST:-100.92.65.6}"
+PHONE_TAILNET_PORT="${PHONE_SCREEN_TAILNET_PORT:-5555}"
+ADB_TIMEOUT="${PHONE_SCREEN_ADB_TIMEOUT:-6}"
+WINDOW_TITLE="Phone Screen (chaba-phone)"
+
+fail() {
+  local msg="$1"
+  echo "phone-screen: ERROR: $msg" >&2
+  if command -v notify-send >/dev/null 2>&1; then
+    timeout 5 notify-send -u critical -a "Phone Screen" "Phone Screen" "$msg" 2>/dev/null || true
+  fi
+  if [[ -n "${DISPLAY:-}" ]] && command -v zenity >/dev/null 2>&1; then
+    timeout 20 zenity --error --title="Phone Screen" --text="$msg" 2>/dev/null || true
+  fi
+  exit 1
+}
+
+command -v adb >/dev/null 2>&1 || fail "adb not found on PATH (package: android-tools-adb)"
+
+# --- locate scrcpy: env override, PATH, then known user-level installs ---
+scrcpy_bin="${PHONE_SCREEN_SCRCPY:-}"
+if [[ -z "$scrcpy_bin" ]]; then
+  if command -v scrcpy >/dev/null 2>&1; then
+    scrcpy_bin="$(command -v scrcpy)"
+  elif [[ -x "$HOME/.local/opt/scrcpy/scrcpy" ]]; then
+    scrcpy_bin="$HOME/.local/opt/scrcpy/scrcpy"
+  elif [[ -x "$HOME/.local/bin/scrcpy" ]]; then
+    scrcpy_bin="$HOME/.local/bin/scrcpy"
+  fi
+fi
+[[ -n "$scrcpy_bin" && -x "$scrcpy_bin" ]] || \
+  fail "scrcpy is not installed on this host (install decision pending on kanban card phone-remote-screen-icon-tony-dell)"
+
+# --- candidate serials, in preference order ---
+candidates=()
+
+# 1) preferred tailnet endpoint
+candidates+=("${PHONE_TAILNET_HOST}:${PHONE_TAILNET_PORT}")
+timeout "$ADB_TIMEOUT" adb connect "${PHONE_TAILNET_HOST}:${PHONE_TAILNET_PORT}" >/dev/null 2>&1 || true
+
+# 2) mDNS / wireless-debugging discovery — connect endpoints only;
+#    _adb-tls-pairing needs interactive `adb pair` and is skipped.
+mdns="$(adb mdns services 2>/dev/null || true)"
+while IFS= read -r endpoint; do
+  [[ -n "$endpoint" ]] || continue
+  timeout "$ADB_TIMEOUT" adb connect "$endpoint" >/dev/null 2>&1 || true
+  candidates+=("$endpoint")
+  # some devices also answer plain :5555 on the same host
+  host="${endpoint%:*}"
+  candidates+=("${host}:5555")
+done < <(printf '%s\n' "$mdns" | awk '
+  /_adb/ && !/pairing/ {
+    for (i = 1; i <= NF; i++)
+      if ($i ~ /^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+:[0-9]+$/) { print $i; break }
+  }')
+
+# 3) serials already known to the adb daemon (usb / prior connects)
+while IFS= read -r serial _state; do
+  [[ -n "$serial" && "$serial" != "List" ]] && candidates+=("$serial")
+done < <(adb devices 2>/dev/null | tail -n +2)
+
+# --- first candidate in 'device' state wins ---
+selected=""
+for cand in "${candidates[@]}"; do
+  [[ -n "$cand" ]] || continue
+  state="$(timeout 5 adb -s "$cand" get-state 2>/dev/null || true)"
+  if [[ "$state" == "device" ]]; then
+    selected="$cand"
+    break
+  fi
+done
+
+[[ -n "$selected" ]] || fail "no reachable adb device — tried tailnet ${PHONE_TAILNET_HOST}:${PHONE_TAILNET_PORT}, mDNS wireless-debugging, and existing adb devices (phone adb may be down; check for an 'Allow USB debugging' prompt on the phone)"
+
+echo "phone-screen: device $selected -> $scrcpy_bin" >&2
+exec "$scrcpy_bin" -s "$selected" --window-title "$WINDOW_TITLE" "$@"

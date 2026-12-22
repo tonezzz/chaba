@@ -190,6 +190,23 @@ Fixed during recovery — all now persistent:
     stale routes while the new file looks applied on disk. Symptom: new
     handles 404. Fix: `podman restart web` (remounts the current inode) —
     never `caddy reload` alone after a checkout touched the Caddyfile.
+- **user `.socket` units binding tailnet IPs race tailscaled at boot**
+  (incident 2026-12-22, idc03): `litellm-fwd`, `ada-relay-fwd`,
+  `upstream-fwd-11446/47/48` `.socket` units bind `100.102.134.91` ~19s
+  post-boot, before tailscaled assigns the address →
+  `Cannot assign requested address`, `Result=resources`, and socket
+  units never retry — ports stay dark until manual restart.
+  `.socket` units cannot `ExecStartPre`-wait or `After=` a system unit
+  from the user manager. Fix shipped: `FreeBind=yes` (IP_FREEBIND) in
+  `[Socket]` — bind succeeds pre-address and traffic flows once
+  tailscaled assigns the IP. Applied to all 6 tailnet-IP socket units
+  fleet-wide (5× idc03 + tony-dell `ollama-tailnet-fwd`). Post-reboot
+  verify: `systemctl --user list-units '*.socket'` all `active
+  (listening)` + `ss -tln | grep 100.` — no manual restart should be
+  needed. Gotcha: `systemctl --user restart <unit>.socket` fails while
+  its `.service` holds the listen fd (Accept=no) — stop the service
+  first, then start the socket. Trail:
+  `docs/ssot/jobs/infrastructure/2026-12-22-idc03-socket-units-tailscale-boot-race.yml`.
 - **`tailscale serve` mappings can vanish on tailscaled restart/upgrade**
   (incident 2026-10-09): after `tailscaled` restarted at 08:59, all serve
   entries (https :8444→9005, :8446→9101, tcp :3000, :9002) were gone even though
@@ -215,8 +232,10 @@ up`) — `systemctl --user restart trade-automation.service` after postgres is u
   `http://tony-dell:8080` returns 400 because `tailscale-serve-8080` terminates
   HTTPS — use `https://tony-dell.taila0626a.ts.net:8080` or loopback/LAN.
 - Pre-existing breakage (failed before and after): `gemini-live.service`
-  not-found → ha-live `:8444` 502; `sync-to-hdd.service`; `mcp-debug-h3-sync`;
-  `obex.service`; `dnsmasq-postgre.service`.
+  not-found → ha-live `:8444` 502; `mcp-debug-h3-sync`; `obex.service`;
+  `dnsmasq-postgre.service`. (`sync-to-hdd.service` was fixed
+  2026-12-01 — retargeted to sdb1:/dell-backup/nvme-root-clone and
+  disabled; timer-only now.)
 
 ## Evidence record
 

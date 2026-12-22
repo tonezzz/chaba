@@ -35,5 +35,21 @@ copy_snaps main-lab /dell-backup/restic "$HOME/.config/secrets/restic-dell.env" 
 for h in idc03 idc02 tony-omen tony-macbook mn01; do
   copy_snaps "fleet-$h" "/dell-backup/restic-fleet/$h" "$HOME/.config/secrets/restic-fleet-$h.env"
 done
+
+# Lab-data leg (card backup-second-copy-sdb, 2026-12-14): the
+# gold-thb-usd-causality experiment data dir is gitignored and lives
+# only in the 65+GiB home-tier snapshots — too big to copy wholesale
+# to idc03, and home snaps are NOT in the copy set above (main is
+# --tag critical only). Back the dir up directly to the offsite repo
+# so a dead sdb doesn't take the only copy with it. ~1GiB, weekly,
+# tag lab-data gives it its own prune group (group-by host,tags).
+LAB_DIR="$HOME/CascadeProjects/chaba/experiments/gold-thb-usd-causality/data"
+if [ -d "$LAB_DIR" ]; then
+  echo "--- lab-data: direct backup $LAB_DIR -> $OFFSITE"
+  RESTIC_PASSWORD="$OFFPASS" restic -r "$OFFSITE" backup "$LAB_DIR" \
+    --tag lab-data --exclude-caches 2>&1 | tail -5
+else
+  echo "lab-data: $LAB_DIR missing — skipped"
+fi
 rm -f "$PWFILE"
 echo "=== $(date -Is) done ==="
