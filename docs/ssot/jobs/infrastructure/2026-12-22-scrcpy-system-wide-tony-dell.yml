@@ -1,0 +1,91 @@
+title: scrcpy system-wide on tony-dell — VERIFIED + user-level duplicate removed
+subtitle: >
+  2026-12-22 ~13:36-13:4x +07: dispatch 20261222-133319 on idc02
+  (card phone-screen-scrcpy-system-wide-tony-dell). Tony installed the
+  Ubuntu scrcpy package manually at ~13:15 +07 and consumer-proved the
+  Phone Screen icon at ~13:25 (Android homescreen visible). This dispatch
+  verified the landed state end-to-end, proved unattended ansible become
+  on tony-dell for the record, and removed the temporary
+  ~/.local/opt/scrcpy workaround copy via governed ansible ad-hoc.
+icon: check
+card: phone-screen-scrcpy-system-wide-tony-dell
+date: 2026-12-22
+dispatch: 20261222-133319-tony-selected-system-wide-scrc
+status: done
+owner: devin
+
+summary: |
+  Sequence: card queued 12:56; at 13:06 comms noted unattended ansible
+  become on tony-dell is expected to work (OPS-1597 sudo-rs fix:
+  ansible_become_exe=sudo.ws + vault ansible_become_password). At 13:15
+  Tony ran `sudo apt update && sudo apt install -y scrcpy` himself —
+  operator-completed before this dispatch started. At 13:25 he retested
+  the Phone Screen icon and saw the Android homescreen. Remaining spec
+  work was therefore verification + safe cleanup, which this dispatch did
+  entirely read-only until the single governed deletion.
+
+  Become probe (read-only, no secrets printed): ansible-core 2.21.6 on
+  idc02, repo ansible.cfg (become=true, become_method=sudo), tony-dell in
+  group sudo_rs -> ansible_become_exe=sudo.ws (real GNU sudo beside
+  sudo-rs), vault password from ~/.config/secrets/ansible-vault-password.
+  `scripts/ansible-run.sh playbooks/become-smoke.yml --limit tony-dell`
+  -> ok=2 changed=0 failed=0, `id -u` = 0. Unattended become WORKS.
+
+  Idempotent apt check (governed, card_id set): `ansible ad tony-dell -m
+  apt -a 'name=scrcpy state=present'` -> SUCCESS changed=false,
+  cache_updated=false — exactly one package, no dist-upgrade, no other
+  mutations. Proves the ansible apt path itself is healthy.
+
+installed_state:
+  - path: /usr/bin/scrcpy
+    owner: root:root
+    mode: "0755"
+    size: 219512
+    note: same byte size as former user-level scrcpy.bin; `command -v scrcpy` -> /usr/bin/scrcpy under login PATH
+  - path: /usr/share/scrcpy/scrcpy-server
+    owner: root:root
+    mode: "0644"
+    size: 90980
+    md5: 9153cfe86c4cac296581d022889683af
+    note: identical md5 to the deleted user-level copy; pushed to phone during live test (see below)
+  - package: scrcpy 3.3.4-1 amd64
+    dpkg: "ii scrcpy 3.3.4-1 amd64"
+    extras: /usr/libexec/scrcpy-update-server, scrcpy*.desktop, icons, bash/zsh completions
+  - path: /home/tony/.local/bin/phone-screen
+    mode: "0755"
+    md5: 024190b1a7670bb6ffc9dc83df9535bc
+    note: byte-identical to ansible/files/phone-screen-launcher/phone-screen; KEPT per spec
+  - path: "/home/tony/Desktop/Phone Screen.desktop"
+    mode: "0755"
+    md5: 92add69874886617e90f726237c2c825
+    note: byte-identical to payload; Exec=/home/tony/.local/bin/phone-screen; KEPT per spec
+
+verification:
+  - "dpkg -l scrcpy -> ii 3.3.4-1 amd64; scrcpy --version -> 3.3.4"
+  - "wrapper resolution order (env PHONE_SCREEN_SCRCPY -> PATH -> ~/.local/opt/scrcpy -> ~/.local/bin): tested pre- AND post-cleanup via exec-stubbed copy -> /usr/bin/scrcpy, device 100.92.65.6:5555"
+  - "bash -n ~/.local/bin/phone-screen — clean; desktop file md5 matches repo payload (unchanged)"
+  - "live adb path: adb devices shows 100.92.65.6:5555 device; headless `scrcpy -s 100.92.65.6:5555 --no-audio --no-control` (SDL_VIDEODRIVER=dummy over ssh) pushed /usr/share/scrcpy/scrcpy-server to the HONOR NAA-LX2 (Android 15) and the server reported device info — system package fully self-contained. Renderer error was headless-SDL-only; real desktop launches proven by Tony's 13:25 homescreen sighting"
+  - "only host reference to ~/.local/opt/scrcpy was the wrapper's dormant fallback branch — safe to remove"
+  - "no-phone failure path: proven in dispatch 25691222-114440 (rc=1 <0.5s, stderr+notify-send+zenity); wrapper byte-identical since, phone currently reachable so the state could not be re-induced without mutating adb — prior proof stands"
+
+cleanup:
+  - "ansible ad-hoc (governed, ledgered, card_id=phone-screen-scrcpy-system-wide-tony-dell, scrcpy_cleanup_apply=true): file state=absent /home/tony/.local/opt/scrcpy — --check CHANGED then apply CHANGED; dir contained exactly the 3 workaround files (scrcpy shim, scrcpy.bin, scrcpy-server)"
+  - "post-cleanup: ~/.local/opt/ empty (left in place, harmless); wrapper+desktop md5s unchanged; wrapper still resolves /usr/bin/scrcpy"
+
+rollback: |
+  System package: `sudo apt remove scrcpy` on tony-dell removes it — NOT
+  required; the Phone Screen icon then falls back through the wrapper's
+  resolution order and would fail visibly (scrcpy not found) unless the
+  user-level copy is restored.
+  User-level copy restore (only if needed): `cd /tmp && apt download
+  scrcpy && dpkg-deb -x scrcpy_*.deb ~/.local/opt/scrcpy-root` then move
+  usr/bin/scrcpy -> ~/.local/opt/scrcpy/scrcpy.bin, fetch
+  scrcpy-server-v3.3.4 per prior dispatch notes, recreate the
+  SCRCPY_SERVER_PATH shim — full recipe in dispatch outcome
+  25691222-114440-tony-request-2026-12-22-add-an.md.
+  Wrapper/desktop removal (unchanged from before): rm ~/.local/bin/
+  phone-screen "$HOME/Desktop/Phone Screen.desktop" or governed
+  phone-screen-launcher.yml -e phone_screen_enabled=false.
+
+followups:
+  - "none required — icon is live, system package is the single scrcpy on the host"
