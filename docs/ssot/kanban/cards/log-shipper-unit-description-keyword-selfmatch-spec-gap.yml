@@ -1,0 +1,102 @@
+id: log-shipper-unit-description-keyword-selfmatch-spec-gap
+title: 'log-shipper-unit-description-keyword-selfmatch: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-22 19:28
+brief: 'Auto-carded by merge-sweep: dispatch 20261222-191159-found-2026-12-22-during-host-l covered only part of
+  log-shipper-unit-description-keyword-selfmatch''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of log-shipper-unit-description-keyword-selfmatch — spec_coverage gap declared by dispatch 20261222-191159-found-2026-12-22-during-host-l
+  (outcome doc dispatch-outcome-20261222-191159-found-2026-12-22-during-host-l.md).
+
+  Parent card: docs/ssot/kanban/cards/log-shipper-unit-description-keyword-selfmatch.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - verified by shipper journal delta + spot-check export
+
+
+  --- parent spec (context) ---
+
+  Found 2026-12-22 during host-logs inflow attribution (docs/ssot/jobs/mddb/2026-12-22-hostlogs-inflow-attribution.yml).
+
+
+  scripts/ada/log-shipper.py GREP runs against the raw journald MESSAGE, which for systemd lifecycle lines embeds
+  the unit name AND description: "Finished rika-wx-alert.service - RK# weather alert poll", "Failed to start mddb-cms-wedge-watchdog.service
+  - ... alert + gated auto-restart", "Starting timer-sentinel.service - Timer sentinel — fires timer-alert-* cards".
+  Any keyword in the description (alert, fail, timeout, warn, restart...) makes EVERY Started/Finished/Consumed
+  line of that unit shippable. High-frequency timers amplify it: rika-wx-alert (every 60s on idc03) alone ~= 1.5-4k
+  docs/day; wedge-watchdogs and timer-sentinel lifecycle similar fleet-wide.
+
+
+  Fix direction (choose carefully — real failures must keep shipping): strip the " - <description>" suffix and/or
+  match keywords only against the message body before the unit trailer; or add DROP patterns for pure bookkeeping
+  shapes ("^Starting \S+\.service", "^Finished \S+\.service", "Consumed .* CPU time") while keeping "Failed to start"
+  / "Failed with result". Also audit remaining top signatures from the attribution doc (kernel AER correctable ~3.5k/day
+  on omen, tailscaled open-conn-track ~2-3k/day fleet) as DROP candidates.
+
+
+  Done-when: steady-state lifecycle lines (Started/Finished/Consumed) no longer reach host-logs for keyword-named
+  units, while genuine failure lines from the same units still ship — verified by shipper journal delta + a spot-check
+  export.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1797942489
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-22 19:28
+  from: chaba
+  text: classified as devin (fallback conf 0.45)
+- at: 2026-12-22 19:28
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 19:28
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 19:28
+  from: chaba
+  text: 'spec-refs: 4 refs — 4 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 19:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-unit-description-keyword-selfmatch'' (review/done shares
+    bookkeeping, description, grep, keyword, lifecycle, match)'
+- at: 2026-12-22 19:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares direction, high)'
+- at: 2026-12-22 19:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares result,
+    tailscaled)'
+- at: 2026-12-22 19:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/idle shares alone, wide)'
+- at: 2026-12-22 19:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-slim-poll-activity-visuals'' (backlog/idle shares poll)'
+- at: 2026-12-22 19:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares weather)'
+- at: 2026-12-22 19:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    pure)'
+- at: 2026-12-22 19:28
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares finished)'
+- at: 2026-12-22 19:28
+  from: chaba
+  text: auto-carded from log-shipper-unit-description-keyword-selfmatch's spec_coverage gap — dispatch 20261222-191159-found-2026-12-22-during-host-l
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261222-191159-found-2026-12-22-during-host-l.md)
+    carry the context
+ref: OPS-3059
