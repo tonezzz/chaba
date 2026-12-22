@@ -414,3 +414,33 @@ vs the targeted Oct–Apr contrast p=0.000 — reported both); PM2.5 is
 a modeled/reanalysis product (Open-Meteo), not regulatory monitors —
 values are smoothed, which *helps* the diurnal signal stand out.
 Solar leg of OPS-2832 remains data-blocked (45 days).
+
+## Addendum 12 — PM2.5→SET cross-domain + crypto hourly chirps (2026-12-22)
+
+**PM2.5 → SET (`pm25_set_chirp.py` → `out/pm25_set_chirp.json`): NULL.**
+3.5yr daily PM2.5 (BKK/CNX/KK, daily-mean / SET-session-hours /
+previous-night variants) vs SET returns, n=830 days (2022-08→2025-12):
+all correlations |r| ≤ 0.064; high-PM-day (top decile) next-day
+diffs −16 to +5 bp all p_vs_null > 0.11. Haze does not move SET
+detectably — another honest null, now across a non-market predictor.
+
+**Crypto hourly (`crypto_chirp_scan.py` → `out/crypto_chirp_1h.json`):
+one real finding.** 8 majors × ~2y of 1h bars (new
+`data/crypto_intraday/` on tony-dell via
+`experiments/gold-thb-usd-causality/collect_crypto_intraday.py`,
+17.3k bars/symbol):
+
+- Hour-of-day return signature: NULL (max_t 1.3–2.3, p>0.38) — no
+  US-open/Asia-session hourly drift.
+- **Same-hour day-lag coherence: real.** corr(r[d,12UTC], r[d+1,12UTC])
+  is **negative for 7/8 symbols** — BTC −0.272 (p=0.000), BNB −0.195,
+  ETH −0.131, ADA −0.140, LINK −0.136, XRP −0.130, DOGE −0.118;
+  SOL is the lone +0.132 @6UTC outlier. Hour 12 UTC ≈ 8am ET —
+  pre-US-open. A shared daily-scale reversal at that hour across the
+  complex is unlikely to be noise; consistent direction across assets
+  is the coherence check passing. Magnitude is modest (|r|~0.13–0.27);
+  tradeability untested — candidate for the registry, not a trade.
+- Weekend drift: +0.4–1.5 bp/day, p=0.000 everywhere — real but far
+  below cost.
+- Lead-lag: all contemporaneous (+0h corr 0.72–0.84 crypto-crypto;
+  BTC↔GC 0.19, BTC↔THB −0.15). BTC does not lead alts hourly.
