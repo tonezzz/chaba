@@ -1,0 +1,86 @@
+id: 2026-12-07-netdata-unresolved-alerts
+title: Netdata unresolved alert pairs — triage vs live state + streaming-parent repair
+date: 2026-12-07
+host: mn01 (dispatch worktree); checks via ssh + tailnet
+card: netdata-unresolved-alerts
+ref: OPS-2021
+
+summary: >
+  Re-derived the unresolved host/metric pairs from the actual netdata.cloud
+  alert mail (1600 msgs fetched via scripts/gmail.py on idc03, covering
+  2026-08-03 -> 2026-11-30; alert traffic is almost entirely 2026-11-18..
+  11-30). Strict last-event-wins analysis gives 36 host/metric pairs, of
+  which only 5 never sent a "Recovered" mail — not the 22 the card brief
+  estimated (the top-offender event counts do match: tony-dell swap 318
+  ~x317, tony-omen swap-thrash 202 =x202, idc03 CPU 257 ~x256; idc03 CPU
+  and idc03 load DID send Recovered at 2026-11-30 10:50-10:58, the last
+  mails before the stream stopped). Of the 5 unresolved pairs, 4 are still
+  live and 1 is stale.
+
+method: |
+  gmail: ssh idc03 'python3 scripts/gmail.py mail-list --query
+  "from:netdata.cloud" --max 3000 --sleep 0.05 --json' -> /tmp/netdata-mails.json
+  (1600 msgs; subjects carry "<event>, <alert desc> = <value>, on <host>")
+  pair key = (host, alert-desc with " = <value>" stripped); event order by
+  Date header; unresolved = latest event != "Recovered"
+  live state: per-host local netdata GET /api/v1/alarms (children run
+  netdata on :19999) + free/vmstat/top over ssh
+
+unresolved_pairs:
+  - {host: mn01,        alert: "System requires reboot after package updates", last_mail: "2026-11-27 04:16 Raised to Warning", live: "WARNING (post_update_reboot_status) — pending since 2026-11-18", verdict: live-needs-reboot}
+  - {host: idc02,       alert: "System requires reboot after package updates", last_mail: "2026-11-27 15:19 Raised to Warning", live: "WARNING (post_update_reboot_status)", verdict: live-needs-reboot}
+  - {host: idc03,       alert: "System requires reboot after package updates", last_mail: "2026-11-28 00:33 Raised to Warning", live: "WARNING (post_update_reboot_status)", verdict: live-needs-reboot}
+  - {host: tony-dell,   alert: "System swap memory utilization", last_mail: "2026-11-30 10:58 Demoted to Warning", live: "CRITICAL mem.swap.used_swap — swap 16027/16383 MB (97.8%), si/so low but zram+nvme swap both ~full; top RSS ollama llama-server 3.6G", verdict: live}
+  - {host: tony-omen,   alert: "Sustained swap-in - open-jev reclaim thrash", last_mail: "2026-11-30 09:38 Escalated to Critical", live: "all alarms clear; swap 21.8/40.9 GB, si~0", verdict: stale-resolved-after-mail-stop}
+
+currently_alerting_live (post-mail-stop, from /api/v1/alarms 2026-12-07):
+  tony-dell:  mem.swap.used_swap CRITICAL, mem.swapio.30min_ram_swapped_out WARNING, disk_backlog.nvme0n1 WARNING
+  idc03:      system.cpu.10min_cpu_usage CRITICAL (load ~16-25 on 4 cores; mddbd/litellm/nest-mgr/python jobs), disk_space./ WARNING, load5/15 WARNING
+  idc02:      mem.swap.used_swap CRITICAL (zram0 7.9/8G, active swap-out ~120MB/s; litellm 3.2G + two mddbd ~2G RSS), system.cpu WARNING
+  con01:      disk_space./ WARNING, ipv4 udp errors WARNING, softnet WARNING (ssh key denied from mn01 — unchecked depth)
+  mn01:       post_update_reboot WARNING only
+  tony-macbook: disk_space./tmp WARNING (tmpfs 36% — likely stale threshold)
+  tony-omen:  clear
+  michael-ha: unreachable (no ssh key, netdata API no answer; only visible via parent stream)
+
+fix_applied: |
+  - Netdata fleet streaming was DOWN fleet-wide: parent docker container
+    "netdata" (compose project web, /home/tony/chaba-bench/stacks/web) was
+    running WITHOUT the ~/netdata/{etc,lib,cache} bind mounts declared in
+    stacks/web/docker-compose.yml (added 2026-11-19 in b6f30c9dd6). With no
+    /etc/netdata/stream.conf inside the container every child stream was
+    rejected: "API key is not enabled in stream.conf (DENIED)" — 7189
+    rejections in container logs; /api/v2/nodes showed present:1. This is
+    why netdata-nodes-watch has been filing "8 expected node(s) absent"
+    inbox alerts since ~2026-11-26.
+  - Fix: "docker compose up -d netdata" in /home/tony/chaba-bench/stacks/web
+    on tony-omen — container recreated WITH mounts; verified 8/8 nodes
+    streaming and zero DENIED afterwards. Root cause of the mount drift is
+    unknown (container created 2026-12-01 21:19, mounts committed 11-19 —
+    possibly created while the bench checkout was stale or via a different
+    compose invocation); worth a converge-check/audit pass.
+  - Also observed: a host-level /usr/sbin/netdata (PID 4026, started
+    2026-12-06 14:51 +07, same minute as container restart — likely host
+    reboot) runs on tony-omen alongside the docker parent; it cannot bind
+    :19999 (docker-proxy holds it). Undeclared duplicate — flag for cleanup.
+
+followups:
+  - Reboot-required alarms pending on mn01 (since 11-18), idc02, idc03 —
+    raised as board request on the card; reboot timing is Tony's call.
+  - tony-dell swap ~98% and idc02 swap ~99%+active thrash are live capacity
+    issues — existing cards cover tony-dell memory options
+    (2026-12-05-tony-dell-memory-options-eval) and idc02 memory pressure
+    (2026-12-05-idc02-memory-pressure); no new card needed, cross-linked here.
+  - idc03 CPU CRITICAL is sustained (load 16-25/4 cores) — driven by
+    mddbd, litellm, nest-mgr, doc-archive, dispatch/bench python jobs;
+    candidate for job-priority/right-sizing review.
+  - con01 + michael-ha not ssh-reachable from mn01 — verify their disk/udp
+    warnings from a host that holds their keys (idc03/tony-omen).
+  - netdata mail stopped ~2026-11-30 (Community downgrade per card brief);
+    local /api/v1/alarms per host is the working substitute until cloud
+    alerting returns.
+
+verification: >
+  curl http://100.75.102.88:19999/api/v2/nodes -> 8 nodes;
+  per-host curl http://<host>:19999/api/v1/alarms non-clear sets listed
+  above; swap/load via ssh free -m /proc/loadavg.
