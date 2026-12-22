@@ -1,7 +1,7 @@
 id: tony-dell-caddy-8080-vs-tailscale-serve-race
 title: tony-dell :8080 port conflict — tailscale-serve-8080 vs caddy wildcard bind, boot-order race
 column: review
-updated: 2026-12-22 12:33
+updated: 2026-12-22 13:55
 brief: 'Found during 2026-12-22 fleet reboot verify: tailscale-serve-8080.service (foreground tailscale serve proxy
   -> 127.0.0.1:8080) binds 100.68.142.13:8080; caddy :8080 site block binds wildcard :8080. They cannot coexist
   (verified EADDRINUSE both directions). Whoever binds first wins — this boot serve won at 09:49:13 before web.service
@@ -208,6 +208,12 @@ comms:
   text: 'merge-sweep: spec coverage gap on tony-dell-caddy-8080-vs-tailscale-serve-race — auto-card tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap
     failed (HTTPError: HTTP Error 400: Bad Request); card the remainder by hand'
 - at: 2026-12-22 12:33
+  from: chaba
+  text: 'spec-refs-verify 2026-12-22: 3 refs, 3 ok, 0 stale, 0 missing
+
+    card tony-dell-caddy-8080-vs-tailscale-serve-race (review, SYS-2984) — judge, then stamp spec_verified via /card-set
+    {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 13:55
   from: chaba
   text: 'spec-refs-verify 2026-12-22: 3 refs, 3 ok, 0 stale, 0 missing
 
