@@ -1,0 +1,120 @@
+id: ada-voice-deploy-sec3081-idc03-20261222
+title: 'ops: deploy ada-voice main to idc03 — activate device_id log hashing + ws subprotocol auth (SEC-3081)'
+column: backlog
+updated: 2026-12-22 23:06
+brief: SEC-3081 (device_id hashing + ada-key.* WS subprotocol auth) merged to ada-voice origin/main at 23:00 but
+  the deploy step never ran — idc03 still serves a12ce31. Deploy-only card; no code changes.
+priority: medium
+tags:
+- ada-voice
+- deploy
+- ops
+- security
+spec: 'Deploy-only — no code changes. Carries the SEC-3081 delta live on idc03.
+
+
+  CONTEXT (verified live 2026-12-22 ~23:05 +07 by dispatch 20261222-230137): ada-voice origin/main = 972ecdc2 (merge
+  of dispatch/20261222-224307-finish-ws-credential-hygiene-i; code commit 8275bb8 + docs b2bba33). idc03 ~/CascadeProjects/ada-voice
+  checkout is at a12ce31, `git status` shows behind origin/main by 3. ada-ha-tony.service active since 22:06:07
+  — pre-SEC-3081 code. Live journal proof of the gap: `journalctl --user -u ada-ha-tony` shows `WebSocket /ws?device_id=chaba-phone&api_key=<redacted>`
+  [accepted] — api_key scrub (OPS-3080, live since 22:06) works, but device_id sits RAW; hashing exists only in
+  the undeployed tree. SEC-3081 card (ada-voice-ws-log-hygiene-hardening-20261222) is in review with NO deploy:
+  block, so deploy-preflight will never pick it up — this card is the deploy vehicle.
+
+
+  WHAT THE DELTA DOES (already merged + tested upstream — 2174 pytest pass, live uvicorn smoke verified by the SEC-3081
+  dispatch): backend/log_redact.py hashes `device_id=<v>` -> `dev-<sha256(v)[:12]>` in rendered log output only
+  (auth path/enforce_device still reads raw ws.query_params); backend/auth.py adds WS subprotocol auth (`Sec-WebSocket-Protocol:
+  ada-auth, ada-key.<key>`, precedence x-api-key header -> ada-key.* subprotocol -> ?api_key= query -> session cookie);
+  pwa/cards/ada-webchat-card.js offers the subprotocol with keyless URL + one-shot ?api_key= fallback for lanes
+  that predate it. Server keeps query/header/cookie fallbacks for non-browser clients.
+
+
+  STEPS:
+
+  1. ssh idc03; cd ~/CascadeProjects/ada-voice; confirm `git log --oneline -1` is a12ce31 (or older) and `git log
+  --oneline HEAD..origin/main` lists 8275bb8/b2bba33/972ecdc2.
+
+  2. Run ~/.local/bin/deploy-ada.sh (canonical scripts/deploy-ada.sh in repo) — snapshots dirty state, fetches origin,
+  ff-merges origin/main, runs gates (scripts/tool-lint.py + pytest tests/ -x -q), drains live /ws sessions (ADA_DRAIN_S
+  default 45), restarts the ada-* units, verifies active. Do NOT hand-edit or git-reset the idc03 checkout — deploy-ada.sh
+  owns it. If the mass-delete gate pauses, evaluate honestly; DEPLOY_FORCE=1 only if the diff is understood-safe.
+
+  3. Producer verify: systemctl --user is-active ada-ha-tony (plus the other ada-* units deploy-ada restarts); GET
+  http://127.0.0.1:8002/api/health on idc03 -> ok:true (or the tailscale URL https://idc03.taila0626a.ts.net/apps/ha/ada-tony/api/health
+  -> 200).
+
+  4. Consumer verify (the point of the card): probe a ws connect carrying BOTH secrets, e.g. `curl -i --http1.1
+  -H ''Connection: Upgrade'' -H ''Upgrade: websocket'' -H ''Sec-WebSocket-Version: 13'' -H ''Sec-WebSocket-Key:
+  x3JJHMbDL1EzLkh9GBhXDw=='' ''https://idc03.taila0626a.ts.net/apps/ha/ada-tony/ws?device_id=deploy-verify-sec3081&api_key=ada-FAKEdeploycheck20261222&channel=web&mode=text''`
+  (fake key -> expect 403 but the request line still logs). Then `journalctl --user -u ada-ha-tony --since -3min`
+  MUST show `api_key=<redacted>` AND `device_id=dev-<12 hex>` — NEVER the raw `deploy-verify-sec3081` or `ada-FAKE...`.
+  Also confirm at least one REAL client connect since restart (channel=web ready / [accepted]) still works — device-bound
+  key auth must not break: raw device_id still reaches enforce_device, only the log render is hashed.
+
+  5. Webchat residual check: the boards-WP ada-webchat-card now offers `Sec-WebSocket-Protocol: ada-auth, ada-key.<key>`
+  — no ?api_key= in URL. You cannot easily drive a real browser widget from a dispatch; acceptable proof = server
+  accepts BOTH paths (the probe in step 4 uses query; the merged code path is unit+smoke tested) + note in comms
+  that first real webchat connect will self-heal (query fallback -> re-probe subprotocol). If a webchat session
+  log line appears with channel=web and no api_key= at all, that is the bonus proof.
+
+  6. Comment outcome + evidence on this card.
+
+
+  Rollback if needed: git revert 972ecdc2 on ada-voice + redeploy, or checkout a12ce31 + restart units. Parent chain:
+  ada-ws-apikey-query-log-hygiene (OPS-3074-ish root) -> SEC-3013 (redact, deployed) -> SEC-3081 (this delta, merged)
+  -> this card (deploy). Context cards: ada-voice-ws-log-hygiene-hardening-20261222 (SEC-3081, review), ada-voice-deploy-log-redact-idc03-20261222
+  (OPS-3080, done — prior deploy).'
+action:
+  type: dispatch
+  repo: ada-voice
+  executor: devin
+  status: queued
+  queued_at: 1797955602
+ref: OPS-3085
+comms:
+- at: 2026-12-22 23:06
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 23:06
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-22 23:06
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 23:06
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 23:06
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 23:06
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-22 23:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-ws-log-hygiene-hardening-20261222'' (review/done shares
+    auth, device, hardening, hash, subprotocol, webchat)'
+- at: 2026-12-22 23:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene'' (review/done shares apikey, connect,
+    query, uvicorn)'
+- at: 2026-12-22 23:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares client, confirm,
+    consumer, credential, secret)'
+- at: 2026-12-22 23:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    git, header, scrub, secret)'
+- at: 2026-12-22 23:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''xrdp-consumer-failure-readonly-diagnosis'' (review/done shares
+    connect, consumer, hardening, rollback)'
+- at: 2026-12-22 23:06
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares accepted, confirm,
+    sec)'
