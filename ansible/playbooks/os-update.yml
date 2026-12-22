@@ -130,3 +130,19 @@
           os_update_remaining.stdout | trim }} reboot_required={{
           os_update_reboot.stat.exists }}
       tags: [verify]
+
+    # Stamp the run for fleet-status host-vitals (OPS-2974): one line
+    # '<iso-utc> ok' read by the @@OS@@ probe as last_update=. Placed
+    # AFTER the verify tasks on purpose — a run that fails verification
+    # leaves the previous stamp (or none), so a stale/missing timestamp
+    # in vitals is itself the failure signal. Failures before this task
+    # are covered by the ansible-run ledger + job-health-sweep.
+    - name: Record os-update run state
+      ansible.builtin.copy:
+        dest: /var/lib/chaba/os-update-last
+        owner: root
+        group: root
+        mode: "0644"
+        content: >-
+          {{ ansible_date_time.iso8601 }} ok
+      tags: [verify]

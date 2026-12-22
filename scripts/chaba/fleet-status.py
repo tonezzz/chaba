@@ -110,6 +110,7 @@ FORECAST_DAYS = 14        # regression window for days-until-full
 VITALS_TIMEOUT = 15       # per-host ssh budget (parallel)
 DISK_WARN, DISK_CRIT = 85, 95        # disk %
 MEM_WARN_AVAIL, MEM_CRIT_AVAIL = 10, 5  # mem available %
+OS_UPGRADE_WARN = 50                 # upgradable-pkg backlog -> warn
 
 # One remote command, sectioned so linux+macOS both parse. Emits raw
 # command output; parsing happens locally.
@@ -120,7 +121,27 @@ VITALS_CMD = (
     "echo '@@PAGESIZE@@'; sysctl -n vm.pagesize 2>/dev/null; "
     "echo '@@DF@@'; df -k / 2>/dev/null; "
     "df -k /System/Volumes/Data 2>/dev/null | tail -n +2; "
-    "echo '@@FAILED@@'; systemctl --failed --no-legend 2>/dev/null | wc -l"
+    "echo '@@FAILED@@'; systemctl --failed --no-legend 2>/dev/null | wc -l; "
+    # OS-update vitals (card fleet-status-os-update-vitals-20261222 /
+    # OPS-2974): upgradable backlog + reboot-required so host-status
+    # answers carry update freshness alongside load/mem/disk. Linux-only
+    # section — guarded by apt-get presence; macOS emits 'unsupported'.
+    # 'last_update' reads the one-line state file os-update.yml writes
+    # (/var/lib/chaba/os-update-last: '<iso-utc> ok|fail').
+    "echo '@@OS@@'; "
+    "if command -v apt-get >/dev/null 2>&1; then "
+    "printf 'upgradable=%s ' \"$(apt list --upgradable 2>/dev/null "
+    "| tail -n +2 | wc -l | tr -d ' ')\"; "
+    "if [ -f /var/run/reboot-required ]; then "
+    "printf 'reboot=1 reboot_age_h=%s ' \"$(( ($(date +%s) - "
+    "$(stat -c %Y /var/run/reboot-required 2>/dev/null || echo 0)) "
+    "/ 3600 ))\"; "
+    "else printf 'reboot=0 '; fi; "
+    "printf 'reboot_pkgs=%s ' \"$(wc -l < /var/run/reboot-required.pkgs "
+    "2>/dev/null | tr -d ' ')\"; "
+    "printf 'last_update=%s' \"$(cat /var/lib/chaba/os-update-last "
+    "2>/dev/null)\"; "
+    "else echo 'unsupported=1'; fi"
 )
 
 # ---- mddb store sizes (card fleet-vitals-mddb-collection-growth) ------
@@ -320,7 +341,10 @@ def parse_vitals(text: str) -> dict:
     """Parse the @@ sectioned VITALS_CMD output into a vitals dict.
     Missing pieces stay None — partial data still renders."""
     v = {"ok": True, "up": "?", "load": None, "mem_used": None,
-         "mem_avail": None, "disk": None, "failed": None}
+         "mem_avail": None, "disk": None, "failed": None,
+         "upd": None, "reboot": None, "reboot_age_h": None,
+         "reboot_pkgs": None, "last_update": None,
+         "last_update_status": None}
 
     up_raw = _section(text, "UPTIME")
     v["up"] = _uptime_human(up_raw)
@@ -375,6 +399,27 @@ def parse_vitals(text: str) -> dict:
     fm = re.search(r"@@FAILED@@\s*(\d+)", text)
     if fm:
         v["failed"] = int(fm.group(1))
+
+    # @@OS@@ — 'key=value' tokens on one line; 'unsupported=1' on macOS.
+    os_raw = _section(text, "OS")
+    if os_raw and "unsupported" not in os_raw:
+        um = re.search(r"upgradable=(\d+)", os_raw)
+        if um:
+            v["upd"] = int(um.group(1))
+        rm = re.search(r"reboot=(\d)", os_raw)
+        if rm:
+            v["reboot"] = bool(int(rm.group(1)))
+        am = re.search(r"reboot_age_h=(\d+)", os_raw)
+        if am:
+            v["reboot_age_h"] = int(am.group(1))
+        pm = re.search(r"reboot_pkgs=(\d+)", os_raw)
+        if pm:
+            v["reboot_pkgs"] = int(pm.group(1))
+        lu = re.search(r"last_update=(\S+)(?:\s+(ok|fail))?", os_raw)
+        if lu:
+            v["last_update"] = lu.group(1)
+            if lu.group(2):
+                v["last_update_status"] = lu.group(2)
     return v
 
 
@@ -398,6 +443,11 @@ def vital_level(v: dict) -> tuple[str, list[str]]:
     f = v.get("failed")
     if f:
         warn.append(f"{f} failed units")
+    u = v.get("upd")
+    if u is not None and u >= OS_UPGRADE_WARN:
+        warn.append(f"{u} upgradable")
+    if v.get("reboot"):
+        warn.append("reboot required")
     if crit:
         return "crit", crit + warn
     if warn:
@@ -447,7 +497,8 @@ def record_vitals_snapshot(vitals: list[dict],
     + prune to KEEP_DAYS."""
     live = {r["host"]: {"d": r.get("disk"), "m": r.get("mem_avail"),
                         "l": r.get("load"), "f": r.get("failed"),
-                        "u": r.get("up")}
+                        "u": r.get("up"), "o": r.get("upd"),
+                        "rb": 1 if r.get("reboot") else 0}
             for r in vitals if r.get("ok")}
     mddb_sz = {r["name"]: r["bytes"] for r in (mddb or [])
                if r.get("bytes")}
@@ -784,8 +835,8 @@ def render(jhs, drift, mcp, nest, vitals=None, forecast=None,
         lines.append(f"- host-vitals: {', '.join(bits)}")
         rank = {"crit": 0, "down": 1, "warn": 2, "ok": 3}
         rows = sorted(vitals, key=lambda r: rank.get(r.get("level"), 4))
-        lines.append("  | host | up | load | mem% | disk% | fail | lvl |")
-        lines.append("  |---|---|---|---|---|---|---|")
+        lines.append("  | host | up | load | mem% | disk% | fail | upd | lvl |")
+        lines.append("  |---|---|---|---|---|---|---|---|")
         for r in rows:
             if r.get("ok"):
                 mem = (f"{r['mem_used']}" if r.get("mem_used") is not None
@@ -800,12 +851,18 @@ def render(jhs, drift, mcp, nest, vitals=None, forecast=None,
                         (r.get("reasons") or [""])[:1])[:18]
                 if r["host"] in forecast:
                     disk += f"(~{forecast[r['host']]}d)"
+                # OS-update cell: upgradable count, '+rb' when a reboot
+                # is pending, '-' when unsupported/unknown (macOS).
+                if r.get("upd") is not None:
+                    upd = str(r["upd"]) + ("+rb" if r.get("reboot") else "")
+                else:
+                    upd = "-"
             else:
-                mem = load = disk = "-"
+                mem = load = disk = upd = "-"
                 fc = "-"
                 lvl = "down"
             lines.append(f"  | {r['host']} | {r.get('up', '?')} | {load} "
-                         f"| {mem} | {disk} | {fc} | {lvl} |")
+                         f"| {mem} | {disk} | {fc} | {upd} | {lvl} |")
 
     # ---- mddb store sizes (idc03; card fleet-vitals-mddb-collection-
     # growth). One line under host-vitals: 'mddb: cms 24G (+12G/wk!)
