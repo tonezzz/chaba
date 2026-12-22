@@ -188,12 +188,19 @@ def _fetch_runs_retry(since, attempts=5, base_delay=20):
     """jobruns.fetch_runs with 503 SEARCH_BUSY backoff — the CMS bank
     sheds load under fleet congestion (retryAfterSeconds ~1s) and
     mddb_http deliberately keeps HTTPError loud. Bounded: ~2min worst
-    case inside the 10m unit timeout."""
+    case inside the 10m unit timeout. fetch_runs strips the parsed
+    instant (_ts) from returned envelopes, so it is re-attached from
+    ts_end/ts_start here — the window filter, daily buckets and
+    partial-rollup code all key on env["_ts"]."""
     import urllib.error
     last = None
     for i in range(attempts):
         try:
-            return jobruns.fetch_runs(since=since)
+            runs = jobruns.fetch_runs(since=since)
+            for env in runs:
+                env["_ts"] = jobruns._parse_ts(
+                    env.get("ts_end") or env.get("ts_start"))
+            return runs
         except urllib.error.HTTPError as e:
             last = e
             if e.code != 503 or i == attempts - 1:
@@ -226,6 +233,15 @@ def prepare(now: datetime, state: dict, dry_run: bool) -> None:
     # bucket, so dates <= since's date keep their existing bucket.
     today = now.date().isoformat()
     since_d = since.astimezone().date().isoformat()
+    cov = [e["_ts"] for e in runs if e.get("_ts")]
+    if cov:
+        # fetch_runs caps at MAX_PAGES keeping the NEWEST docs — on
+        # busy windows (job-runs passed 70k docs/48h 2026-12-22) the
+        # oldest tail is dropped, so the real coverage edge is the
+        # oldest fetched envelope. Its date is only partially covered
+        # for the same reason and must keep its existing bucket.
+        since_d = max(since_d,
+                      min(cov).astimezone().date().isoformat())
     seen_dates = set()
     for env in runs:
         ts = env.get("_ts")
