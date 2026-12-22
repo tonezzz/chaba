@@ -1,7 +1,7 @@
 id: ops-deploy-ada-ha-tony-20261221
 title: 'ops: merge DEV-2906 & deploy ada-voice main (ADA-2900 + DEV-2906) to ada-ha-tony on idc03'
-column: review
-updated: 2026-12-21 12:37
+column: backlog
+updated: 2026-12-22 11:44
 brief: Merge pushed DEV-2906 branch (dispatch/25691221-111731-repro-evidence-mddb-ops-11025-, held by 300s test-gate
   timeout despite 2130 tests passing) to origin/main, then pull/deploy ada-voice main to ada-ha-tony on idc03 (includes
   ADA-2900 :11027 circuit breaker + DEV-2906 revoice fix).
@@ -32,18 +32,20 @@ action:
   repo: ada-voice
   executor: devin
   lane: free_lane
-  status: done
-  queued_at: 1797829942
-  runner: idc02
+  status: queued
+  queued_at: 1797914661
   attempts: 1
-  task_id: 20261221-121308-goal-land-dev-2906-and-deploy-
   sweep:
     stale_running: 2026-12-21 12:36
     merge_err: 2026-12-21 12:36
+    zero_commit: 2026-12-22 11:44
+    zero_commit_streak: 1
   result: 'exit=0 : ~/.local/share/devin-dispatch/tasks/20261221-121308-goal-land-dev-2906-and-deploy-/transcript.json
     | devin-task-20261221-121308-goal-land-dev-2906-and-deploy-.service: Consumed 2min 28.152s CPU time, 1.3G memory
     peak, 0B memory swap peak.'
   verified: false
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=0; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
 ref: OPS-2909
 comms:
 - at: 2026-12-21 12:12
@@ -147,6 +149,11 @@ comms:
 - at: 2026-12-21 12:37
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/main'
+- at: 2026-12-22 11:44
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — branch head == base tip
+    — nothing committed; unit: exit_code=0; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced nothi (column -> backlog)'
 spec_verified: '2026-12-21'
 claim:
   since: 2026-12-21 12:12
