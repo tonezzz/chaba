@@ -1,0 +1,97 @@
+id: lab-flip-live-thb-sentiment-scorer-to-ll-ced026-spec-gap
+title: 'lab-flip-live-thb-sentiment-scorer-to-ll-ced026: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-22 23:15
+brief: 'Auto-carded by merge-sweep: dispatch 25691222-224207-news-sentiment-py-already-supp covered only part of
+  lab-flip-live-thb-sentiment-scorer-to-ll-ced026''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of lab-flip-live-thb-sentiment-scorer-to-ll-ced026 — spec_coverage gap declared by dispatch 25691222-224207-news-sentiment-py-already-supp
+  (outcome doc dispatch-outcome-25691222-224207-news-sentiment-py-already-supp.md).
+
+  Parent card: docs/ssot/kanban/cards/lab-flip-live-thb-sentiment-scorer-to-ll-ced026.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - Keep lexicon CSV writing in parallel for comparison (scorer column already distinguishes used=llm vs lexicon
+  in output)
+
+
+  --- parent spec (context) ---
+
+  news_sentiment.py already supports NEWS_SENTIMENT_SCORER=llm (OpenAI-compatible /chat/completions via LiteLLM
+  gateway ''summary'' lane; verified 2026-12-13 per script header; lexicon fallback on failure). The live series
+  news_sentiment_thb.csv has ~0 corr with USD/THB returns on the lexicon construct — the LLM scorer is the designed
+  upgrade path and needs no backfill to start helping (accumulates from flip date). Change: set NEWS_SENTIMENT_SCORER=llm
+  in the lab job env (gold-thb-usd-lab / set-market-expansion whichever owns the daily news_sentiment run on tony-dell)
+  + confirm LITELLM_KEY_* resolves from ~/.config/secrets on that host. Cost check first: ~30 headlines x 3 assets/day
+  via summary lane — measure one day''s spend before committing. Keep lexicon CSV writing in parallel for comparison
+  (scorer column already distinguishes used=llm vs lexicon in output). Related: OPS-2742 (Colab bulk backfill —
+  corpus v1 was 97% GDELT full-text-match noise, v2 tightened query fetching now), OPS-2456 (context-only verdict
+  was on lexicon construct).'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1797956083
+  target_host: tony-dell
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-22 23:14
+  from: chaba
+  text: spec host pin — target_host=tony-dell
+- at: 2026-12-22 23:15
+  from: chaba
+  text: classified as devin (fallback conf 0.12)
+- at: 2026-12-22 23:15
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 23:15
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 23:15
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 23:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 23:15
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-22 23:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-pack-llm-scored-thb-set-news-senti-6ef514'' (backlog/idle
+    shares backfill, colab, construct, lexicon, llm)'
+- at: 2026-12-22 23:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-flip-live-thb-sentiment-scorer-to-ll-ced026'' (review/done
+    shares backfill, ced026, construct, flip, llm, scorer)'
+- at: 2026-12-22 23:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares asset, env, headline, merged)'
+- at: 2026-12-22 23:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares colab, llm)'
+- at: 2026-12-22 23:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    header, secret)'
+- at: 2026-12-22 23:15
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares confirm, secret)'
+- at: 2026-12-22 23:15
+  from: chaba
+  text: auto-carded from lab-flip-live-thb-sentiment-scorer-to-ll-ced026's spec_coverage gap — dispatch 25691222-224207-news-sentiment-py-already-supp
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-25691222-224207-news-sentiment-py-already-supp.md)
+    carry the context
+ref: OPS-3087
