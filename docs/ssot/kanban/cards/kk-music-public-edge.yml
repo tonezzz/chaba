@@ -1,7 +1,7 @@
 id: kk-music-public-edge
 title: Public HTTPS endpoint for KK music (photos.surf-thailand.com + Google login)
 column: backlog
-updated: 2026-12-22 10:04
+updated: 2026-12-22 10:14
 brief: 'Expose Navidrome (:4533) + kk-viz (:8322) on tony-dell to the public internet so KK can listen/rate from
   anywhere without Tailscale. Hostname: photos.surf-thailand.com (verified NXDOMAIN = free). Gate: Google OAuth
   login (Tony + KK emails only).'
@@ -116,6 +116,13 @@ comms:
   from: tony
   text: 'raised request google-oauth-client-for-musics-surf-thai-5aded8: Google OAuth client for musics.surf-thailand.com
     (and photos.surf-thailand.com): create OAuth client ID (Web application'
+- at: 2026-12-22 10:14
+  from: devin
+  text: 'OAUTH CLIENT AUDIT 2026-12-22: existing Google client is google_credentials.json = Desktop/installed type
+    in GCP project gen-lang-client (client 517766007004-...apps.googleusercontent.com, used for calendar/tasks/gmail
+    consent with redirect_uri=http://localhost). Desktop clients cannot register public https redirect URIs — NOT
+    reusable for oauth2-proxy. The mcp-rview CLIENT_ID on tony-omen is not Google at all (mcp-client-*). No gcloud
+    CLI on fleet hosts. Options: (a) Tony creates a Web-applicat'
 requests:
 - id: google-oauth-client-for-musics-surf-thai-5aded8
   ask: 'Google OAuth client for musics.surf-thailand.com (and photos.surf-thailand.com): create OAuth client ID
