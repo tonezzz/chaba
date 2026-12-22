@@ -7,15 +7,15 @@ sections:
     layout: list
     items:
       - label: Top tabs
-        text: "👥 Personas | 🎙 Voice | 💬 Chat | 🎵 Music | 📷 Photos — single-page app at /apps/ada/ on tony-dell. PWA manifest + icon for Add-to-Home-Screen install."
+        text: "🎙 Voice | 💬 Chat | 🎵 Music | 📷 Photos | 👥 Personas — single-page app at /apps/ada/ on tony-dell. PWA manifest + icon for Add-to-Home-Screen install. Voice/Chat iframes lazy-load on first tab activation."
       - label: Personas tab
-        text: "Cards for the three live ada-voice backends — Chaba (tony, idc03:8002 /apps/ha/ada-tony/), Ada-Michael (idc03:8003 /apps/ha/ada-michael/), Kaewta (idc03:8007 /apps/ha/ada-kk/). Select sets the active persona (localStorage ada_hub_persona) used by Voice/Chat tabs; per-instance memory/HA/tools stay isolated — the hub routes, never merges. ada-dev excluded (lab lane)."
+        text: "Cards for the three live ada-voice backends — Chaba (tony, idc03:8002 /apps/ha/ada-tony/), Ada-Michael (idc03:8003 /apps/ha/ada-michael/), Kaewta (idc03:8007 /apps/ha/ada-kk/). Live-status dot per persona via fetch-then-no-cors ping of <base>api/health (persona APIs send no CORS headers, so the ping only proves reachability, not payload). Select sets the active persona (localStorage ada_hub_persona) used by Voice/Chat tabs; per-instance memory/HA/tools stay isolated — the hub routes, never merges. ada-dev excluded (lab lane)."
       - label: Voice + Chat tabs (v1)
-        text: "iframe-embed the selected persona's existing PWA — zero new voice/chat code. Voice frame loads persona base URL; Chat frame loads <base>chat.html (ada-chat-card). Native hub ws client is P4."
+        text: "iframe-embed the selected persona's existing PWA — zero new voice/chat code. Voice frame loads persona base URL; Chat frame loads <base>chat.html (ada-chat-card). Iframes are created lazily on first activation of their tab (frameLoaded flag) so the hub shell stays light. Native hub ws client is P4."
       - label: Music tab
-        text: "Navidrome Subsonic client against /apps/navidrome/rest/* (same-origin Caddy proxy -> tony-dell :4533 -> rclone gdrive:KK-Music). Album grid -> tracklist -> bottom player bar with queue, prev/next, per-track 🎆 visualize (opens /apps/viz/?src=<stream-url>&theme=spectrum&auto=1). Auth = Subsonic token t=md5(pw+salt) computed client-side; password entered once, only the token is stored (localStorage ada_hub_navauth) — raw password never persisted."
+        text: "Navidrome Subsonic client against /apps/navidrome/rest/* (same-origin Caddy proxy -> tony-dell :4533 -> rclone gdrive:KK-Music). Search bar (search3 across song+album), album grid with cover art -> tracklist -> bottom player bar with queue, prev/next, per-track 🎆 visualize (opens /apps/viz/?src=<stream-url>&theme=spectrum&auto=1). Load-more pagination via getAlbumList2 offsets. Auth = Subsonic token t=md5(pw+salt) computed client-side; password entered once, only the token is stored (localStorage ada_hub_navauth) — raw password never persisted."
       - label: Photos tab
-        text: "Immich REST client — server URL (default http://100.72.146.39:2283 con01 tailnet) + API key entered once (localStorage ada_hub_immich). GET /api/assets grid; thumbnails fetched as blobs with x-api-key (img tags can't send headers). Public edge pending card immich-public-edge-photos."
+        text: "Immich REST client — server URL (default /apps/immich, the same-origin edge proxy added 2026-12-22: ssot.routes.yml kind=proxy -> con01 tailnet :2283; legacy stored absolute URLs still work) + API key entered once (localStorage ada_hub_immich). Recents via POST /api/search/metadata {size,page,albumIds[]} (NOTE: GET /api/assets does not exist on Immich v3.x — 404), album list via GET /api/albums, thumbnails GET /api/assets/{id}/thumbnail?size=preview|thumbnail fetched as blobs with x-api-key (img tags can't send headers; Immich sends no CORS headers so same-origin proxy is required). Public edge pending card immich-public-edge-photos."
   - title: Auth model (v1 -> later)
     icon: "🔐"
     layout: list
@@ -38,3 +38,5 @@ sections:
     items:
       - label: stacks/web/public/apps/ada/
         text: "index.html + app.js + manifest.json + icon.svg — static app, served by web container /srv/public catch-all. Registered in apps.yml (id ada-hub) + ssot.routes.yml (kind static)."
+      - label: Immich edge proxy
+        text: "ssot.routes.yml route id=immich (kind proxy, /apps/immich/* -> 100.72.146.39:2283, edges tony-dell-web + idc02-web-srv) + matching handle blocks in stacks/web/Caddyfile and generated idc02 web-srv Caddyfile. Live on tony-dell edge 2026-12-22; idc02 web-srv Caddyfile updated on host but the web container's single-file bind mount is stale (see card caddy-converge-stale-bind-mount) — needs container recreate to pick up."

@@ -336,6 +336,21 @@ http://127.0.0.1:8080 {
 		file_server
 	}
 
+	handle /apps/ada {
+		redir * /apps/ada/ 308
+	}
+	handle_path /apps/ada/* {
+		root * /srv/public/apps/ada
+		file_server
+	}
+
+	handle /apps/immich {
+		redir * /apps/immich/ 308
+	}
+	handle_path /apps/immich/* {
+		reverse_proxy 100.72.146.39:2283
+	}
+
 	handle /apps/vms-snap {
 		redir * /apps/vms-snap/ 308
 	}

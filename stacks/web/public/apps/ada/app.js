@@ -1,5 +1,5 @@
 /* Ada Hub — unified persona + media shell (OPS card ada-hub-persona-media-pwa)
-   Tabs: Personas | Voice | Chat | Music | Photos.
+   Tabs: Voice | Chat | Music | Photos | Personas.
    Personas are separate ada-voice backends — the hub routes, never merges. */
 "use strict";
 
@@ -9,22 +9,54 @@ const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) =>
 
 /* ---------- personas ---------- */
 const PERSONAS = [
-  { id: "tony",    name: "Chaba",     desc: "Tony household — tony-ha",        base: "https://idc03.taila0626a.ts.net/apps/ha/ada-tony/",  icon: "🏠" },
+  { id: "tony",    name: "Chaba",      desc: "Tony household — tony-ha",       base: "https://idc03.taila0626a.ts.net/apps/ha/ada-tony/",  icon: "🏠" },
   { id: "michael", name: "Ada-Michael", desc: "Michael household — michael-ha", base: "https://idc03.taila0626a.ts.net/apps/ha/ada-michael/", icon: "🧭" },
-  { id: "kk",      name: "Kaewta",    desc: "KK member node — kk-ha",          base: "https://idc03.taila0626a.ts.net/apps/ha/ada-kk/",      icon: "🌸" },
+  { id: "kk",      name: "Kaewta",     desc: "KK member node — kk-ha",         base: "https://idc03.taila0626a.ts.net/apps/ha/ada-kk/",      icon: "🌸" },
 ];
 let activePersona = localStorage.getItem("ada_hub_persona") || "tony";
+const personaHealth = {};   // id -> "up" | "down" | "checking"
+const frameLoaded = { voice: false, chat: false };
 
 function persona() { return PERSONAS.find((p) => p.id === activePersona) || PERSONAS[0]; }
 
+/* /api/health is cross-origin with no CORS headers — a plain fetch fails
+   even when the backend is healthy. Try a CORS read first (works if the
+   backend ever adds ACAO), else fall back to a no-cors probe: it resolves
+   on any completed response, so "up" means reachable. */
+async function pingPersona(p) {
+  const url = p.base + "api/health";
+  try {
+    const r = await fetch(url, { cache: "no-store" });
+    return r.ok ? "up" : "down";
+  } catch {
+    try {
+      await fetch(url, { mode: "no-cors", cache: "no-store" });
+      return "up";
+    } catch { return "down"; }
+  }
+}
+
+async function refreshPersonaHealth() {
+  await Promise.all(PERSONAS.map(async (p) => {
+    personaHealth[p.id] = "checking";
+    personaHealth[p.id] = await pingPersona(p);
+    if (!$("#tab-personas").hidden) renderPersonas();
+  }));
+}
+
 function renderPersonas() {
-  $("#tab-personas").innerHTML = `<div class="grid">` + PERSONAS.map((p) => `
+  $("#tab-personas").innerHTML = `<div class="grid">` + PERSONAS.map((p) => {
+    const h = personaHealth[p.id] || "checking";
+    return `
     <div class="card">
-      <h3>${p.icon} ${esc(p.name)} ${p.id === activePersona ? "· active" : ""}</h3>
+      <h3><span style="font-size:26px">${p.icon}</span> ${esc(p.name)}
+        <span class="status-dot ${h === "up" ? "up" : h === "down" ? "down" : "checking"}" title="${h}"></span>
+        ${p.id === activePersona ? "· active" : ""}</h3>
       <p>${esc(p.desc)}</p>
       <button data-p="${p.id}">Select</button>
       <a class="btn ghost" href="${p.base}" target="_blank" rel="noopener">Open ↗</a>
-    </div>`).join("") + `</div>`;
+    </div>`;
+  }).join("") + `</div>`;
   $("#tab-personas").querySelectorAll("button[data-p]").forEach((b) =>
     b.onclick = () => {
       activePersona = b.dataset.p;
@@ -34,20 +66,29 @@ function renderPersonas() {
   $("#who").textContent = "· " + persona().name;
 }
 
+/* iframes load lazily on first tab activation — each persona PWA is a full
+   app, no point fetching two of them at boot. */
 function syncPersona() {
   const p = persona();
-  $("#voice-frame").src = p.base;
-  $("#chat-frame").src = p.base + "chat.html";
+  if (frameLoaded.voice) $("#voice-frame").src = p.base;
+  if (frameLoaded.chat) $("#chat-frame").src = p.base + "chat.html";
 }
 
 /* ---------- tabs ---------- */
-const TABS = ["personas", "voice", "chat", "music", "photos"];
+const TABS = ["voice", "chat", "music", "photos", "personas"];
 $("#tabs").querySelectorAll("button").forEach((b) => {
   b.onclick = () => {
     $("#tabs").querySelectorAll("button").forEach((x) => x.classList.toggle("on", x === b));
     TABS.forEach((t) => { $("#tab-" + t).hidden = t !== b.dataset.tab; });
-    if (b.dataset.tab === "music") musicBoot();
-    if (b.dataset.tab === "photos") photoBoot();
+    const tab = b.dataset.tab;
+    if (tab === "voice" && !frameLoaded.voice) {
+      frameLoaded.voice = true; $("#voice-frame").src = persona().base;
+    }
+    if (tab === "chat" && !frameLoaded.chat) {
+      frameLoaded.chat = true; $("#chat-frame").src = persona().base + "chat.html";
+    }
+    if (tab === "music") musicBoot();
+    if (tab === "photos") photoBoot();
   };
 });
 
@@ -56,7 +97,7 @@ const NAV_BASE = "/apps/navidrome";
 const NAV_USER = "kk";
 const NAV_SALT = "adahub";
 let navAuth = null;         // {s,t} token params
-let musicView = { type: "albums" };  // {type:'albums'} | {type:'album',id,name} | {type:'artist',id,name}
+let musicView = { type: "albums" };  // albums | album | search
 let queue = [], qIdx = -1, qSrc = null;
 
 /* md5 (Paul Johnston public-domain impl) for Subsonic token auth t=md5(pw+salt).
@@ -111,9 +152,11 @@ async function navApi(ep, params) {
   return rs;
 }
 
-function navStreamUrl(songId) {
-  return `${NAV_BASE}/rest/stream.view?id=${encodeURIComponent(songId)}&u=${NAV_USER}&s=${navAuth.s}&t=${navAuth.t}&v=1.16.1&c=adahub`;
+function navImgUrl(kind, id) {
+  return `${NAV_BASE}/rest/${kind}.view?id=${encodeURIComponent(id)}&u=${NAV_USER}&s=${navAuth.s}&t=${navAuth.t}&v=1.16.1&c=adahub`;
 }
+function navStreamUrl(songId) { return navImgUrl("stream", songId); }
+function navCoverUrl(coverArt) { return coverArt ? navImgUrl("getCoverArt", coverArt) : ""; }
 
 function fmtDur(sec) { sec = Math.round(+sec || 0); return `${Math.floor(sec / 60)}:${String(sec % 60).padStart(2, "0")}`; }
 
@@ -138,48 +181,91 @@ $("#nav-save").onclick = async () => {
   } catch (e) { $("#nav-err").textContent = "Unlock failed: " + e.message; }
 };
 
+function albumCard(a) {
+  const cover = navCoverUrl(a.coverArt);
+  return `
+    <div class="card album" data-album="${esc(a.id)}" data-name="${esc(a.name)}">
+      <div class="cover">${cover ? `<img loading="lazy" src="${cover}" alt="" onerror="this.outerHTML='💿'">` : "💿"}</div>
+      <h3>${esc(a.name)}</h3><p>${a.songCount || ""} tracks · ${esc(a.artist || "")}</p>
+    </div>`;
+}
+
+function trackRow(s, i, ctxName) {
+  return `
+    <div class="track" data-i="${i}">
+      <div class="t"><b>${esc(s.title)}</b><span>${fmtDur(s.duration)} · ${esc(s.artist || "")} · ${esc(s.album || ctxName || "")}</span></div>
+      <button class="btn" data-act="play">▶</button>
+      <button class="btn ghost" data-act="queue">＋</button>
+      <button class="btn ghost" data-act="viz">🎆</button>
+      <a class="btn ghost" href="${navStreamUrl(s.id)}" target="_blank" rel="noopener">↗</a>
+    </div>`;
+}
+function bindTracks(body, songs, ctxName) {
+  body.querySelectorAll(".track").forEach((el) => {
+    const s = songs[+el.dataset.i];
+    el.querySelector('[data-act="play"]').onclick = () => playQueue(songs.map((x) => ({ id: x.id, title: x.title, artist: x.artist || "", album: x.album || ctxName || "" })), +el.dataset.i);
+    el.querySelector('[data-act="queue"]').onclick = () => { queue = songs.map((x) => ({ id: x.id, title: x.title, artist: x.artist || "", album: x.album || ctxName || "" })); qIdx = +el.dataset.i; playCurrent(); };
+    el.querySelector('[data-act="viz"]').onclick = () =>
+      openViz({ id: s.id, title: s.title, artist: s.artist || "", album: s.album || ctxName || "" });
+  });
+}
+
 async function renderMusic() {
   const body = $("#music-body"), crumb = $("#music-crumb");
+  $("#music-more").hidden = true;
   try {
     if (musicView.type === "albums") {
       crumb.innerHTML = `<a data-v="albums">Music</a>`;
       const rs = await navApi("getAlbumList2", { type: "alphabeticalByName", size: "500" });
       const albums = rs.albumList2?.album || [];
-      body.innerHTML = `<div class="grid">` + albums.map((a) => `
-        <div class="card album" data-album="${esc(a.id)}" data-name="${esc(a.name)}">
-          <div class="cover">💿</div><h3>${esc(a.name)}</h3><p>${a.songCount || ""} tracks · ${esc(a.artist || "")}</p>
-        </div>`).join("") + `</div>`;
+      body.innerHTML = `<div class="grid">` + albums.map(albumCard).join("") + `</div>`;
       body.querySelectorAll("[data-album]").forEach((el) =>
         el.onclick = () => { musicView = { type: "album", id: el.dataset.album, name: el.dataset.name }; renderMusic(); });
-    } else {
+    } else if (musicView.type === "album") {
       crumb.innerHTML = `<a data-v="albums">Music</a> / ${esc(musicView.name)}`;
       crumb.querySelector("[data-v]").onclick = () => { musicView = { type: "albums" }; renderMusic(); };
       const rs = await navApi("getAlbum", { id: musicView.id });
       const songs = rs.album?.song || [];
-      body.innerHTML = songs.map((s, i) => `
-        <div class="track" data-i="${i}">
-          <div class="t"><b>${esc(s.title)}</b><span>${fmtDur(s.duration)} · ${esc(s.suffix || "")}</span></div>
-          <button class="btn" data-act="play">▶</button>
-          <button class="btn ghost" data-act="queue">＋</button>
-          <a class="btn ghost" href="${navStreamUrl(s.id)}" target="_blank" rel="noopener">↗</a>
-        </div>`).join("");
-      body.querySelectorAll(".track").forEach((el) => {
-        const s = songs[+el.dataset.i];
-        el.querySelector('[data-act="play"]').onclick = () => playQueue(songs.map((x) => ({ id: x.id, title: x.title, artist: x.artist || "", album: musicView.name })), +el.dataset.i);
-        el.querySelector('[data-act="queue"]').onclick = () => { queue = songs.map((x) => ({ id: x.id, title: x.title, artist: x.artist || "", album: musicView.name })); qIdx = +el.dataset.i; playCurrent(); };
-      });
+      body.innerHTML = songs.map((s, i) => trackRow(s, i, musicView.name)).join("");
+      bindTracks(body, songs, musicView.name);
+    } else if (musicView.type === "search") {
+      crumb.innerHTML = `Search: “${esc(musicView.q)}” · <a data-v="albums">Music</a>`;
+      crumb.querySelector("[data-v]").onclick = () => { musicView = { type: "albums" }; renderMusic(); };
+      const rs = await navApi("search3", { query: musicView.q, songCount: "30", albumCount: "30", artistCount: "0" });
+      const sr = rs.searchResult3 || {};
+      const songs = sr.song || [], albums = sr.album || [];
+      body.innerHTML =
+        (albums.length ? `<h3 style="margin:10px 0 6px">Albums</h3><div class="grid">` + albums.map(albumCard).join("") + `</div>` : "") +
+        (songs.length ? `<h3 style="margin:14px 0 6px">Songs</h3>` + songs.map((s, i) => trackRow(s, i, "")).join("") : "") +
+        (!songs.length && !albums.length ? `<div class="ph">No results</div>` : "");
+      body.querySelectorAll("[data-album]").forEach((el) =>
+        el.onclick = () => { musicView = { type: "album", id: el.dataset.album, name: el.dataset.name }; renderMusic(); });
+      bindTracks(body, songs, "");
     }
   } catch (e) { body.innerHTML = `<div class="ph">Music error: ${esc(e.message)}</div>`; }
+}
+
+$("#music-search").onclick = doMusicSearch;
+$("#music-q").addEventListener("keydown", (e) => { if (e.key === "Enter") doMusicSearch(); });
+async function doMusicSearch() {
+  const q = $("#music-q").value.trim();
+  if (!q) { musicView = { type: "albums" }; renderMusic(); return; }
+  musicView = { type: "search", q };
+  renderMusic();
 }
 
 const audio = $("#audio");
 function playQueue(list, i) { queue = list; qIdx = i; playCurrent(); }
 function playCurrent() {
   const t = queue[qIdx]; if (!t) return;
-  qSrc = { title: t.title, sub: `${t.artist} — ${t.album}` };
+  qSrc = { title: t.title, sub: `${t.artist} — ${t.album}`, item: t };
   audio.src = navStreamUrl(t.id);
   audio.play().catch(() => {});
   showPlayer();
+}
+function openViz(item) {
+  const src = encodeURIComponent(navStreamUrl(item.id));
+  window.open(`/apps/viz/?src=${src}&theme=spectrum&auto=1`, "_blank");
 }
 function showPlayer() {
   $("#player").hidden = false;
@@ -193,60 +279,155 @@ audio.addEventListener("ended", () => { if (qIdx < queue.length - 1) { qIdx++; p
 $("#pl-toggle").onclick = () => (audio.paused ? audio.play() : audio.pause()).catch(() => {});
 $("#pl-next").onclick = () => { if (qIdx < queue.length - 1) { qIdx++; playCurrent(); } };
 $("#pl-prev").onclick = () => { if (qIdx > 0) { qIdx--; playCurrent(); } };
-$("#pl-viz").onclick = () => {
-  const t = queue[qIdx]; if (!t) return;
-  const src = encodeURIComponent(navStreamUrl(t.id));
-  window.open(`/apps/viz/?src=${src}&theme=spectrum&auto=1`, "_blank");
-};
+$("#pl-viz").onclick = () => { if (qSrc?.item) openViz(qSrc.item); };
 $("#pl-close").onclick = () => { audio.pause(); audio.removeAttribute("src"); $("#player").hidden = true; };
 
-/* ---------- photos (immich) ---------- */
-let immich = null;
+/* ---------- photos (immich) ----------
+   Same-origin proxy /apps/immich is the default — Immich sends no CORS
+   headers and the hub is https, so a direct cross-origin fetch is blocked.
+   A direct tailnet URL still works as a fallback for edges without the
+   proxy route. API shape verified against immich v3.4.2 (2026-12-22):
+   recents/albums = POST /api/search/metadata + GET /api/albums;
+   thumbs = GET /api/assets/{id}/thumbnail?size=thumbnail. */
+const IMMICH_DEFAULT = "/apps/immich";
+let immich = null;          // {key, base}
+let photoView = { type: "recent", page: 0 };
+const PHOTO_PAGE = 60;
+
+function immichBase() { return (immich?.base || IMMICH_DEFAULT).replace(/\/$/, ""); }
+
+async function immichApi(path, { method = "GET", body } = {}) {
+  const r = await fetch(`${immichBase()}${path}`, {
+    method,
+    headers: { "x-api-key": immich.key, ...(body ? { "Content-Type": "application/json" } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const ct = r.headers.get("content-type") || "";
+  if (!ct.includes("json")) {
+    const hint = immichBase().startsWith("/")
+      ? " — /apps/immich proxy missing on this edge; set Server to https://con01.taila0626a.ts.net"
+      : "";
+    throw new Error(`HTTP ${r.status}${hint}`);
+  }
+  const j = await r.json();
+  if (!r.ok) throw new Error(j.message || `HTTP ${r.status}`);
+  return j;
+}
+
 async function photoBoot() {
   const stored = localStorage.getItem("ada_hub_immich");
-  if (stored && !immich) { try { immich = JSON.parse(stored); } catch {} }
+  if (stored && !immich) {
+    try {
+      const s = JSON.parse(stored);
+      // v1 stored {key,url} with the direct tailnet default — that origin
+      // can't pass CORS from the https hub, so upgrade it to the proxy.
+      const legacyDefault = "http://100.72.146.39:2283";
+      const base = s.base || (s.url && s.url.replace(/\/$/, "") !== legacyDefault ? s.url : IMMICH_DEFAULT);
+      immich = { key: s.key, base: (base || IMMICH_DEFAULT).replace(/\/$/, "") };
+    } catch {}
+  }
   if (immich) { $("#photo-unlock").hidden = true; $("#photo-main").hidden = false; renderPhotos(); }
 }
+
 $("#imm-save").onclick = async () => {
   const key = $("#imm-key").value.trim();
-  const url = ($("#imm-url").value.trim() || "http://100.72.146.39:2283").replace(/\/$/, "");
+  const base = ($("#imm-url").value.trim() || IMMICH_DEFAULT).replace(/\/$/, "");
   if (!key) return;
   try {
-    const r = await fetch(`${url}/api/server/ping`, { headers: { "x-api-key": key } });
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    immich = { key, url };
+    immich = { key, base };
+    await immichApi("/api/search/metadata", { method: "POST", body: { size: 1, page: 1 } });
     localStorage.setItem("ada_hub_immich", JSON.stringify(immich));
     $("#photo-unlock").hidden = true; $("#photo-main").hidden = false;
+    photoView = { type: "recent", page: 0 };
     renderPhotos();
-  } catch (e) { $("#imm-err").textContent = "Unlock failed: " + e.message; }
+  } catch (e) {
+    immich = null;
+    $("#imm-err").textContent = "Unlock failed: " + e.message;
+  }
 };
-async function renderPhotos() {
-  const body = $("#photo-body"), crumb = $("#photo-crumb");
-  crumb.innerHTML = `<a data-v="recent">Photos</a> · recent`;
-  crumb.querySelector("[data-v]").onclick = () => renderPhotos();
+
+function assetThumb(id) {
+  return `${immichBase()}/api/assets/${id}/thumbnail?size=thumbnail`;
+}
+async function blobImg(url) {
+  const r = await fetch(url, { headers: { "x-api-key": immich.key } });
+  if (!r.ok) return null;
+  return URL.createObjectURL(await r.blob());
+}
+function fillThumbs(container) {
+  container.querySelectorAll("img[data-asset]").forEach(async (img) => {
+    try {
+      const u = await blobImg(assetThumb(img.dataset.asset));
+      if (u) img.src = u;
+    } catch {}
+  });
+}
+function assetFigure(a) {
+  const when = (a.localDateTime || a.fileCreatedAt || "").slice(0, 10);
+  return `<figure data-id="${esc(a.id)}"><img loading="lazy" data-asset="${esc(a.id)}" alt="${esc(a.originalFileName || "")}"><figcaption style="font-size:11px;color:var(--dim)">${esc(when)}${a.type === "VIDEO" ? " ▶" : ""}</figcaption></figure>`;
+}
+async function openAsset(id) {
   try {
-    const r = await fetch(`${immich.url}/api/assets?size=preview&limit=60&order=desc`,
-      { headers: { "x-api-key": immich.key } });
-    if (!r.ok) throw new Error("HTTP " + r.status);
-    const assets = await r.json();
-    const list = assets.assets || [];
-    if (!list.length) { body.innerHTML = `<div class="ph">No assets</div>`; return; }
-    // thumbnails need the api key — <img> can't send headers, so fetch blobs
-    body.innerHTML = list.map((a, i) => `
-      <figure><a href="${immich.url}/photos/${esc(a.id)}" target="_blank" rel="noopener">
-      <img loading="lazy" data-i="${i}" alt=""></a></figure>`).join("");
-    const imgs = body.querySelectorAll("img");
-    list.forEach(async (a, i) => {
-      try {
-        const tr = await fetch(`${immich.url}/api/assets/${a.id}/thumbnail?size=preview`,
-          { headers: { "x-api-key": immich.key } });
-        if (!tr.ok) return;
-        imgs[i].src = URL.createObjectURL(await tr.blob());
-      } catch {}
+    const u = await blobImg(`${immichBase()}/api/assets/${id}/original`);
+    if (u) window.open(u, "_blank");
+  } catch {}
+}
+
+async function renderPhotos(append = false) {
+  const body = $("#photo-body"), crumb = $("#photo-crumb"), more = $("#photo-more");
+  more.hidden = true;
+  try {
+    if (photoView.type === "albums") {
+      crumb.innerHTML = `<a data-v="recent">Photos</a> · albums`;
+      crumb.querySelector("[data-v]").onclick = () => { photoView = { type: "recent", page: 0 }; renderPhotos(); };
+      const albums = await immichApi("/api/albums");
+      const list = Array.isArray(albums) ? albums : (albums.items || []);
+      if (!list.length) { body.innerHTML = `<div class="ph">No albums</div>`; return; }
+      body.innerHTML = `<div class="grid">` + list.map((a) => `
+        <div class="card album" data-album="${esc(a.id)}" data-name="${esc(a.albumName)}">
+          <div class="cover">${a.albumThumbnailAssetId ? `<img loading="lazy" data-asset="${esc(a.albumThumbnailAssetId)}" alt="" onerror="this.outerHTML='🖼️'">` : "🖼️"}</div>
+          <h3>${esc(a.albumName)}</h3><p>${a.assetCount ?? ""} items</p>
+        </div>`).join("") + `</div>`;
+      fillThumbs(body);
+      body.querySelectorAll("[data-album]").forEach((el) =>
+        el.onclick = () => { photoView = { type: "album", id: el.dataset.album, name: el.dataset.name, page: 0 }; renderPhotos(); });
+      return;
+    }
+
+    // asset grid views: recent | album
+    if (photoView.type === "recent") {
+      crumb.innerHTML = `<a data-v="albums">Photos</a> · recent`;
+      crumb.querySelector("[data-v]").onclick = () => { photoView = { type: "albums" }; renderPhotos(); };
+    } else {
+      crumb.innerHTML = `<a data-v="recent">Photos</a> / ${esc(photoView.name)}`;
+      crumb.querySelector("[data-v]").onclick = () => { photoView = { type: "recent", page: 0 }; renderPhotos(); };
+    }
+    const page = photoView.page || 0;
+    const res = await immichApi("/api/search/metadata", {
+      method: "POST",
+      body: { size: PHOTO_PAGE, page: page + 1,
+              ...(photoView.type === "album" ? { albumIds: [photoView.id] } : {}) },
     });
-  } catch (e) { body.innerHTML = `<div class="ph">Photos error: ${esc(e.message)}</div>`; }
+    const items = res.assets?.items || [];
+    if (!append) body.innerHTML = "";
+    if (!items.length && !append) { body.innerHTML = `<div class="ph">No photos</div>`; return; }
+    const wrap = document.createElement("div");
+    wrap.innerHTML = items.map(assetFigure).join("");
+    body.appendChild(wrap);
+    body.querySelectorAll("figure[data-id]").forEach((f) =>
+      f.onclick = () => openAsset(f.dataset.id));
+    fillThumbs(body);
+    if (items.length === PHOTO_PAGE) {
+      photoView.page = page + 1;
+      more.hidden = false;
+      more.onclick = () => renderPhotos(true);
+    }
+  } catch (e) {
+    if (!append) body.innerHTML = `<div class="ph">Photos error: ${esc(e.message)}</div>`;
+  }
 }
 
 /* ---------- boot ---------- */
 renderPersonas();
-syncPersona();
+refreshPersonaHealth();
+setInterval(refreshPersonaHealth, 60000);
