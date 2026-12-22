@@ -1,7 +1,7 @@
 id: restart-cadence-evidence-2026-12
 title: Restart cadence from evidence — mddb memory ceilings + job timeout caps (2026-12-22)
 column: backlog
-updated: 2026-12-22 16:18
+updated: 2026-12-22 19:52
 brief: 'Measured restart cadences instead of guessing. mddb-ops sits ABOVE MemoryHigh ~12h after its daily restart
   and wedged at ~16:10 on 2026-12-22 (guarded restart fixed it in <60s); leader and cms have both hit their MemoryHigh
   peaks since boot. Job kills are start-timeouts (TimeoutStartSec), not RuntimeMaxSec: many jobs run right at their
@@ -167,4 +167,11 @@ comms:
   from: chaba
   text: 'card stamped: spec_verified=2026-12-22 by chaba: all numbers measured live today: cgroup memory limits/peaks,
     TimeoutStartUSec, 14d job-runs ledgers'
+- at: 2026-12-22 19:52
+  from: chaba
+  text: 'Sampler wired 2026-12-22: job mddb-memory-sampler (idc03, every 5min, emit_run false) appends memory.current/peak/high/max
+    for mddb, mddb-cms, mddb-ops, mddb-panel to ~/var/chaba/reports/mddb-memory-series.jsonl (30d retention). Landed
+    via PR #410 (master 8d29170071b); timer active on idc03, first samples in. First read already shows mddb at
+    3338M vs MemoryHigh 3800M and mddb-ops at 1545M vs 1536M. Review the series after 7 days to fit slope -> max
+    safe age -> T* and settle the 6h-vs-condition-b'
 spec_verified: '2026-12-22'
