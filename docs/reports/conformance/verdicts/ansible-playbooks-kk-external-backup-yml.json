@@ -1,0 +1,24 @@
+{
+  "unit": "ansible/playbooks/kk-external-backup.yml",
+  "purpose": "Scoped installer for KK's exFAT-drive -> Google Drive weekly backup on tony-macbook (OPS-1554): user-level rclone copy script + systemd user service/timer (Sun 06:00, Persistent). Read-only preflight by default; real converge gated behind -e kk_backup_apply=true.",
+  "ssot_refs": [
+    "docs/ssot/infrastructure/ssot.ansible-change-procedure.yml",
+    "docs/ssot/infrastructure/ssot.host-roles.yml",
+    "docs/ssot/infrastructure/ssot.host-software.yml"
+  ],
+  "strengths": [
+    "Target scoping is exemplary: hosts: tony-macbook plus an assert task that refuses unscoped runs (requires --limit) — directly implements target_policy.",
+    "Gated apply (kk_backup_apply default false) with a genuinely read-only preflight (findmnt/rclone stat/listremotes) that runs even in check mode; all mutation tasks carry the apply gate plus not ansible_check_mode on the systemctl steps.",
+    "become:false is set and justified in the header (ansible.cfg sets become=True globally; everything here is user-level, BatchMode-safe) — shows the author read the controller config.",
+    "Declared-or-dead satisfied: kk-external-backup.timer is declared in ssot.audit.hosts.yml under tony-macbook expected_services (line ~1727, 'enabled+active verified 2026-12-05'), and the canonical script scripts/ops/kk-external-backup.sh exists in-repo.",
+    "Header documents real operational hazards (flaky Ugreen enclosure, stale-mount I/O storms, consolidated gdrive dest tree) — good runbook value."
+  ],
+  "drift_or_risk": [
+    "MINOR: gated apply does not enforce card_id/card_ref (var_contract gated_apply lists card_id/card_ref as required vars); the card ref OPS-1554 lives only in comments. Sibling playbooks share this gap; noted not blocking.",
+    "MINOR: timer is declared in ssot.audit.hosts.yml but has no ssot.jobs.yml entry — acceptable since the recurring unit IS the job's artifact and the playbook is a one-shot installer, not a scheduled job itself.",
+    "MINOR: hardcoded mountpoint /mnt/kk-exfat-ro and dest gdrive:KK-External-Backup/current are single-host facts living in the playbook rather than host_vars — fine for a scoped playbook, would need extraction if a second host ever needs it."
+  ],
+  "verdict": "conformant",
+  "followups": [],
+  "evidence": "read playbook in full; YAML safe_load OK; verified scripts/ops/kk-external-backup.sh and ssot.audit.hosts.yml timer declaration exist; ansible-playbook --syntax-check unavailable on this host (no vault password file — expected, controller is tony-dell)"
+}
