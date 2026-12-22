@@ -1,0 +1,63 @@
+id: phone-watchdog-prolonged-outage-alert
+title: 'phone-watchdog: alert when tailnet-up but all Termux services dead >30min (FBE locked-reboot blind spot)'
+column: backlog
+updated: 2026-12-22 17:24
+priority: medium
+program: chaba-phone
+tags:
+- phone
+- watchdog
+- alerting
+- reliability
+spec: 'Context (OPS-2995, verified 2026-12-22): chaba-phone rebooted ~06:50 while LOCKED; Android FBE withholds
+  BOOT_COMPLETED until first unlock, so Termux:Boot never ran and all Termux services stayed dead ~5h until manual
+  recovery. phone-watchdog on idc03 logged ssh=fail the whole time but has NO notification path — the outage was
+  found by accident. Task: add a prolonged-outage alert to scripts/host/idc03/phone-watchdog.sh — when tailscale
+  ping to 100.92.65.6 succeeds (phone OS+net alive) but ssh :8022 probe fails continuously for >N minutes (suggest
+  30, env-tunable), emit ONE alert per outage (dedupe until recovery): POST a comment to board-api (card phone-node-chaba
+  or a dedicated alert card) and/or ntfy/Telegram if a channel exists in repo conventions. Also consider a post-boot-verify
+  step: after detecting ssh recovery, confirm :8000/status.json responds (consumer proof) not just ssh banner. Deploy
+  = normal merge -> idc03 exec checkout sync; verify by log line + one test fire. Do NOT change poke/thaw policy
+  — alerting only.'
+ref: OPS-3050
+comms:
+- at: 2026-12-22 17:24
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 17:24
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 17:24
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 17:24
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 17:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-boot-did-not-restore-9494a6'' (doing/running
+    shares 8000, 8022, boot, completed, reboot, rebooted)'
+- at: 2026-12-22 17:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares android,
+    proof, reboot, termux)'
+- at: 2026-12-22 17:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares blind, spot)'
+- at: 2026-12-22 17:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v39-locked-window-remainder'' (backlog/idle shares
+    locked, minute)'
+- at: 2026-12-22 17:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares boot,
+    reboot, stayed, tailnet, tailscale)'
+- at: 2026-12-22 17:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''digest-engine-multi-source'' (review/done shares ping, telegram)'
+- at: 2026-12-22 17:24
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-loop-phase-2-review-context-0b9a67'' (backlog/idle
+    shares context, convention)'
