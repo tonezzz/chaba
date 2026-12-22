@@ -1,7 +1,7 @@
 id: postboot-verify-stale-expectations-tony-dell
 title: 'post-restart-verify: stale must-checks on tony-dell (weaviate parked, mddb migrated-off, ha-live moved)'
 column: doing
-updated: 2026-12-22 10:31
+updated: 2026-12-22 10:48
 brief: 'After the 2026-12-22 fleet reboot, host-postboot.yml on tony-dell failed must-checks for containers that
   were deliberately retired: weaviate.service.parked, mddb.container in migrated-off/ (follower of RETIRED idc01!),
   mn-ha-dev.container migrated-off. Verify expectations must match declared reality or every reboot goes red.'
@@ -114,6 +114,13 @@ comms:
     job migrations: ssot.jobs.yml said con01 but ome; ssot.audit.hosts.yml `hosts:` is the real fleet registry (10
     hosts incl. retired; [fleet-reboot-window-os-update-20261222] attempt-2 verify (idc02 runner): rollou; [fleet-status-host-vitals-heartbeat]
     primer injected 8 lesson'
+- at: 2026-12-22 10:48
+  from: devin
+  text: 'progress: ssot.operations.yml tony_dell checks repointed to declared reality (weaviate->idc02 dropped,
+    mddb->idc03:11023 health warn, yomi->idc03:3000 warn, ha-live->tony-omen:8444 warn); dell dead config cleaned
+    (weaviate.service.parked removed, mddb.service masked — quadlet generator recurses into migrated-off/ so it
+    kept emitting the retired follower unit); same drift found+fixed on idc03 (retired trade-api crash-looping NRestarts=480,
+    now masked); host-postboot --limit tony-dell run on dell:'
 claim:
   since: 2026-12-22 10:30
   session: 20261222-103141-context-verified-live-2026-12-
