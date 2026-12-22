@@ -6,8 +6,10 @@ market:news block's sentiment rendering/staleness/digest inputs.
 from __future__ import annotations
 
 import importlib.util
+import io
 import json
 import unittest
+import urllib.error
 from datetime import datetime, timezone
 from pathlib import Path
 from unittest.mock import patch
@@ -274,6 +276,43 @@ class PublishSentimentTest(unittest.TestCase):
                           keys.append(payload["key"]) or {}):
             ns.publish_sentiment_history(results, "2026-12-15")
         self.assertEqual(keys, ["market-sentiment-2026-12-15"])
+
+
+class MddbPostRetryTest(unittest.TestCase):
+    """_mddb_post bounded retry — rides out a cms-wedge-watchdog
+    restart cycle so a transient :11027 wedge can't lose the day's
+    history doc (keys are run-date; no backfill)."""
+
+    def test_retries_transient_then_succeeds(self):
+        calls = []
+
+        def fake_urlopen(req, timeout=None):
+            calls.append(timeout)
+            if len(calls) < 3:
+                raise urllib.error.URLError("wedged")
+            return io.BytesIO(b'{"ok": true}')
+
+        with patch("urllib.request.urlopen", side_effect=fake_urlopen), \
+                patch("time.sleep") as slp:
+            out = ns._mddb_post("add", {"x": 1}, timeout=30)
+        self.assertEqual(out, {"ok": True})
+        self.assertEqual(len(calls), 3)
+        self.assertEqual(slp.call_count, 2)
+
+    def test_retries_5xx_then_raises_last_error(self):
+        err = urllib.error.HTTPError("u", 503, "unavailable", {}, None)
+        with patch("urllib.request.urlopen", side_effect=err), \
+                patch("time.sleep"):
+            with self.assertRaises(urllib.error.HTTPError):
+                ns._mddb_post("add", {"x": 1})
+
+    def test_non_retryable_4xx_raises_without_sleep(self):
+        err = urllib.error.HTTPError("u", 404, "not found", {}, None)
+        with patch("urllib.request.urlopen", side_effect=err), \
+                patch("time.sleep") as slp:
+            with self.assertRaises(urllib.error.HTTPError):
+                ns._mddb_post("add", {"x": 1})
+        slp.assert_not_called()
 
 
 if __name__ == "__main__":

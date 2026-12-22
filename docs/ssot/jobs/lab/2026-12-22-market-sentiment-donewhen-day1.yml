@@ -1,0 +1,69 @@
+title: 'Lab: market-sentiment MDDB history — done-when day-1 verified + publish retry hardening'
+subtitle: 2026-12-22 history doc live in MDDB; _mddb_post bounded retry rides out wedge-watchdog restart cycles
+icon: flask
+
+decision:
+  summary: >
+    Fourth dispatch on the market-sentiment MDDB history chain
+    (publish 2d1e76ecfb4 -> consumers 33d1e1676d1 -> verify passes
+    20261220-034321, 25691220-034321). This pass: (a) VERIFIED day 1 of
+    the done-when live — market-sentiment-2026-12-22 exists in
+    ada-cms-automation, written by the real 06:33 +07 scheduled run,
+    retrievable via the documented /v1/search history_date filter with
+    no local files; (b) hardened the remaining failure mode — a
+    mddb-cms :11027 wedge at the 06:30 lab run used to lose the whole
+    day permanently (run-date keys, no backfill). _mddb_post now does
+    bounded retry (20/60/120s + jitter, same _retryable_fetch_error
+    classification as the RSS fetch path), riding out a
+    cms-wedge-watchdog auto-restart cycle (~2-4min observed).
+  verified_state: >
+    mddb-cms :11027 (100.102.134.91) healthy at check time
+    (status:healthy, v2.19.14, writeAdmission inflight 0). Exactly ONE
+    history doc exists — market-sentiment-2026-12-22, meta
+    kind=sentiment-history / series=market-sentiment /
+    history_date=[2026-12-22] / written_by=news_sentiment.py,
+    updatedAt 1797895981 = 2026-12-22 06:33:01 +07 (the scheduled
+    gold-thb-usd-lab run). Body: xau -0.0333 n=30, thb -0.0667 n=30,
+    set +0.2667 n=30, all scorer=lexicon (LLM flip merged later in the
+    day; first LLM-scored doc expected 2026-12-23). Rolling
+    market-sentiment doc updated at the same timestamp — CMS page
+    contract intact. Dec 20/21 produced no docs: :11027 was wedged
+    (watchdog restart #7 on Dec 21 23:06, flapping through Dec 22
+    12:18) — permanent gaps per the run-date key design.
+  change: >
+    experiments/gold-thb-usd-causality/news_sentiment.py —
+    MDDB_RETRY_DELAYS = (20, 60, 120); _mddb_post retries up to 4
+    attempts on _retryable_fetch_error classes (HTTP 429/5xx +
+    URLError/TimeoutError/ConnectionError/RemoteDisconnected/
+    IncompleteRead), jittered backoff, stderr progress lines; other
+    4xx and non-network errors raise immediately; exhaustion re-raises
+    the last error so publish_sentiment's best-effort contract is
+    unchanged. Covers both the rolling-doc add, the history-doc add,
+    and the subset-run sentiment search. Worst case adds ~6min per
+    call when fully wedged — trivial vs the 1h job timeout.
+    tests/ada/test_market_news_sentiment.py — +3 tests (transient
+    URLError then success; 503 exhausts then raises; 404 raises with
+    no sleep). 21/21 pass.
+  remaining_gate: >
+    Done-when needs TWO consecutive days. Day 1 (2026-12-22) verified.
+    Day 2 = the 2026-12-23 06:30 +07 gold-thb-usd-lab run on tony-dell
+    (chaba-repo-sync lands this retry within the hour; must merge
+    before 06:30 to matter — even unmerged, a healthy :11027 at run
+    time still writes the doc, retry only helps if it wedges).
+    Verify after that run:
+      curl -s -X POST http://100.102.134.91:11027/v1/search \
+        -H 'Content-Type: application/json' \
+        -d '{"collection":"ada-cms-automation","query":"",
+             "filter":{"history_date":{"exists":true}},"limit":500}'
+    Done when market-sentiment-2026-12-22 AND market-sentiment-2026-12-23
+    both return. If 12-23 is missing, the next consecutive pair is
+    12-23+12-24, etc. — each healthy day is permanent progress.
+  consumer_status: >
+    market-report page sparkline still cannot render live: (a) needs
+    >=3 scored days per asset (1 exists), (b) the market:news block
+    itself is stale since 2026-12-15 — the hourly market-report:news
+    job errors 'too many values to unpack (expected 2)' on corrupted
+    registry feeds; already carded as cms-auto-market-report:news
+    (review, fix in PR #400). sentiment_overlay_eval --sentiment-source
+    mddb self-gates at ~200 scored days — honest insufficient-coverage
+    for months; machinery delivered and unit-verified.
