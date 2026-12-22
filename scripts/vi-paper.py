@@ -43,9 +43,7 @@ Lot value = thb * adj_now / adj_at(lot_date), both from the same fetch.
 State: docs/reports/vi-paper-ledger.json (committed — data/ is
 gitignored). Per-refresh report: docs/reports/vi-paper-<date>.{json,md}.
 Shadow books (OPS-2304): each refresh also runs SHADOW_VARIANTS —
-alternative scorers/selectors (scorer v2, sector caps, top-N caps —
-cap6 / cap6+sector added 2026-12-13 pre-Feb-15-refresh per replay
-ablation OPS-2327 + sector-decay evidence) — and tracks a
+alternative scorers/selectors (scorer v2, sector caps) — and tracks a
 mark-only hypothetical NAV per variant under ledger['shadow'][id].
 No cash, no costs: pure comparative evidence for rule-change
 decisions; the live track is never touched by variant logic.
@@ -62,12 +60,6 @@ mark-only; revert with `vi-paper.py selector v1`. Promotion and
 retirement events notify via Telegram (ChabaGold) + card comms on
 OPS-2409/DEV-2230 + a '## Promotion event' report section; quiet
 refreshes notify nothing.
-
-Shadow books (card vi-paper-shadow-book-run-rule-variants-i-b1cbb8):
-each refresh also selects + marks hypothetical books for
-SHADOW_VARIANTS (alt scorers / sector caps) at zero cost — state in
-ledger['shadow'], picks + NAV diff in the period JSON and .md report.
-Mark-only evidence accumulation; the live book is untouched.
 
 Carried caveats (also printed in every report): survivorship-biased
 universe (today's liquid names only), overlapping forward windows in
@@ -130,17 +122,9 @@ WORKERS = 6
 # evidence every refresh; a variant beating live for 3-4 refreshes is
 # an evidence-based promotion, not a guess.
 #   scorer  : vi-score.py scorer version feeding score/gate/IV
-#   top_n   : after the gate/quintile rule fires, keep only the top-N
-#             by score (replay --cap-n semantics; ties -> sym order
-#             for determinism). EW weights unchanged.
-#   sector_cap : max names per sector bucket (None = uncapped); with
-#             top_n set, a shortfall is backfilled by score
-#             regardless of sector so the book never starves
-#   sector_src : sector map for sector_cap — "yahoo" (quoteType
-#             cache, ~1y TTL) or "decay" (vi-sector-decay.py's
-#             SECTOR_SUPPLEMENT + run-2 scorecard — the map behind
-#             the sector-decay evidence; yahoo fills names it
-#             doesn't cover). Unknown sector = per-symbol bucket.
+#   sector_cap : max names per sector (None = uncapped); sectors come
+#             from a cached Yahoo quoteType fetch (sector is static
+#             enough for a ~1y TTL)
 SHADOW_VARIANTS = [
     {"id": "scorer-v2", "scorer": "v2", "sector_cap": None,
      "desc": "scorer v2 — cyclical penalty + moat fix + mid-cycle "
@@ -434,20 +418,9 @@ def fetch_scores(viscore, thai: list[str], args,
                          and iv and px <= MOS_RATIO * iv),
             "alt": alt,
         })
-        # shadow-variant inputs: alt scorer results + sector for caps.
-        # compute_metrics/score are pure transforms — no extra fetches.
-        rows[-1]["alt"] = {
-            sc: sv for sc in SHADOW_SCORERS
-            if (sv := _score_scorer(viscore, rec, sc))}
-        ap = ((rec.get("quoteSummary") or {}).get("assetProfile")
-              or {})
-        rows[-1]["sector"] = ap.get("sector")
-        rows[-1]["industry"] = ap.get("industry")
         gate = "GATE" if rows[-1]["gate"] else "    "
-        extra = "".join(
-            f" {k}={v['score']:5.1f}" for k, v in rows[-1]["alt"].items())
         print(f"[{i+1}/{len(thai)}] {gate} {sym:10s} "
-              f"score={total:5.1f}{extra} px={px}", flush=True)
+              f"score={total:5.1f} px={px}", flush=True)
     return rows
 
 
@@ -456,10 +429,6 @@ def fetch_fundamentals_fresh(viscore, y, sym: str, args) -> dict:
     older than --fund-max-age days (quarterly cadence => stale-by-default
     protection) or --refresh is set."""
     refresh = args.refresh
-    # sector-cap shadow variants need assetProfile; caches written
-    # before the module was added count as stale (symbols Yahoo has no
-    # profile for will refetch each run — bounded, few names).
-    need_sector = any(v.get("sector_cap") for v in SHADOW_VARIANTS)
     if not refresh:
         safe = re.sub(r"[^A-Za-z0-9.]", "_", sym) + ".json"
         path = viscore.FUND_DIR / safe
@@ -467,11 +436,7 @@ def fetch_fundamentals_fresh(viscore, y, sym: str, args) -> dict:
             rec = json.loads(path.read_text())
             fetched = datetime.fromisoformat(rec["fetched_at"])
             age = (datetime.now(timezone.utc) - fetched).days
-            missing_sector = (
-                need_sector
-                and not ((rec.get("quoteSummary") or {})
-                         .get("assetProfile")))
-            if age > args.fund_max_age or missing_sector:
+            if age > args.fund_max_age:
                 refresh = True
         except (OSError, json.JSONDecodeError, KeyError,
                 ValueError):
@@ -704,23 +669,15 @@ def shadow_select(variant: dict, rows: list[dict], bars_map: dict,
                      today=today, rank_panels=rank_panels),
         bars_map)
     cap = variant.get("sector_cap")
-    if top_n and cap:
-        sel, xnotes = _cap_top_n_sector(sel, top_n, cap, sectors)
-        rule = f"{rule}+top{top_n}+sector-cap{cap}"
-        notes += xnotes
-    elif top_n:
-        before = len(sel)
-        sel = _cap_top_n(sel, top_n)
-        rule = f"{rule}+top{top_n}"
-        if before > top_n:
-            notes.append(
-                f"top-{top_n}: kept top {top_n} of {before} "
-                f"gate/quintile picks by score")
-    elif cap:
+    if cap:
         counts: dict[str, int] = {}
         kept, dropped = [], []
         for r in sel:                      # already score-descending
-            sec = _sector_bucket(r["sym"], sectors)
+            sec = sectors.get(r["sym"])
+            if sec is None:
+                # unknown sector -> unique bucket so the cap never
+                # blocks on missing data
+                sec = f"?{r['sym']}"
             if counts.get(sec, 0) < cap:
                 kept.append(r)
                 counts[sec] = counts.get(sec, 0) + 1
@@ -1291,323 +1248,12 @@ def fetch_sectors(viscore, syms: list[str], refresh: bool) -> dict:
     return {s: fmap.get(s) for s in syms}
 
 
-# ------------------------------------------- auto-promotion (OPS-2409 Δ) --
-
-def variant_by_id(vid: str):
-    return next((v for v in SHADOW_VARIANTS if v["id"] == vid), None)
-
-
-def live_variant_id(ledger: dict) -> str:
-    """Effective live selector: ledger override wins, else the v1
-    constant. A retired override falls back to v1 (its shadow book is
-    frozen — it can't keep steering the live book)."""
-    vid = (ledger.get("live_variant") or LIVE_VARIANT_ID)
-    if vid != LIVE_VARIANT_ID and _shadow_retired(ledger, vid):
-        return LIVE_VARIANT_ID
-    return vid
-
-
-def _promo_rank(item):
-    """Risk-adjusted rank for promote-candidates: Sharpe desc (None
-    sorts last), cum_gap_pp desc tiebreak."""
-    _vid, vr = item
-    return (vr.get("sharpe") if vr.get("sharpe") is not None else -1e9,
-            vr.get("cum_gap_pp") if vr.get("cum_gap_pp") is not None
-            else -1e9)
-
-
-def apply_promotion_decisions(ledger: dict, promo: dict,
-                              today: str) -> list:
-    """Apply the pre-registered bar's ACTIONS to the ledger. Runs at
-    the TOP of a refresh on completed history so a fired promotion is
-    live for THAT refresh's selection.
-
-    - "retire" -> flag ledger['shadow'][id].retired (drops this
-      refresh's shadow loop; notification event recorded).
-    - "promote-candidate" -> only when AUTO_PROMOTE: the single best
-      qualifier by risk-adjusted return becomes ledger['live_variant'].
-      VI_AUTO_PROMOTE=0 -> recommend-only, nothing switches.
-    - variants in ledger['auto_suppress'] (manually reverted via
-      `selector v1`) never auto-promote again.
-    Returns the list of event dicts for notification/reporting.
-    """
-    events = []
-    suppressed = set(ledger.get("auto_suppress") or [])
-    candidates = []
-    for vid, vr in (promo.get("variants") or {}).items():
-        if vr.get("retired"):
-            continue
-        rec = vr.get("recommendation")
-        if rec == "retire":
-            sh = ledger.setdefault("shadow", {}).setdefault(vid, {})
-            sh["retired"] = today
-            sh["retired_reason"] = (
-                f"promotion review {today}: cum gap "
-                f"{vr.get('cum_gap_pp')}pp "
-                f"(retire bar <-{PROMO_RETIRE_GAP_PP}pp) after "
-                f"{vr.get('tracked_refreshes')} tracked refreshes")
-            ev = {"type": "retire", "variant": vid, "date": today,
-                  "cum_gap_pp": vr.get("cum_gap_pp"),
-                  "tracked_refreshes": vr.get("tracked_refreshes")}
-            if ledger.get("live_variant") == vid:
-                # the live selector just retired -> fall back to v1
-                ledger.pop("live_variant", None)
-                ev["reverted_live"] = True
-            events.append(ev)
-            print(f"shadow {vid}: RETIRED — drops from this refresh "
-                  f"(cum gap {vr.get('cum_gap_pp')}pp)", flush=True)
-        elif rec == "promote-candidate" and vid not in suppressed:
-            candidates.append((vid, vr))
-    if candidates and AUTO_PROMOTE:
-        candidates.sort(key=_promo_rank, reverse=True)
-        vid, vr = candidates[0]
-        if ledger.get("live_variant") != vid:
-            prev = ledger.get("live_variant") or LIVE_VARIANT_ID
-            ledger["live_variant"] = vid
-            ledger["live_variant_origin"] = f"auto-promote {today}"
-            ledger.setdefault("promotion_log", []).append({
-                "at": _now(), "type": "promote", "variant": vid,
-                "previous": prev, "cum_gap_pp": vr.get("cum_gap_pp"),
-                "sharpe": vr.get("sharpe"),
-                "live_sharpe": vr.get("live_sharpe"),
-                "quarter_wins": vr.get("quarter_wins"),
-                "window_quarters": vr.get("window_quarters"),
-                "tracked_refreshes": vr.get("tracked_refreshes"),
-                "n_qualifiers": len(candidates)})
-            events.append({
-                "type": "promote", "variant": vid, "date": today,
-                "previous": prev,
-                "cum_gap_pp": vr.get("cum_gap_pp"),
-                "sharpe": vr.get("sharpe"),
-                "live_sharpe": vr.get("live_sharpe"),
-                "quarter_wins": vr.get("quarter_wins"),
-                "window_quarters": vr.get("window_quarters"),
-                "tracked_refreshes": vr.get("tracked_refreshes"),
-                "n_qualifiers": len(candidates)})
-            print(f"AUTO-PROMOTE: {vid} is the live selector for "
-                  f"{today} (was {prev}; {len(candidates)} "
-                  f"qualifier(s), top by Sharpe/gap)", flush=True)
-        else:
-            print(f"{vid} still top promote-candidate and already "
-                  "live — no switch", flush=True)
-    elif candidates:
-        print(f"{len(candidates)} promote-candidate(s) but "
-              "VI_AUTO_PROMOTE=0 — recommend-only, no switch",
-              flush=True)
-    return events
-
-
-ROLLBACK_CMD = "python3 scripts/vi-paper.py selector v1"
-
-
-def _event_line(ev: dict) -> str:
-    vid = ev["variant"]
-    if ev["type"] == "promote":
-        w = (f"{ev.get('quarter_wins')}/{ev.get('window_quarters')}"
-             if ev.get("quarter_wins") is not None else "—")
-        sh = ("—" if ev.get("sharpe") is None
-              else f"{ev['sharpe']:+.2f}")
-        lsh = ("—" if ev.get("live_sharpe") is None
-               else f"{ev['live_sharpe']:+.2f}")
-        n = ev.get("n_qualifiers") or 1
-        return (
-            f"PROMOTED {vid} -> live selector effective {ev['date']} "
-            f"(was {ev.get('previous') or LIVE_VARIANT_ID}; "
-            f"{n} qualifier(s), top by risk-adjusted return). "
-            f"vs live: cum gap {_fmt_pp(ev.get('cum_gap_pp'))} over "
-            f"{ev.get('tracked_refreshes')} tracked refreshes, "
-            f"Sharpe {sh} vs {lsh}, ahead {w} recent quarters. "
-            f"Rollback: {ROLLBACK_CMD}")
-    line = (f"RETIRED {vid} on {ev['date']} — cum gap "
-            f"{_fmt_pp(ev.get('cum_gap_pp'))} vs live after "
-            f"{ev.get('tracked_refreshes')} tracked refreshes; "
-            "dropped from shadow tracking, evidence frozen in the "
-            "ledger. All variants keep mark-only books; reactivate "
-            "by clearing ledger['shadow'][id].retired.")
-    if ev.get("reverted_live"):
-        line += (f" NOTE: {vid} was the live selector — reverted to "
-                 f"{LIVE_VARIANT_ID} automatically.")
-    return line
-
-
-def promo_event_text(events: list, today: str,
-                     prefix: str = "") -> str:
-    """Plain-language notification body shared by Telegram + card
-    comms."""
-    head = (f"[vi-paper] shadow-book promotion event(s) {today}"
-            + (f" {prefix}" if prefix else ""))
-    return "\n".join([head] + [_event_line(ev) for ev in events]
-                     + [f"Kill-switch: VI_AUTO_PROMOTE=0 -> "
-                        f"recommend-only. Rollback: {ROLLBACK_CMD}"])
-
-
-def promotion_event_section(events: list) -> list:
-    """Markdown '## Promotion event' lines for the refresh .md."""
-    if not events:
-        return []
-    lines = ["", "## Promotion event", ""]
-    for ev in events:
-        lines.append(f"- {_event_line(ev)}")
-    lines.append("")
-    return lines
-
-
-def _tg_notify(text: str) -> dict:
-    """Telegram via tg_send.py: gold-bot direct API, else the ssh
-    idc03 relay fallback (works from any tailnet host)."""
-    try:
-        tg = _load("tg_send", ROOT / "experiments" /
-                   "gold-thb-usd-causality" / "live" / "tg_send.py")
-        resp = tg.send_gold_bot(text)
-        if resp is None:
-            resp = tg.send_relay(TG_RELAY_PORT, text,
-                                 thread_id=TG_RELAY_THREAD,
-                                 project_id=TG_RELAY_PROJECT)
-        return {"ok": bool(resp and resp.get("ok")),
-                "via": ("goldbot" if tg.gold_bot_creds()
-                        else "relay"),
-                "detail": resp}
-    except Exception as e:  # noqa: BLE001 — notify must never crash refresh
-        return {"ok": False, "via": "error", "detail": str(e)}
-
-
-def _card_notify(text: str) -> dict:
-    """POST /comment to board-api for each parent card. Returns
-    {card: ok} — best-effort, never raises."""
-    import urllib.request
-    out = {}
-    for cid in PROMO_NOTIFY_CARDS:
-        ok = False
-        err = None
-        for base in BOARD_API_URLS:
-            try:
-                req = urllib.request.Request(
-                    base.rstrip("/") + "/comment",
-                    data=json.dumps(
-                        {"id": cid, "from": "chaba",
-                         "text": text[:3500]}).encode(),
-                    headers={"Content-Type": "application/json"})
-                with urllib.request.urlopen(req, timeout=20) as r:
-                    ok = 200 <= r.status < 300
-                    if ok:
-                        break
-            except Exception as e:  # noqa: BLE001
-                err = str(e)
-        out[cid] = {"ok": ok, "error": None if ok else err}
-    return out
-
-
-def notify_promotion_events(events: list, today: str,
-                            dry_run: bool = False) -> dict:
-    """Fan a promotion/retirement event out to all three channels:
-    Telegram, OPS-2409 + DEV-2230 card comms. The report channel is
-    the 'Promotion event' .md section (rendered by write_report —
-    callers put events in period['promotion_events']). Returns a
-    per-channel result dict; never raises."""
-    if not events:
-        return {}
-    prefix = "[DRY-RUN] " if dry_run else ""
-    text = promo_event_text(events, today, prefix=prefix)
-    res = {"telegram": _tg_notify(text),
-           "cards": _card_notify(text)}
-    res["ok"] = (res["telegram"].get("ok")
-                 and all(c.get("ok") for c in res["cards"].values()))
-    return res
-
-
-def cmd_promo_test() -> int:
-    """Forced-criteria dry-run (OPS-2409 delta DONE-WHEN): pushes a
-    synthetic promote + retire event pair through the REAL
-    notification pipeline — Telegram, OPS-2409/DEV-2230 card comms —
-    and renders the 'Promotion event' report section to DATA_DIR
-    (gitignored). No ledger writes, no real promotion, no refresh."""
-    today = _today()
-    events = [
-        {"type": "promote", "variant": "v1-top6",
-         "previous": LIVE_VARIANT_ID, "date": today,
-         "cum_gap_pp": 12.4, "sharpe": 0.81, "live_sharpe": 0.55,
-         "quarter_wins": 3, "window_quarters": 4,
-         "tracked_refreshes": 4, "n_qualifiers": 1},
-        {"type": "retire", "variant": "scorer-v2", "date": today,
-         "cum_gap_pp": -18.2, "tracked_refreshes": 4},
-    ]
-    res = notify_promotion_events(events, today, dry_run=True)
-    DATA_DIR.mkdir(parents=True, exist_ok=True)
-    out = DATA_DIR / f"vi-paper-promo-dryrun-{today}.md"
-    out.write_text("# vi-paper promotion-event dry run\n\n"
-                   + "\n".join(promotion_event_section(events)) + "\n")
-    print("dry-run events:", [e["type"] + ":" + e["variant"]
-                              for e in events])
-    print("telegram:", res["telegram"])
-    print("cards:", res["cards"])
-    print("report section ->", out)
-    return 0 if res.get("ok") else 1
-
-
-def cmd_selector(ledger: dict, variant: str | None) -> int:
-    """Show or set the live selector override in the ledger.
-
-    `selector`            -> print effective selector + state
-    `selector v1`         -> rollback: clear override, suppress
-                             auto-re-promotion of the reverted variant
-    `selector <vid>`      -> manual pin to a SHADOW_VARIANTS id
-    """
-    if variant is None:
-        eff = live_variant_id(ledger)
-        print(f"effective live selector: {eff}"
-              + (" (built-in constant)"
-                 if eff == LIVE_VARIANT_ID
-                 and not ledger.get("live_variant") else ""))
-        if ledger.get("live_variant"):
-            print(f"  override: {ledger['live_variant']} "
-                  f"({ledger.get('live_variant_origin') or 'manual'})")
-        sup = ledger.get("auto_suppress") or []
-        if sup:
-            print(f"  auto-promote suppressed: {', '.join(sup)}")
-        log = ledger.get("promotion_log") or []
-        for e in log[-5:]:
-            print(f"  log {e.get('at')}: {e.get('type')} "
-                  f"{e.get('variant')}")
-        print(f"  AUTO_PROMOTE={'on' if AUTO_PROMOTE else 'OFF'} "
-              f"(VI_AUTO_PROMOTE env)")
-        return 0
-    vid = variant.strip()
-    valid = {LIVE_VARIANT_ID} | {v["id"] for v in SHADOW_VARIANTS}
-    if vid not in valid:
-        print(f"unknown selector '{vid}' — valid: "
-              + ", ".join(sorted(valid)), file=sys.stderr)
-        return 2
-    prev_override = ledger.get("live_variant")
-    if vid == LIVE_VARIANT_ID:
-        if prev_override:
-            sup = set(ledger.get("auto_suppress") or [])
-            sup.add(prev_override)
-            ledger["auto_suppress"] = sorted(sup)
-            print(f"suppressed auto-promotion of {prev_override} "
-                  "(manual revert — clear auto_suppress to re-arm)")
-        ledger.pop("live_variant", None)
-        ledger.pop("live_variant_origin", None)
-    else:
-        ledger["live_variant"] = vid
-        ledger["live_variant_origin"] = "manual selector cmd"
-        sup = ledger.get("auto_suppress") or []
-        if vid in sup:
-            sup.remove(vid)
-            ledger["auto_suppress"] = sup
-    LEDGER_PATH.parent.mkdir(parents=True, exist_ok=True)
-    LEDGER_PATH.write_text(json.dumps(ledger, indent=1, default=str))
-    print(f"live selector -> {vid} (effective next refresh); "
-          f"ledger={LEDGER_PATH}")
-    return 0
-
-
-# ------------------------------------------------------------------ rebalance --
+# ------------------------------------------------------------- rebalance --
 
 def rebalance(ledger: dict, selected: list[dict], nav_pre: float,
-              bars_map: dict, cost_rate: float = COST_RT) -> dict:
+              bars_map: dict) -> dict:
     """Trade the paper book to equal-weight `selected`. Mutates ledger
-    positions/cash. cost_rate=0 gives the mark-only shadow books.
-    Returns trade stats."""
+    positions/cash. Returns trade stats."""
     positions = ledger["positions"]
     marks = mark_positions(positions, bars_map)
     n = len(selected)
@@ -1649,79 +1295,11 @@ def rebalance(ledger: dict, selected: list[dict], nav_pre: float,
     # one-side traded notional = larger of buys/sells (self-financing
     # trades have sells~buys; initial deployment has buys only)
     turnover = max(sells, buys)
-    cost = cost_rate * turnover
+    cost = COST_RT * turnover
     ledger["cash"] = round(ledger["cash"] + sells - buys - cost, 2)
     return {"target_weight": (1.0 / n if n else None),
             "sells": sells, "buys": buys,
             "turnover": turnover, "cost": cost, "trades": trades}
-
-
-def run_shadow_books(ledger: dict, rows: list[dict], bars_map: dict,
-                     nav0: float, bench_ret: float | None,
-                     today: str, live_selected: list[dict]) -> dict:
-    """Mark-only parallel books for SHADOW_VARIANTS (card
-    vi-paper-shadow-book-run-rule-variants-i-b1cbb8). Each variant runs
-    the SAME selection rule under its scorer (+ optional sector cap)
-    and rebalances at zero cost against the same bars — NAV evidence
-    only, never traded, no cash drag beyond the self-financing float.
-    State persists in ledger['shadow'][name] = {cash, positions(lots),
-    nav_post, nav_date} so every refresh accumulates a comparable
-    live track record per variant."""
-    out = {}
-    ledger.setdefault("shadow", {})
-    live_syms = {s["sym"] for s in live_selected}
-    for var in SHADOW_VARIANTS:
-        name = var["name"]
-        st = ledger["shadow"].setdefault(name, {
-            "cash": nav0, "positions": {}, "nav_post": None,
-            "nav_date": None})
-        smarks = mark_positions(st.get("positions") or {}, bars_map)
-        nav_pre = st.get("cash", nav0) + sum(
-            m["value"] for m in smarks.values())
-        nav_prev = st.get("nav_post")
-        rule, ssel, snotes, sdropped = select_portfolio(
-            rows, bars_map, scorer=var["scorer"],
-            sector_cap=var.get("sector_cap"))
-        s_syms = {s["sym"] for s in ssel}
-        w = (1.0 / len(ssel)) if ssel else None
-        entry = {
-            "scorer": var["scorer"],
-            "sector_cap": var.get("sector_cap"),
-            "rule": rule, "notes": snotes,
-            "n_selected": len(ssel), "weight": w,
-            "nav_pre": round(nav_pre, 2),
-            "selected": [{"sym": s["sym"], "score": s["score"],
-                          "gate": s.get("gate"),
-                          "sector": s.get("sector")} for s in ssel],
-            "dropped_by_cap": [{"sym": s["sym"],
-                                "sector": s.get("sector")}
-                               for s in sdropped],
-            "vs_live": {"added": sorted(s_syms - live_syms),
-                        "removed": sorted(live_syms - s_syms)},
-        }
-        if len(ssel) < 3:
-            entry["note"] = (f"only {len(ssel)} tradable names — "
-                             "book left unchanged")
-            out[name] = entry
-            continue
-        str_ = rebalance(st, ssel, nav_pre, bars_map, cost_rate=0.0)
-        spost = mark_positions(st["positions"], bars_map)
-        nav_post_s = st["cash"] + sum(m["value"] for m in spost.values())
-        st["nav_post"] = round(nav_post_s, 2)
-        st["nav_date"] = today
-        sret = (nav_post_s / nav_prev - 1.0
-                if nav_prev else None)
-        entry.update({
-            "nav_post": round(nav_post_s, 2),
-            "ret": sret,
-            "excess_vs_bench": (sret - bench_ret
-                                if sret is not None
-                                and bench_ret is not None else None),
-            "cum_ret": (nav_post_s / nav0 - 1.0) if nav0 else None,
-            "turnover": round(str_["turnover"], 2),
-        })
-        out[name] = entry
-    return out
 
 
 def spearman_prev(ledger: dict, bars_map: dict,
@@ -2018,8 +1596,6 @@ def build_narrative(period: dict, ledger: dict, rows: list,
                 f"quarters), {w} recent quarters ahead, cum gap vs "
                 f"live {gap}, Sharpe {sharpe} vs live {lsharpe} -> "
                 f"**{vr.get('recommendation')}**.")
-        for ev in p.get("promotion_events") or []:
-            lines.append(f"- **EVENT:** {_event_line(ev)}")
 
     # ---- what to watch ----
     lines += ["", "### What to watch next quarter", ""]
@@ -2125,9 +1701,6 @@ def write_report(path_md: Path, path_json: Path, payload: dict,
             wtxt = ("—" if sv.get("weight") is None
                     else f"{sv['weight'] * 100:.1f}%")
             n_pick = sv.get("n", 0)
-            sec = sv.get("sector_dist") or {}
-            sec_txt = (", ".join(f"{k} ({v})" for k, v in sec.items())
-                       if sec else "—")
             lines += [
                 f"### {vid} — {sv.get('desc', '')}",
                 "",
@@ -2136,7 +1709,6 @@ def write_report(path_md: Path, path_json: Path, payload: dict,
                    if sv.get("notes") else ""),
                 f"- picks (n={n_pick}, equal weight {wtxt}): "
                 + (", ".join(sv.get("names") or ["—"])),
-                f"- sector mix: {sec_txt}",
                 f"- shadow NAV {_f(sv.get('nav'))} THB — period "
                 f"{_pct(sv.get('period_ret'))} vs live "
                 f"{_pct(p.get('port_ret'))}; cumulative "
@@ -2206,56 +1778,6 @@ def write_report(path_md: Path, path_json: Path, payload: dict,
         tag = " (stale)" if m.get("stale") else ""
         lines.append(f"| {sym}{tag} | {_f(m['cost'])} | {_f(m['value'])} | "
                      f"{_pct(m['ret'])} |")
-    if p.get("shadow"):
-        lines += [
-            "",
-            "## Shadow books — rule variants (mark-only, zero cost)",
-            "",
-            "Each variant re-runs the SAME selection rule (gate -> "
-            "top-quintile fallback) under an alternative scorer and/or "
-            "selector, then marks a hypothetical equal-weight book at "
-            "the same bars — no costs, no real cash. Purpose: "
-            "accumulate live comparative evidence every refresh so a "
-            "future rule change is an evidence-based promotion after "
-            "3-4 refreshes, not a guess. 'Cum - live' is the headline "
-            "metric.",
-            "",
-            "| Variant | Rule | N | NAV | Cum ret | Cum - live | "
-            "Period ret | Excess vs bench | Δ vs live picks |",
-            "|---|---|---|---|---|---|---|---|---|",
-        ]
-        live_cum = p.get("cum_ret")
-        for name, s in (p.get("shadow") or {}).items():
-            cum_diff = (s.get("cum_ret") - live_cum
-                        if s.get("cum_ret") is not None
-                        and live_cum is not None else None)
-            cap = (f", cap {s['sector_cap']}/sector"
-                   if s.get("sector_cap") else "")
-            d = s.get("vs_live") or {}
-            delta = []
-            if d.get("added"):
-                delta.append("+" + ",".join(d["added"]))
-            if d.get("removed"):
-                delta.append("-" + ",".join(d["removed"]))
-            lines.append(
-                f"| {name} ({s.get('scorer')}{cap}) | {s.get('rule')} | "
-                f"{s.get('n_selected')} | {_f(s.get('nav_post'))} | "
-                f"{_pct(s.get('cum_ret'))} | {_pct(cum_diff)} | "
-                f"{_pct(s.get('ret'))} | "
-                f"{_pct(s.get('excess_vs_bench'))} | "
-                f"{' '.join(delta) or 'same'} |")
-        lines += ["", "Shadow picks (equal weight per name):"]
-        for name, s in (p.get("shadow") or {}).items():
-            n = s.get("n_selected") or 0
-            wtxt = f"{1.0/n:.0%} each" if n else "—"
-            picks = ", ".join(
-                f"{x['sym']}({x['score']:.0f})"
-                for x in s.get("selected") or [])
-            lines.append(f"- **{name}** ({wtxt}): {picks or '—'}")
-            for nt in s.get("notes") or []:
-                lines.append(f"  - {nt}")
-            if s.get("note"):
-                lines.append(f"  - {s['note']}")
     if stale_syms:
         lines += ["",
                   "stale = no recent price bars (delisted/halted/data "
@@ -2310,9 +1832,6 @@ def main() -> int:
     args = ap.parse_args()
 
     WORKERS = args.workers
-
-    if args.promo_test:
-        return cmd_promo_test()
 
     viscore = _load("vi_score", ROOT / "scripts" / "vi-score.py")
     vietc = _load("vi_backtest", ROOT / "scripts" / "vi-backtest.py")
@@ -2425,16 +1944,7 @@ def main() -> int:
         live_spec, rows, bars_map, sectors or {}, vietc=vietc,
         today=today, rank_panels=rank_panels)
     period["rule"] = rule
-    period["live_variant"] = live_vid
     period["notes"] += sel_notes
-    # variant views carry only {sym,score,gate} — fill report fields
-    # (price/iv/p_iv) from the scored row so selected_detail stays rich
-    rowmap = {r["sym"]: r for r in rows}
-    for s in selected:
-        r = rowmap.get(s["sym"]) or {}
-        for k in ("price", "iv", "mos_ratio_actual"):
-            if s.get(k) is None:
-                s[k] = r.get(k)
 
     if len(selected) < 3:
         print(f"ERROR: only {len(selected)} tradable selected names — "
@@ -2485,8 +1995,6 @@ def main() -> int:
             "notes": s_notes, "n": len(s_syms),
             "names": s_syms,
             "weight": (1.0 / len(s_syms)) if s_syms else None,
-            "sector_dist": _sector_dist(s_syms,
-                                        vsectors or merged_sectors),
             "nav": mk["nav"], "period_ret": mk["period_ret"],
             "cum_ret": mk["cum_ret"],
             "vs_live": {"same": not only_sh and not only_lv,
@@ -2515,9 +2023,6 @@ def main() -> int:
         kill["status"] = "alive"
 
     nav0 = ledger.get("nav0") or NAV0_DEFAULT
-    # ---- shadow books: mark-only rule variants, same refresh ----
-    period["shadow"] = run_shadow_books(
-        ledger, rows, bars_map, nav0, bench_ret, today, selected)
     period.update({
         "nav_pre": round(port_nav_pre, 2),
         "nav_post": round(nav_post, 2),
@@ -2709,8 +2214,6 @@ def cmd_seed_shadow(ledger: dict, viscore, vietc, args,
 def cmd_status(ledger: dict, vietc, today: str) -> int:
     need = set(ledger.get("positions") or {})
     need |= set((ledger.get("bench") or {}).get("names") or [])
-    for st in (ledger.get("shadow") or {}).values():
-        need |= set((st or {}).get("positions") or {})
     bars_map = fetch_bars_map(vietc, sorted(need), True)
     marks = mark_positions(ledger["positions"], bars_map)
     port_now = ledger["cash"] + sum(m["value"] for m in marks.values())
@@ -2728,13 +2231,6 @@ def cmd_status(ledger: dict, vietc, today: str) -> int:
     if nav_prev and bench_now and bench_prev:
         print(f"excess since last refresh: "
               f"{(port_now/nav_prev - bench_now/bench_prev)*100:+.2f}pp")
-    for name, st in sorted((ledger.get("shadow") or {}).items()):
-        sm = mark_positions(st.get("positions") or {}, bars_map)
-        nav = st.get("cash", 0.0) + sum(m["value"] for m in sm.values())
-        prev = st.get("nav_post")
-        print(f"shadow {name}: {nav:,.0f} THB"
-              + (f"  ({(nav/prev-1)*100:+.2f}% since {st.get('nav_date')})"
-                 if prev else "  (baseline)"))
     print(f"kill state: {ledger.get('kill')}")
     for vid, sh in sorted((ledger.get("shadow") or {}).items()):
         nav0 = sh.get("nav0") or ledger.get("nav0") or NAV0_DEFAULT
