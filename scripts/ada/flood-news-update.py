@@ -122,6 +122,20 @@ def seed_entry(config, page):
     return {}
 
 
+def normalize_feed_pairs(feeds):
+    """Keep only well-formed (name, url) feed entries."""
+    out = []
+    for f in feeds or []:
+        if isinstance(f, (list, tuple)) and len(f) == 2 and all(
+                isinstance(x, str) and x for x in f):
+            out.append((f[0], f[1]))
+        elif isinstance(f, dict) and f.get("name") and f.get("url"):
+            out.append((f["name"], f["url"]))
+        else:
+            print(f"warn: bad feed entry {f!r} — skipped", file=sys.stderr)
+    return out
+
+
 def effective_config(page, seed, reg, overrides):
     """Merged switches/knobs for one page — registry wins over seed.
     Returns (cfg, ok) — ok=False when no feeds resolve."""
@@ -134,8 +148,8 @@ def effective_config(page, seed, reg, overrides):
     feeds = cfg.get("feeds")
     if not feeds or not isinstance(feeds, list):
         return cfg, False
-    cfg["feeds"] = [tuple(f) for f in feeds]
-    return cfg, True
+    cfg["feeds"] = normalize_feed_pairs(feeds)
+    return cfg, bool(cfg["feeds"])
 
 
 def fetch_feed(name, url, timeout=20):

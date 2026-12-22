@@ -139,5 +139,26 @@ class StateTest(unittest.TestCase):
         self.assertEqual(list(old["items"]), ["b"])
 
 
+class FeedConfigTest(unittest.TestCase):
+    def test_page_scope_excludes_unrelated_registry_entries(self):
+        config = {"_require_default": "flood", "flood-report": {}}
+        registry = {"market-report:news": {}, "flood-report-nongdon": {}}
+        self.assertEqual(fa.configured_flood_pages(config, registry),
+                         ["flood-report", "flood-report-nongdon"])
+
+    def test_normalize_feed_pairs_drops_char_split_entries(self):
+        bad = list("gn-fin-gold-en")
+        out = fa.fnu.normalize_feed_pairs(
+            [bad, ["good", "https://feed"], {"name": "dict", "url": "https://d"}])
+        self.assertEqual(out, [("good", "https://feed"),
+                               ("dict", "https://d")])
+
+    def test_effective_config_rejects_unusable_registry_feeds(self):
+        cfg, ok = fa.fnu.effective_config(
+            "market-report:news", {}, {"feeds": [list("gn-fin-gold-en")]}, None)
+        self.assertFalse(ok)
+        self.assertEqual(cfg["feeds"], [])
+
+
 if __name__ == "__main__":
     unittest.main()

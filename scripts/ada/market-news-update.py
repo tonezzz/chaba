@@ -550,9 +550,15 @@ def effective_config(page, seed, reg, overrides, feed_urls):
     feeds = cfg.get("feeds")
     if not feeds or not isinstance(feeds, list):
         return cfg, False
-    cfg["feeds"] = resolve_feeds(feeds, feed_urls)
-    if not cfg["feeds"]:
+    resolved = resolve_feeds(feeds, feed_urls)
+    if (not resolved and overrides is None and reg and "feeds" in reg
+            and isinstance(seed.get("feeds"), list)):
+        print(f"warn: {page}: registry feeds unusable — falling back to seed feeds",
+              file=sys.stderr)
+        resolved = resolve_feeds(seed["feeds"], feed_urls)
+    if not resolved:
         return cfg, False
+    cfg["feeds"] = resolved
     cfg["_feeds_declared"] = canonical_declared(cfg["feeds"], feed_urls)
     return cfg, True
 

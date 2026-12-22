@@ -276,5 +276,30 @@ class PublishSentimentTest(unittest.TestCase):
         self.assertEqual(keys, ["market-sentiment-2026-12-15"])
 
 
+class FeedConfigFallbackTest(unittest.TestCase):
+    def test_malformed_registry_feeds_fall_back_to_seed(self):
+        feed_urls = {"gn-fin-gold-en": "https://gold.feed",
+                     "gn-fin-thb-en": "https://thb.feed"}
+        seed = {"feeds": ["gn-fin-gold-en", "gn-fin-thb-en"]}
+        reg = {"feeds": [list("gn-fin-gold-en"), list("gn-fin-thb-en")]}
+        cfg, ok = mnu.effective_config(
+            "market-report", seed, reg, None, feed_urls)
+        self.assertTrue(ok)
+        self.assertEqual(cfg["feeds"], [("gn-fin-gold-en", "https://gold.feed"),
+                                        ("gn-fin-thb-en", "https://thb.feed")])
+        self.assertEqual(cfg["_feeds_declared"],
+                         ["gn-fin-gold-en", "gn-fin-thb-en"])
+
+    def test_valid_registry_feeds_still_win_over_seed(self):
+        feed_urls = {"gn-fin-gold-en": "https://gold.feed",
+                     "gn-fin-thb-en": "https://thb.feed"}
+        seed = {"feeds": ["gn-fin-gold-en"]}
+        reg = {"feeds": ["gn-fin-thb-en"]}
+        cfg, ok = mnu.effective_config(
+            "market-report", seed, reg, None, feed_urls)
+        self.assertTrue(ok)
+        self.assertEqual(cfg["feeds"], [("gn-fin-thb-en", "https://thb.feed")])
+
+
 if __name__ == "__main__":
     unittest.main()

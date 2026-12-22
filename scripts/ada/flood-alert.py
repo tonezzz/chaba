@@ -368,6 +368,12 @@ def offer_quiet_disable(state):
         return False
 
 
+def configured_flood_pages(config, registry):
+    seed_pages = {k for k in config if not k.startswith("_")}
+    registry_pages = {k for k in registry if k.startswith("flood")}
+    return sorted(seed_pages | registry_pages)
+
+
 def main():
     ap = argparse.ArgumentParser(
         description="Flood-news severity watchdog — batched push alerts")
@@ -402,8 +408,7 @@ def main():
     if args.page:
         pages = args.page
     else:
-        pages = sorted({k for k in config if not k.startswith("_")}
-                       | set(registry))
+        pages = configured_flood_pages(config, registry)
 
     # fetch + classify per page
     pages_items, scanned = {}, 0
