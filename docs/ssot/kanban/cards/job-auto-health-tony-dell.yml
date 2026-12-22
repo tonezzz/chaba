@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-22 07:28
+updated: 2026-12-22 08:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,15 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-19 00:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: aihub-devin-usage-freshness (AI Hub Devin usage dump freshness
-    (bridge capture staleness)) — timer-no-next-elapse — journal: 14 attempt(s), 14 success(es), consec-fail=0'
-  req: jhs-tony_dell-aihub-devin-usage-freshness-new-e1
-- at: 2026-12-19 00:23
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: queue-mgr — was failing (timer-no-next-elapse), now green.'
-  req: jhs-tony_dell-queue-mgr-rec-e40
 - at: 2026-12-19 01:23
   from: chaba
   text: '[job-health-sweep] NEW failure on tony_dell: takeout-nest-pack-worker (Takeout-nest pack worker — tony-dell)
@@ -1059,5 +1050,15 @@ comms:
   text: '[job-health-sweep] RECOVERED on tony_dell: opencode-models-verify — was failing (timer-no-next-elapse),
     now green.'
   req: jhs-tony_dell-opencode-models-verify-rec-e40
+- at: 2026-12-22 08:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: ansible-converge-check — was failing (timer-no-next-elapse),
+    now green.'
+  req: jhs-tony_dell-ansible-converge-check-rec-e10
+- at: 2026-12-22 08:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: chaba-services-regen — was failing (consecutive-failures:3),
+    now green.'
+  req: jhs-tony_dell-chaba-services-regen-rec-e1
 action:
   status: done
