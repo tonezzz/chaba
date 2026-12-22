@@ -93,8 +93,11 @@ sweeps:
     max_age_days: 3
     path: bulk
     note: >-
-      journald shipper fleet-wide (~30k docs/day growth, MEM-1741).
-      3d ~= 90k docs steady state — keeps the collection listable under
+      journald shipper fleet-wide (~90-100k docs/day measured
+      2026-12-22 — the ~30k/day MEM-1741 estimate is stale; fleet grew
+      ~3x since Oct plus per-unit noise classes, see
+      docs/ssot/jobs/mddb/2026-12-22-hostlogs-inflow-attribution.yml).
+      3d ~= 270-300k docs steady state — keeps the collection listable under
       the /v1/search paging cap and the meta index small enough for
       sub-second writes. Was 14d until MEM-0871 (14d ~= 530k broke
       enumeration); tightened to 3d, then the bulk path made the tight
