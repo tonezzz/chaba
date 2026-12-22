@@ -135,6 +135,21 @@ PAGE = r"""<!doctype html>
     .card.kb-focus { outline:2px solid #38bdf8; outline-offset:-1px; }
     #rail-btn { display:none; }
 
+    /* ---- per-card activity chip (KNB-2976) ----
+       Live dispatch states get a pulsing dot — but only while the card
+       is actually on screen (.inview via IntersectionObserver) and
+       never under prefers-reduced-motion. */
+    .card .act-dot { display:inline-block; width:6px; height:6px;
+                     border-radius:50%; background:currentColor;
+                     margin-right:3px; vertical-align:1px; }
+    .card.has-live.inview .act-dot { animation:actpulse 1.6s infinite; }
+    @keyframes actpulse {
+      0%{box-shadow:0 0 0 0 rgba(56,189,248,.6);}
+      70%{box-shadow:0 0 0 6px rgba(56,189,248,0);}
+      100%{box-shadow:0 0 0 0 rgba(56,189,248,0);} }
+    @media (prefers-reduced-motion: reduce) {
+      .card.has-live.inview .act-dot { animation:none; } }
+
     /* ---- card cycle control (read-only pane — KNB-0229 design) ---- */
     /* RED: the control dock keeps its vivid identity — it is the active
        surface Tony reads while cycling cards. */
@@ -262,6 +277,16 @@ PAGE = r"""<!doctype html>
 <script>
 const API = '/apps/board-api';
 const POLL = __POLL_SECONDS__ * 1000;
+const PAGE_VER = '__PAGE_VER__';
+const GENERATED = '__GENERATED__';
+const COLUMNS = __COLUMNS__;
+// slim poll projection (KNB-2976): the static cards.json dump is ~9MB —
+// every field the board chrome needs, comms capped at a 3-entry tail
+// (ticker + 💬/📎 counts). spec/verify/help/full comms load lazily via
+// GET /card/<id> when the detail panel opens.
+const SLIM_FIELDS = 'id,title,ref,column,priority,updated,brief,note,' +
+  'program,lab,review_kind,checks,requests,ask,awaiting_action,' +
+  'action,claim,tags,comms';
 let DATA = null, sel = null;
 let q = localStorage.getItem('b2-q') || '';
 let autoOpen = JSON.parse(localStorage.getItem('b2-auto') || '{}');
@@ -422,6 +447,30 @@ function badgeHtml(c, ctx) {
   return b;
 }
 
+// live dispatch states — the on-card activity chip. 'live' states pulse
+// (viewport-gated); failed/done render static so the board stays quiet.
+const ACT_LIVE = ['queued', 'running', 'claimed', 'starting',
+                  'verifying', 'stalled'];
+function actChip(c) {
+  const a = c.action || {};
+  const st = a.status || 'idle';
+  const tid = a.task_id ? ' ' + esc(String(a.task_id).slice(0, 14)) : '';
+  const host = a.target_host || a.runner || '';
+  const hh = host ? ' @' + esc(host) : '';
+  if (st === 'queued')
+    return `<span class="badge bg-amber-800/80 text-amber-100" title="queued for dispatch${hh}"><span class="act-dot"></span>⏳ queued</span> `;
+  if (['running', 'claimed', 'starting', 'verifying'].includes(st))
+    return `<span class="badge bg-sky-800/80 text-sky-100" title="${esc(st)}${hh}${tid}"><span class="act-dot"></span>⚙ ${esc(st)}${hh}${tid}</span> `;
+  if (st === 'stalled')
+    return `<span class="badge bg-red-800/80 text-red-100" title="stalled — attempt cap${hh}"><span class="act-dot"></span>✗ stalled</span> `;
+  if (st === 'failed')
+    return `<span class="badge bg-red-900/70 text-red-200" title="last run failed${a.last_failure ? ': ' + esc(String(a.last_failure).slice(0, 120)) : ''}">✗ failed</span> `;
+  return '';
+}
+function actLive(c) {
+  return ACT_LIVE.includes(((c.action || {}).status) || 'idle');
+}
+
 // tight row: title + label chips + comment/request affordances
 function rowHtml(c, ctx) {
   const brief1 = (c.brief || '').split('\n')[0];
@@ -430,11 +479,12 @@ function rowHtml(c, ctx) {
   const ny = needYou(c);
   const ncm = (c.comms || []).length;
   const nat = cardAttach(c).length;
-  return `<div class="card${mv ? ' just-moved' : ''}" draggable="true" data-id="${esc(c.id)}"${c.brief ? ` title="${tip}"` : ''}>` +
+  return `<div class="card${mv ? ' just-moved' : ''}${actLive(c) ? ' has-live' : ''}" draggable="true" data-id="${esc(c.id)}"${c.brief ? ` title="${tip}"` : ''}>` +
     `<div class="ttl">${esc(c.title)}</div>` +
     (brief1 ? `<div class="brief-line">${esc(brief1)}</div>` : '') +
     `<div class="meta"><span class="chip-extra text-[9px] text-slate-500">${c.ref?`<b class="text-sky-400 font-semibold">${esc(c.ref)}</b> `:''}${esc(c.id)}</span>` +
     (mv ? `<span class="badge bg-sky-800/80 text-sky-100">⇄ ${esc(mv)}</span> ` : '') +
+    actChip(c) +
     `<span class="chip-extra">${badgeHtml(c, ctx)}</span>` +
     (nat ? `<span class="badge bg-slate-700/80 text-slate-300" title="attachments">📎${nat}</span> ` : '') +
     (ny ? `<span class="badge bg-amber-800/80 text-amber-100" title="open requests/asks">❓${ny}</span> ` : '') +
@@ -594,6 +644,25 @@ document.getElementById('board').addEventListener('click', (e) => {
   renderBoard();
 });
 
+// viewport-gated activity pulse (KNB-2976): only cards actually on
+// screen animate — off-screen live cards stay static. innerHTML swaps
+// each poll create fresh nodes, so re-observe after every wireBoard().
+let liveObs = null;
+function watchLive() {
+  const nodes = document.querySelectorAll('#board .card.has-live');
+  if (!nodes.length) return;
+  if (!('IntersectionObserver' in window)) {
+    nodes.forEach(c => c.classList.add('inview'));
+    return;
+  }
+  if (!liveObs) {
+    liveObs = new IntersectionObserver((ents) => {
+      for (const en of ents) en.target.classList.toggle('inview', en.isIntersecting);
+    }, {threshold: 0.1});
+  }
+  nodes.forEach(c => liveObs.observe(c));
+}
+
 function wireBoard() {
   document.querySelectorAll('.card').forEach(r => {
     r.ondragstart = e => {
@@ -634,6 +703,7 @@ function wireBoard() {
       await load();
     };
   });
+  watchLive();
 }
 
 // answer controls shared by the modal and the needs-tony band —
@@ -1084,7 +1154,7 @@ function renderControl() {
           (c.priority ? cpChip(c.priority, 'cp-st-other') : '') +
           (open.length ? cpChip(open.length + ' need you', 'cp-st-queued') : '') +
         `</button>` +
-        (cpOpen.has(c.id) ? `<div class="cp-pane">${cpPane(c)}</div>` : '') +
+        (cpOpen.has(c.id) ? `<div class="cp-pane">${cpPane(Object.assign({}, c, cpLive[c.id] || {}))}</div>` : '') +
         `</div>`;
       return h;
     }).join('') + `</div>`;
@@ -1248,6 +1318,43 @@ function field(label, v) {
     `<div class="text-sm text-slate-200 whitespace-pre-wrap">${esc(v)}</div></div>`;
 }
 
+// elapsed since the card's `updated` stamp ('YYYY-MM-DD HH:MM' or ISO)
+function ageStr(u) {
+  const t = Date.parse(String(u || '').replace(' ', 'T'));
+  if (!isFinite(t)) return '';
+  const m = Math.max(0, Math.round((Date.now() - t) / 60000));
+  if (m < 60) return m + 'm ago';
+  const h = Math.floor(m / 60);
+  return h < 48 ? h + 'h ' + (m % 60) + 'm ago' : Math.floor(h / 24) + 'd ago';
+}
+
+// 'Activity' section in the detail popup (KNB-2976) — the "show more"
+// half of the activity visual: everything the slim poll dropped plus
+// run state, in one glanceable block.
+function activityHtml(c) {
+  const a = c.action || {};
+  const cl = c.claim || {};
+  const st = a.status || 'idle';
+  const rows = [];
+  const row = (k, v) => { if (v) rows.push({k, v: String(v)}); };
+  row('status', st + (ACT_LIVE.includes(st) ? ' ●' : ''));
+  row('runner', a.runner || cl.runner || '');
+  row('task', a.task_id || cl.task_id || '');
+  row('host', a.target_host || '');
+  row('lane / executor', [a.lane, a.executor].filter(Boolean).join(' / '));
+  row('model', a.model || '');
+  row('attempts', a.attempts !== undefined ? String(a.attempts) : '');
+  row('queued', a.queued_at || '');
+  row('updated', c.updated ? c.updated + ' (' + ageStr(c.updated) + ')' : '');
+  if (a.last_failure) row('last failure', String(a.last_failure).slice(0, 300));
+  if (a.result) row('result', String(a.result).slice(0, 300));
+  if (!rows.length) return '';
+  return `<div class="mt-3"><div class="text-[10px] uppercase tracking-wide text-slate-500 mb-1">⚙ Activity</div>` +
+    `<div class="cp-rows">` + rows.map(r =>
+      `<div class="cp-rk">${esc(r.k)}</div><div class="cp-rv">${esc(r.v)}</div>`).join('') +
+    `</div></div>`;
+}
+
 function detailHtml(c) {
   const a = c.action || {};
   let h = `<div class="flex items-start gap-3">
@@ -1266,6 +1373,7 @@ function detailHtml(c) {
     `<div class="text-[10px] uppercase tracking-wide text-sky-300/80 mb-0.5">In plain terms</div>` +
     `<div class="text-[15px] leading-snug text-sky-50 whitespace-pre-wrap">${esc(c.brief)}</div></div>`;
   if ((c.lab||{}).hypothesis) h += field('🧪 hypothesis', c.lab.hypothesis) + field('metric', c.lab.metric) + field('outcome', c.lab.outcome);
+  h += activityHtml(c);
   h += field('note', c.note) + field('spec', c.spec) + field('verify', c.verify) + field('help', c.help);
   if (askOf(c)) h += askHtml(c);
   for (const r of (c.requests||[])) h += reqHtml(c, r);
@@ -1284,10 +1392,35 @@ function detailHtml(c) {
   return h;
 }
 
+// lazy full-card cache (KNB-2976): the slim poll carries comms_tail=3 —
+// the detail panel wants spec/verify/help + a longer comms tail, so the
+// open card is fetched whole via GET /card/<id> and merged over the slim
+// row. Refreshed when the card's `updated` moves or after 60s.
+const detailFull = {}; // id -> {card, at}
+function panelCard() {
+  if (!DATA || !sel) return null;
+  const slim = DATA.cards.find(x => x.id === sel);
+  if (!slim) return null;
+  const f = detailFull[sel];
+  return f ? Object.assign({}, slim, f.card) : slim;
+}
+async function ensureDetail() {
+  if (!sel || !DATA) return;
+  const slim = DATA.cards.find(x => x.id === sel);
+  if (!slim) return;
+  const f = detailFull[sel];
+  if (f && f.card.updated === slim.updated && Date.now() - f.at < 60000) return;
+  const r = await getApi('/card/' + encodeURIComponent(sel) + '?comms_tail=40');
+  if (r && r.card) {
+    detailFull[sel] = {card: r.card, at: Date.now()};
+    if (sel) renderPanel();
+  }
+}
+
 function renderPanel() {
   const el = document.getElementById('panel-detail');
   if (!el) return;
-  const c = DATA && DATA.cards.find(x => x.id === sel);
+  const c = panelCard();
   const collapsed = panelCollapsed.detail;
   el.className = 'dock' + (collapsed ? ' collapsed' : '');
   const inVal = i => i.id === 'cm' ? 'cm' : i.dataset.id + '|' + (i.dataset.rq || 'ask');
@@ -1334,6 +1467,7 @@ function openPanel(id) {
   history.replaceState(null, '', '#card=' + id);
   setRail(true);   // mobile: slide the overlay rail in
   renderPanel();
+  void ensureDetail();
   kbClearFocus();
   const hit = kbCards().find(c => c.dataset.id === id);
   if (hit) hit.classList.add('kb-focus');
@@ -1475,17 +1609,59 @@ function renderTicker() {
   track.style.animationDuration = Math.max(120, top.length * 10) + 's';
 }
 
-async function load() {
+// slim poll (KNB-2976): GET /cards?fields=…&comms_tail=3 returns the
+// projected rows the board chrome needs (~tens of KB gzipped vs the
+// ~9MB static dump). Falls back to the static cards.json when the API
+// is unreachable — same DATA shape either way.
+async function fetchSlimCards() {
+  let all = [], offset = 0;
+  for (let i = 0; i < 6; i++) {
+    const r = await getApi('/cards?fields=' + SLIM_FIELDS +
+      '&comms_tail=3&limit=1000&offset=' + offset);
+    if (!r || r.ok === false || !Array.isArray(r.cards))
+      throw new Error((r && r.error) || 'slim read failed');
+    all = all.concat(r.cards);
+    if (!r.truncated) break;
+    offset += 1000;
+  }
+  return all;
+}
+
+// page-build self-heal for the slim path: ver.txt is a ~40-byte stamp
+// the renderer writes next to index.html; a mismatch means the served
+// page is stale — reload once to pick up new code.
+async function checkVer() {
   try {
-    const r = await fetch('cards.json?t=' + Date.now(), {cache:'no-store'});
-    const prevCols = {};
-    if (DATA) for (const pc of DATA.cards) prevCols[pc.id] = pc.column || 'backlog';
-    const j = await r.json();
-    if (DATA && DATA.page_version && j.page_version &&
+    const r = await fetch('ver.txt?t=' + Date.now(), {cache: 'no-store'});
+    const t = (await r.text()).trim();
+    if (t && t !== PAGE_VER) location.reload();
+  } catch (e) {}
+}
+
+async function load() {
+  let j = null, slim = true;
+  try {
+    const cards = await fetchSlimCards();
+    j = {generated: GENERATED, page_version: PAGE_VER,
+         columns: COLUMNS, cards: cards};
+  } catch (e) {
+    slim = false;
+    try {
+      const r = await fetch('cards.json?t=' + Date.now(), {cache: 'no-store'});
+      j = await r.json();
+    } catch (e2) {
+      document.getElementById('live-dot').className = 'w-2 h-2 rounded-full bg-red-500';
+      return;
+    }
+  }
+  try {
+    if (!slim && DATA && DATA.page_version && j.page_version &&
         j.page_version !== DATA.page_version) {
       // page build changed upstream — reload once to pick up new code
       location.reload(); return;
     }
+    const prevCols = {};
+    if (DATA) for (const pc of DATA.cards) prevCols[pc.id] = pc.column || 'backlog';
     for (const k in movedIn) delete movedIn[k];
     if (Object.keys(prevCols).length) for (const c of j.cards || []) {
       const nc = c.column || 'backlog';
@@ -1493,6 +1669,8 @@ async function load() {
     }
     DATA = j;
     healPending();
+    if (sel) void ensureDetail();
+    if (slim) void checkVer();
     document.getElementById('gen').textContent = 'v' + (DATA.page_version||'') + ' · ' + (DATA.generated||'');
     // deep-links: #card=<id> always; bare #<id> when it names a live card
     // (archive.html links that way). Only adopt on CHANGE so a manual
@@ -1674,9 +1852,17 @@ def main():
 
     ts = datetime.now(timezone(timedelta(hours=7))).strftime("%Y-%m-%d %H:%M")
 
-    page = PAGE.replace("__POLL_SECONDS__", str(POLL_SECONDS))
+    page = (PAGE.replace("__POLL_SECONDS__", str(POLL_SECONDS))
+                .replace("__COLUMNS__", json.dumps(man["columns"],
+                                                 ensure_ascii=False))
+                .replace("__GENERATED__", ts))
 
+    # page_version hashes the template BEFORE the self-referential
+    # __PAGE_VER__/__GENERATED__ slots are filled — any markup/COLUMNS/
+    # POLL change bumps it, a bare re-render does not (KNB-2976: the
+    # client compares it against ver.txt to self-heal stale pages)
     ver = hashlib.sha256(page.encode()).hexdigest()[:12]
+    page = page.replace("__PAGE_VER__", ver)
     payload = {
         "generated": ts,
         "page_version": ver,
@@ -1692,6 +1878,9 @@ def main():
         ensure_ascii=False, default=str))
     out_path.with_name("archive.html").write_text(ARCHIVE_PAGE)
     out_path.write_text(page)
+    # ~40-byte build stamp the slim-poll client fetches each tick —
+    # mismatch => served page predates this render, reload once
+    out_path.with_name("ver.txt").write_text(ver + "\n")
     if state_hash is not None:
         STATE.write_text(state_hash + "\n")
     _rb._flush_mcache()

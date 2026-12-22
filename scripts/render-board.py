@@ -692,7 +692,11 @@ let DATA = null;
 let lang = 'en';
 let filter_q = '';
 let openCard = null;
-let busy = false;
+// per-card in-flight guard (KNB-2976): actions on DIFFERENT cards run
+// concurrently — the board-api flock serializes writes server-side;
+// the old global flag made one slow action toast 'still working…' and
+// freeze every other card's buttons for up to the 60s timeout.
+const busyCards = new Set();
 let nyCollapsed = false;
 try {{ nyCollapsed = localStorage.getItem('board-ny-collapsed') === '1'; }} catch (e) {{}}
 
@@ -1187,8 +1191,8 @@ function showCard(id) {{
 }}
 
 async function doAct(id, verb, extra) {{
-  if (busy) {{ toast('still working on previous action…', true); return; }}
-  busy = true;
+  if (busyCards.has(id)) {{ toast('still working on that card…', true); return; }}
+  busyCards.add(id);
   try {{
     const r = await api('/action', Object.assign({{id, do: verb}}, extra || {{}}));
     toast(r.message || 'ok', /^blocked/i.test(r.message || ''));
@@ -1196,7 +1200,7 @@ async function doAct(id, verb, extra) {{
   }} catch (e) {{
     toast('error: ' + (e.name === 'AbortError' ? 'request timed out — click again' : e.message), true);
   }}
-  busy = false;
+  busyCards.delete(id);
 }}
 
 function scrollToCard(id) {{
