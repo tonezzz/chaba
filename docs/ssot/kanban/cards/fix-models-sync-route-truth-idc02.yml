@@ -1,7 +1,7 @@
 id: fix-models-sync-route-truth-idc02
 title: opencode-models-sync reads stale litellm config — route truth moved idc03->idc02 (MEM-1879)
 column: doing
-updated: 2026-12-22 18:50
+updated: 2026-12-22 19:02
 spec_verified: '2026-12-19'
 brief: 'DIAGNOSED 2026-12-19: all 5 opencode-models-sync jobs pass --from-config stacks/idc03/litellm/config.yaml
   as route truth, but litellm now serves fleet-wide FROM idc02 (idc03 runs litellm-fwd.socket TCP-forward -> idc02:4000,
@@ -99,6 +99,13 @@ comms:
 - at: 2026-12-22 18:50
   from: devin
   text: dispatch started — auditing ssot.jobs.yml litellm config refs
+- at: 2026-12-22 19:02
+  from: devin
+  text: 'DONE 2026-12-22: core fix was already on master (d7d3a0e2514) + units converged 2026-12-19 — verified still
+    green: all 6 hosts (incl mn01) live-ExecStart stacks/idc02/litellm/config.yaml, fresh rc=0 ticks this hour (idc03
+    18:46, idc02 18:40, omen 18:53, mn01 18:54), 0 profile_route_missing in 6h journals, all 13 pin/alert cards
+    done. Closed remaining spec gap in f8614c15e54: all 6 opencode-models-sync notes now name idc02 config as route
+    truth post MEM-1879 + flag stacks/idc03 copy as stale roll'
 action:
   type: dispatch
   status: running
