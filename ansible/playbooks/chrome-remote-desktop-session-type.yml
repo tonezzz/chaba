@@ -1,0 +1,69 @@
+---
+# chrome-remote-desktop-dell-host-exits-clean (2026-12-22, tony-dell)
+#
+# Root cause: GDM's on_stop_conflicting_session (gdm-manager.c) terminates
+# every session of the logging-in user that is type x11/wayland/mir AND
+# state active/online, except the newly opened one. The vendor unit
+# chrome-remote-desktop@.service sets XDG_SESSION_TYPE=x11, so pam_systemd
+# registers the CRD host's logind session as a graphical x11 session —
+# every local GDM login (gdm-password) killed session-cN.scope, SIGTERMing
+# the whole CRD tree (Xvfb :20 + XFCE + host). With Restart=no the unit
+# exited status=0 and remote access stayed dead until manual restart.
+#
+# Fix: drop-in sets XDG_SESSION_TYPE=unspecified for the *service* env.
+# pam_systemd then registers the logind session as type "unspecified",
+# which GDM's graphical-session filter skips — the session (and its
+# scope) survives local logins. CRD's own XDesktop._init_child_env()
+# re-forces XDG_SESSION_TYPE=x11 for the actual desktop children, so the
+# XFCE session on :20 is unaffected.
+#
+# Deliberately NOT adding Restart=always: the vendor unit ships without
+# Restart so that `--stop` / host-deletion exits stay final; the root
+# cause is fixed instead of masked.
+- name: CRD session-type drop-in (GDM conflicting-session kill fix)
+  # Applied + verified 2026-12-22 on all four GDM+CRD fleet hosts
+  # (card chrome-remote-desktop-dell-host-exits-clean): tony-dell showed
+  # the live kills; mn01/tony-omen/tony-macbook had the identical latent
+  # exposure (gdm3 + chrome-remote-desktop@tony session type=x11) — latent
+  # until the next local GDM login.
+  hosts: tony-dell:mn01:tony-omen:tony-macbook
+  gather_facts: false
+  tasks:
+    - name: Ensure drop-in directory exists
+      ansible.builtin.file:
+        path: /etc/systemd/system/chrome-remote-desktop@tony.service.d
+        state: directory
+        owner: root
+        group: root
+        mode: "0755"
+
+    - name: Install session-type drop-in
+      ansible.builtin.copy:
+        dest: /etc/systemd/system/chrome-remote-desktop@tony.service.d/session-type.conf
+        owner: root
+        group: root
+        mode: "0644"
+        content: |
+          # chrome-remote-desktop-dell-host-exits-clean (2026-12-22)
+          # See ansible/playbooks/chrome-remote-desktop-session-type.yml.
+          # GDM kills same-user graphical (x11/wayland/mir) sessions on
+          # local login; "unspecified" keeps the logind session but takes
+          # it out of that kill list. Desktop children still get x11 via
+          # CRD's own child_env override.
+          [Service]
+          Environment=XDG_SESSION_TYPE=unspecified
+
+    - name: Reload systemd
+      ansible.builtin.systemd:
+        daemon_reload: true
+
+    - name: Verify merged unit config
+      ansible.builtin.command: >
+        systemd-analyze verify chrome-remote-desktop@tony.service
+      changed_when: false
+      failed_when: false
+      register: verify_out
+
+    - name: Show verify output
+      ansible.builtin.debug:
+        var: verify_out.stdout_lines + verify_out.stderr_lines

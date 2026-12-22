@@ -1,0 +1,99 @@
+title: chrome-remote-desktop@tony on tony-dell killed by GDM conflicting-session cleanup — fixed via session-type drop-in
+date: 2026-12-22
+dispatch: 20261222-150551-observed-2026-12-22-on-tony-de
+card: chrome-remote-desktop-dell-host-exits-clean
+ref: SYS-3023
+scope: |
+  chrome-remote-desktop@tony.service on tony-dell exited status=0 ~25-70s
+  after each activation and never restarted (Restart=no), killing remote
+  access and the Xvfb :20 XFCE session. Investigate the exit cause, fix
+  it, and verify survival. Fleet sweep found the identical latent
+  exposure on mn01, tony-omen and tony-macbook (all gdm3 + CRD session
+  type=x11) — same drop-in applied and verified on all four hosts.
+
+root_cause: |
+  NOT a CRD crash and NOT a timeout. journalctl shows the chain:
+    09:49:23 gdm-password PAM session opens for user tony (local GDM login,
+             LXQt on tty2 seat0) -> session '5' type x11
+    09:49:25 systemd[1]: Stopping session-c1.scope -> SIGTERM to every CRD
+             process (main python, host proc, Xvfb :20, xfce4-session, ...)
+    09:49:27 unit Deactivated successfully, no restart
+  Same pattern at 11:41:27/11:41:29 (gdm-password session '65' -> c1 kill).
+  Both boots (09:48, 11:40) had a local console login seconds after CRD
+  started at multi-user.target.
+
+  Mechanism (verified in source):
+  - The vendor unit sets Environment=XDG_SESSION_CLASS=user
+    XDG_SESSION_TYPE=x11, so pam_systemd registers the CRD host as a
+    logind session of type x11. ALL CRD processes (incl. the unit's main
+    PID) are moved into session-cN.scope — the service cgroup is empty.
+  - GDM's on_stop_conflicting_session (gdm-manager.c) fires when a new
+    session opens and calls TerminateSession on every other session of
+    the same username that is type in {wayland,x11,mir} AND state in
+    {active,online} (gdm-common.c gdm_find_graphical_sessions_for_uid).
+    The CRD session matched both filters -> killed on every local login.
+  - CRD then exits 0 (graceful SIGTERM handling, "SUCCESS_EXIT" offline
+    reason) and Restart is unset -> dead until manual start.
+  - systemd 259 / gdm3 50.3 / gnome-session 50.1 / CRD 150.0.7871.19.
+
+fix: |
+  Drop-in /etc/systemd/system/chrome-remote-desktop@tony.service.d/
+  session-type.conf (installed by ansible/playbooks/
+  chrome-remote-desktop-session-type.yml, run from idc02 via become):
+      [Service]
+      Environment=XDG_SESSION_TYPE=unspecified
+  Environment= appends; the later drop-in assignment wins over the vendor
+  unit's x11. pam_systemd then registers the logind session as type
+  "unspecified" -> outside GDM's graphical-session kill list, while the
+  session itself (env vars, scope, portals) is preserved.
+  CRD's XDesktop._init_child_env() re-forces XDG_SESSION_TYPE=x11 for the
+  actual desktop children, so XFCE on :20 is unaffected (verified:
+  xfce4-session/Xvfb env shows x11; service main PID shows unspecified).
+
+  Restart=always was considered and rejected: it would mask this and any
+  future teardown but changes vendor semantics — `chrome-remote-desktop
+  --stop` and host-deletion exits are meant to stay final. Root cause
+  fixed instead.
+
+verification: |
+  - systemctl restart via ansible become; unit active, new logind session
+    c6 = type unspecified / class user / state active.
+  - Journal: signaling connected + "Host ready to receive connections"
+    15:19:57; Xvfb :20 socket present; XFCE session up.
+  - Replicated GDM's filter over loginctl sessions: c6 evaluates
+    not-graphical -> excluded from gdm_find_graphical_sessions_for_uid.
+  - systemd-analyze verify chrome-remote-desktop@tony.service clean.
+  - post-restart-verify.py --dry-run on tony-dell with the updated
+    ssot.operations.yml: both new checks pass (chrome-remote-desktop
+    must=active; crd-session-type-dropin warn=file).
+  - >5min survival on tony-dell: active 6min+ at 15:26, session c6
+    unspecified/active, zero session-c6.scope kills, Xvfb :20 present.
+  - mn01/tony-omen/tony-macbook (same exposure, applied same dispatch):
+    drop-in installed, daemon-reload + systemd-analyze verify clean,
+    service restarted -> active, new logind session unspecified/active,
+    "Host ready to receive connections" in journal (mn01 15:25:24,
+    omen 15:35:17, macbook 15:35:19), main-PID env XDG_SESSION_TYPE=
+    unspecified on all three.
+  - Next boot: cannot reboot tony-dell from this dispatch (would kill
+    in-flight host jobs); coverage is now automated — post_restart_checks
+    on BOTH verifier hosts (tony_dell + tony_omen) gained
+    chrome-remote-desktop (must, systemd active) + crd-session-type-dropin
+    (warn, file), run once per boot by post-restart-verify.py chained off
+    mcp-health-snapshot.timer. mn01/tony-macbook are outside the verifier's
+    configured_hosts ([tony_omen, tony_dell]) — noted, not expanded here.
+
+files_changed:
+  - ansible/playbooks/chrome-remote-desktop-session-type.yml (new, idempotent; hosts tony-dell:mn01:tony-omen:tony-macbook)
+  - docs/ssot/infrastructure/ssot.operations.yml (tony_dell + tony_omen post_restart_checks/narrative)
+  - docs/kb/chrome-remote-desktop-setup.md (GDM gotcha section)
+  - hosts tony-dell, mn01, tony-omen, tony-macbook: /etc/systemd/system/chrome-remote-desktop@tony.service.d/session-type.conf (live)
+
+rollback: |
+  ansible ad-hoc or manual: rm /etc/systemd/system/chrome-remote-desktop@tony.service.d/session-type.conf
+  && systemctl daemon-reload && systemctl restart chrome-remote-desktop@tony
+  (reverts session type to x11 -> GDM kill returns).
+
+lessons:
+  - "CRD's logind session lives in session-cN.scope, not the service cgroup — any logind session teardown SIGTERMs the whole remote desktop; check 'session-c*.scope: Killing process' in journal before assuming a CRD crash."
+  - "GDM >=46ish kills same-user graphical sessions on local login (on_stop_conflicting_session); any PAM-session service typed x11/wayland/mir is collateral — XDG_SESSION_TYPE=unspecified is the escape hatch that keeps the session but exits the kill list."
+  - "Vendor unit Environment= can be overridden by a drop-in (later assignment wins) — verified via /proc/<pid>/environ after restart."
