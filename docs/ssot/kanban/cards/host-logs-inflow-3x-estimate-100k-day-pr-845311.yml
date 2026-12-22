@@ -2,7 +2,7 @@ id: host-logs-inflow-3x-estimate-100k-day-pr-845311
 title: host-logs inflow 3x estimate (~100k/day) + prune-old-docs cannot keep up — sweep throughput vs retention
   math
 column: review
-updated: 2026-12-22 16:13
+updated: 2026-12-22 16:19
 priority: high
 spec: 'Found 2026-12-22 during idc03 disk dig (card idc03-disk-full-mddb-growth): mddb-ops host-logs = 927k docs
   / ~37G of the 39.8G bank. Measured inflow ~100k docs/day via ts-filtered X-Total-Count (32k on 12-22 partial,
@@ -170,6 +170,13 @@ comms:
   from: chaba
   text: dispatch/20261222-152348-found-2026-12-22-during-idc03- already in origin/master (ancestor check after merge
     failure)
+- at: 2026-12-22 16:19
+  from: devin
+  text: 'UPDATE 2026-12-22 ~16:45 — root cause refined: TTL expiry VERIFIED WORKING (probe doc ttl=60 reaped by
+    TTLManager). The 927k host-logs docs = ~350k live (3.5d window at ~100k/day inflow) + ~577k PRE-TTL residue
+    (written before TTL deploy 2026-12-13 commit bfe57a3f — no expiresAt, sweep is their only deleter). Sweep bulk
+    export now CANNOT complete: /v1/export materializes the whole collection server-side and 37GB exceeds the 900s
+    MDDB_HTTP_WRITE_TIMEOUT — the collection outgrew the export path. O'
 ref: SYS-3028
 claim:
   since: 2026-12-22 15:23
