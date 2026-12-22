@@ -1,7 +1,7 @@
 id: immich-public-edge-photos
 title: Public HTTPS endpoint for Immich photos (photos.surf-thailand.com)
 column: backlog
-updated: 2026-12-22 10:04
+updated: 2026-12-22 11:49
 brief: Expose Immich on con01 to the public internet at https://photos.surf-thailand.com so Tony/KK can reach the
   photo library from anywhere without Tailscale. Sibling of kk-music-public-edge (musics.surf-thailand.com) — same
   edge pattern, shares the oauth2-proxy deployment.
@@ -92,14 +92,23 @@ comms:
   from: tony
   text: 'raised request auth-gate-for-photos-surf-thailand-com-i-abc7e5: Auth gate for photos.surf-thailand.com:
     Immich has its own login already. Gate with the same oauth2-proxy/Google OAuth a'
+- at: 2026-12-22 11:49
+  from: tony
+  text: 'answered auth-gate-for-photos-surf-thailand-com-i-abc7e5: oauth2-proxy Google gate (recommended — same
+    deploy as musics.*, Immich login stays as 2nd layer)'
+- at: 2026-12-22 11:49
+  from: chaba
+  text: answer recorded but no active action — card needs triage (queue it, or spec+arm an action)
 requests:
 - id: auth-gate-for-photos-surf-thailand-com-i-abc7e5
   ask: 'Auth gate for photos.surf-thailand.com: Immich has its own login already. Gate with the same oauth2-proxy/Google
     OAuth as musics.* (consistent, one deploy), or expose Immich login directly?'
-  status: open
+  status: answered
   at: 2026-12-22 10:04
   from: tony
   options:
   - oauth2-proxy Google gate (recommended — same deploy as musics.*, Immich login stays as 2nd layer)
   - Immich login only (simpler, one less moving part)
   suggested: oauth2-proxy Google gate (recommended — same deploy as musics.*, Immich login stays as 2nd layer)
+  answer: oauth2-proxy Google gate (recommended — same deploy as musics.*, Immich login stays as 2nd layer)
+awaiting_action: true
