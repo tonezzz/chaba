@@ -1,0 +1,31 @@
+name: CI Gate
+
+# Always-on gate for the master ruleset (card
+# github-devin-integration-connect-app-aut-06c2e0, item 5). Every other
+# workflow is path-filtered, so none can be a required status check —
+# a PR that touches no watched path would never report the check and
+# would be unmergeable. This one runs on EVERY pull request and every
+# push to master.
+
+on:
+  push:
+    branches: [master, main]
+  pull_request:
+    branches: [master, main]
+
+jobs:
+  ci-gate:
+    name: ci-gate
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "24"
+      - name: Install Python deps
+        run: pip install pyyaml
+      - name: Validate all SSOT files
+        run: node scripts/ssot-validate-all.mjs
