@@ -6,6 +6,8 @@ Stages:
   static_asset  biggest JS bundle the page references
   auth_session  POST /api/auth/session (api_key -> cookie)
   ws_connect    ws handshake -> 'ready' event (Gemini Live up)
+                 authenticates via the ada_session cookie — api_key in the
+                 query string lands in the backend's access log (SEC-2888)
   prime         ready -> first assistant transcript delta (primed greeting)
   answer_first  user text -> first assistant delta
   answer_full   user text -> response_completed
@@ -45,6 +47,8 @@ def main():
     t("static_asset", t0)
 
     t0 = time.monotonic()
+    # No device_id — same as before: unbound/env keys pass enforce_device
+    # without binding; bound keys 401 at the session POST either way.
     r = op.open(urllib.request.Request(
         BASE + "/api/auth/session",
         data=json.dumps({"api_key": KEY}).encode(),
@@ -52,13 +56,23 @@ def main():
     json.loads(r.read())
     t("auth_session", t0)
 
-    asyncio.run(ws_part())
+    cookie = "; ".join(f"{c.name}={c.value}" for c in cj)
+    asyncio.run(ws_part(cookie or None))
 
 
-async def ws_part():
+async def ws_part(cookie):
     t0 = time.monotonic()
-    ws_url = BASE.replace("http", "ws") + "/ws?api_key=" + KEY
-    ws = await websockets.connect(ws_url, max_size=8 * 1024 * 1024)
+    # Cookie auth only — api_key stays out of the URL so the uvicorn
+    # access log on the backend never records key material (SEC-2888).
+    # Fall back to api_key only when the session POST minted no cookie.
+    ws_url = BASE.replace("http", "ws") + "/ws"
+    hdrs = None
+    if cookie:
+        hdrs = {"Cookie": cookie}
+    else:
+        ws_url += "?api_key=" + KEY
+    ws = await websockets.connect(
+        ws_url, max_size=8 * 1024 * 1024, additional_headers=hdrs)
     while True:
         raw = await asyncio.wait_for(ws.recv(), timeout=60)
         if isinstance(raw, bytes):

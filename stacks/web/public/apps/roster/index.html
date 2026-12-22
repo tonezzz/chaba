@@ -190,14 +190,17 @@ function refreshDots() {
 
 // Live ws probe — same URL the card dials. Answers the question the UI
 // can't see: is the stored key accepted by the lane right now?
-function probeLane(c, k) {
-  return new Promise(res => {
+// /apps/ha lanes: mint an ada_session cookie on THIS origin and probe
+// same-origin without api_key — the key in the query string lands in the
+// backend's uvicorn access log (SEC-2888). Any non-ready outcome falls
+// through to the direct lane probe with api_key, which also covers edges
+// that don't proxy the lane. roster-shim lanes have no session endpoint
+// and aren't uvicorn — they keep api_key.
+async function probeLane(c, k) {
+  const dev = k.device_id || "probe";
+  const qs = `device_id=${encodeURIComponent(dev)}&channel=web&mode=text`;
+  const tryWs = url => new Promise(res => {
     try {
-      const scheme = c.lane.startsWith("https:") ? "wss" : "ws";
-      const url = `${scheme}://${c.lane.replace(/^https?:\/\//, "")}/ws`
-        + `?api_key=${encodeURIComponent(k.key)}`
-        + `&channel=web&mode=text`
-        + `&device_id=${encodeURIComponent(k.device_id || "probe")}`;
       const ws = new WebSocket(url);
       const done = s => { try { ws.close(); } catch (_) {} res(s); };
       const t = setTimeout(() => done("offline"), 8000);
@@ -212,6 +215,26 @@ function probeLane(c, k) {
       ws.onerror = () => { clearTimeout(t); done("offline"); };
     } catch (_) { res("offline"); }
   });
+  const lanePath = new URL(c.lane).pathname;
+  if (lanePath.startsWith("/apps/ha/")) {
+    try {
+      const r = await fetch(`${location.origin}${lanePath}/api/auth/session`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ api_key: k.key, device_id: dev, path: lanePath }),
+        signal: AbortSignal.timeout(6000),
+      });
+      if (r.ok) {
+        const proto = location.protocol === "https:" ? "wss" : "ws";
+        const s = await tryWs(
+          `${proto}//${location.host}${lanePath}/ws?${qs}`);
+        if (s === "ready") return s;
+      }
+    } catch (_) { /* edge lacks the lane or session mint failed */ }
+  }
+  const scheme = c.lane.startsWith("https:") ? "wss" : "ws";
+  return tryWs(`${scheme}://${c.lane.replace(/^https?:\/\//, "")}/ws`
+    + `?api_key=${encodeURIComponent(k.key)}&${qs}`);
 }
 
 async function probeAll() {

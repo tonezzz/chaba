@@ -44,16 +44,29 @@ function storeVoiceKey(pid, key) {
 
 /* persona.base = https://idc03.taila0626a.ts.net/apps/ha/ada-tony/
    -> direct wss URL + same-origin path for REST preflight */
-function personaWsUrl(p) {
-  const u = new URL(p.base);
-  const scheme = u.protocol === "https:" ? "wss" : "ws";
-  const key = voiceKeyFor(p.id);
-  return `${scheme}://${u.host}${u.pathname.replace(/\/$/, "")}/ws`
-    + `?device_id=${encodeURIComponent(voiceDeviceId())}`
-    + (key ? `&api_key=${encodeURIComponent(key)}` : "");
-}
 function personaApiPath(p) {           // same-origin path, e.g. /apps/ha/ada-tony/
   return new URL(p.base).pathname;
+}
+
+/* ws dial candidates, best-first. api_key in the query string lands in
+   the backend's uvicorn access log (journalctl on idc03 — SEC-2888), so
+   when a session cookie was just minted on THIS origin (POST
+   /api/auth/session), the same-origin ws URL goes first with no key at
+   all; the direct idc03 lane (api_key) stays as fallback for edges
+   without the /apps/ha proxy or an expired session. device_id stays in
+   the query — the backend's ws auth reads it from query_params only
+   (enforce_device has no header path). */
+function personaWsUrls(p, { cookieFirst = false, includeKey = true } = {}) {
+  const u = new URL(p.base);
+  const scheme = u.protocol === "https:" ? "wss" : "ws";
+  const path = u.pathname.replace(/\/$/, "");
+  const q = `?device_id=${encodeURIComponent(voiceDeviceId())}`;
+  const key = voiceKeyFor(p.id);
+  const keyQ = includeKey && key ? `&api_key=${encodeURIComponent(key)}` : "";
+  const direct = `${scheme}://${u.host}${path}/ws${q}${keyQ}`;
+  if (!cookieFirst) return [direct];
+  const edge = `${location.protocol === "https:" ? "wss" : "ws"}://${location.host}${path}/ws${q}`;
+  return [edge, direct];
 }
 
 /* ---------- UI helpers ---------- */
@@ -370,10 +383,13 @@ async function voiceConnect() {
   try {
     const st = await authPreflight(p);
     if (stale()) return;
+    let sessionOk = false;
     if (st && st.auth_configured) {
       // session cookie isn't needed (ws takes api_key directly), but a
       // POST /api/auth/session validates the key AND returns the real
-      // rejection reason (bad key vs bound-to-another-device).
+      // rejection reason (bad key vs bound-to-another-device). On success
+      // it also mints the ada_session cookie this origin's ws will use
+      // instead of putting api_key in the URL (SEC-2888).
       const key = voiceKeyFor(p.id);
       if (!key) { showVoiceUnlock(p, null); return; }
       try {
@@ -386,12 +402,17 @@ async function voiceConnect() {
           signal: ctrl.signal,
         });
         clearTimeout(to);
-        if (!r.ok) {
+        if (r.status === 401 || r.status === 403) {
           const detail = (await r.json().catch(() => ({}))).detail || `HTTP ${r.status}`;
           storeVoiceKey(p.id, "");
           showVoiceUnlock(p, detail);
           return;
         }
+        // Other failures (404 on edges without the /apps/ha proxy, 502,
+        // 5xx) mean the session endpoint is unreachable via THIS origin —
+        // not a bad key. Fall through: the ws dial below tries the
+        // same-origin cookie lane then the direct lane with api_key.
+        sessionOk = r.ok;
       } catch {
         // session endpoint unreachable — fall through; ws enforces auth
       }
@@ -425,65 +446,89 @@ async function voiceConnect() {
       stream: mc.stream, captureContext: mc.captureContext, captureNode: mc.captureNode,
     });
     for (const buf of VS.pendingAudio.splice(0)) pb.node.port.postMessage(buf, [buf]);
-    const wsUrl = personaWsUrl(p);
-    const sock = new WebSocket(wsUrl);
-    VS.attempt = sock;               // handshake in flight — not yet VS.socket
-    sock.binaryType = "arraybuffer";
-    let opened = false;
-    sock.onopen = () => {
-      opened = true;
-      VS.socket = sock;
-      VS.attempt = null;
-      VS.connecting = false;
-      setVoiceButtons();
-      VS.reconnectStableTimer = setTimeout(() => { VS.reconnectAttempts = 0; }, 15000);
-      vStatus(`Channel open — ${p.name} connecting…`);
-    };
-    sock.onmessage = (message) => {
-      if (typeof message.data === "string") handleControl(JSON.parse(message.data));
-      else if (VS.playbackNode) VS.playbackNode.port.postMessage(message.data, [message.data]);
-      else VS.pendingAudio.push(message.data);
-    };
-    sock.onerror = () => {};
-    sock.onclose = async (event) => {
-      systemHush();
-      // current = the socket backing the live session OR the in-flight
-      // handshake. A stale socket (persona handoff) is neither — its
-      // close must not tear down the NEW connection's audio contexts.
-      const current = (VS.socket === sock) || (VS.attempt === sock);
-      if (VS.attempt === sock) VS.attempt = null;
-      if (current) {
-        VS.socket = null;
+    // Cookie-first when the session POST just succeeded (sessionOk): the
+    // same-origin ws carries the ada_session cookie and NO api_key —
+    // keeping member keys out of the uvicorn access log (SEC-2888). The
+    // direct lane (api_key in query) remains as fallback for edges
+    // without the /apps/ha proxy or an expired session. When auth is
+    // known-off the stored key is dropped from the URL entirely — the
+    // backend ignores it anyway.
+    const wsUrls = personaWsUrls(p, {
+      cookieFirst: sessionOk,
+      includeKey: !(st && st.auth_configured === false),
+    });
+    let wsIdx = 0;
+    const dialWs = () => {
+      const sock = new WebSocket(wsUrls[wsIdx]);
+      VS.attempt = sock;               // handshake in flight — not yet VS.socket
+      sock.binaryType = "arraybuffer";
+      let opened = false;
+      sock.onopen = () => {
+        opened = true;
+        VS.socket = sock;
+        VS.attempt = null;
         VS.connecting = false;
         setVoiceButtons();
-        if (VS.reconnectStableTimer) { clearTimeout(VS.reconnectStableTimer); VS.reconnectStableTimer = null; }
-        await teardownAudio();
-      }
-      if (!VS.wantConnected) { vStatus("Disconnected"); return; }
-      if (event.code === 4401 || event.code === 4403) {
-        const p = hubActive();
-        storeVoiceKey(p.id, "");
-        showVoiceUnlock(p, "key rejected — it may be bound to another device (re-pair in the persona PWA)");
-        return;
-      }
-      if (!opened) {
-        // handshake rejected (auth 403 / edge missing route / backend down).
-        // Re-check auth state to pick the right surface.
-        const st2 = await authPreflight(hubActive());
-        if (st2 === null || (st2 && st2.auth_configured && !voiceKeyFor(hubActive().id))) {
-          showVoiceUnlock(hubActive(), st2 ? null : "backend unreachable — check the persona health dot");
-        } else if (st2 && st2.auth_configured) {
-          // had a key but handshake still failed — likely bound to another device
-          showVoiceUnlock(hubActive(), "key rejected — it may be bound to another device (re-pair in the persona PWA)");
-        } else {
-          vStatus("Connection failed — backend unreachable");
-          scheduleReconnect();
+        VS.reconnectStableTimer = setTimeout(() => { VS.reconnectAttempts = 0; }, 15000);
+        vStatus(`Channel open — ${p.name} connecting…`);
+      };
+      sock.onmessage = (message) => {
+        if (typeof message.data === "string") handleControl(JSON.parse(message.data));
+        else if (VS.playbackNode) VS.playbackNode.port.postMessage(message.data, [message.data]);
+        else VS.pendingAudio.push(message.data);
+      };
+      sock.onerror = () => {};
+      sock.onclose = async (event) => {
+        systemHush();
+        // current = the socket backing the live session OR the in-flight
+        // handshake. A stale socket (persona handoff) is neither — its
+        // close must not tear down the NEW connection's audio contexts.
+        const current = (VS.socket === sock) || (VS.attempt === sock);
+        if (VS.attempt === sock) VS.attempt = null;
+        // Pre-open fallback to the next candidate (e.g. same-origin
+        // cookie lane -> direct api_key lane): audio stays up, only the
+        // socket changes. Gen-guarded so a persona switch mid-fallback
+        // can't dial the OLD lane.
+        if (!opened && current && gen === VS.gen && wsIdx + 1 < wsUrls.length) {
+          wsIdx++;
+          vLog("Voice lane retrying via alternate route…", "sys");
+          dialWs();
+          return;
         }
-        return;
-      }
-      vLog(`Disconnected — code ${event.code}${event.reason ? ` (${event.reason})` : ""}`, "sys");
-      scheduleReconnect();
+        if (current) {
+          VS.socket = null;
+          VS.connecting = false;
+          setVoiceButtons();
+          if (VS.reconnectStableTimer) { clearTimeout(VS.reconnectStableTimer); VS.reconnectStableTimer = null; }
+          await teardownAudio();
+        }
+        if (!VS.wantConnected) { vStatus("Disconnected"); return; }
+        if (event.code === 4401 || event.code === 4403) {
+          const p = hubActive();
+          storeVoiceKey(p.id, "");
+          showVoiceUnlock(p, "key rejected — it may be bound to another device (re-pair in the persona PWA)");
+          return;
+        }
+        if (!opened) {
+          // handshake rejected (auth 403 / edge missing route / backend down).
+          // Re-check auth state to pick the right surface.
+          const st2 = await authPreflight(hubActive());
+          if (st2 === null || (st2 && st2.auth_configured && !voiceKeyFor(hubActive().id))) {
+            showVoiceUnlock(hubActive(), st2 ? null : "backend unreachable — check the persona health dot");
+          } else if (st2 && st2.auth_configured) {
+            // had a key but handshake still failed — likely bound to another device
+            showVoiceUnlock(hubActive(), "key rejected — it may be bound to another device (re-pair in the persona PWA)");
+          } else {
+            vStatus("Connection failed — backend unreachable");
+            scheduleReconnect();
+          }
+          return;
+        }
+        vLog(`Disconnected — code ${event.code}${event.reason ? ` (${event.reason})` : ""}`, "sys");
+        scheduleReconnect();
+      };
     };
+    dialWs();
   } catch (error) {
     VS.connecting = false;
     VS.wantConnected = false;

@@ -13,11 +13,15 @@ Usage:
 Key: ~/ada-spike.key (raw ada-... key, mode 600). device_id is fixed so the
 first run TOFU-binds the spike key to this device.
 """
-import argparse, json, os, queue, subprocess, sys, threading, time, wave
+import argparse, json, os, posixpath, queue, re, subprocess, sys, threading, time, wave
+import urllib.parse, urllib.request
 
 import websocket
 
 WS_BASE = "wss://idc03.taila0626a.ts.net/apps/ha/ada-tony/ws"
+HTTP_BASE = WS_BASE.replace("wss://", "https://").rsplit("/ws", 1)[0]
+LANE_PATH = posixpath.dirname(urllib.parse.urlparse(WS_BASE).path)
+SESSION_COOKIE = "ada_session"
 DEVICE_ID = "termux-spike"
 IN_RATE, OUT_RATE = 16000, 24000
 CHUNK_MS = 100
@@ -33,10 +37,40 @@ def load_key():
     return k
 
 
+def session_cookie(key):
+    """Trade the spike key for an ada_session cookie so the ws handshake
+    carries no api_key — the key in the query string lands in the
+    backend's uvicorn access log (SEC-2888). Returns the cookie value or
+    None; callers fall back to api_key."""
+    try:
+        req = urllib.request.Request(
+            HTTP_BASE + "/api/auth/session",
+            data=json.dumps({"api_key": key, "device_id": DEVICE_ID,
+                             "path": LANE_PATH}).encode(),
+            headers={"Content-Type": "application/json"})
+        r = urllib.request.urlopen(req, timeout=20)
+        for h in r.headers.get_all("Set-Cookie") or []:
+            m = re.match(r"\s*ada_session=([^;]+)", h)
+            if m:
+                return m.group(1)
+    except Exception as e:
+        print(f"[auth] session mint failed ({e}) — api_key fallback",
+              file=sys.stderr)
+    return None
+
+
 def connect():
-    url = (f"{WS_BASE}?device_id={DEVICE_ID}&api_key={load_key()}")
-    ws = websocket.create_connection(url, timeout=30,
-                                     suppress_origin=True)
+    key = load_key()
+    tok = session_cookie(key)
+    if tok:
+        url = f"{WS_BASE}?device_id={DEVICE_ID}"
+        ws = websocket.create_connection(url, timeout=30,
+                                         suppress_origin=True,
+                                         cookie=f"{SESSION_COOKIE}={tok}")
+    else:
+        url = f"{WS_BASE}?device_id={DEVICE_ID}&api_key={key}"
+        ws = websocket.create_connection(url, timeout=30,
+                                         suppress_origin=True)
     ws.settimeout(1.0)
     return ws
 
