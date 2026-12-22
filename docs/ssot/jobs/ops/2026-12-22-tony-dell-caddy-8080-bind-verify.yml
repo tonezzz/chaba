@@ -74,3 +74,33 @@ pending:
 
 related:
   - "card postboot-verify-stale-expectations-tony-dell (backlog): master's tony_dell post_restart_checks still expect retired mddb/weaviate/ha-live surfaces — separate drift, not touched here"
+
+pass_2_2026-12-22_1115:
+  dispatch: 20261222-111452-remainder-of-tony-dell-caddy-8 (runner tony-omen)
+  finding: >-
+    Still no post-fix boot at ~11:20 +07: tony-dell remains on boot
+    9c0efe34 (09:48:56, pre-fix). /var/run/reboot-required absent, no
+    shutdown/reboot timer pending — the literal evidence item is gated on
+    an unscheduled future reboot or a Tony-approved manual one.
+  reverified_live: >-
+    caddy (web container) 127.0.0.1:8080 vs tailscaled
+    100.68.142.13%tailscale0:8080 + [fd7a:115c:a1e0::c701:8ec5]%tailscale0:8080
+    — disjoint; tailscale-serve-8080 active+enabled; 0 failed units; zero
+    real bind errors in journal since ~10:10 (only agent-log noise matches
+    'eaddrinuse'); caddy-8080-bind-owner present in live
+    ssot.operations.yml on dell exec checkout @4b7069b0706.
+  reboot_path_if_approved: >-
+    tony@tony-dell has NOPASSWD sudo for /usr/sbin/shutdown and
+    sync-and-shutdown.sh plus journalctl — `ssh tony-dell 'sudo -n
+    /usr/sbin/shutdown -r now'` works without the ansible vault password
+    (absent on tony-omen). Post-boot verify: journalctl -b bind-error grep,
+    ss -tln :8080, systemctl is-active tailscale-serve-8080, curl :8080
+    endpoints, then `python3 ~/CascadeProjects/chaba/scripts/
+    post-restart-verify.py --host tony-dell --force` for the per-boot
+    report (NOT auto-chained on dell — runbook's mcp-health-snapshot claim
+    is stale).
+  escalation: >-
+    Board request spec-item-post-reboot-verify-shows-no-ea-7d0b2d on card
+    tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap-spec-g offers
+    reboot-now vs close-on-structural-evidence; unanswered at session end
+    (~22min). needs-input.txt also written for the dispatch operator.
