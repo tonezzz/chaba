@@ -1,0 +1,31 @@
+title: idc03 stale /var/run/reboot-required flag
+subtitle: Focus inbox item
+icon: inbox
+focus:
+  label: idc03 stale reboot-required flag
+  text: 'After the 2026-12-22 09:40 fleet reboot, idc03 re-flagged /var/run/reboot-required
+    listing linux-image-6.8.0-155-generic + linux-base — but uname -r IS 6.8.0-155 and no newer
+    kernel is installed (dpkg -l linux-image-* shows only 151/155). Flag is stale/cosmetic.
+    Action: confirm no monitor pages on it (fleet-status vitals, staleness-sentinel); if it
+    trips alerts, clear with `sudo rm /var/run/reboot-required{,.pkgs}` on idc03 or investigate
+    which postinst/needrestart re-flagged it. Verify: ssh idc03 ''uname -r; cat
+    /var/run/reboot-required.pkgs''.'
+  priority: low
+  status: draft
+  tags:
+  - ops
+  - idc03
+  - reboot
+  missing_info: []
+  safe_to_parallel:
+    value: true
+    reason: Read-only verification; the rm fix is trivial and reversible-in-effect (flag only).
+  subtasks: []
+ownership:
+  owner: tony
+  session: ''
+  locked: false
+  lock_reason: ''
+source:
+  session: dispatch-25691222-092241
+  date: '2026-12-22'

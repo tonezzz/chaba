@@ -222,6 +222,12 @@ Fixed during recovery — all now persistent:
   `~/.config/containers/systemd/rview-live.container` — the build context path
   `/home/tony/CascadeProjects/chaba` doesn't exist on tony-dell. Kept
   `Requires=rview-api.service`. Runs the existing local image.
+- **idc03 prod services are user units, not system units** (verified
+  2026-12-22 fleet reboot): `chaba-board-api`, `mddb*`, `caddy-edge`,
+  `ada-*` all run under `user@1000.service` (`systemctl --user` for tony).
+  System-scope `systemctl is-active board-api.service` returns `inactive`
+  on a healthy host and looks like an outage — always verify idc03 with
+  `systemctl --user list-units` / `is-active`.
 - **mddb has a ~4–8 min init** before binding :11023/:11024/:9000 — a silent
   "running but not listening" window is normal; check `journalctl --user -u
 mddb.service` for "Server initialization complete" before restarting it.
@@ -244,6 +250,7 @@ Append one line per reboot to the session/focus log, e.g.:
 ```
 2026-09-07 tony-omen reboot: 40/52 healthy, 0 error, GPU ok, tailscale direct; unknowns = dell-side endpoints (helm, trade-api, mddb stats).
 2026-09-11 tony-omen reboot: post-reboot all checks pass, 0 failed units, GPU ok, journal vacuumed 44.7M; watch mddb-chat-widget health.
+2026-12-22 fleet reboot (host-reboot.yml, card fleet-reboot-window-os-update-20261222): con01 09:25, idc02 09:29, omen 09:39, idc03 09:40, dell 09:48 (+07) — all clean; dell first boot ~16min. idc03 /var/run/reboot-required re-flagged stale post-boot (running newest kernel 6.8.0-155, no newer installed).
 ```
 
 Related: `docs/ssot/infrastructure/ssot.operations.yml`,
