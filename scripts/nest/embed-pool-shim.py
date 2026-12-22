@@ -53,6 +53,17 @@ Config (env):
                         parked like a failure — slow-not-dead eviction for
                         saturated providers that answer inside the timeout
                                                           (default 3)
+  EMBED_POOL_PROBE_INTERVAL_S  half-open recovery probe cadence — one tiny
+                        /api/embed per pass against a parked (dead- or
+                        slow-evicted) upstream; a 2xx clears every park
+                        mark. Needed because marks otherwise clear ONLY
+                        by winning a race, which a healthy-but-slower
+                        upstream can never do (2026-12-23 wedge: pool
+                        504'd ~10h until restart; idc02 answered direct
+                        embeds in <1s the whole time)  (default 30)
+  EMBED_POOL_PROBE_TIMEOUT_S   per-probe timeout              (default 12)
+  EMBED_POOL_PROBE_MODEL   model field for probe embeds       (default
+                        bge-m3:latest — pool model_space)
 
 Endpoints:
   POST /api/embed            raced across all upstreams, first 200 wins
@@ -112,6 +123,18 @@ SAT_QUEUE_DEPTH = int(os.environ.get("EMBED_POOL_SAT_QUEUE_DEPTH", "8"))
 # park it for DEAD_COOLDOWN_S like a failure streak; a fast win resets.
 SLOW_MS = float(os.environ.get("EMBED_POOL_SLOW_MS", "8000"))
 SLOW_AFTER = int(os.environ.get("EMBED_POOL_SLOW_AFTER", "3"))
+# Half-open recovery (2026-12-23 wedge): dead/slow park marks used to
+# clear ONLY when the upstream won a race — but a healthy upstream that
+# is slower than the current winner gets aborted by _abort_inflight
+# before it can record a win, so its mark never cleared and a single
+# unlucky timeout re-parked it. The prober gives every parked upstream a
+# direct, tiny embed once per interval, independent of race outcomes.
+PROBE_INTERVAL_S = float(os.environ.get("EMBED_POOL_PROBE_INTERVAL_S",
+                                        "30"))
+PROBE_TIMEOUT_S = float(os.environ.get("EMBED_POOL_PROBE_TIMEOUT_S", "12"))
+PROBE_MODEL = os.environ.get("EMBED_POOL_PROBE_MODEL", "bge-m3:latest")
+_PROBE_BODY = json.dumps({"model": PROBE_MODEL, "input": "ok"}).encode()
+_probe_idx = [0]
 
 _stats = {u: {"wins": 0, "fails": 0, "last_ms": 0, "consec": 0,
               "slow": 0, "dead_until": 0.0, "slow_until": 0.0}
@@ -262,7 +285,8 @@ def _split_by_capacity(urls):
     return pref, [u for u in urls if not _cap_ok(u)]
 
 
-def _call(upstream, path, body, lane=None, stop=None, sockets=None):
+def _call(upstream, path, body, lane=None, stop=None, sockets=None,
+          timeout=None):
     """Call one upstream. In race mode, register the raw socket at connect
     time so the winner can shut it down immediately. ollama computes the
     whole embedding BEFORE sending response headers, so a losing thread is
@@ -281,7 +305,7 @@ def _call(upstream, path, body, lane=None, stop=None, sockets=None):
     u = urllib.parse.urlsplit(upstream)
     t0 = time.time()
     conn = http.client.HTTPConnection(u.hostname, u.port or 80,
-                                      timeout=TIMEOUT)
+                                      timeout=timeout or TIMEOUT)
     conn.connect()
     sock = conn.sock
     if sockets is not None:
@@ -380,17 +404,25 @@ def _race(path, body, lane=None):
         t.start()
         threads.append(t)
 
-    pref, delayed = _split_by_capacity(_alive(UPSTREAMS))
+    alive_p = _alive(UPSTREAMS)
+    pref, delayed = _split_by_capacity(alive_p)
     for u in pref:
         spawn(u)
     for u in delayed:
         pending.append([t0 + CAP_DEFER_S, u])
+    # Saturated primary yields (2026-12-23): when capacity marks EVERY
+    # alive primary penalized, the deferred overflow tier is the healthy
+    # path — don't make it wait out DEFER_AFTER_S behind doomed primaries.
+    # _cap_ok is side-effect free; CAP_URL unset => always False here.
+    defer_after = (0.0 if DEFER_UPSTREAMS and alive_p
+                   and all(not _cap_ok(u) for u in alive_p)
+                   else DEFER_AFTER_S)
     while time.time() < deadline:
         if q:
             return q[0]
         now = time.time()
         if (DEFER_UPSTREAMS and not defer_fired[0]
-                and now - t0 >= DEFER_AFTER_S):
+                and now - t0 >= defer_after):
             defer_fired[0] = True
             d_pref, d_delayed = _split_by_capacity(_alive_deferred())
             for u in d_pref:
@@ -408,6 +440,52 @@ def _race(path, body, lane=None):
     for t in threads:
         t.join(timeout=0.1)
     return (None, 504, b'{"error":"no upstream answered in time"}')
+
+
+def _probe_pass():
+    """One half-open recovery probe: pick the next parked upstream
+    (dead_until or slow_until in the future) round-robin and hit it with
+    a tiny /api/embed. A 2xx clears every park mark — the upstream proved
+    it serves embeds, so dead/slow eviction no longer applies; if real
+    workloads are still slow, slow-eviction re-parks it after
+    SLOW_AFTER slow wins. A failure goes through _record() and re-parks
+    for another DEAD_COOLDOWN_S. At most one probe per pass keeps the
+    extra load negligible next to raced embeds."""
+    now = time.time()
+    with _lock:
+        parked = [u for u in UPSTREAMS + DEFER_UPSTREAMS
+                 if _stats[u]["dead_until"] > now
+                 or _stats[u].get("slow_until", 0.0) > now]
+    if not parked:
+        return
+    u = parked[_probe_idx[0] % len(parked)]
+    _probe_idx[0] += 1
+    try:
+        st, _data, ms, _sock = _call(u, "/api/embed", _PROBE_BODY,
+                                     lane=LANE, timeout=PROBE_TIMEOUT_S)
+    except Exception:
+        _record(u, False)
+        return
+    if 200 <= st < 300:
+        with _lock:
+            s = _stats[u]
+            s["wins"] += 1
+            s["last_ms"] = int(ms)
+            s["consec"] = 0
+            s["slow"] = 0
+            s["dead_until"] = 0.0
+            s["slow_until"] = 0.0
+    else:
+        _record(u, False)
+
+
+def _probe_loop():
+    while True:
+        time.sleep(max(5.0, PROBE_INTERVAL_S))
+        try:
+            _probe_pass()
+        except Exception:
+            pass
 
 
 def _first(path, body, lane=None):
@@ -464,6 +542,9 @@ class H(BaseHTTPRequestHandler):
                  "defer_after_ms": int(DEFER_AFTER_S * 1000),
                  "timeout_s": TIMEOUT, "lane": LANE,
                  "slow_ms": SLOW_MS, "slow_after": SLOW_AFTER,
+                 "probe_interval_s": PROBE_INTERVAL_S,
+                 "probe_timeout_s": PROBE_TIMEOUT_S,
+                 "probe_model": PROBE_MODEL,
                  "capacity": {"url": CAP_URL or None,
                               "collection": CAP_COLLECTION,
                               "fetched_at": cap_fetched or None,
@@ -492,16 +573,19 @@ def main():
                          "are both empty — set at least one upstream")
     host, port = ADDR.rsplit(":", 1)
     srv = ThreadingHTTPServer((host, int(port)), H)
+    threading.Thread(target=_probe_loop, daemon=True).start()
     if CAP_URL:
         threading.Thread(target=_capacity_loop, daemon=True).start()
         print(f"embed-pool-shim on {ADDR} racing {len(UPSTREAMS)} "
               f"primaries + {len(DEFER_UPSTREAMS)} deferred "
               f"(after {DEFER_AFTER_S}s), capacity-weighted via "
-              f"{CAP_URL}/{CAP_COLLECTION}, timeout {TIMEOUT}s")
+              f"{CAP_URL}/{CAP_COLLECTION}, probe every "
+              f"{PROBE_INTERVAL_S}s, timeout {TIMEOUT}s")
     else:
         print(f"embed-pool-shim on {ADDR} racing {len(UPSTREAMS)} "
               f"primaries + {len(DEFER_UPSTREAMS)} deferred "
-              f"(after {DEFER_AFTER_S}s), timeout {TIMEOUT}s")
+              f"(after {DEFER_AFTER_S}s), probe every "
+              f"{PROBE_INTERVAL_S}s, timeout {TIMEOUT}s")
     srv.serve_forever()
 
 

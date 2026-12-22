@@ -67,6 +67,14 @@ pool:
   model_space: bge-m3                          # pool serves bge-m3 1024d only
   timeout_s: 16                                # EMBED_POOL_TIMEOUT_S (OPS-1521)
   defer_after_ms: 2500                         # EMBED_POOL_DEFER_AFTER_MS
+  # Half-open recovery probe (2026-12-23 wedge fix, card
+  # embed-pool-shim-dead-upstream-marks-neve-ba5d78): the shim probes one
+  # parked (dead/slow-evicted) upstream per interval with a tiny embed —
+  # park marks no longer depend on winning a race. Script defaults apply
+  # (no renderer env yet): EMBED_POOL_PROBE_INTERVAL_S=30,
+  # EMBED_POOL_PROBE_TIMEOUT_S=12, EMBED_POOL_PROBE_MODEL=bge-m3:latest.
+  # Also: when capacity marks EVERY alive primary penalized, deferred
+  # upstreams join the race at t=0 instead of after defer_after_ms.
   # Defer-tier upstreams that are NOT fleet ollama hosts — appended after
   # the overflow hosts in EMBED_POOL_DEFER_UPSTREAMS. embed-nest-bridge
   # (MEM-0805 lane B, deployed 2026-12-12): ollama-shaped /api/embed door
