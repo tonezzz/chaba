@@ -1,0 +1,83 @@
+id: audit-dangling-desktop-launcher-paths
+title: 'Guard against dangling launcher paths: ~/.local/bin symlinks + desktop Exec= into retired repo dirs'
+column: backlog
+updated: 2026-12-22 14:55
+tags:
+- tony-dell
+- hygiene
+- audit
+- recurrence-preventer
+spec: '2026-12-22 incident: Chrome icon on tony-dell silently did nothing for ~3 weeks. ~/.local/share/applications/google-chrome.desktop
+  Exec=/home/tony/.local/bin/google-chrome-launcher.sh -> symlink into scripts/mcp-scripts/ which was retired in
+  commit 7739c69a889 (2026-12-04, moved to ~/.config/devin/mcp-scripts via ansible deploy-mcp-scripts.yml). Dangling
+  symlink = silent no-op on click; no error surfaced. Fixed by repointing symlink + updating desktop Exec to canonical
+  path.
+
+
+  Verified current state clean: only remaining dangling links in ~/.local/bin are corepack/pnpx -> ~/opt/node-v26.13.1-linux-x64/bin/
+  (binaries absent from that dist; corepack exists at /usr/bin/corepack; pnpx likely unused — low priority).
+
+
+  Add a guard so this class of breakage is caught: e.g. extend scripts/audit-hosts.py or ansible/playbooks/audit-runner-tools.yml
+  with a check that (a) every symlink under ~/.local/bin resolves, (b) every Exec= first-token path in ~/.local/share/applications/*.desktop
+  resolves to an existing file, (c) optionally flag Exec paths pointing into ~/CascadeProjects/* (mutable checkouts)
+  — those are the fragile ones. Report-only first; wire into staleness-sentinel or fleet audit if cheap.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797926109
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-22 14:55
+  from: chaba
+  text: classified as free_lane (kw:launch* conf 1.00)
+- at: 2026-12-22 14:55
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-22 14:55
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 14:55
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chrome-remote-desktop-dell-host-exits-clean'' (backlog/queued shares
+    chrome, clean, desktop)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares retired, surfaced)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares extend, linux)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares fragile,
+    low)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-idc02-local-bin-census'' (backlog/idle shares bin,
+    local)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-omen-home-hit-100-was-516m-free-cac-298323'' (backlog/starting
+    shares cascadeproject, remaining)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-read-path-payload-budget-dist-08438c'' (backlog/idle
+    shares dist)'
+ref: AUD-3025
