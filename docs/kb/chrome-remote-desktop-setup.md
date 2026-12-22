@@ -82,3 +82,27 @@ own X display on first connect. The machine should show **Online** at
   and `private_key`.
 - Related docs in this repo: `docs/kb/chrome-remote-desktop-profile-management.md`
   and its `-troubleshooting` / `-technical` / `-problem` companions.
+
+## Gotcha: GDM kills the CRD session on local login (fixed 2026-12-22, tony-dell)
+
+The vendor unit registers its logind session as type `x11`
+(`Environment=XDG_SESSION_TYPE=x11`), and pam_systemd moves **all** CRD
+processes into `session-cN.scope` — the service cgroup stays empty. Newer
+GDM (seen on gdm3 50.3) runs `on_stop_conflicting_session` on every new
+session open and `TerminateSession`s every *other* session of the same
+user whose type is `x11`/`wayland`/`mir` and state `active`/`online`.
+Result: every local GDM login SIGTERMs the whole CRD tree; the host exits
+0 and, with `Restart` unset, remote access stays dead until manual
+`systemctl start`.
+
+Fix (all four GDM+CRD fleet hosts — tony-dell, mn01, tony-omen,
+tony-macbook — card chrome-remote-desktop-dell-host-exits-clean):
+drop-in `/etc/systemd/system/chrome-remote-desktop@<user>.service.d/session-type.conf`
+sets `Environment=XDG_SESSION_TYPE=unspecified` — the logind session
+survives but leaves GDM's kill list; CRD re-forces `x11` for the desktop
+children itself. Managed by `ansible/playbooks/chrome-remote-desktop-session-type.yml`;
+job trail `docs/ssot/jobs/infrastructure/2026-12-22-chrome-remote-desktop-gdm-session-kill.yml`.
+Apply the same drop-in on any GDM host where CRD must coexist with local
+logins. Symptom signature in the journal: `session-c*.scope: Killing
+process ... (chrome-remote-d)` immediately after a `gdm-password` PAM
+session opens.

@@ -450,6 +450,11 @@ host_notes:
         tony-omen via Tailscale Serve :8444; yomi-api lives on idc03 :3000;
         mddb leader plane on idc03 :11023.
       - gpu-queue on tony-dell:3001 and Caddy on tony-dell:8080 answer.
+      - >
+        chrome-remote-desktop@tony.service active with its logind session
+        type=unspecified — the 2026-12-22 GDM conflicting-session fix
+        (session-type.conf drop-in) keeps local GDM logins from killing
+        the CRD session scope.
       - Re-run mcp-health; compare against pre_shutdown snapshot.
       - >-
         Verify Devin MCP server endpoints; mcp_list_tools for tony-ha (tony-omen:9584),
@@ -528,6 +533,19 @@ host_notes:
         type: file
         path: /sys/class/drm/card1-DP-2/status
         expect: connected
+        severity: warn
+      - id: chrome-remote-desktop
+        label: chrome-remote-desktop@tony active (remote-desktop lifeline)
+        type: systemd
+        unit: chrome-remote-desktop@tony.service
+        scope: system
+        expect: active
+        severity: must
+      - id: crd-session-type-dropin
+        label: CRD session-type drop-in present (GDM kill fix)
+        type: file
+        path: /etc/systemd/system/chrome-remote-desktop@tony.service.d/session-type.conf
+        expect_re: 'XDG_SESSION_TYPE=unspecified'
         severity: warn
     refs:
       - docs/ssot/infrastructure/ssot.tony-dell-failover.yml
@@ -622,6 +640,19 @@ host_notes:
         label: tony-dell reachable over tailnet
         type: command
         shell: ping -c 2 -W 3 tony-dell
+        severity: warn
+      - id: chrome-remote-desktop
+        label: chrome-remote-desktop@tony active (remote-desktop lifeline)
+        type: systemd
+        unit: chrome-remote-desktop@tony.service
+        scope: system
+        expect: active
+        severity: must
+      - id: crd-session-type-dropin
+        label: CRD session-type drop-in present (GDM kill fix)
+        type: file
+        path: /etc/systemd/system/chrome-remote-desktop@tony.service.d/session-type.conf
+        expect_re: 'XDG_SESSION_TYPE=unspecified'
         severity: warn
     refs:
       - docs/ssot/infrastructure/ssot.health.home.system.yml
