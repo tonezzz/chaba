@@ -1,6 +1,6 @@
 id: tony-dell-caddy-8080-vs-tailscale-serve-race
 title: tony-dell :8080 port conflict — tailscale-serve-8080 vs caddy wildcard bind, boot-order race
-column: doing
+column: review
 updated: 2026-12-22 10:28
 brief: 'Found during 2026-12-22 fleet reboot verify: tailscale-serve-8080.service (foreground tailscale serve proxy
   -> 127.0.0.1:8080) binds 100.68.142.13:8080; caddy :8080 site block binds wildcard :8080. They cannot coexist
@@ -26,7 +26,7 @@ spec: 'Resolve the :8080 ownership conflict on tony-dell permanently. Options: (
   unit state matches, post-reboot verify shows no EADDRINUSE crash-loop.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797908320
   lane: free_lane
   lane_source: jevos
@@ -37,6 +37,10 @@ action:
   task_id: 20261222-100831-resolve-the-8080-ownership-con
   sweep:
     stale_running: 2026-12-22 10:28
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261222-100831-resolve-the-8080-ownership-con/transcript.json
+    | devin-task-20261222-100831-resolve-the-8080-ownership-con.service: Consumed 1min 59.991s CPU time, 460.2M
+    memory peak, 0B memory swap peak.'
+  verified: true
 comms:
 - at: 2026-12-22 09:58
   from: chaba
@@ -146,7 +150,11 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261222-100831-resolve-the-8080-ownership-con no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-22 10:28
+  from: con01
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261222-100831-resolve-the-8080-ownership-con/transcript.json
+    | devin-task-2'
 ref: SYS-2984
 claim:
   since: 2026-12-22 10:07
-  session: 20261222-100831-resolve-the-8080-ownership-con
+review_kind: verify
