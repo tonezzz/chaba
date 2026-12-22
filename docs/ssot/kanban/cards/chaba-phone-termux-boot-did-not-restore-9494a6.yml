@@ -1,6 +1,6 @@
 id: chaba-phone-termux-boot-did-not-restore-9494a6
 title: 'chaba-phone: Termux:Boot did not restore services after 2026-12-22 ~06:50 reboot'
-column: backlog
+column: doing
 updated: 2026-12-22 17:18
 brief: 'After the Honor NAA-LX2 rebooted ~06:50 +07 on 2026-12-22, tailnet came up but zero Termux services ran
   (no sshd:8022, no phoneapp:8000, no svc.sh) even though com.termux.boot is installed/enabled-default. Phone sat
@@ -109,6 +109,9 @@ comms:
 - at: 2026-12-22 17:18
   from: chaba
   text: 'mn01 defers: runner at local cap (1/1) — remote slots unaffected'
+- at: 2026-12-22 17:18
+  from: idc02
+  text: claimed
 spec: The goal of this task is to diagnose why Termux:Boot on the chaba-phone failed to restore services after the
   2026-12-22 ~06:50 reboot. The relevant repository is chaba (fleet ops, host services, scripts, systemd, journal).
   Constraints require investigating the Termux:Boot configuration and system logs on the affected device without
@@ -116,9 +119,13 @@ spec: The goal of this task is to diagnose why Termux:Boot on the chaba-phone fa
   recorded in the card notes or a verified configuration fix ensuring automated service startup on reboot.
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797934639
   lane: free_lane
   lane_source: kw
   executor: devin
-claim: {}
+  runner: idc02
+  repo: chaba
+  attempts: 1
+claim:
+  since: 2026-12-22 17:18
