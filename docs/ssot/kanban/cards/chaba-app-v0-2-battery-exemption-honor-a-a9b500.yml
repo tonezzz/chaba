@@ -1,7 +1,7 @@
 id: chaba-app-v0-2-battery-exemption-honor-a-a9b500
 title: chaba-app v0.2 — battery exemption + Honor auto-launch + watchdog heartbeat + board-api inbox
 column: backlog
-updated: 2026-12-22 19:49
+updated: 2026-12-22 20:02
 priority: high
 spec: 'Chaba App v0.2 for chaba-phone (HONOR NAA-LX2). Repo: github.com/tonezzz/chaba-phone (private). Build host:
   tony-omen ~/chaba-phone (JDK17 ~/tools/jdk-17.0.21.1+2, SDK ~/Android/Sdk, gradle.properties has ADA_API_KEY/DEVICE_ID
@@ -85,3 +85,9 @@ comms:
     ssh, ssh_fail_since/age_s, tailnet_up, outage_active/alerted/after_s, phoneapp_post_recovery. Watchdog writes
     ~/.local/state/phone-watchdog-status.json atomically at start + ~30s. Future app heartbeat can fill reserved
     app{} section.'
+- at: 2026-12-22 20:02
+  from: devin
+  text: '2026-12-22 Devin: integration backend is prepared in chaba PR #406. Consume GET https://idc03.taila0626a.ts.net:10000/phone-status:
+    top-level ok/device/now; watchdog object has updated_at/age_s/stale/mode/locked/ssh/ssh_fail_age_s/tailnet_up/outage_active/outage_alerted/phoneapp_post_recovery;
+    app.available=false until the v0.2 heartbeat ingest exists. Endpoint is read-only and performs no adb/ssh probing.
+    PR remains draft pending Tony decision.'
