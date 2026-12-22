@@ -1,0 +1,63 @@
+id: tool-version-inventory-fleet-20261222
+title: Fleet software-version inventory + stale-pin fix for update playbooks
+column: backlog
+updated: 2026-12-22 17:17
+spec: 'Tony asked how we verify/update non-apt software versions fleet-wide. Found: opencode-upgrade.yml + openchamber-update.yml
+  + devin-cli/desktop-update.yml exist but have STALE pinned defaults (opencode 2.4.2, @opencode/cli 2.4.3, @openchamber/web
+  2.8.0) and no latest-version resolution. openchamber_hosts=idc02 only, but tony-dell also runs openchamber.service
+  + its own monthly unpinned npm timer — two update paths = drift. idc02 npm @opencode/cli is 2.4.1 vs dell 2.4.5.
+  Work: (1) add a versions probe — manifest of {tool, version_cmd, latest_source(npm view/github)} rendered into
+  fleet-status like the upd column; (2) make update playbooks resolve latest or bump pins; (3) reconcile tony-dell
+  openchamber ownership (ansible group vs local timer); (4) run opencode-upgrade + openchamber-update once targets
+  are set.'
+action:
+  type: manual
+  status: idle
+awaiting_action: true
+comms:
+- at: 2026-12-22 17:17
+  from: chaba
+  text: action.type=manual — human-owned work, not runner-dispatchable
+- at: 2026-12-22 17:17
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-free-lane-default-model-dead'' (backlog/idle shares default,
+    unpinned)'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tg-relay-dispatch-command'' (backlog/queued shares asked, cli,
+    desktop, target)'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/idle shares apt,
+    monthly, upgrade)'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-drift-stale-unit-installers-20261221'' (backlog/idle
+    shares manifest, rendered)'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap'' (review/done
+    shares ownership, resolve)'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-pairs-hedged-groups-explore'' (backlog/idle shares group,
+    version)'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ansible-host-software-alert'' (backlog/idle shares software)'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-boot-did-not-restore-9494a6'' (backlog/queued
+    shares default)'
+ref: OPS-3046
