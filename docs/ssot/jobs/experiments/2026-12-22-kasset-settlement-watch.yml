@@ -1,0 +1,92 @@
+title: kasset settlement-watch — pending order tracker + T+n lag rule
+subtitle: Dispatch 2026-12-22 (card kasset-portfolio-settlement-watch)
+icon: chart
+
+context:
+  card: kasset-portfolio-settlement-watch
+  file: experiments/kasset-fund-recon/kasset-recon.py
+  also: experiments/kasset-fund-recon/live/my_funds.py,
+    experiments/kasset-fund-recon/harvest/kasset-harvest.py
+
+report:
+  status: done
+  completed_at: "2026-12-22"
+  summary: |
+    settlement_watch() in kasset-recon.py tracks every era-B
+    role=order ack (buy/sell/switch) from order_date to settlement.
+    Expected settle = order_date + fund T+n Thai business days
+    (existing SETTLE_LAG map + THAI_HOLIDAYS). Three evidence passes
+    flip an order to settled: (1) confirm-email match, (2) STM
+    redemption bank credit for sells, (3) monthly statement net
+    unit-delta — for each (fund, statement month) the sum of signed
+    estimated leg units is compared to the observed dUnits snap
+    delta; a match within 30% (floor 2000 units) resolves every
+    unresolved leg in that month. Net-delta matching is required —
+    same-month offsetting flows (e.g. WPB Oct-2025: +140k switch-in
+    vs -103k redemption -> du ~+37k) defeat per-sign checks.
+
+    Statement-month assignment: sells deduct ~order month; switch
+    legs strike at their modeled settle month; buys strike order
+    month UNLESS the order date is the last business day of the
+    month (then next month). The watch uses a stricter
+    last-biz-day rule than _month_end_order (~3 biz days, shared
+    with era-B flow attribution): empirically 2024-10-29 — two biz
+    days before month-end — struck the October snap, while
+    2024-12-31 and 2025-06-30 (true last biz days) struck next
+    month. Confirm-resolved legs contribute actual confirm units to
+    the expected net; switch acks carrying `units` (Thai K PLUS
+    format, no baht amount) use exact out-leg units and derive an
+    estimated amount = units x order-date bid.
+
+    Outputs: pending_settlements[] (all tracked orders with
+    status pending|settled|awaiting_evidence, settled_date,
+    evidence, settle_nav/units) + settlement_stats into
+    kasset_summary.json; "-- settlement watch" section in
+    kasset_recon_report.txt incl. observed-vs-modeled sell cash-lag
+    table. live/my_funds.py renders an "In transit" wikitable
+    (pending first, awaiting capped at 15 oldest) plus a Money map
+    line (marked fund value + pending in-transit + bank cash from
+    cash_summary.json, overlap caveat).
+
+    Observed lag distribution (14 STM-credited sells, order ->
+    bank credit, Thai biz days): K-TREASURY model T+0 observed T+1
+    x2 (2024-12-09, 2025-10-14 — late-day orders settle next biz
+    day); K-FIXED-A/K-FIXEDPRO model T+2 observed T+2 x6, T+3 x2
+    (2025-10-17 FIXEDPRO, 2025-12-12 FIXED-A — bank processing
+    slop); K-WPBALANCED model T+6 observed T+6 x2 incl. the
+    23-Dec->5-Jan holiday straddle. Model is exact or +1 biz day;
+    expected_settle is therefore a soft estimate — awaiting_
+    evidence (not pending) is the honest state past it.
+
+    Backfill honesty: 41 era-B orders tracked, 36 settled via
+    evidence, 4 awaiting_evidence — all genuine gaps: two buys whose
+    units are inside a fund's FIRST statement snap (no baseline:
+    K-TREASURY 2024-09-24, K-FIXEDPRO switch-in 2025-09), and two
+    K-FIXED-A 1M buys (2025-06-30, 2025-07-30) where statement
+    deltas show only ~one buy's units landed — likely one failed/
+    unsettled order, correctly flagged rather than guessed.
+
+    Parser gap fixed: K PLUS began sending Thai-language switch
+    acks (first seen 2026-12-22); parse_switch_ack now falls back
+    to RE_TH_SWITCH (วันที่ทำรายการ/เลขที่รายการ/out-in กองทุน:/
+    จำนวนหน่วย). English buy/sell acks unaffected; Thai K PLUS
+    buy/sell acks would need the same treatment if they appear.
+
+    Verified end-to-end on live data: the 2026-12-22
+    K-WPBALANCED->K-FIXED-A switch (txn 016356122516CPW01249,
+    39,042.2423 units, no baht amount in ack) tracks pending,
+    expected_settle 2026-12-29 (WP T+5 leg governs; ack prices the
+    in-leg 30/12), amount_est ฿394,678. It flips awaiting->settled
+    when the confirm email lands (weekly Sun harvest) or the Dec
+    statement snap shows the unit delta (~Jan).
+
+verification: |
+  python3 -m py_compile kasset-recon.py harvest/kasset-harvest.py
+  In-repo run (committed inputs, no pdf-index.db): 40 records,
+    tracker degrades to awaiting_evidence cleanly.
+  Full-fidelity run on tony-dell against live ~/bank-harvest via
+    /tmp scratch copy: tracked=41 pending=1 awaiting=4 settled=36.
+  Thai ack regex unit-tested on the real 2026-12-22 body ->
+    (22/12/2026, txn, K-WPBALANCED, K-FIXED-A, 39,042.2423).
+  my_funds render() against live kasset_summary.json shows the
+    pending row + Money map line (funds+in-transit+bank).
