@@ -1,7 +1,7 @@
 id: ops-mddb-cms-jobruns-prune-bbolt-compact-20261222
 title: Prune >21d job-runs docs & offline-compact mddb-cms bbolt (~57 GB) on idc03
-column: doing
-updated: 2026-12-22 07:20
+column: review
+updated: 2026-12-22 07:28
 priority: high
 spec_verified: '2026-12-22'
 action:
@@ -9,11 +9,13 @@ action:
   repo: chaba
   executor: devin
   lane: paid_frontier
-  status: running
+  status: done
   queued_at: 1797897542
   runner: idc03
   attempts: 1
   task_id: 20261222-065955-prune-21d-job-runs-docs-offlin
+  result: 20261222-065955-prune-21d-job-runs-docs-offlin finished (inactive) — see `devin-dispatch logs 20261222-065955-prune-21d-job-runs-docs-offlin`
+  merge_pending: true
 note: 'Context: MEM-2945 (VECTOR_SKIP) stopped job-runs from loading/indexing vectors on boot, cutting startup vector
   load from 354k to 22.5k docs, but 601,319 job-runs docs and legacy float32 vector bytes still occupy ~57 GB in
   mddb-cms mddb.db on 4-core idc03 (boot still ~1m44s; page-cache pressure). Also check why timer prune-old-docs.service
@@ -72,6 +74,15 @@ comms:
     (2) The ~57GiB bbolt was ALREADY compacted last night by mddb-cms-job-runs-fts-reindex-purge-off-92c07f: 69.37GB->5.93GB,
     boot 1m15s->774ms verified. (3) Timer failure root-caused: NOT job-runs — host-logs on mddb-ops :11026 has 626,826
     expired docs (917k total, ~3wk backlog); export f'
+- at: 2026-12-22 07:21
+  from: chaba
+  text: run finished (inactive) → review
+- at: 2026-12-22 07:28
+  from: devin
+  text: 'verified closeout sweep: all visible done conditions are satisfied. Dry-run found zero expired job-runs
+    docs; the large bbolt compaction was already executed and verified in the durable trail docs/ssot/jobs/mddb/2026-12-22-mddb-cms-job-runs-fts-purge-compact.yml
+    (69.37GB -> 5.93GB, /health and stats verified); and the prune-old-docs timer failure was root-caused as mddb-ops
+    host-logs backlog rather than job-runs. Closing.'
 claim:
   since: 2026-12-22 07:00
-  session: 20261222-065955-prune-21d-job-runs-docs-offlin
+review_kind: verify
