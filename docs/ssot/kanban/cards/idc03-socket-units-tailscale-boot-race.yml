@@ -1,6 +1,6 @@
 id: idc03-socket-units-tailscale-boot-race
 title: idc03 user socket units race tailscaled at boot — tailnet-IP binds fail permanently
-column: backlog
+column: doing
 updated: 2026-12-22 09:48
 brief: '2026-12-22 fleet reboot: 5 user .socket units on idc03 binding tailnet IP 100.102.134.91 failed at boot
   (~19s post-boot) with Result=resources Cannot assign requested address — tailscaled had not yet assigned the tailnet
@@ -22,10 +22,13 @@ spec: 'Fix the boot-order race for idc03 user socket-activation units that bind 
   Evidence: dispatch-outcome + docs/ssot/jobs/infrastructure/2026-12-22-fleet-reboot-rollout.yml.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797907697
   lane: devin
   lane_source: kw
+  runner: con01
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-22 09:48
   from: chaba
@@ -75,4 +78,9 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares cannot, edit,
     order)'
+- at: 2026-12-22 09:48
+  from: con01
+  text: claimed
 ref: SYS-2981
+claim:
+  since: 2026-12-22 09:48
