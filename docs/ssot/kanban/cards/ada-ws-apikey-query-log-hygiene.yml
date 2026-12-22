@@ -1,7 +1,7 @@
 id: ada-ws-apikey-query-log-hygiene
 title: Stop api_key appearing in uvicorn access logs on /ws connects
 column: doing
-updated: 2026-12-22 21:07
+updated: 2026-12-22 21:13
 priority: medium
 tags:
 - ada-voice
@@ -143,6 +143,10 @@ comms:
     ada-voice+chat cards (x3/x2 copies), roster probeLane, webui-timing.py, ada_result_review.py, ada-ws-spike.py.
     Verified LIVE on idc03: cookie-only ws handshake = 101 through idc03 tailscale + idc02/tony-dell edges; journalctl
     -u ada-ha-tony shows WebSocket /ws?device_id=... with'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-204745-found-during-ada-phone-websock no longer active on mn01 but card
+    still says running — sweeping its branch'
 action:
   type: dispatch
   status: running
@@ -153,6 +157,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261222-204745-found-during-ada-phone-websock
+  sweep:
+    stale_running: 2026-12-22 21:13
 claim:
   since: 2026-12-22 20:46
   session: 20261222-204745-found-during-ada-phone-websock
