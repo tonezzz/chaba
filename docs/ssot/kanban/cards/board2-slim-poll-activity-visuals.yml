@@ -1,7 +1,7 @@
 id: board2-slim-poll-activity-visuals
 title: 'Board2 webui: slim-poll data path + per-card activity visuals'
 column: backlog
-updated: 2026-12-22 09:05
+updated: 2026-12-22 13:11
 brief: cards.json is ~9MB polled every 10s; switch board2 to slim /cards projection + lazy /card/<id>, add per-card
   activity chip + rich detail popup
 priority: medium
@@ -93,3 +93,10 @@ comms:
 - at: 2026-12-22 09:05
   from: chaba
   text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares max, side)'
+- at: 2026-12-22 13:11
+  from: devin
+  text: 'implemented + pushed (0349ce73bcb on master): board2 now polls GET /cards?fields=…&comms_tail=3 (~280KB
+    gzipped vs ~10MB dump, paginated) with static cards.json fallback; open card lazy-fetches /card/<id>?comms_tail=40;
+    ver.txt stamp self-heals stale pages. On-card activity chips for queued/running/claimed/verifying/stalled/failed
+    with task_id+host; pulse is IntersectionObserver-gated + reduced-motion safe; detail popup gains Activity section
+    (status/attempts/runner/task/host/lane/executor/model'
