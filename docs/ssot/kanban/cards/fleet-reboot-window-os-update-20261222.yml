@@ -1,7 +1,7 @@
 id: fleet-reboot-window-os-update-20261222
 title: Fleet reboot window — 5 hosts pending kernel/lib updates from os-update run
 column: doing
-updated: 2026-12-22 09:40
+updated: 2026-12-22 09:42
 brief: 'OPS-2973 applied 233+127+102+81+25+21+18 package updates across 7 hosts cleanly, but 5 require reboot to
   activate: tony-dell, tony-omen, idc03, idc02, con01. Verified live: idc03 reboot-required (7 pkgs), tony-dell
   (3 pkgs). idc03 hosts board-api + the kanban writer — reboot timing matters.'
@@ -146,6 +146,13 @@ comms:
     OK, idc02 09:29:57 OK (mddb/weaviate containers back up, 0 failed units), tony-omen 09:39:20 OK. tony-dell ssh
     still timing out ~09:42 (mid-reboot or slow sshd — tailscale shows active via relay). idc03 still pending last-in-order
     as planned. Monitoring; will record trail in docs/ssot/jobs.'
+- at: 2026-12-22 09:42
+  from: devin
+  text: 'Rolling reboot executed via ansible playbooks/host-reboot.yml (approved by Tony in chat). DONE clean: con01
+    (k 6.8.0-151→155), idc02 (151→155, :11025 verified listening, no reboot-required), tony-omen (7.0.0-44→48, nvidia-smi
+    verified), idc03 (151→155, board-api active + watchdog + 4 mddb ports up, no reboot-required). BLOCKED: tony-dell
+    — ansible reboot issued ~09:4x, host never returned to SSH; tailscale flapping (active but tx/rx ~0, tailscale
+    ping timeout). ~20min post-reboot, all TCP ports '
 ref: OPS-2977
 claim:
   since: 2026-12-22 09:37
