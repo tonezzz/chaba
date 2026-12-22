@@ -1,7 +1,7 @@
 id: os-update-scheduled-cadence-20261222
 title: 'Decide cadence for os-update.yml: scheduled fleet apt dist-upgrade vs manual-only'
 column: backlog
-updated: 2026-12-22 09:03
+updated: 2026-12-22 10:06
 brief: 'unattended-upgrades covers security-only; the non-security backlog grew to 233 pkgs on mn01 before the first
   manual os-update.yml run (2026-12-22). Options: (a) monthly systemd timer running playbooks/os-update.yml via
   ansible-run.sh with reboot reporting only; (b) weekly report-only run that files a card when backlog >N; (c) keep
@@ -52,3 +52,10 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''home-assistant-2026-11-1-flagged-insecur-1ee8a7'' (backlog/idle
     shares security, upgrade)'
+- at: 2026-12-22 10:06
+  from: devin
+  text: 'Update after OPS-2974 landed (e638cb7a07d): fleet-status now surfaces upgradable backlog + reboot-required
+    continuously in every memory render — the ''report-only'' visibility half of option (b) is effectively delivered
+    for free. Remaining decision is only whether to AUTO-APPLY dist-upgrade on a timer (option a) vs keep manual
+    maintenance windows. Recommend keeping manual + the new vitals warnings; auto-apply on prod hosts is a policy
+    call for Tony.'
