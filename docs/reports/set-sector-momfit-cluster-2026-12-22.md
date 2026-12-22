@@ -1,0 +1,117 @@
+# SET sector-momfit-cluster eval — 2026-12-22
+
+Card: `set-anomaly-sector-bank` — recurring anomaly R1
+(`sector-momfit-cluster`) fired by `live/set_anomaly_scan.py`:
+5 momentum-fit (mom6>0) BANK gainers across 2 runs since 2026-12-15
+(sibling triggers: TRANS x5, FOOD x3). Regime context at fire time:
+**FLAT** (SET mom6 −8.4%), dual-mom long=False.
+
+Script: `experiments/gold-thb-usd-causality/research/set_sector_momfit_cluster_eval.py`
+— extends the OPS-2601 loaders (`set_daily_gainer_eval.py` /
+`set_sector_rotation.py`). JSON: `set-sector-momfit-cluster-2026-12-22.json`.
+Window 2007-01-03 → 2026-12-18 (tier panel end), 4860 trading days,
+288 PIT-union symbols, cost 0.15%/unit-turnover.
+
+## Event definition
+
+Atomic event = **cluster day**: ≥3 eligible PIT-member stocks in one
+fine sector with daily ret ≥ +3% AND stock mom6 (126d) > 0 on the same
+day. **Repeat cluster** = cluster day with another cluster day in the
+same sector within the prior 7 calendar days (the R1 recurrence rule
+at day resolution). 3,105 cluster-days / 1,621 repeat-cluster-days
+across 19 sectors in history. Caveat: the scan's "gainer" is top-25 by
+daily change (no magnitude floor); the eval uses ≥+3% — stricter, and
+the tradeable subset.
+
+## Results
+
+### Member stocks (the cluster names themselves), fwd returns, gross/net-of-0.15%
+
+fwd21, regime-split:
+
+| event | regime | n | event mean | top-terc momfit-gainer baseline | all-eligible baseline |
+|---|---|---|---|---|---|
+| cluster | up | 10,888 | **+2.90 / +2.75** | +2.39 / +2.24 | +0.94 / +0.79 |
+| repeat | up | 6,332 | **+3.33 / +3.18** | +2.39 / +2.24 | +0.94 / +0.79 |
+| cluster | dn | 1,330 | +1.12 / +0.97 | +0.35 / +0.20 | +0.02 / −0.13 |
+| repeat | dn | 406 | +1.93 / +1.78 | +0.35 / +0.20 | +0.02 / −0.13 |
+
+fwd1/fwd5 show the same ordering with smaller spreads (cluster fwd5 up
++0.70% vs top-terc baseline ≈ +0.6%; fwd1 ≈ +0.12% ≈ baseline — no
+day-1 edge at this horizon definition).
+
+### Sector level (EW sector fwd after cluster days)
+
+| event | regime | n | sec fwd21 mean | top-terc sector-day baseline | all-sector baseline |
+|---|---|---|---|---|---|
+| cluster | up | 2,710 | **+1.87%** | +1.53% | +0.62% |
+| repeat | up | 1,505 | **+2.26%** | +1.53% | +0.62% |
+| cluster | dn | 386 | +0.32% | +0.21% | +0.30% |
+| repeat | dn | 114 | +1.20% | +0.21% | +0.30% |
+
+BANK specifically (the card's trigger sector): 103 cluster-days
+all-time; up-regime sec fwd21 mean **+2.55%** (n=100, median +2.16%)
+vs the +1.53% top-tercile baseline — above the cross-sector cluster
+mean (+1.87%) but below CONMAT (+5.60%), ETRON (+4.28%) and CONS
+(+3.12%); repeat BANK clusters n=29 mean +5.49% (small n,
+in-sample). Per-day rows in JSON `cluster_days` / `bank_clusters`.
+
+### Tradeable single-leg sim (long EW cluster-member basket, h-day hold,
+SET-mom6 regime gate lagged 1d, net of turnover)
+
+| event | h | gated net Sharpe | net ann% | net maxDD | avg names |
+|---|---|---|---|---|---|
+| cluster | 1 | −1.41 | −44.7 | −95.8% | 2.2 |
+| cluster | 5 | +0.27 | +3.8 | −63.1% | 9.6 |
+| cluster | 21 | **+1.04** | +22.3 | −29.5% | 26.5 |
+| repeat | 1 | −0.96 | −37.5 | −86.0% | 1.3 |
+| repeat | 5 | +0.65 | +16.5 | −43.5% | 5.4 |
+| repeat | 21 | **+1.06** | +25.3 | −51.8% | 15.1 |
+
+## Verdict
+
+**No new tradeable edge — the cluster is a restatement of the
+already-adjudicated continuation phenotype, and it fired in a regime
+where every gated variant is flat.**
+
+1. The cluster conditioning adds only a **modest increment** over the
+   OPS-2601 continuation cell: +0.3–0.9pp fwd21 (member level,
+   up-regime) and +0.3–0.7pp (sector level) vs the top-tercile
+   momfit-gainer / top-tercile-sector baselines. Recurrence
+   (repeat-cluster) is directionally stronger but on smaller n.
+2. The increment exists **only in up regimes** for practical purposes
+   — the gated h21 sim's entire return stream comes from up-regime
+   windows; in the current FLAT regime (SET mom6 −8.4%) the sim holds
+   zero positions. Same gate structure as sector-mom12 and
+   set-daily-gainer-ls.
+3. The sim numbers (+22–25% ann, Sharpe ~1.05 net) are in-sample,
+   overlapping-event, non-PIT-sector-map — identical caveats to the
+   parent evals; they do not clear the bar for a new paper ledger, and
+   they are strictly weaker than just running the already-registered
+   candidates' gates.
+4. Today's actual mix was dead-cat-dominated (10/25 dead_cat vs 6
+   continuation) — the short/reversion leg of that phenotype is
+   **already REJECTED** (`set-daily-gainer-ls`, OPS-2638: borrow
+   coverage ~47% < 50% bar, borrow-masked net Sharpe < 1.0). The
+   BANK cluster members today (BBL/TTB/KBANK) are the continuation
+   phenotype in a top-tercile sector (BANK mom12 rank 5/17) — exactly
+   the cell OPS-2601 already priced at +2.40% fwd21 vs +1.90%
+   baseline.
+
+**Recommendation: close.** No registry change — `set-daily-gainer-ls`
+stays `reject`, `sector-mom12-ls` stays `candidate` with its live
+paper ledger; this eval is logged as evidence that anomaly-scan R1
+sector clusters carry no independent edge beyond those books. If R1
+keeps firing monthly it is measuring sector momentum, which the
+sector-mom12 ledger already marks daily.
+
+## Caveats
+
+- Sector map is the CURRENT snapshot (`set_pit_sectors.csv`), not PIT —
+  same limitation as OPS-2601.
+- Overlapping cluster windows correlate events; cell n are events, not
+  independent bets.
+- Scan "gainer" = top-25 by chg (no floor); eval used ≥+3% — the
+  recurrence signal may include smaller pops not captured here.
+- Panel ends 2026-12-18 (data-tier mirror); the 12-22 cluster itself is
+  out-of-sample-by-one-day and unverifiable until the next mirror.
