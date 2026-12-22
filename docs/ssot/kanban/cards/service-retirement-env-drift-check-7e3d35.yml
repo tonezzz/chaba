@@ -1,7 +1,7 @@
 id: service-retirement-env-drift-check-7e3d35
 title: service-retirement-env-drift-check
-column: backlog
-updated: 2026-12-22 19:14
+column: done
+updated: 2026-12-22 19:15
 brief: 'Drift class found 2026-12-22: ada-bankq-student.service retired (ssot.audit.hosts.yml expected_state=inactive)
   but ADA_BANKQ_ROUTER_MODE/URL kept rendering into 3 converge-managed env slots — every ada memory_search hit a
   dead :8791. Fixed live + at source (chaba 683067f6f75).'
@@ -19,7 +19,7 @@ spec: 'When a service/unit is retired or repointed, grep ALL consumer surfaces b
   on idc03 ~/.config/secrets/{tony-ha/backend.env,ada-chaba.env,ada-ha-tony.env} (backups .bak-bankq-20261222).'
 action:
   type: dispatch
-  status: queued
+  status: done
   queued_at: 1797941685
   lane: codemod
   lane_source: kw
@@ -28,11 +28,10 @@ action:
   result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261222-185337-when-a-service-unit-is-retired/transcript.json
     | devin-task-20261222-185337-when-a-service-unit-is-retired.service: Consumed 2min 40.848s CPU time, 920.9M
     memory peak, 0B memory swap peak.'
-  verified: false
+  verified: true
   sweep:
     stale_running: 2026-12-22 19:14
     zero_commit: 2026-12-22 19:14
-    zero_commit_streak: 1
   last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=0; retry hint:
     land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
 comms:
@@ -143,3 +142,7 @@ spec_verified: '2026-12-22'
 claim:
   since: 2026-12-22 18:52
 review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 19:15
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261222-185337-when-a-service-unit-is-retired.md
