@@ -2,7 +2,7 @@ id: host-logs-inflow-3x-estimate-100k-day-pr-845311
 title: host-logs inflow 3x estimate (~100k/day) + prune-old-docs cannot keep up — sweep throughput vs retention
   math
 column: doing
-updated: 2026-12-22 15:24
+updated: 2026-12-22 16:08
 priority: high
 spec: 'Found 2026-12-22 during idc03 disk dig (card idc03-disk-full-mddb-growth): mddb-ops host-logs = 927k docs
   / ~37G of the 39.8G bank. Measured inflow ~100k docs/day via ts-filtered X-Total-Count (32k on 12-22 partial,
@@ -119,6 +119,13 @@ comms:
 - at: 2026-12-22 15:24
   from: devin
   text: 'dispatch started: investigating hostlog/<host>/ key-prefix counts + prune sweep gap'
+- at: 2026-12-22 16:08
+  from: devin
+  text: 'DIAGNOSIS COMPLETE — no single shipper tripled: fleet aggregate ~90-100k/day since early Dec vs stale ~30k/day
+    estimate (Oct-era). Per-host/day measured from offline mddb-ops backups + live shipper journals: idc03+omen
+    dominate (~20-45k/day each), rest 2-21k. NEW: git reflog-warning storm on idc03 added ~14k/day since 12-20 (interim-fixed
+    via reflog expire, follow-up carded). Sweep options: (a)/(b) moot until compact — delete path collapsed on 33-38GB
+    DB, sibling card owns compact+drain (Tony-ap'
 ref: SYS-3028
 claim:
   since: 2026-12-22 15:23
