@@ -2,7 +2,7 @@ id: git-reflog-pruned-commits-warning-storm-idc03
 title: git reflog "references pruned commits" warning storm on idc03 served checkout (~14k host-logs docs/day since
   12-20)
 column: doing
-updated: 2026-12-22 16:40
+updated: 2026-12-22 16:43
 priority: medium
 tags:
 - git
@@ -44,6 +44,8 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261222-161603-found-2026-12-22-during-host-l
+  sweep:
+    stale_running: 2026-12-22 16:43
 comms:
 - at: 2026-12-22 16:07
   from: chaba
@@ -159,6 +161,10 @@ comms:
     had silently disabled all gc since <=12-18) + scripts/ops/git-reflog-prune-missing.py surgically drops only
     reflog entries whose objects are gone (expire-unreachable cannot see missing objects — verified git 2.43). Fleet
     audit: 0 warnings on every chaba checkout across idc03/d'
+- at: 2026-12-22 16:43
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-161603-found-2026-12-22-during-host-l no longer active on con01 but card
+    still says running — sweeping its branch'
 ref: OPS-3038
 claim:
   since: 2026-12-22 16:14
