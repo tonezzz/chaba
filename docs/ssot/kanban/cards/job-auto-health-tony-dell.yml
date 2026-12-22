@@ -1,7 +1,7 @@
 id: job-auto-health-tony-dell
 title: Job health sweep — declared-job failures on tony_dell
 column: review
-updated: 2026-12-22 06:26
+updated: 2026-12-22 07:28
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,23 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: tony_dell.'
 ref: OPS-2001
 comms:
-- at: 2026-12-18 22:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: opencode-models-sync (OpenCode models sync — provider map
-    + profile allowlist drift check) — consecutive-failures:3 — journal: 87 attempt(s), 84 success(es), consec-fail=3
-    — last error: ''  "profile_route_missing: ssot-research allows litellm/gemini-3.5-flash, litellm/gemini-3.5-flash-free
-    \u2014 no such route"'''
-  req: jhs-tony_dell-opencode-models-sync-new-e0
-- at: 2026-12-18 23:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on tony_dell: queue-mgr (Queue mgr — mirror ada-nest Drive queue to WP nest_job)
-    — timer-no-next-elapse — journal: 1053 attempt(s), 1053 success(es), consec-fail=0'
-  req: jhs-tony_dell-queue-mgr-new-e39
-- at: 2026-12-18 23:27
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on tony_dell: nest-queue-health — was failing (timer-no-next-elapse), now
-    green.'
-  req: jhs-tony_dell-nest-queue-health-rec-e54
 - at: 2026-12-19 00:23
   from: chaba
   text: '[job-health-sweep] NEW failure on tony_dell: aihub-devin-usage-freshness (AI Hub Devin usage dump freshness
@@ -1060,5 +1043,21 @@ comms:
   text: '[job-health-sweep] NEW failure on tony_dell: opencode-models-verify (OpenCode models live-verify - probe
     picker maps, auto-toggle dead models) — timer-no-next-elapse — journal: 87 attempt(s), 87 success(es), consec-fail=0'
   req: jhs-tony_dell-opencode-models-verify-new-e39
+- at: 2026-12-22 07:28
+  from: chaba
+  text: '[job-health-sweep] NEW failure on tony_dell: ansible-converge-check (Ansible converge-check digest (--check
+    --diff per host -> per-host board cards, whitelisted auto-apply, advisory consultant lane)) — timer-no-next-elapse
+    — journal: 3 attempt(s), 3 success(es), consec-fail=0'
+  req: jhs-tony_dell-ansible-converge-check-new-e9
+- at: 2026-12-22 07:28
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: global-index-bars — was failing (consecutive-failures:3), now
+    green.'
+  req: jhs-tony_dell-global-index-bars-rec-e2
+- at: 2026-12-22 07:28
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on tony_dell: opencode-models-verify — was failing (timer-no-next-elapse),
+    now green.'
+  req: jhs-tony_dell-opencode-models-verify-rec-e40
 action:
   status: done
