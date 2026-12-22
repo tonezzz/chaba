@@ -1,0 +1,91 @@
+id: ada-voice-ws-api-key-leaks-into-uvicorn-2248c0-spec-gap
+title: 'ada-voice-ws-api-key-leaks-into-uvicorn-2248c0: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-22 21:13
+brief: 'Auto-carded by merge-sweep: dispatch 20261222-204833-found-2026-12-22-during-chaba- covered only part of
+  ada-voice-ws-api-key-leaks-into-uvicorn-2248c0''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of ada-voice-ws-api-key-leaks-into-uvicorn-2248c0 — spec_coverage gap declared by dispatch 20261222-204833-found-2026-12-22-during-chaba-
+  (outcome doc dispatch-outcome-20261222-204833-found-2026-12-22-during-chaba-.md).
+
+  Parent card: docs/ssot/kanban/cards/ada-voice-ws-api-key-leaks-into-uvicorn-2248c0.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - rotate devin-spike-20261222 key after fix lands
+
+
+  --- parent spec (context) ---
+
+  Found 2026-12-22 during chaba-phone spike: journalctl -u ada-ha-tony on idc03 logs the full WS handshake query
+  string including the raw api_key — e.g. ''WebSocket /ws?device_id=termux-spike&api_key=ada-<secret> [accepted]''
+  (seen live in journal). Any issued key used over WS lands in plaintext service logs, readable by anyone with journal
+  access on idc03. Fix options: (a) strip query string from uvicorn access log for /ws (log path only), (b) move
+  auth to a header/subprotocol for WS (api_key already supported via x-api-key header on HTTP; websocket_caller
+  only reads query_params+cookies — extend to headers), (c) both. Also audit whether other endpoints log secrets
+  (invite/redeem URLs). Repo: ada-voice. Small fix — do it soon; rotate devin-spike-20261222 key after fix lands
+  since it is now in journal history.'
+action:
+  type: dispatch
+  repo: ada-voice
+  status: queued
+  queued_at: 1797948777
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-22 21:13
+  from: chaba
+  text: classified as devin (fallback conf 0.21)
+- at: 2026-12-22 21:13
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-ws-api-key-leaks-into-uvicorn-2248c0'' (review/done shares
+    2248c0, leak, uvicorn)'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    header, plaintext, secret)'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene'' (doing/running shares query,
+    uvicorn)'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''retrieval-bench-mddb-semantic-vs-weaviat-896911'' (backlog/failed
+    shares query, small)'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (backlog/idle shares move, small)'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/failed
+    shares handshake)'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares move)'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    parent)'
+- at: 2026-12-22 21:13
+  from: chaba
+  text: auto-carded from ada-voice-ws-api-key-leaks-into-uvicorn-2248c0's spec_coverage gap — dispatch 20261222-204833-found-2026-12-22-during-chaba-
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261222-204833-found-2026-12-22-during-chaba-.md)
+    carry the context
+ref: OPS-3073
