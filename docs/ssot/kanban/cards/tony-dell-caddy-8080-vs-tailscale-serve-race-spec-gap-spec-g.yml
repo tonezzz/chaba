@@ -131,7 +131,27 @@ comms:
     127.0.0.1:8080 vs tailscaled 100.68.142.13%tailscale0:8080+fd7a v6 — disjoint; serve-8080 active+enabled; 0
     bind errors in journal since 10:10; caddy-8080-bind-owner must-check present in live ssot.operations.yml on
     dell exec checkout. Literal item still needs a post-fix boot — r'
+- at: 2026-12-22 11:17
+  from: devin
+  text: 'raised request spec-item-post-reboot-verify-shows-no-ea-7d0b2d: Spec item "post-reboot verify shows no
+    EADDRINUSE crash-loop" is still time-gated: tony-dell only booted 09:48 today (pr'
 ref: OPS-2993
 claim:
   since: 2026-12-22 11:13
   session: 20261222-111452-remainder-of-tony-dell-caddy-8
+requests:
+- id: spec-item-post-reboot-verify-shows-no-ea-7d0b2d
+  ask: 'Spec item "post-reboot verify shows no EADDRINUSE crash-loop" is still time-gated: tony-dell only booted
+    09:48 today (pre-fix); the :8080 fix merged ~10:28 and no post-fix reboot has happened. Rebooting tony-dell
+    is a gated prod op (HA+apps host, ~16-20min boot last time, degrading-sdb alert on record). How should this
+    close?'
+  status: open
+  at: 2026-12-22 11:17
+  from: devin
+  options:
+  - Reboot tony-dell now — dispatch drives it via ssh and verifies journal+binds post-boot (~25min, brief HA/apps
+    outage)
+  - Close on structural evidence — disjoint binds make EADDRINUSE impossible, both orders already exercised live,
+    permanent caddy-8080-bind-owner must-check covers every future post-restart verify
+  suggested: Reboot tony-dell now — dispatch drives it via ssh and verifies journal+binds post-boot (~25min, brief
+    HA/apps outage)
