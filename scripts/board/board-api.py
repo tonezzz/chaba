@@ -1225,10 +1225,14 @@ OUTBOX_RESTORE_S = float(
 # board-api-outbox-corrupt-quarantine): a permanently-corrupt entry
 # (e.g. a 0-byte stub that JSONDecodeErrors every pass) used to retry
 # every OUTBOX_SWEEP_S forever. In-memory only — a restart resets the
-# count to 1, which is fine.
+# count to 1, which is fine for transient errors, so permanent parse
+# errors (JSONDecodeError/UnicodeDecodeError — the entry can never
+# become readable) skip the count entirely and quarantine on first
+# sight (card board-api-outbox-sweep-json-error-spam).
 OUTBOX_FAIL_LIMIT = int(os.environ.get("BOARD_API_OUTBOX_FAIL_LIMIT", "5"))
 _outbox_fail_counts: dict = {}   # outbox filename -> consecutive failures
 _outbox_first_err: dict = {}     # outbox filename -> first error text
+_outbox_logged_err: dict = {}    # outbox filename -> last logged error
 _pending_commits: dict = {}      # rel path -> label (insertion ordered)
 _commit_tries: dict = {}         # rel path -> consecutive failed drains
 _commit_mu = threading.Lock()
@@ -1517,7 +1521,10 @@ def _outbox_record(r: str, label: str) -> None:
     }
     try:
         OUTBOX_DIR.mkdir(parents=True, exist_ok=True)
-        _outbox_entry_path(r).write_text(json.dumps(ent))
+        dst = _outbox_entry_path(r)
+        tmp = dst.with_name(dst.name + ".tmp")
+        tmp.write_text(json.dumps(ent))
+        os.replace(tmp, dst)      # atomic — sweeps never read a partial entry
     except OSError as e:
         sys.stderr.write(f"board-api commit outbox record failed: {e}\n")
 
@@ -1526,7 +1533,19 @@ def _outbox_process_entry(f: Path) -> None:
     """One outbox entry through the sweep state machine. Raises on any
     processing failure — the caller counts consecutive failures and
     quarantines at OUTBOX_FAIL_LIMIT."""
-    ent = json.loads(f.read_text())
+    try:
+        ent = json.loads(f.read_text())
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        # Writes are atomic now, but a sweep can still catch a file
+        # mid-write from a pre-atomic writer during a rolling deploy —
+        # give files younger than one sweep interval a free pass.
+        try:
+            fresh = time.time() - f.stat().st_mtime < OUTBOX_SWEEP_S
+        except OSError:
+            fresh = False
+        if fresh:
+            return
+        raise
     r = str(ent.get("path") or "")
     if not r:
         f.unlink(missing_ok=True)
@@ -1595,12 +1614,15 @@ def _outbox_process_entry(f: Path) -> None:
     commit_async()
 
 
-def _outbox_quarantine(f: Path) -> None:
+def _outbox_quarantine(f: Path, why: str = "") -> None:
     """Move a permanently-failing entry to <outbox>/dead/ (bytes kept
     for forensics), log once loudly, and post ONE focus-inbox alert.
-    The file leaves the *.json glob so the journal stays quiet."""
+    The file leaves the *.json glob so the journal stays quiet.
+    `why` overrides the default fail-count phrasing for entries that
+    never reach OUTBOX_FAIL_LIMIT (e.g. unparseable on first sight)."""
     first = _outbox_first_err.pop(f.name, "")
     _outbox_fail_counts.pop(f.name, None)
+    _outbox_logged_err.pop(f.name, None)
     dead = OUTBOX_DIR / "dead"
     try:
         dead.mkdir(parents=True, exist_ok=True)
@@ -1612,9 +1634,10 @@ def _outbox_quarantine(f: Path) -> None:
         sys.stderr.write(
             f"board-api outbox quarantine failed for {f.name}: {e}\n")
         return
-    msg = (f"board-api commit-outbox entry {f.name} failed "
-           f"{OUTBOX_FAIL_LIMIT} consecutive sweeps — quarantined to "
-           f"dead/{dest.name}, bytes preserved. First error: {first}")
+    msg = (f"board-api commit-outbox entry {f.name} "
+           f"{why or f'failed {OUTBOX_FAIL_LIMIT} consecutive sweeps'} "
+           f"— quarantined to dead/{dest.name}, bytes preserved. "
+           f"First error: {first}")
     sys.stderr.write(f"board-api outbox: {msg}\n")
     try:
         do_inbox({"text": msg, "label": "board-api outbox quarantine",
@@ -1634,7 +1657,11 @@ def _outbox_sweep() -> None:
     drop the stale snapshot loudly. Entries past OUTBOX_RESTORE_S stop
     auto-restoring — logged expiry, never silent. An entry that keeps
     raising is quarantined to dead/ after OUTBOX_FAIL_LIMIT consecutive
-    failures instead of retrying forever."""
+    failures instead of retrying forever; an entry whose file cannot
+    even be parsed (JSONDecodeError/UnicodeDecodeError) can never
+    succeed, so it quarantines on first sight. Identical consecutive
+    (file, error) pairs log once — the journal is not spammed every
+    OUTBOX_SWEEP_S while a transient failure persists."""
     try:
         entries = sorted(OUTBOX_DIR.glob("*.json"))
     except OSError:
@@ -1643,16 +1670,23 @@ def _outbox_sweep() -> None:
         try:
             _outbox_process_entry(f)
         except Exception as e:
+            err = str(e)[:300]
             n = _outbox_fail_counts.get(f.name, 0) + 1
             _outbox_fail_counts[f.name] = n
-            _outbox_first_err.setdefault(f.name, str(e)[:300])
-            sys.stderr.write(
-                f"board-api outbox sweep error on {f.name}: {e}\n")
-            if n >= OUTBOX_FAIL_LIMIT:
-                _outbox_quarantine(f)
+            _outbox_first_err.setdefault(f.name, err)
+            if _outbox_logged_err.get(f.name) != err:
+                _outbox_logged_err[f.name] = err
+                sys.stderr.write(
+                    f"board-api outbox sweep error on {f.name}: {e}\n")
+            permanent = isinstance(
+                e, (json.JSONDecodeError, UnicodeDecodeError))
+            if permanent or n >= OUTBOX_FAIL_LIMIT:
+                _outbox_quarantine(
+                    f, "is permanently unparseable" if permanent else "")
         else:
             _outbox_fail_counts.pop(f.name, None)
             _outbox_first_err.pop(f.name, None)
+            _outbox_logged_err.pop(f.name, None)
 
 
 def _outbox_loop() -> None:
@@ -12571,44 +12605,62 @@ def _selftest() -> None:
         finally:
             globals()["wp_api_media"] = real_wm
 
-        # commit-outbox quarantine (card
-        # board-api-outbox-corrupt-quarantine): a permanently-corrupt
-        # entry moves to dead/ after OUTBOX_FAIL_LIMIT consecutive
-        # sweep failures and posts exactly one focus-inbox alert.
+        # commit-outbox quarantine (cards
+        # board-api-outbox-corrupt-quarantine +
+        # board-api-outbox-sweep-json-error-spam): an unparseable entry
+        # quarantines to dead/ on FIRST sight (parse errors are
+        # permanent — no point counting to OUTBOX_FAIL_LIMIT) and posts
+        # exactly one focus-inbox alert; a fresh (< OUTBOX_SWEEP_S) bad
+        # file gets one free pass in case a pre-atomic writer is
+        # mid-write; a transient failure still counts to the limit.
         real_ob_dir, real_ob_lim = OUTBOX_DIR, OUTBOX_FAIL_LIMIT
         ob = tmp / "commit-outbox"
         ob.mkdir()
         oid = tmp / "outbox-inbox"
         oid.mkdir()
         os.environ["BOARD_API_COMMIT"] = "0"   # alert write, no worker
+
+        def _age(p: Path, secs: float = 120) -> None:
+            t = time.time() - secs
+            os.utime(p, (t, t))
+
         try:
             globals()["OUTBOX_DIR"] = ob
             globals()["OUTBOX_FAIL_LIMIT"] = 3
             globals()["INBOX_DIR"] = oid
-            bad = ob / "badbeef.json"
-            bad.write_bytes(b"")               # 0-byte stub -> JSONDecodeError
+            # fresh corrupt file — mid-write guard, no error, no quarantine
+            fresh = ob / "freshbad.json"
+            fresh.write_bytes(b"")
             _outbox_sweep()
+            assert fresh.exists()
+            assert "freshbad.json" not in _outbox_fail_counts
+            # once it ages past one sweep interval it quarantines at once
+            _age(fresh)
             _outbox_sweep()
-            assert bad.exists()                # under the limit: still retrying
-            assert _outbox_fail_counts.get("badbeef.json") == 2
-            _outbox_sweep()
-            assert not bad.exists()
-            dead = ob / "dead" / "badbeef.json"
+            assert not fresh.exists()
+            dead = ob / "dead" / "freshbad.json"
             assert dead.exists() and dead.read_bytes() == b""
-            assert "badbeef.json" not in _outbox_fail_counts
             alerts = list(oid.glob("*.yml"))
             assert len(alerts) == 1
             adoc = yaml.safe_load(alerts[0].read_text())
-            assert "badbeef.json" in adoc["focus"]["text"]
+            assert "freshbad.json" in adoc["focus"]["text"]
             assert "Expecting value" in adoc["focus"]["text"]
+            assert "permanently unparseable" in adoc["focus"]["text"]
             # journal stays quiet — further sweeps alert nothing new
             _outbox_sweep()
             assert len(list(oid.glob("*.yml"))) == 1
-            # a file that recovers resets its failure count
+            # transient (non-parse) failures still count to the limit —
+            # valid JSON with an unparseable 'at' raises ValueError each
+            # pass until the entry is fixed
             rec = ob / "recovers.json"
-            rec.write_bytes(b"not json")
+            rec.write_text(json.dumps(
+                {"path": "x", "at": "not-a-number",
+                 "content_b64": ""}))
+            _age(rec)
             _outbox_sweep()
-            assert _outbox_fail_counts.get("recovers.json") == 1
+            _outbox_sweep()
+            assert rec.exists()                # under the limit: retrying
+            assert _outbox_fail_counts.get("recovers.json") == 2
             rec.write_text(json.dumps({"path": ""}))   # handled -> success
             _outbox_sweep()
             assert "recovers.json" not in _outbox_fail_counts
@@ -12619,6 +12671,7 @@ def _selftest() -> None:
             globals()["OUTBOX_FAIL_LIMIT"] = real_ob_lim
             _outbox_fail_counts.clear()
             _outbox_first_err.clear()
+            _outbox_logged_err.clear()
     finally:
         globals()["wp_api"] = real_wp
         globals()["_gemini_thai"] = real_th
