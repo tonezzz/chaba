@@ -1,0 +1,63 @@
+id: speaker-auto-learn-quarantine
+title: speaker-ID auto-learn has no quarantine — polluted profiles self-reinforce
+column: backlog
+updated: 2026-12-23 06:18
+brief: '2026-12-22/23 incidents: Ada TTS bleed identified as kk@0.90 and auto-learned; after kk profile cleanup,
+  Tony''s voice scored kk@0.66 at 06:05 and auto-learned AGAIN (third event). Mechanism: once a centroid is polluted,
+  borderline audio matches it more easily, each accepted print pollutes further — flywheel. Drain-window fix (1203954d)
+  covers TTS bleed only; it does not cover genuine-voice misIDs against a polluted profile. kk profile was deleted
+  2026-12-23 pending clean re-enroll.'
+priority: high
+tags:
+- ada-voice
+- speaker-id
+- contamination
+spec: 'Options: (a) probation prints — first N prints per profile (or prints from sessions with speaker_flip/ambiguity
+  events) don''t merge into the centroid used for identification; (b) auto-learn requires score>=threshold AND no
+  competing profile within MARGIN; (c) per-profile contamination flag that disables auto-learn until manual re-enroll.
+  Needs design — speaker_id.py _identify_scored_core + enroll() own-voice guards are the touch points.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797981532
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-23 06:19
+  from: chaba
+  text: classified as devin (fallback conf 0.06)
+- at: 2026-12-23 06:19
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-23 06:19
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''speaker-profiles-live-write-race'' (backlog/queued shares clean,
+    learn, profile, speaker)'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''litellm-liveliness-alert'' (review/idle shares accepted, incident,
+    self)'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares touch)'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-pack-llm-scored-thb-set-news-senti-6ef514'' (backlog/idle
+    shares scored)'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares identified)'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-visualizer-wip'' (backlog/idle shares audio)'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares threshold)'
+- at: 2026-12-23 06:19
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares accepted)'
+ref: OPS-3095

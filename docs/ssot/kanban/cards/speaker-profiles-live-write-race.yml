@@ -1,0 +1,74 @@
+id: speaker-profiles-live-write-race
+title: speaker_profiles.json out-of-band edits are overwritten by live service _save_enrolled
+column: backlog
+updated: 2026-12-23 06:18
+brief: '2026-12-23: kk+พรศิริ profiles were deleted via a separate SpeakerIdentifier process while ada-ha-tony held
+  its own in-memory copy. File stayed clean only because no auto-learn fired before a manual service restart; the
+  next _save_enrolled from the live process would have resurrected kk and dropped the โทนี่->tony merge. All profile
+  mutations must go through the running service (speaker_profiles tool, or a reload/signal path), or SpeakerIdentifier
+  needs mtime-check reload before save. Evidence: ~/.local/share/ada-voice/speaker_profiles.json on idc03; SpeakerIdentifier._load_enrolled
+  runs once '
+priority: high
+tags:
+- ada-voice
+- speaker-id
+- correctness
+spec: 'Fix options: (a) SIGHUP/endpoint triggers _load_enrolled() refresh, (b) _save_enrolled re-reads file and
+  merges/mtime-checks, (c) document ''never edit file directly'' + provide admin CLI that talks to the service.
+  Prefer (a) — smallest correct surface.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797981524
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-23 06:18
+  from: chaba
+  text: classified as devin (fallback conf 0.21)
+- at: 2026-12-23 06:18
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-23 06:18
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-23 06:18
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 06:18
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 06:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares directly,
+    edit, mutation)'
+- at: 2026-12-23 06:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares race,
+    stayed)'
+- at: 2026-12-23 06:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-fleet-converge-broken'' (backlog/idle shares dropped)'
+- at: 2026-12-23 06:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares document)'
+- at: 2026-12-23 06:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares mutation)'
+- at: 2026-12-23 06:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-skill-gym-tools-for-clawbot-herm-2eef71'' (backlog/idle
+    shares learn)'
+- at: 2026-12-23 06:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vault-yml-multi-writer-conflict-secrets-c36908'' (backlog/idle
+    shares dropped)'
+- at: 2026-12-23 06:18
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''embed-pool-shim-dead-upstream-marks-neve-ba5d78'' (doing/running
+    shares directly, load)'
+ref: OPS-3094
