@@ -1,6 +1,6 @@
 id: service-retirement-env-drift-check-7e3d35
 title: service-retirement-env-drift-check
-column: review
+column: backlog
 updated: 2026-12-22 19:14
 brief: 'Drift class found 2026-12-22: ada-bankq-student.service retired (ssot.audit.hosts.yml expected_state=inactive)
   but ADA_BANKQ_ROUTER_MODE/URL kept rendering into 3 converge-managed env slots — every ada memory_search hit a
@@ -19,20 +19,22 @@ spec: 'When a service/unit is retired or repointed, grep ALL consumer surfaces b
   on idc03 ~/.config/secrets/{tony-ha/backend.env,ada-chaba.env,ada-ha-tony.env} (backups .bak-bankq-20261222).'
 action:
   type: dispatch
-  status: done
-  queued_at: 1797940352
+  status: queued
+  queued_at: 1797941685
   lane: codemod
   lane_source: kw
-  runner: con01
   repo: chaba
   attempts: 1
-  task_id: 20261222-185337-when-a-service-unit-is-retired
   result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261222-185337-when-a-service-unit-is-retired/transcript.json
     | devin-task-20261222-185337-when-a-service-unit-is-retired.service: Consumed 2min 40.848s CPU time, 920.9M
     memory peak, 0B memory swap peak.'
   verified: false
   sweep:
     stale_running: 2026-12-22 19:14
+    zero_commit: 2026-12-22 19:14
+    zero_commit_streak: 1
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=0; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
 comms:
 - at: 2026-12-22 18:52
   from: chaba
@@ -131,6 +133,11 @@ comms:
   from: chaba
   text: 'merge-sweep: devin-task-20261222-185337-when-a-service-unit-is-retired no longer active on con01 but card
     still says running — sweeping its branch'
+- at: 2026-12-22 19:14
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — branch head == base tip
+    — nothing committed; unit: exit_code=0; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced nothi (column -> backlog)'
 ref: SEC-3055
 spec_verified: '2026-12-22'
 claim:
