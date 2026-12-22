@@ -64,7 +64,9 @@
         "patch_present": has(marker, "models.status"),
         "startup_env_mode": oct(os.stat(env_file).st_mode & 0o777)[2:]
                             if os.path.isfile(env_file) else "missing",
-        "litellm_dropin": has(dropin, "litellm-ada.env"),
+        # SEC-1689 P2: OpenChamber moved to the dedicated litellm-ocb.env
+        # lane key (2026-12-05); accept either litellm secrets envfile.
+        "litellm_dropin": has(dropin, "litellm-ocb.env") or has(dropin, "litellm-ada.env"),
     }
     print(json.dumps(out))
     PYEOF
