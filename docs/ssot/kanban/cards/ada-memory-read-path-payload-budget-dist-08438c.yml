@@ -1,0 +1,69 @@
+id: ada-memory-read-path-payload-budget-dist-08438c
+title: 'ada memory read-path: payload budget + distilled digest tier'
+column: backlog
+updated: 2026-12-22 12:38
+priority: medium
+tags:
+- ada-voice
+- memory
+- payload
+- latency
+spec: 'From session 6cd899932c (2026-12-22): cms_read list and memory dig returned oversized payloads ("ข้อมูลมีขนาดใหญ่เกินไป");
+  each ada_memory_search also resends a ~1.5KB usage string and queries carry ~500 chars of injected conversation
+  context.
+
+
+  Current state: per-doc cap ADA_HIT_MAX_CHARS=2000 exists (memory_ops.py ~L386) but NO aggregate budget across
+  merged bank=all hits; cms_read list returns summary rows x50; sessions bank already has the digest pattern (session-summary/daily-summary
+  kinds).
+
+
+  Proposal (leverage order):
+
+  1. Total voice-surface result budget ~6-8KB aggregate — truncate lowest-score hits first, always keep doc keys
+  for fetch-by-key.
+
+  2. Per-doc abstract meta (~200 chars) written at index time; search returns abstract+key+score, full content on
+  explicit fetch.
+
+  3. Distilled tier generalized: rolling digest-<bank>-Www docs per bank compiled by scheduled job (same pattern
+  as daily session summaries); retrieval hits digest first, fetches full doc only when digest points deeper. Derived/regenerable,
+  not authoritative.
+
+  4. Trim duplicate usage instruction from every memory_search result (already in tool description).
+
+
+  Done-when: voice memory/CMS reads stay under the aggregate budget on bank=all and cms list=50; digest tier exists
+  for at least sessions+general banks with a compile job; measured tool-result sizes before/after in card comms.'
+ref: MEM-3002
+comms:
+- at: 2026-12-22 12:38
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 12:38
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''budget_reading'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 12:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares 500, kind, result, returned)'
+- at: 2026-12-22 12:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares hit, max)'
+- at: 2026-12-22 12:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (backlog/idle shares max, meta)'
+- at: 2026-12-22 12:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene'' (backlog/idle shares query)'
+- at: 2026-12-22 12:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/idle shares dist)'
+- at: 2026-12-22 12:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares fetch, merged, meta)'
+- at: 2026-12-22 12:38
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-rate-limit-governance'' (backlog/queued shares hit,
+    usage)'
