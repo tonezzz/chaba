@@ -1,7 +1,7 @@
 id: playlive-chrome-dell-unit-retire-or-converge
 title: 'playlive-chrome.service on tony-dell: retire or converge to ansible wrapper (disabled 2026-12-22)'
-column: doing
-updated: 2026-12-22 16:56
+column: done
+updated: 2026-12-22 17:14
 tags:
 - tony-dell
 - playlive
@@ -27,14 +27,18 @@ spec: 'tony-dell ~/.config/systemd/user/playlive-chrome.service was enabled but 
   unless Tony still uses that profile on dell.'
 action:
   type: dispatch
-  status: running
-  queued_at: 1797926101
+  status: done
+  queued_at: 1797934424
   lane: codemod
   lane_source: kw
-  runner: tony-dell
   repo: chaba
   attempts: 1
-  task_id: 25691222-165619-tony-dell-config-systemd-user-
+  sweep:
+    stale_running: 2026-12-22 17:14
+    zero_commit: 2026-12-22 17:13
+  verified: true
+  last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=0; retry hint:
+    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
 comms:
 - at: 2026-12-22 14:55
   from: chaba
@@ -146,6 +150,55 @@ comms:
     in ~/CascadeProjects/chaba/node_modules + /usr/bin/google; idc02''s kanban-dispatch.service was a linked unit
     running a stale scripts/-only ; A quadlet fix can be DOA on a second missing file: envfile-drop patched the
     quad; Dead-without-evidence runs (RuntimeMaxSec/SIGKILL/failed rt_l'
+- at: 2026-12-22 17:06
+  from: devin
+  text: 'converge in progress: tony-dell added to playlive_browser inventory + playlive_browser_lanes (cdp :9224
+    headless, Google-login profile kept, playlived stays masked, keyring-unlock gated off — no unlock.env on dell).
+    :9222 stays the ephemeral playwright lane (chrome-cdp-headless) — no port fight. Running ansible --check next.'
+- at: 2026-12-22 17:11
+  from: devin
+  text: 'DONE — converged per Tony''s answer. tony-dell joined playlive_browser lanes (cdp :9224, headless drop-in,
+    Google-login profile kept, playlived stays masked, keyring-unlock gated off). Applied live: playlive-chrome.service
+    active+enabled, :9224/json/version 200, idempotent re-check changed=0. :9222 stays the ephemeral playwright
+    lane (chrome-cdp-headless restarted — was dead since 11:40 reboot). Commits 2a27a17e81c + c5db4d57b53 on dispatch
+    branch; job trail docs/ssot/jobs/infrastructure/2026-12-'
+- at: 2026-12-22 17:13
+  from: chaba
+  text: 'merge-sweep: devin-task-25691222-165619-tony-dell-config-systemd-user- no longer active on tony-dell but
+    card still says running — sweeping its branch'
+- at: 2026-12-22 17:13
+  from: chaba
+  text: 'merge-sweep: zero-commit retry 2/2 — verified gate failed — no delivered work — branch head == base tip
+    — nothing committed; unit: exit_code=0; retry hint: land a deliverable, or post ''no-op: <reason>'' to card
+    comms when the session legitimately produced nothi (column -> backlog)'
+- at: 2026-12-22 17:14
+  from: chaba
+  text: 'merge-sweep: merged 27c0cdc8 (dispatch/25691222-165619-tony-dell-config-systemd-user- from tony-dell) ->
+    origin/master — marked verified (exit_code=0; outcome doc dispatch-outcome-25691222-165619-tony-dell-config-systemd-user-.md)
+    — auto-closed'
+- at: 2026-12-22 17:14
+  from: local
+  text: 'pub milestone: card verified: playlive-chrome-dell-unit-retire-or-converge on idc03 — merged 27c0cdc8 (dispatch/25691222-165619-tony-dell-config-systemd-user-
+    from tony-dell) -> origin/master — verified — a — merged 27c0cdc8 (dispatch/25691222-165619-tony-dell-config-systemd-user-
+    from tony-dell) -> origin/master — verified — auto-closed [evt-e79c9fdf83b5dbc7]'
+- at: 2026-12-22 17:14
+  from: chaba
+  text: 'con01 defers: host overloaded (5m load/core 2.61 > 1.6)'
+- at: 2026-12-22 17:14
+  from: chaba
+  text: 'merge-sweep GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691222-165619-tony-dell-config-systemd-user-,
+    branch dispatch/25691222-165619-tony-dell-config-systemd-user- on tony-dell'
+- at: 2026-12-22 17:14
+  from: chaba
+  text: 'merge-sweep: dispatch/25691222-165619-tony-dell-config-systemd-user- already in origin/master (ancestor
+    check — landed mid-sweep) but verified withheld — work present (outcome doc dispatch-outcome-25691222-165619-tony-dell-config-systemd-user-.md)
+    but the unit exit is unverifiable (no exit record)'
+- at: 2026-12-22 17:14
+  from: local
+  text: 'pub alert: card unverified: playlive-chrome-dell-unit-retire-or-converge on idc03 — verified withheld —
+    work present (outcome doc dispatch-outcome-25691222-165619-tony-dell-config-systemd-user-.md) but th — verified
+    withheld — work present (outcome doc dispatch-outcome-25691222-165619-tony-dell-config-systemd-user-.md) but
+    the unit exit is unverifiable (no exit rec [evt-32ed1c7cff36d832]'
 ref: OPS-3024
 requests:
 - id: playlive-chrome-service-on-tony-dell-is-1ead97
@@ -167,4 +220,7 @@ requests:
 spec_verified: '2026-12-22'
 claim:
   since: 2026-12-22 16:55
-  session: 25691222-165619-tony-dell-config-systemd-user-
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 17:14
+  note: verified — exit_code=0; outcome doc dispatch-outcome-25691222-165619-tony-dell-config-systemd-user-.md

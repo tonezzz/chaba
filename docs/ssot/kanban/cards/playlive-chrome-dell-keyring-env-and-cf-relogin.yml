@@ -1,0 +1,66 @@
+id: playlive-chrome-dell-keyring-env-and-cf-relogin
+title: 'playlive-chrome@dell: create gnome-keyring-unlock.env + one CF Access re-login in profile'
+column: backlog
+updated: 2026-12-22 17:08
+tags:
+- tony-dell
+- playlive
+- manual-step
+spec: 'Follow-ups from card playlive-chrome-dell-unit-retire-or-converge (converged 2026-12-22, docs/ssot/jobs/infrastructure/2026-12-22-playlive-chrome-dell-converge.yml).
+  Two manual steps on tony-dell:
+
+
+  1) gnome-keyring-unlock.env: dell has no autologin (gdm3 greeter until login) and no ~/.config/secrets/gnome-keyring-unlock.env,
+  so after a cold boot the login keyring is locked when headless playlive-chrome (:9224) starts — os_crypt degrades
+  until login + `systemctl --user restart playlive-chrome`. Permanent fix: create the env file with GNOME_KEYRING_PASSWORD=<login-keyring
+  password> (chmod 600), then flip lane gnome_keyring_unlock: true in ansible/playbooks/deploy-playlive-browser.yml
+  and re-run --limit tony-dell.
+
+
+  2) CF Access re-login: the opencode-worker page in ~/.config/playlive-chrome now redirects to chaba-team.cloudflareaccess.com
+  login — os_crypt backend switched basic->gnome-libsecret so old cookies do not decrypt. One interactive sign-in
+  inside the profile is needed (temporary headed run: drop-in CDP_HEADLESS=0 + CDP_DISPLAY=<live display>, or CDP-driven),
+  then restore the headless drop-in.'
+ref: SEC-3045
+comms:
+- at: 2026-12-22 17:08
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 17:08
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 17:08
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 17:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-boot-did-not-restore-9494a6'' (backlog/idle
+    shares boot, com, restore)'
+- at: 2026-12-22 17:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares 600,
+    password, secret)'
+- at: 2026-12-22 17:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''playlive-chrome-dell-unit-retire-or-converge'' (doing/running shares
+    chrome, playlive, retire)'
+- at: 2026-12-22 17:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (backlog/idle shares com, login)'
+- at: 2026-12-22 17:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares boot,
+    systemctl, user)'
+- at: 2026-12-22 17:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares flip, sign, user)'
+- at: 2026-12-22 17:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chrome-remote-desktop-dell-host-exits-clean'' (review/done shares
+    chrome, drop)'
+- at: 2026-12-22 17:08
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    password, secret)'
