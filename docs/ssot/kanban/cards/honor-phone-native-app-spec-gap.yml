@@ -1,0 +1,137 @@
+id: honor-phone-native-app-spec-gap
+title: 'honor-phone-native-app: spec-gap remainder (4 item(s))'
+column: backlog
+updated: 2026-12-22 21:43
+brief: 'Auto-carded by merge-sweep: dispatch 20261222-210941-parent-eval-ops-0061-honor-pho covered only part of
+  honor-phone-native-app''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of honor-phone-native-app — spec_coverage gap declared by dispatch 20261222-210941-parent-eval-ops-0061-honor-pho
+  (outcome doc dispatch-outcome-20261222-210941-parent-eval-ops-0061-honor-pho.md).
+
+  Parent card: docs/ssot/kanban/cards/honor-phone-native-app.yml — read its spec and comms for full context; deliver
+  ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - 3. IDENTITY GATE: BiometricPrompt BIOMETRIC_STRONG + ~3s voice clip -> speaker_id match_file; fingerprint=gate,
+  voice=who
+
+  - 4. PHONE-CMD CHANNEL: app polls board-api itself (same phone-cmd contract), cam/mic/location capture even if
+  Termux dies
+
+  - 5. LOCATION: background updates -> heartbeat to /job honor-x5d (same sink as Termux agent)
+
+  - 6. WAKE-WORD (phase 2): push-to-talk first, then Porcupine or server VAD
+
+
+  --- parent spec (context) ---
+
+  Parent eval: OPS-0061 (honor-phone-devnest-edge-eval). Build a native Kotlin Android app (''Chaba Phone'') for
+  the Honor NAA-LX2 pilot. Goal: beat the PWA on the metrics that matter for a grab-and-ask comms device, and unlock
+  what Termux/PWA cannot do.
+
+
+  WHY NATIVE (verified constraints): Android 15 blocks mic/camera for backgrounded apps — only a FOREGROUND_SERVICE
+  with microphone/camera types + while-in-use permission makes background capture legal. BiometricPrompt for the
+  identity gate. Wake-word needs a foreground service anyway.
+
+
+  SCOPE — single APK, sideloaded (no Play Store, no GMS needed):
+
+  1. VOICE LOOP: mic -> WebSocket to existing ada-voice/voice-miniapp backend on idc03/omen (reuse existing protocol,
+  NO new backend). AudioRecord 16kHz PCM out, PCM/Opus in -> AudioTrack. Measure vs PWA baseline (ADA-0816 voice-miniapp):
+  turn latency speech-end->first-audio, round-trip, screen-off behavior.
+
+  2. FOREGROUND SERVICE ''ChabaService'': persistent notification, types microphone|camera|location, survives doze;
+  boot receiver restarts after reboot; prompts battery-optimization exemption on first run.
+
+  3. IDENTITY GATE (per OPS-0061 plan): BiometricPrompt BIOMETRIC_STRONG on launch for high-security actions; then
+  ~3s voice clip -> ada-voice speaker_id match_file (existing pipeline, ~0.45 threshold, never during TTS playback).
+  Fingerprint = enrolled-member gate, voice = who (Tony/KK/Kaewta/Guest persona routing).
+
+  4. PHONE-CMD CHANNEL: app polls board-api itself (same ''phone-cmd:'' contract as nest-agent.py) so cam/mic/location
+  capture works even if Termux dies — the native app becomes the resilient layer that replaces the Termux dependency
+  for anti-theft.
+
+  5. LOCATION: FusedLocationProvider background updates -> heartbeat to /job honor-x5d (same sink as Termux agent).
+
+  6. WAKE-WORD (phase 2 of app): push-to-talk first; then Picovoice Porcupine (tiny, on-device, free tier) or server-side
+  VAD on streamed audio — P35 is too weak for openWakeWord.
+
+
+  NON-GOALS v1: on-device LLM (P35/MT6768 can''t), Play Store, iOS.
+
+
+  MILESTONES: M1 voice loop + latency benchmark vs PWA; M2 foreground service + boot + battery whitelist; M3 biometric+voice
+  gate; M4 wake-word; M5 phone-cmd cam/mic/location capture.
+
+
+  REPO: propose new repo ~/CascadeProjects/chaba-phone (Kotlin, Gradle, minSdk 28) — NOT inside chaba SSOT repo.
+  Decision flagged for Tony.
+
+
+  OPEN: does the voice backend accept a raw-PCM WS client from Android, or does the app need a thin relay? Check
+  ada-voice realtime_provider + voice-miniapp server.py protocol first task.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1797950593
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-22 21:43
+  from: chaba
+  text: classified as devin (fallback conf 0.04)
+- at: 2026-12-22 21:43
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 21:43
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 21:43
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 21:43
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''product_launch'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 21:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (review/done shares android, background,
+    biometric, honor, native, x5d)'
+- at: 2026-12-22 21:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/failed
+    shares block, even, inside, permission)'
+- at: 2026-12-22 21:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares baseline, goal, latency,
+    metric, routing, threshold)'
+- at: 2026-12-22 21:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares android,
+    reboot, store, termux)'
+- at: 2026-12-22 21:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares
+    block, boot, foreground, reboot)'
+- at: 2026-12-22 21:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-hub-persona-media-pwa'' (review/done shares kaewta, persona,
+    pwa)'
+- at: 2026-12-22 21:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-dell-web-git-replace-stale-inode'' (backlog/idle shares cascadeproject,
+    replace, side)'
+- at: 2026-12-22 21:43
+  from: chaba
+  text: auto-carded from honor-phone-native-app's spec_coverage gap — dispatch 20261222-210941-parent-eval-ops-0061-honor-pho
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261222-210941-parent-eval-ops-0061-honor-pho.md)
+    carry the context
+ref: OPS-3077
