@@ -1,0 +1,79 @@
+id: merge-sweep-spec-gap-60char-selfcollision-400-loop
+title: 'merge-sweep spec-gap auto-card: 60-char id self-collision + HTTPError dedupe miss -> infinite 400 retry
+  spam'
+column: backlog
+updated: 2026-12-22 21:20
+brief: Cards whose id is already 60 chars get child=(cid+'-spec-gap')[:60]==cid, so merge-sweep POSTs /card with
+  the parent's own id forever; board-api 400s and the 'already exists' dedupe never matches because api_post surfaces
+  HTTPError text, not the body. Live spam on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe every
+  ~15min since 15:28.
+priority: low
+tags:
+- process
+- merge-sweep
+- bug
+spec: 'Bug in scripts/board/merge-sweep.py _maybe_card_spec_gap (~line 2327): child = f"{cid}-spec-gap"[:60]. When
+  cid is already >=60 chars the truncation returns cid itself, so the auto-card POST /card uses the parent''s own
+  id. board-api do_create raises ''card <id> already exists'' -> HTTP 400; merge-sweep''s dedupe checks err for
+  ''already exists'' but api_post returns/stringifies HTTPError (''HTTPError: HTTP Error 400: Bad Request'') which
+  never contains that phrase -> spec_cov_carded never stamps -> card_note spam + POST retry on EVERY merge-sweep
+  pass (observed 2026-12-22 15:28->21:14 on opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe, a 60-char
+  id that is itself a truncated spec-gap child of opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap).
+
+
+  Fix options (pick one, keep deterministic ids for dedup): (a) when len(cid+''-spec-gap'')>60 generate child as
+  cid[:53]+''-''+sha1(cid)[:6] or similar stable suffix; (b) treat HTTP 400 duplicate-id as dedupe-success AND skip
+  auto-card when child==cid (remainder uncardable — note it in the hold comms for manual carding). Also consider:
+  a spec-gap child whose uncovered items are identical to an existing live ''-spec-gap'' card''s items is a duplicate
+  vehicle — the -spe card duplicates opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap''s two items; dedupe
+  against live spec-gap cards by uncovered-item signature, not just id.
+
+
+  Verify: replay _maybe_card_spec_gap against the -spe card (or unit test) -> no repeated POST, spec_cov_carded
+  stamped or explicit skip logged once; merge-sweep tests still pass.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1797949227
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-22 21:20
+  from: chaba
+  text: classified as devin (fallback conf 0.23)
+- at: 2026-12-22 21:20
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 21:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap-spe''
+    (review/done shares 16be2f, enable, spe)'
+- at: 2026-12-22 21:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-outbox-sweep-json-error-spam'' (review/done shares forever,
+    spam)'
+- at: 2026-12-22 21:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''git-reflog-pruned-commits-24h-soak-recheck'' (backlog/idle shares
+    because, parent)'
+- at: 2026-12-22 21:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-act-gated-by-kanban-brief-step'' (review/idle shares skip,
+    stamp)'
+- at: 2026-12-22 21:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ncm-code-blocks-detail-composer'' (lab/idle shares generate, pick)'
+- at: 2026-12-22 21:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-con01-consumer-proof'' (backlog/queued shares 16be2f,
+    enable)'
+- at: 2026-12-22 21:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-enable-opencode-lanes-1-on-16be2f'' (review/done
+    shares 16be2f, enable)'
+- at: 2026-12-22 21:20
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap'' (doing/running
+    shares 16be2f, enable)'
+ref: OPS-3074
