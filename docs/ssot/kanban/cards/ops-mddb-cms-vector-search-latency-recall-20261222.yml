@@ -1,7 +1,7 @@
 id: ops-mddb-cms-vector-search-latency-recall-20261222
 title: Investigate :11027 vector-search latency (~2.9s vs 2.5s breaker) & verify oversample=10 recall
 column: review
-updated: 2026-12-22 07:22
+updated: 2026-12-22 07:28
 priority: high
 spec_verified: '2026-12-22'
 action:
@@ -111,6 +111,12 @@ comms:
   from: chaba
   text: 'merge-sweep: spec coverage gap on ops-mddb-cms-vector-search-latency-recall-20261222 — auto-card ops-mddb-cms-vector-search-latency-recall-20261222-spec-gap
     failed (TimeoutError: timed out); card the remainder by hand'
+- at: 2026-12-22 07:28
+  from: devin
+  text: 'verified closeout sweep: c3c29030 is merged. The job trail docs/ssot/jobs/mddb/2026-12-22-11027-vector-search-latency-oversample.yml
+    records both requested results: server-side search is 50–370ms once the embed leg is isolated, and oversample=10
+    is live with candidates=100 plus ~+9.7pt recall@5 vs oversample=3. The only not-done item was unknowable truncated-note
+    text, not a visible requirement; the concrete embed-pool fix is already follow-up card MEM-2965. Closing.'
 claim:
   since: 2026-12-22 06:59
 review_kind: verify
