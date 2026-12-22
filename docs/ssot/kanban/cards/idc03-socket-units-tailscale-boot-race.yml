@@ -1,7 +1,7 @@
 id: idc03-socket-units-tailscale-boot-race
 title: idc03 user socket units race tailscaled at boot — tailnet-IP binds fail permanently
-column: doing
-updated: 2026-12-22 09:59
+column: review
+updated: 2026-12-22 10:07
 brief: '2026-12-22 fleet reboot: 5 user .socket units on idc03 binding tailnet IP 100.102.134.91 failed at boot
   (~19s post-boot) with Result=resources Cannot assign requested address — tailscaled had not yet assigned the tailnet
   IP. Socket units do not retry; they stayed failed until manual `systemctl --user restart`, leaving :4000/:8912/:1144x
@@ -22,7 +22,7 @@ spec: 'Fix the boot-order race for idc03 user socket-activation units that bind 
   Evidence: dispatch-outcome + docs/ssot/jobs/infrastructure/2026-12-22-fleet-reboot-rollout.yml.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797907697
   lane: devin
   lane_source: kw
@@ -30,6 +30,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261222-095207-fix-the-boot-order-race-for-id
+  result: 'exit=0 ice: No such file or directory | devin-task-20261222-095207-fix-the-boot-order-race-for-id.service:
+    Failed to open /run/user/1001/systemd/transient/devin-task-20261222-095207-fix-the-boot-order-race-for-id.service:
+    No such file or directory'
+  verified: true
 comms:
 - at: 2026-12-22 09:48
   from: chaba
@@ -110,8 +114,15 @@ comms:
     system units; (b) heavy; (c) widens exposure). Spec corrected: units are ansible-managed ansible/files/idc03/user-units/
     NOT ssot.jobs.yml-rendered — spec_verified stamped. Also fixed same latent race on tony-dell ollama-tailnet-fwd.socket
     (repo-only, host mid-reboot).'
+- at: 2026-12-22 10:07
+  from: con01
+  text: 'finished (ok): exit=0 ice: No such file or directory | devin-task-20261222-095207-fix-the-boot-order-race-for-id.service:
+    Failed to ope'
+- at: 2026-12-22 10:07
+  from: chaba
+  text: ran under executor=devin provider=devin
 ref: SYS-2981
 claim:
   since: 2026-12-22 09:48
-  session: 20261222-095207-fix-the-boot-order-race-for-id
 spec_verified: '2026-12-22'
+review_kind: verify
