@@ -1,7 +1,7 @@
 id: lab-flip-live-thb-sentiment-scorer-to-ll-ced026
 title: 'lab: flip live THB sentiment scorer to LLM (NEWS_SENTIMENT_SCORER=llm) — construct upgrade, backfill-independent'
 column: backlog
-updated: 2026-12-22 13:55
+updated: 2026-12-22 19:58
 priority: medium
 tags:
 - gold-thb-usd
@@ -66,3 +66,10 @@ comms:
 
     card lab-flip-live-thb-sentiment-scorer-to-ll-ced026 (backlog, OPS-2827) — judge, then stamp spec_verified via
     /card-set {set:{spec_verified:"2026-12-22"}}'
+- at: 2026-12-22 19:58
+  from: devin
+  text: 'Live verification 2026-12-22: gateway 100.102.134.91:4000 healthy; default model=summary TIMES OUT at LLM_TIMEOUT=120s
+    on the real 30-headline THB prompt. Working alternates on same gateway+key: gemini-2.5-flash-lite (30 scores
+    in 4.0s), gemini-3.5-flash-lite (1.5s). RECOMMENDED env for gold-thb-usd-lab: NEWS_SENTIMENT_SCORER=llm + NEWS_SENTIMENT_LLM_MODEL=gemini-2.5-flash-lite.
+    Caveat: score_with_llm breaks on first timeout before trying other keys — model override avoids that. Lexicon
+    fallback'
