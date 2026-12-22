@@ -1,7 +1,7 @@
 id: mddb-data-consolidation-eval
 title: MDDB data distillation/consolidation — storage+perf arms benchmarked via recall eval
 column: backlog
-updated: 2026-12-22 13:51
+updated: 2026-12-22 20:32
 brief: Evaluate consolidation arms for mddb storage/perf (quantization tiers, dedup, embedding-skip on cold docs,
   tiering) using the new recall benchmark as the regression gate. ops plane +70G/wk growth; devin-handoff bank alone
   has 250k docs/261k chunks on float32. CMS plane already int8 fleet-wide (MEM-2971 decision pending) — this extends
@@ -68,3 +68,10 @@ comms:
     an FTS leg in memory_search reduces dependence on embeddings -> EMBED-SKIP arm (strip vectors from cold docs)
     becomes much more attractive, and QUANT-TIER matters less for recall-critical collections. Also quantified:
     devin-handoff is ~87% job/* docs (867/1000 sample) — dedup'
+- at: 2026-12-22 20:32
+  from: devin
+  text: 'Phase 0 DONE (ada-voice a51314f8): 33 eval queries pushed to /v1/eval-queries on 8 bank collections; run_collection_evals.py
+    runner handles the 30s write-timeout via query chunking + per-config POSTs. Baseline results in tests/bench/results/2026-12-22/eval-*.json.
+    Headline: bm25f recall@10 0.5-1.0 everywhere incl devin-handoff whale; vector 0.0 on 6/8 — BUT embed pool was
+    degraded tonight (ollama 504s), so vector arm needs a rerun when healthy before quantization arms. Next: Phase
+    1 quant-tier a'
