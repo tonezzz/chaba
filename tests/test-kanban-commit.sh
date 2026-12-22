@@ -46,8 +46,14 @@ git clone -q "$TMP/origin.git" "$TMP/seed"
   # kanban-commit.sh's alert_card() does sys.path.insert(REPO/scripts/board)
   # + import card_io — the real served checkout ships it, so the fixture
   # must too or the ops-guard card write silently no-ops (880df7caf4).
-  mkdir -p scripts/board
+  mkdir -p scripts/board scripts/devin
   cp "$ROOT/scripts/board/card_io.py" scripts/board/card_io.py
+  # .husky/pre-commit also calls tooling_pin_gate.py — without the gate
+  # script + manifest every fixture commit dies on the pin check and
+  # merge-fallback sections can't create their merge commit.
+  cp "$ROOT/scripts/board/tooling_pin_gate.py" scripts/board/tooling_pin_gate.py
+  cp "$ROOT/scripts/devin/runner-tooling.manifest.json" \
+     scripts/devin/runner-tooling.manifest.json
   git add -A; git commit -qm seed
   git push -q origin master
 )

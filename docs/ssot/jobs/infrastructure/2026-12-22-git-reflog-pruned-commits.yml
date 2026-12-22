@@ -1,0 +1,113 @@
+---
+title: "git reflog 'pruned commits' warning storm — idc03 served checkout"
+subtitle: >
+  2026-12-22, card git-reflog-pruned-commits-warning-storm-idc03
+  (OPS-3038 follow-up). Root-cause bounded, fleet audited, durable
+  gc-hygiene codified in git-safe-pull.sh.
+icon: git-branch
+date: 2026-12-22
+card: git-reflog-pruned-commits-warning-storm-idc03
+status: fixed-awaiting-soak
+owner: devin
+
+summary: |
+  Every git op on idc03's served checkout ~/CascadeProjects/chaba-tony-dell
+  printed "warning: reflog of 'refs/heads/master'|'HEAD' references
+  pruned commits" — 32,331 journal lines in ~2.3 days (~14k/day shipped
+  to host-logs via kanban-commit + kanban-sync + chaba-repo-sync).
+  Interim fix (disclosed by sibling dispatch): `git reflog expire
+  --expire=now --all` ~15:45 ICT 12-22 — warnings stopped, recovery
+  reflogs destroyed.
+
+  Timeline correction: the corruption predates the card's 12-20 window.
+  The served-checkout-divergence dispatch outcome
+  (dispatch-outcome-20261218-155421) records gc ALREADY failing on
+  "pruned-commit reflog refs" on 12-18 ~16:00 ICT while removing
+  .git/gc.log + ~700 stale objects/**/tmp_* files. First counted storm
+  line 12-20 06:03 ICT is when kanban-commit's refused-pull streak
+  (since 12-15) ended and git ops resumed en masse.
+
+root_cause: |
+  Objects were deleted while reflog entries still referenced them —
+  i.e. NOT by any git command. Verified on git 2.43.0 (idc03 = con01):
+    - `git prune --expire=now` preserves reflog-referenced objects
+      (reachability walk includes reflogs) — and is itself the command
+      that PRINTS the warning when it meets dangling entries.
+    - `git repack -ad` keeps reflog-only objects (packed or loose).
+    - `git gc` expires reflogs before pruning — self-consistent.
+    - No gc.reflogExpire/gc.pruneExpire/maintenance config anywhere
+      (checked repo + ~/.gitconfig + /etc/gitconfig on idc03).
+    - git-safe-pull.sh fetch has no --prune; no repo script or ansible
+      playbook runs object-level git ops (grepped scripts/, ansible/).
+  Remaining explanation: manual object/pack deletion during the
+  12-15→12-18 served-checkout divergence + idc03 disk-full cleanup
+  window (85 leaked merge-sweep worktrees ~35G cleaned 12-18/19).
+  Journal does not record git argv, so the exact command is
+  unprovable — but the failure SHAPE (only unreachable objects gone,
+  repo fully functional, warnings confined to reflog reads) matches
+  loose-object/pack deletion, not a git bug.
+
+  Aggravating factor found: a failed `git gc --auto` leaves
+  <gitdir>/gc.log behind and git then refuses ALL automatic cleanup
+  until the file is removed by hand. gc.log existed on the served
+  checkout from ≤12-18 until the 12-22 hygiene pass — auto-gc was
+  silently disabled the whole storm.
+
+fleet_audit: |
+  `git log -g --all` warning probe + `git status` on every long-lived
+  chaba checkout, all hosts (12-22 ~16:30 ICT):
+    idc03:   chaba, chaba-tony-dell, chaba-kanban-sync, chaba-vault — 0
+    tony-dell: chaba, chaba-tony-dell (+3 linked worktrees) — 0
+    mn01:    chaba — 0 (chaba-tony-dell/chaba.broken are non-git dirs)
+    idc02:   chaba (+chaba-wt-ci-drift) — 0 (chaba-tony-dell non-git)
+    tony-omen: chaba, chaba-omen — 0
+    tony-macbook: chaba (+6 chaba-wt-* worktrees) — 0
+    con01:   chaba (this worktree's parent) — 0
+  No latent condition anywhere. idc03 chaba-tony-dell has ~150 locked
+  /tmp/merge-sweep-* linked worktrees sharing its object store —
+  their per-worktree logs are covered by the healer's worktrees/*/logs
+  scan.
+
+fix: |
+  scripts/git-safe-pull.sh — new tail step `_gc_hygiene` (runs every
+  pull on every checkout, after _gc_autostash, outside the board
+  lock):
+    1. Reaps <gitdir>/gc.log and <commondir>/gc.log older than
+       SAFE_PULL_GCLOG_MIN_AGE_S (default 600s), renamed to
+       gc.log.reaped-<ts> so the failure text survives — restores
+       auto-gc without losing the diagnostic.
+    2. Runs scripts/ops/git-reflog-prune-missing.py — scans every
+       reflog file (own + common + all linked worktrees), batch-checks
+       referenced shas via `git cat-file --batch-check`, and rewrites
+       ONLY files containing dangling entries, dropping just those
+       lines. Valid recovery history is preserved (unlike the interim
+       expire=now).
+  Bootstrap fallback to the script-copy next to git-safe-pull.sh so
+  unpulled checkouts still heal (same pattern as merge drivers).
+
+  Why not `git reflog expire`: verified empirically —
+  --expire-unreachable SKIPS missing-object entries entirely; only
+  age-based expire removes them, and expire=now burns everything.
+
+verification: |
+  - Healer unit-tested live: /tmp/gch scratch repo with a deleted
+    commit object — --check reported "2 dangling reflog entries
+    (1 missing objects)", heal dropped exactly those 2 lines,
+    `git fsck --connectivity-only` went 2 invalid-reflog errors -> 0,
+    remaining reflog intact.
+  - `bash -n` clean; tests/test-kanban-commit.sh 97/97 pass (also
+    fixed a pre-existing fixture gap: .husky/pre-commit now calls
+    tooling_pin_gate.py which the fixture never seeded — merge-
+    fallback section I failed 6 checks until seeded).
+  - Storm count: 0 "pruned commits" journal lines on idc03 since
+    ~15:45 ICT 12-22 (the expire). 24h soak IN PROGRESS — the hygiene
+    step now auto-detects+heals any recurrence, so a relapse would
+    self-repair on the next pull tick and log to journal.
+
+followups: |
+  - 24-48h zero-warning soak across all checkouts (card done-when) —
+    verify tomorrow: `journalctl --since <t> | grep -c "pruned
+    commits"` on idc03 should stay 0; other hosts already clean.
+  - If warnings recur DESPITE the healer, objects are being deleted
+    outside git reachability again — escalate as a host-integrity
+    issue, not a git issue.
