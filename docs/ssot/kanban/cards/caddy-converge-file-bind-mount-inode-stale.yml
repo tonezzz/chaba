@@ -1,7 +1,7 @@
 id: caddy-converge-file-bind-mount-inode-stale
 title: 'caddy-converge reload silently no-ops: bind-mounted Caddyfile pins old inode'
-column: review
-updated: 2026-12-22 20:41
+column: done
+updated: 2026-12-22 20:43
 brief: 'ansible/playbooks/caddy-converge.yml copies the canonical Caddyfile over ~/.config/caddy/Caddyfile then
   runs `caddy reload` — but caddy-edge bind-mounts the FILE, so an atomic replace leaves the container reading the
   old inode and reload reports ''config is unchanged''. Observed 2026-12-22 deploying musics/photos blocks: converge
@@ -160,3 +160,7 @@ action:
 claim:
   since: 2026-12-22 20:17
 review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 20:43
+  note: verified — evidence checks green, closing itself
