@@ -444,3 +444,65 @@ one real finding.** 8 majors × ~2y of 1h bars (new
   below cost.
 - Lead-lag: all contemporaneous (+0h corr 0.72–0.84 crypto-crypto;
   BTC↔GC 0.19, BTC↔THB −0.15). BTC does not lead alts hourly.
+
+## Addendum 13 — Allocation-level backtest: do the sleeves diversify? (2026-12-23)
+
+Follow-up to `docs/reports/allocation-card-2026-12-22.md` (KNB-3096):
+the card recommended SET5 picks + gold/USD + VI top-3 but had no
+portfolio-level backtest — only per-sleeve evidence. Ran
+`allocation_backtest.py` on tony-dell over the common window
+**2021-05-12 → 2026-12-14** (forced by newest VI name TTB; ~5.6y),
+daily-EW approximation of the sleeves.
+
+**Sleeve results (TR-close, no costs):**
+
+| sleeve | tot ret | CAGR | vol | Sharpe | maxDD |
+|---|---|---|---|---|---|
+| SET5 (SCB/TU/CBG/CHG/BDMS) static EW | +20.0% | 3.4% | 16.2% | 0.29 | −32.3% |
+| VI book (20 names, ITC dropped) static EW | +80.4% | 11.6% | 12.8% | 0.92 | −24.8% |
+| VI top-3 (PTTEP/KBANK/TISCO) static EW | +120% | 15.8% | 13.9% | 1.12 | −12.9% |
+| gold_THB (XAUUSD×USDTHB) | +141.6% | 17.8% | 16.9% | 1.06 | −23.9% |
+| USDTHB cash leg | +3.9% | 0.7% | 8.0% | 0.13 | −23.0% |
+| SET index (bench) | −8.6% | −1.7% | 13.8% | −0.05 | −38.0% |
+
+**Correlations:** gold_THB ≈ 0 vs every equity sleeve (true
+diversifier); USDTHB −0.13/−0.18 vs SET5/VI; SET5↔VI21 = 0.72 (same
+market — do NOT count as two diversifiers).
+
+**Candidate allocations:**
+
+| portfolio | CAGR | vol | Sharpe | maxDD |
+|---|---|---|---|---|
+| 50/25/25 SET5/VI/gold | 9.5% | 11.5% | 0.85 | −17.8% |
+| 40/30/20/10 (+USD) | 9.0% | 10.1% | 0.90 | −17.0% |
+| thirds (34/33/33) | 11.5% | 10.6% | 1.08 | −13.0% |
+| **25%×4 incl. USD** | 8.9% | **7.9%** | **1.12** | **−10.6%** |
+| 40/30/30 SET5/VI3/gold | 12.1% | 10.1% | **1.18** | **−9.4%** |
+
+**What stands / what changes:**
+
+1. **Diversification verdict: CONFIRMED and quantified.** Blending
+   beats every single sleeve on Sharpe/maxDD; gold_THB is the only
+   true diversifier (corr ~0). The "buy both gold & USD" intuition
+   survives — but USDTHB alone added little (Sharpe 0.13); its value
+   is vol reduction inside a blend, not standalone return.
+2. **SET5 standalone is WEAK in this window** — Sharpe 0.29,
+   maxDD −32%, barely beat a flat SET. Caveat: this is static EW of
+   *today's* picks, not the monthly-rebalanced near52w strategy
+   (23-name basket, ~14%/yr liquid-basket backtest). Concentration
+   in 5 names + CHG's slide hurt. The strategy evidence still stands;
+   the 5-name expression is thinner than the card implied.
+3. **VI/gold sleeve numbers are hindsight-flattered.** VI names were
+   selected with 2026-09 data — static-EW since 2021 is not the PIT
+   strategy (real sim: Sharpe 0.48). Gold's +17.8% CAGR is the
+   2024–25 bull market; treat as regime-dependent, not expected.
+4. **Window bias:** 2021–2026 was brutal for SET (−8.6%) — results
+   flatter non-Thai sleeves. A SET bull window would compress the
+   gold/VI advantage.
+
+**Net:** the allocation *structure* (equity blend + gold_THB + USD
+sleeve) stands and is now quantified — equal-ish weights with gold
+~25–30% and USD ~10–25% is the robust region (Sharpe 1.1–1.2,
+maxDD ~−10%). The specific *picks* carry more selection/window risk
+than the card suggested; sizing should follow the sleeves, not the
+names.
