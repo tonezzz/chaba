@@ -1,0 +1,85 @@
+title: "opencode-lane spec-gap remainder — con01 consumer proof still gated at lane S1 (verified 2026-12-22)"
+date: 2026-12-22
+dispatch: 20261222-143212-remainder-of-opencode-lane-ena
+card: opencode-lane-enable-opencode-lanes-1-on-16be2f-spec-gap
+ref: KNB-2780
+
+context: |
+  Spec-gap remainder of opencode-lane-enable-opencode-lanes-1-on-16be2f
+  (KNB-2727). Two uncovered items: (1) consumer proof — a real
+  free_lane card claims on con01 (/queue claim + runner journal);
+  (2) done-condition — >=2 hosts fleet-wide serve executor=opencode
+  with queued free_lane claims on the new host without manual routing.
+  Attempt 1 (2026-12-22 14:04, ran ON con01) verified lane state and
+  raised the canary request, then exited 1 before writing its outcome.
+  This attempt ran on mn01 (no con01 ssh from mn01) and verified
+  everything reachable via board-api + merged code.
+
+verified_state: |
+  Pool plumbing — DONE and live:
+  - scripts/board/dispatch_repos.py STAGED_LANE_HOSTS =
+    frozenset({"idc02","con01"}) (KNB-2779 merged; OPENCODE_STAGED_LANE_HOSTS
+    env override for rollback). runner-agent._staged_lane_hosts mirrors it.
+  - Staging no longer pins action.target_host — any pool host may claim;
+    per-host lane_gate.admit probe at claim gates admission
+    (runner-agent.py ~4244-4280 rebinds env.target_host=HOST for pool
+    members). idc02 is only the envelope-default primary.
+  - /queue 2026-12-22 14:35: con01 runner-agent heartbeat fresh
+    (age ~4min, stale_after 900s) — its claim loop is live.
+  - Real-card evidence the probe path works on con01:
+    timer-alert-tony-omen-ada-memory-staleness (queue-staged
+    ops-readonly envelope, stage floor S1, lane_pool=con01/idc02)
+    deferred on con01 2026-12-21 16:24 —
+    "staged lane_envelope cannot be admitted by this host's lane right
+    now (supervised_required:stage admits supervised runs only
+    (unattended:false)) — the card stays queued ... (no attempt
+    burned)". Non-pool tony-omen deferred "not a member" same minute.
+    This is the OPS-2801 probe pattern repeating on a REAL card.
+
+  Lane stage — the single blocker:
+  - con01 ~/.local/state/opencode-lane/stage.json = S1 (verified
+    on-host 2026-12-22 14:10 by attempt 1; lane_gate review = HOLD,
+    jobs_completed.S1 = 0 < min_jobs 1).
+  - admit() at S1: stage.supervised=True denies every unattended
+    envelope (supervised_required); real queue-staged envelopes are
+    unattended -> cannot claim. At hypothetical S2 they would deny
+    weak_verifier (stage requires independent_devin; staged envelopes
+    carry held_out_py/command verifiers). Only S3 admits them clean
+    (verified by admit() probe 14:10).
+  - mn01 (this host): OPENCODE_LANES=1 + OPENCODE_BIN live in
+    runner-agent.service Environment (systemctl --user show,
+    verified 2026-12-22) but lane stage.json absent -> S0 and NOT in
+    STAGED_LANE_HOSTS — groundwork only (card
+    ops-opencode-lanes-mn01-omen, done 2026-12-20). Same for tony-omen.
+
+  Human gate — already escalated, NOT duplicated:
+  - Request con01-s1-canary-or-fasttrack OPEN on KNB-2780 since
+    2026-12-22 14:11 (raised by attempt 1): run the watched S1 canary
+    (~5min, envelope evals/opencode-lane/jobs/s1-opsread-con01-20261220.yaml
+    prefiled, unattended:false, heartbeat required) vs operator
+    fast-track (needs a lane_gate code path that does not exist) vs
+    hold. Suggested: watched canary.
+  - Older request con01-lane-is-at-s1-next-rung-s1-s2-need-4933ad on
+    the spec-gap card was answered 2026-12-20 ("Tony watches the
+    canary now") but the canary never ran — stage still S1.
+
+path_to_done: |
+  S1: 1 human-watched canary (Tony, ~5min) -> lane_gate review/promote.
+  S2: 5 s2-pilot-*-con01.yaml envelopes (prefiled, verifier
+      independent_devin) each need a devin verification session.
+  S3: 10-20 sampled jobs >=80% verified -> real free_lane claims admit.
+  Program card: opencode-lane-promote-con01-lane-stage-s-f4f0d3
+  (KNB-2780, backlog — explicitly multi-session, NOT a single dispatch).
+  Until then every re-dispatch of this spec-gap card re-verifies the
+  same block; the only state change that unblocks it is the KNB-2780
+  request being answered.
+
+done_condition_assessment: |
+  ">=2 hosts fleet-wide serve executor=opencode" — NOT met in the
+  serving sense: only idc02 (S3) serves unattended staged claims today.
+  con01 is pool-member + OPENCODE_LANES=1 + S1 (supervised-only);
+  mn01/omen are OPENCODE_LANES=1 but S0 + non-pool. Configured-to-serve
+  count is 4; actually-serving count is 1.
+  "queued free_lane card claims on new host without manual routing" —
+  plumbing proven (pool claim + admit probe + clean defer, live on a
+  real card), claim itself impossible until con01 reaches S3.
