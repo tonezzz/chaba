@@ -1,0 +1,68 @@
+id: caddy-dell-web-git-replace-stale-inode
+title: 'tony-dell web container: git checkout replaces bind-mounted Caddyfile inode — same stale-config hazard as
+  caddy-converge bug'
+column: backlog
+updated: 2026-12-22 20:33
+brief: 'Found during caddy-converge-file-bind-mount-inode-stale audit (2026-12-22): tony-dell quadlet web.container
+  single-file bind-mounts ~/CascadeProjects/chaba-tony-dell/stacks/web/Caddyfile. Every git pull/checkout that touches
+  the file replaces it atomically -> new inode -> container keeps serving the OLD inode until manual restart (caddy
+  reload validates/serves stale config). Currently in sync (inode 5133464 both sides) but latent on every Caddyfile-touching
+  pull. Same pattern also applies to camwall-edge containers (idc01/idc02/idc03, stacks/services + ~/.config/camwall-edge/Caddyfile)
+  if that'
+priority: medium
+tags:
+- infra
+- edge
+- caddy
+- bug
+spec: 'Audit + fix the remaining single-file Caddyfile bind mounts outside caddy-converge scope: (1) tony-dell web
+  quadlet — options: mount the stacks/web dir instead of the file, add a repo-sync/post-merge hook that restarts
+  web.service when the Caddyfile inode changes, or extend an existing converge path to cover it; (2) camwall-edge
+  — identify what writes ~/.config/camwall-edge/Caddyfile and whether atomic replace can strand the container; apply
+  the same inode-check/restart pattern or document why not needed. DONE WHEN: a git pull (or equivalent atomic replace)
+  that changes stacks/web/Caddyfile results in the running web container serving the new config without manual restart,
+  verified by podman exec web grep <marker> /etc/caddy/Caddyfile + a surface curl.'
+ref: SYS-3069
+comms:
+- at: 2026-12-22 20:33
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 20:33
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 20:33
+  from: chaba
+  text: 'spec-refs: 5 refs — 4 ok, 1 stale, 0 missing (declared-truth corpus) [STALE] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 20:33
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 20:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''caddy-converge-file-bind-mount-inode-stale'' (doing/running shares
+    atomic, bind, bug, caddy, caddyfile, container)'
+- at: 2026-12-22 20:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares bind, caddy,
+    caddyfile, container, etc, inode)'
+- at: 2026-12-22 20:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares document, etc, outside, scope)'
+- at: 2026-12-22 20:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares
+    bind, caddy, container, serve, web)'
+- at: 2026-12-22 20:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dell-systemd-user-unit-parked-bak-gravey-c13d5f'' (backlog/idle
+    shares container, podman, quadlet, stack)'
+- at: 2026-12-22 20:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vault-yml-multi-writer-conflict-secrets-c36908'' (backlog/idle
+    shares exec, git, outside, pull)'
+- at: 2026-12-22 20:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares outside, result)'
