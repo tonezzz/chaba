@@ -1,0 +1,80 @@
+---
+title: "git reflog 'pruned commits' storm — 24h soak verify (spec-gap remainder)"
+subtitle: >
+  2026-12-22, card git-reflog-pruned-commits-warning-storm-idc03-spec-gap.
+  Interim verify of the post-fix quiet window on idc03; 24-48h tail
+  time-gated and carded.
+icon: git-branch
+date: 2026-12-22
+card: git-reflog-pruned-commits-warning-storm-idc03-spec-gap
+parent_card: git-reflog-pruned-commits-warning-storm-idc03
+status: interim-clean-awaiting-24h-tail
+owner: devin
+
+summary: |
+  Spec-gap remainder of git-reflog-pruned-commits-warning-storm-idc03:
+  item (a) — verify the storm stays at 0 over 24-48h
+  (`journalctl grep -c "pruned commits"` on idc03). Earlier phases
+  (root cause, fleet audit, _gc_hygiene codification) merged in
+  0e776ffa; this dispatch is verify-only.
+
+  Live journal evidence (idc03, user journal, checked 17:28 ICT):
+    - LAST "pruned commits" line: 2026-12-22 14:21:22 ICT
+      (kanban-sync.sh against served checkout chaba-tony-dell).
+      Note: earlier than the disclosed "~15:45" interim expire — the
+      expire's effect is visible from the next git-op run onward.
+    - Count since 2026-12-22 15:40 ICT: 0.
+    - Count last 24h: 14,118 · last 48h: 29,186 (the storm itself).
+    - Clean window at check time: ~3.1h.
+
+  Git-op coverage inside the clean window (service starts since
+  14:21 ICT, each runs multiple git commands against the served
+  checkout's object store):
+    kanban-commit 13 · kanban-sync 13 · chaba-repo-sync 12 ·
+    merge-sweep 13 — 51 unit runs, 0 warnings on any.
+
+  kanban-sync.sh detail: it fetches + worktrees against
+  SRC=~/CascadeProjects/chaba-tony-dell (the served checkout) with
+  WT=~/CascadeProjects/chaba-kanban-sync — its warnings were the
+  served checkout's reflogs, same corruption source. No separate
+  latent condition.
+
+fix_liveness: |
+  Durable fix verified live on idc03 (not just merged):
+    - ~/CascadeProjects/chaba-tony-dell/scripts/git-safe-pull.sh
+      contains _gc_hygiene (grep count 3); healer
+      scripts/ops/git-reflog-prune-missing.py present, mode 755,
+      mtime 16:45 ICT (landed via chaba-repo-sync pull).
+    - ~/CascadeProjects/chaba (exec checkout) same: _gc_hygiene +
+      healer present.
+    - No .git/gc.log on served checkout — auto-gc not disabled.
+    - Direct probe: `git status` + `git log -g` on served checkout
+      print zero warnings; 2359 reflog files + 149 linked-worktree
+      log dirs healthy.
+  _gc_hygiene runs at the tail of every git-safe-pull (chaba-repo-sync
+  15-min cadence on idc03) — any recurrence is detected + healed
+  within one tick and reaps log loudly to journal -> host-logs.
+
+soak_status: |
+  IN PROGRESS — ~3.1h of the 24-48h window observed, all clean.
+  A single dispatch session cannot observe a 24h wall-clock window;
+  per the host-logs spec-gap precedent (verify executed -> definitive
+  finding -> remainder explicitly owned, not re-carded into a loop),
+  the tail is handed off three ways:
+    1. Backlog safety-net card (queue:false, time-gated) with the
+       exact re-check command — survives even if the parent closes.
+    2. Parent card comms — the re-check rides
+       git-reflog-pruned-commits-warning-storm-idc03's close-out,
+       whose done-when carries the same 24h window.
+    3. This trail doc — durable repo record.
+
+recheck: |
+  After 2026-12-23 14:30 ICT (24h after last warning 14:21:22):
+    ssh idc03 'journalctl --user --since "2026-12-22 14:21" \
+      2>/dev/null | grep -c "pruned commits"'
+  Expect 0. Optional 48h check after 2026-12-24 14:30 ICT.
+  If >0: warnings recurring means NEW objects deleted outside git
+  reachability (no git command does this — verified git 2.43) =
+  host-integrity issue; the healer should have logged heal activity
+  in the same journal window — check `journalctl --user | grep
+  git-reflog-prune-missing` before escalating.
