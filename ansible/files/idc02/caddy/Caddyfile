@@ -623,3 +623,27 @@ wiki.surf-thailand.com, wiki-internal.surf-thailand.com {
 		}
 	}
 }
+
+# KK music edge — card kk-music-public-edge (2026-12-22). Google OAuth via
+# oauth2-proxy quadlets on this host (stacks/idc02/oauth2-proxy/):
+#   :4180 musics root  -> navidrome on tony-dell tailnet :4533 (/rest/* bypass
+#                        so Subsonic/Tempo clients auth with navidrome creds)
+#   :4181 /viz*        -> kk-viz player on tony-dell :8322 (own proxy-prefix
+#                        instance; page embeds navidrome token so it MUST stay gated)
+musics.surf-thailand.com {
+	bind 45.136.236.190
+	tls /data/certs/surf-thailand.com.crt /data/certs/surf-thailand.com.key
+	handle /viz* {
+		reverse_proxy 127.0.0.1:4181
+	}
+	reverse_proxy 127.0.0.1:4180
+}
+
+# Immich photos edge — card immich-public-edge-photos (2026-12-22). Google
+# OAuth gate on the web UI; /api/* bypassed (skip-auth-route on the proxy) so
+# the Immich mobile app's own /api/auth login keeps working.
+photos.surf-thailand.com {
+	bind 45.136.236.190
+	tls /data/certs/surf-thailand.com.crt /data/certs/surf-thailand.com.key
+	reverse_proxy 127.0.0.1:4182
+}
