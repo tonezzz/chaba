@@ -1,8 +1,8 @@
 id: idc03-zram-swap-dead-kernel-6-8-0-155
 title: 'idc03: zram-swap.service crash-looping since 09:40 reboot — kernel 6.8.0-155 lacks zram module, swap down
   ~12GB->4GB'
-column: doing
-updated: 2026-12-22 14:17
+column: review
+updated: 2026-12-22 14:24
 brief: 'idc03 rebooted 2026-12-22 09:40 onto kernel 6.8.0-155. Since then zram-swap.service fails every ~5s (restart
   counter >2900): zram-swap-setup.sh exits 1 with zramctl: no free zram device found because modinfo zram -> Module
   zram not found (kernel extras for 6.8.0-155 not installed). /proc/swaps now shows only /swapfile 4GB; earlyoom
@@ -26,7 +26,7 @@ spec: 'Goal: restore zram swap on idc03 under kernel 6.8.0-155. Verified live 20
   restart counter stops climbing, swap total back to ~12GB.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797922489
   lane: free_lane
   lane_source: kw
@@ -35,6 +35,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261222-140754-goal-restore-zram-swap-on-idc0
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261222-140754-goal-restore-zram-swap-on-idc0/transcript.json
+    | devin-task-20261222-140754-goal-restore-zram-swap-on-idc0.service: Consumed 3min 53.458s CPU time, 418.4M
+    memory peak, 0B memory swap peak.'
+  verified: true
 comms:
 - at: 2026-12-22 13:54
   from: chaba
@@ -144,7 +148,34 @@ comms:
     zstd 8G prio 100, /proc/swaps lists it, NRestarts flat at 3124, swap total 12287MiB (~12GB). Other kernel modules:
     0 lsmod entries unresolved under 155, systemctl --failed=0. audit-hosts --host idc03 run — zram-swap enabled,
     no delta (remaining deltas pre-ex'
+- at: 2026-12-22 14:24
+  from: idc02
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261222-140754-goal-restore-zram-swap-on-idc0/transcript.json
+    | devin-task-2'
+- at: 2026-12-22 14:24
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-22 14:24
+  from: chaba
+  text: pushed dispatch/20261222-140754-goal-restore-zram-swap-on-idc0 to origin
+- at: 2026-12-22 14:24
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 14:24
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 14:24
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 14:24
+  from: chaba
+  text: auto-merged 52b2c0c7 (dispatch/20261222-140754-goal-restore-zram-swap-on-idc0) → origin/master
+- at: 2026-12-22 14:24
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-140754-goal-restore-zram-swap-on-idc0,
+    branch dispatch/20261222-140754-goal-restore-zram-swap-on-idc0'
 ref: OPS-3018
 claim:
   since: 2026-12-22 14:07
-  session: 20261222-140754-goal-restore-zram-swap-on-idc0
+review_kind: verify
