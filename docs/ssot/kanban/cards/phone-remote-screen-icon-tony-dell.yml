@@ -132,6 +132,10 @@ comms:
     AppImage, units, or history. apt candidate scrcpy 3.3.4-1 (278KB installed) and ALL deps already satisfied (libavcodec62/format62/util60/device62,
     libsdl2, libswresample6, libusb). Phone adb unreachable now: adb connect 100.92.65.6:5555 = Connection refused,
     adb mdns empty (tailnet pin'
+- at: 2026-12-22 10:43
+  from: devin
+  text: 'raised request scrcpy-is-not-installed-on-tony-dell-pro-1db495: scrcpy is NOT installed on tony-dell (probe:
+    no binary/pkg/flatpak/snap/docker anywhere; adb 34.0.5 IS present). Spec sa'
 action:
   type: dispatch
   status: running
@@ -145,3 +149,22 @@ action:
 claim:
   since: 2026-12-22 10:28
   session: 25691222-102946-tony-request-2026-12-22-add-an
+requests:
+- id: scrcpy-is-not-installed-on-tony-dell-pro-1db495
+  ask: 'scrcpy is NOT installed on tony-dell (probe: no binary/pkg/flatpak/snap/docker anywhere; adb 34.0.5 IS present).
+    Spec says stop and report the install decision. How should scrcpy get onto tony-dell? (Phone adb is also down
+    right now — 5555 refused, mDNS empty — so live screen proof waits on phone recovery regardless; idc03 phone-watchdog
+    daemon is active and may self-recover it.) Once installed, plan is ready: ~/.local/bin/phone-screen wrapper
+    (tailnet 100.92.65.6:5555 -> adb connect -> mDNS ephemeral wireless-debugging -> scrcpy --window-title, notify-send/zenity+nonzero
+    on failure) + ~/Desktop/Phone Screen.desktop launcher.'
+  status: open
+  at: 2026-12-22 10:43
+  from: devin
+  options:
+  - 'A: sudo apt install scrcpy on tony-dell (recommended — packaged 3.3.4-1, 278KB, ALL deps already present; needs
+    sudo so Tony runs it or approves)'
+  - 'B: portable user-level scrcpy tarball into ~/.local (no sudo, fully reversible rm -rf; latest upstream release;
+    deps verified present — I can do this on resume)'
+  - 'C: defer — retry after phone adb recovers / do it manually later'
+  suggested: 'A: sudo apt install scrcpy on tony-dell (recommended — packaged 3.3.4-1, 278KB, ALL deps already present;
+    needs sudo so Tony runs it or approves)'
