@@ -1,0 +1,86 @@
+id: idc03-zram-swap-dead-kernel-6-8-0-155
+title: 'idc03: zram-swap.service crash-looping since 09:40 reboot — kernel 6.8.0-155 lacks zram module, swap down
+  ~12GB->4GB'
+column: backlog
+updated: 2026-12-22 13:54
+brief: 'idc03 rebooted 2026-12-22 09:40 onto kernel 6.8.0-155. Since then zram-swap.service fails every ~5s (restart
+  counter >2900): zram-swap-setup.sh exits 1 with zramctl: no free zram device found because modinfo zram -> Module
+  zram not found (kernel extras for 6.8.0-155 not installed). /proc/swaps now shows only /swapfile 4GB; earlyoom
+  reports swap total 4095MiB vs 12287MiB pre-reboot — ~8GB swap capacity lost on a host that already wedges under
+  memory/CPU pressure. Declared unit dead = host-hygiene violation; also a wedge-risk regression for mddb-cms.'
+priority: high
+tags:
+- ops
+- idc03
+- host-hygiene
+- swap
+- kernel
+spec: 'Goal: restore zram swap on idc03 under kernel 6.8.0-155. Verified live 2026-12-22 ~13:55 ICT: modinfo zram
+  -> not found; zramctl empty; only /swapfile 4GB active; systemctl status zram-swap -> activating(auto-restart)
+  status=1/FAILURE counter ~2947. The unit is ansible-deployed (playbooks/zram-swap-deploy.yml per /usr/local/bin/zram-swap-setup.sh
+  header — playbook installs kernel extras on hosts where modinfo zram is missing). Likely fix: run the ansible
+  zram-swap playbook (or install the linux-modules-extra / zram-providing package for 6.8.0-155) then systemctl
+  restart zram-swap; verify zramctl shows /dev/zram0 8G zstd prio 100 and /proc/swaps lists it. Check whether other
+  idc03 kernel-dependent modules are also missing post-upgrade. Follow docs/kb/host-hygiene-rules.md; verify with
+  scripts/audit-hosts.py --host idc03 after fix. Done-when: zram-swap.service active, zram0 present in /proc/swaps,
+  restart counter stops climbing, swap total back to ~12GB.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797922489
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-22 13:54
+  from: chaba
+  text: classified as free_lane (kw:report* conf 1.00)
+- at: 2026-12-22 13:54
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-22 13:54
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 13:54
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''geopolitical_risk'' (verdict/NULL owned by geopolitical-risk-phase3-event-study)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-boot-did-not-restore-9494a6'' (backlog/idle
+    shares installed, reboot, rebooted, restore)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares back, present)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares reboot,
+    systemctl)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-idc02-local-bin-census'' (backlog/idle shares bin,
+    local)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares restore)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    header)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-digest-fleet'' (review/idle shares module)'
+ref: OPS-3018

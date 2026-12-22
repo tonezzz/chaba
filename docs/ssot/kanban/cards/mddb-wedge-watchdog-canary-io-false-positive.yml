@@ -1,0 +1,86 @@
+id: mddb-wedge-watchdog-canary-io-false-positive
+title: 'mddb-cms-wedge-watchdog: write-canary false-positives under heavy IO/maintenance load (killed live fts-reindex)'
+column: backlog
+updated: 2026-12-22 13:54
+brief: '2026-12-21 23:06 the watchdog auto-restarted mddb-cms mid /v1/fts-reindex (job-runs purge attempt 1): reindex
+  IO load stalled the write canary past its 10s max-time for 3 consecutive probes -> SIGTERM->SIGKILL, reindex died
+  at ~7min. The warmup grace (unit age <900s, vector-index loading) does not cover heavy-IO-but-healthy states.
+  The compact runbook had to manually stop the timer for attempts 2-3. Same class will recur on every backup/compact/reindex
+  window.'
+priority: medium
+tags:
+- ops
+- mddb
+- idc03
+- watchdog
+- self-heal
+spec: 'Goal: stop cms-wedge-watchdog.py from restarting mddb-cms when probes fail due to planned heavy IO/maintenance
+  rather than a real wedge. Evidence: docs/ssot/jobs/mddb/2026-12-22-mddb-cms-job-runs-fts-purge-compact.yml (attempt
+  1 killed 23:06:41) and docs/ssot/jobs/mddb/2026-12-22-mddb-embed-verify-24h.yml. Options to evaluate (pick one,
+  decision-assist): (a) maintenance kill-switch file (e.g. ~/.local/state/mddb-ops-maintenance/active checked by
+  watchdog, same pattern as the manual timer stop used 12-22); (b) IO/pressure-aware suppression — read /proc/pressure/io
+  or loadavg and extend probe timeout / defer restart while io.full.avg60 is extreme; (c) require N consecutive
+  canary failures AND a second signal (e.g. queue depth growing or health also failing) before restart for write-only
+  wedges. Constraint: must not delay detection of the real wedge class (2026-12-15 write storm, 2026-12-22 12:18
+  episode). Files: scripts/mddb/cms-wedge-watchdog.py, ssot.jobs.yml note for job mddb-cms-wedge-watchdog, tests
+  if a test file exists for the watchdog. Done-when: mechanism implemented + a dry-run/unit test showing suppression
+  during simulated IO stall and unchanged behavior otherwise; deploy = merge -> idc03 repo-sync picks up script
+  (no unit change needed).'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797922489
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-22 13:54
+  from: chaba
+  text: classified as free_lane (kw:probe* conf 1.00)
+- at: 2026-12-22 13:54
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-22 13:54
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 13:54
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares attempt, healthy, require, stall)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares false,
+    had, recur)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares defer, vector,
+    warmup)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-needs-you-parity'' (backlog/failed shares 10s, unchanged)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-slim-poll-activity-visuals'' (backlog/idle shares 10s, switch)'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-chronic-job-failures-triage'' (backlog/idle shares killed,
+    sigterm)'
+ref: OPS-3017
