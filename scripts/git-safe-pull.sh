@@ -76,6 +76,11 @@
 #      for the ~/.local/share/ada-scenario-runner staged copies
 #      (OPS-2067) — repo changes reach the smoke ExecCondition gate and
 #      weekly-suite wrapper without a manual install.sh.
+#   9. gc hygiene tail step (card
+#      git-reflog-pruned-commits-warning-storm-idc03): reap stale
+#      <gitdir>/gc.log files (their presence disables `git gc --auto`
+#      fleet-wide until removed by hand) and surgically heals reflogs
+#      that reference pruned commits — details at _gc_hygiene.
 #
 # Board write flock: before any worktree mutation the script takes the
 # same flock board-api.py holds across save()'s card read-modify-write
@@ -103,6 +108,9 @@
 #                                     under docs/ssot/ — see GENERATED_RE)
 #         SAFE_PULL_AUTOSTASH_GC_DAYS drop autostash entries older than
 #                                     N days (default 7; 0 disables GC)
+#         SAFE_PULL_GCLOG_MIN_AGE_S  min age (seconds) before a stale
+#                                     <gitdir>/gc.log is reaped by the
+#                                     gc-hygiene step (default 600)
 #         SAFE_PULL_STASH_ARCHIVE     patch archive dir for dropped
 #                                     stashes (default:
 #                                     ~/.local/share/chaba-stash-archive)
@@ -759,6 +767,49 @@ fi
 # refs only, never touches the worktree or board files — safe outside
 # the board lock and on no-op ticks.
 nf _gc_autostash
+
+# GC hygiene (card git-reflog-pruned-commits-warning-storm-idc03,
+# incident 2026-12-18→22 on idc03 served checkout): a failed
+# `git gc --auto` leaves <gitdir>/gc.log behind and git then refuses
+# ALL automatic cleanup until the file is removed by hand — auto-gc
+# was silently disabled for ~4 days while every git op printed
+# "reflog ... references pruned commits" (~14k journal lines/day
+# shipped to host-logs). Every pull doubles as the watchdog:
+#   1. reap gc.log files older than SAFE_PULL_GCLOG_MIN_AGE_S
+#      (default 600s — old enough that no in-flight gc owns it),
+#      renamed aside rather than deleted so the failure text survives.
+#   2. heal reflogs that reference pruned commits via
+#      scripts/ops/git-reflog-prune-missing.py — drops ONLY the
+#      dangling entries. `git reflog expire --expire-unreachable`
+#      cannot see missing objects (verified git 2.43) and
+#      `expire=now` burns the whole recovery reflog (the interim
+#      fix's disclosed tradeoff); the script removes just the bad
+#      lines. Reaps are loud on stderr -> journal -> host-logs.
+_gc_hygiene() {
+  local gd common gl now min_age="${SAFE_PULL_GCLOG_MIN_AGE_S:-600}"
+  gd="$GITDIR_ABS"
+  common="$(git rev-parse --path-format=absolute --git-common-dir \
+            2>/dev/null || true)"
+  now="$(date +%s)"
+  for gl in "$gd/gc.log" ${common:+"$common/gc.log"}; do
+    [ -f "$gl" ] || continue
+    [ $((now - $(stat -c %Y "$gl" 2>/dev/null || echo "$now"))) \
+      -ge "$min_age" ] || continue
+    echo "git-safe-pull: reaping stale $gl (auto-gc disabled since $(stat -c %y "$gl" 2>/dev/null | cut -d. -f1))" >&2
+    mv "$gl" "$gl.reaped-$TS" 2>/dev/null || rm -f "$gl"
+  done
+  # Prefer the target repo's copy; fall back to the copy next to this
+  # script so a checkout that has not yet pulled the healer still runs
+  # it (same bootstrap pattern as the merge drivers above).
+  local healer="$REPO/scripts/ops/git-reflog-prune-missing.py" selfdir
+  if [ ! -f "$healer" ]; then
+    selfdir="$(cd "$(dirname "$0")" 2>/dev/null && pwd)"
+    healer="$selfdir/ops/git-reflog-prune-missing.py"
+  fi
+  [ -f "$healer" ] && command -v python3 >/dev/null 2>&1 \
+    && nf python3 "$healer" "$REPO" || true
+}
+nf _gc_hygiene
 
 # Runner tooling self-heal (card
 # runner-tooling-drift-recurs-installed-ru-3aad1e): the ~/.local/bin
