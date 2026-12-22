@@ -2,7 +2,7 @@ id: web-srv-caddy-stale-bind-mount
 title: web-srv caddy converge silently no-ops — single-file bind mount pins stale inode (idc02 drift since ~Dec
   12)
 column: backlog
-updated: 2026-12-22 15:07
+updated: 2026-12-22 20:33
 brief: 'Found 2026-12-22 during ada-hub-persona-media-pwa: ansible copy in caddy-converge.yml writes ~/web-srv/caddy/Caddyfile
   via tempfile+rename (new inode), but the podman web container bind-mounts the single FILE — the mount keeps the
   OLD inode. On idc02 the container /etc/caddy/Caddyfile is dated Dec 12 13:53 (md5 f05d2e17) while the host file
@@ -75,3 +75,10 @@ comms:
     — mirror pulled new Caddyfile at 15:04 (has ada-kk + immich routes) but container still serves the 12:04 +07
     inode (0 ada-kk, 0 immich matches on disk). RUNNING config (admin :2018) DOES have immich (loaded pre-divergence)
     but NOT ada-kk. Hazard: any `caddy reload` inside t'
+- at: 2026-12-22 20:33
+  from: devin
+  text: 'RESOLVED by caddy-converge-file-bind-mount-inode-stale fix (commit d5552bb, dispatch 20261222-201943).
+    The idc02 web drift healed itself on the first converge run under the new playbook: inode check detected container
+    1584106 vs host 2181844 -> throwaway validate -> systemctl --user restart web.service -> sha256 verified. Now
+    inode+md5 match canonical (5e845055), :8099 -> 200. The playbook now self-heals this class of drift on every
+    run, so this card can close once merged.'
