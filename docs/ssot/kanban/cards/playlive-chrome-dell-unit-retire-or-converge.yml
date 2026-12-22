@@ -1,0 +1,82 @@
+id: playlive-chrome-dell-unit-retire-or-converge
+title: 'playlive-chrome.service on tony-dell: retire or converge to ansible wrapper (disabled 2026-12-22)'
+column: backlog
+updated: 2026-12-22 14:55
+tags:
+- tony-dell
+- playlive
+- systemd
+- decision
+spec: 'tony-dell ~/.config/systemd/user/playlive-chrome.service was enabled but structurally broken: hardcodes Environment=DISPLAY=:20
+  (exists only during a chrome-remote-desktop session — CRD host was dead most of the time), direct ExecStart bypasses
+  the ansible launch wrapper (~/.local/bin/playlive-chrome-launch.sh equivalent at ansible/files/playlive/playlive-chrome-launch.sh
+  which probes displays + supports CDP_HEADLESS=1 + uses --password-store=gnome-libsecret for the Chrome>=150 os_crypt
+  fix), Restart=on-failure, After=graphical-session.target. Failed at every boot 2026-12-22 (Missing X server or
+  $DISPLAY, then X connection error when session-c1 was killed). Disabled via `systemctl --user disable` 2026-12-22.
+
+
+  Context: deploy-playlive-browser.yml playlive_browser_lanes deliberately EXCLUDES tony-dell (":9222 is the playwright
+  verification lane, different profile, no Google login"). SSOT playlive-hosts.yml declares tony-dell cdp http://127.0.0.1:9222
+  = "Local headless Chrome CDP (fallback target)" — now served by chrome-cdp-headless.service (enabled 2026-12-22,
+  verified /json/version 200).
+
+
+  Decision needed: (a) retire — park/remove the unit file entirely since dell has no headed playlive lane; or (b)
+  converge — add tony-dell to playlive_browser_lanes with CDP_HEADLESS=1 drop-in if the Google-login playlive-chrome
+  profile (~/.config/playlive-chrome, opens ada-ha opencode-worker page) is still wanted here. Recommend (a) retire/park
+  unless Tony still uses that profile on dell.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797926101
+  lane: codemod
+  lane_source: kw
+comms:
+- at: 2026-12-22 14:55
+  from: chaba
+  text: classified as codemod (kw:retire conf 1.00)
+- at: 2026-12-22 14:55
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 14:55
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''product_launch'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''nesttools-door-display-vcast'' (backlog/idle shares bypass, display)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chrome-remote-desktop-dell-host-exits-clean'' (backlog/queued shares
+    chrome, desktop, drop, remote)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares 127,
+    200, password, store)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-boot-did-not-restore-9494a6'' (backlog/idle
+    shares boot, enabled, launch)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares boot,
+    systemctl, user)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (backlog/idle shares google, http, login)'
+- at: 2026-12-22 14:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''xrdp-consumer-failure-readonly-diagnosis'' (review/done shares
+    broken, desktop, remote)'
+ref: OPS-3024
