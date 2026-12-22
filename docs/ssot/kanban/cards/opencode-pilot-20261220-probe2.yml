@@ -1,6 +1,6 @@
 id: opencode-pilot-20261220-probe2
 title: 'opencode lane pilot 1/3: read-only host health probe on idc02 (fixed model)'
-column: backlog
+column: doing
 updated: 2026-12-22 16:38
 brief: OPS-2747 measurement chore. Trivial read-only probe through executor=opencode pinned to idc02; declared artifact
   under evals/opencode-lane/out/. Supersedes opencode-pilot-20261220-probe whose envelope pinned the disabled litellm/agent-local
@@ -54,15 +54,16 @@ action:
       required: true
       stale_s: 300
     timeout_s: 420
-  status: queued
+  status: running
   queued_at: 1797932283
-  attempts: 0
+  attempts: 1
   last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=0; retry hint:
     land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
   sweep:
     zero_commit: 2026-12-22 14:44
     zero_commit_streak: 6
     stale_running: 2026-12-20 01:39
+  runner: idc02
 ref: OPS-2793
 comms:
 - at: 2026-12-20 01:30
@@ -207,7 +208,10 @@ comms:
 - at: 2026-12-22 16:38
   from: tony
   text: retry requested
+- at: 2026-12-22 16:38
+  from: idc02
+  text: claimed
 spec_verified: '2026-12-20'
 claim:
-  since: 2026-12-22 14:31
+  since: 2026-12-22 16:38
 review_kind: verify

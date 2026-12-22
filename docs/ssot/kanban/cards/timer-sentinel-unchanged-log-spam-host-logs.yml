@@ -1,7 +1,7 @@
 id: timer-sentinel-unchanged-log-spam-host-logs
 title: timer-sentinel UNCHANGED stdout lines ship to host-logs (~7k docs/day on tony-omen)
-column: doing
-updated: 2026-12-22 16:33
+column: review
+updated: 2026-12-22 16:38
 priority: medium
 tags:
 - log-shipper
@@ -28,7 +28,7 @@ spec: 'Found 2026-12-22 during host-logs inflow attribution (card host-logs-infl
   still ships its card-fire line. Verify via shipper journal "N shipped" delta on tony-omen before/after.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797930441
   lane: free_lane
   lane_source: kw
@@ -37,6 +37,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: 25691222-163158-found-2026-12-22-during-host-l
+  result: 'exit=0 mage.version=1.11.0, io.modelcontextprotocol.server.name=io.github.github/github-mcp-server) |
+    devin-task-25691222-163158-found-2026-12-22-during-host-l.service: Consumed 41.221s CPU time over 1min 51.946s
+    wall clock time, 1.5G memory peak.'
+  verified: true
 comms:
 - at: 2026-12-22 16:07
   from: chaba
@@ -141,7 +145,34 @@ comms:
     bd70c48bdca on dispatch branch). classify() verified: UNCHANGED→dropped, COMMENT/CARD/REOPEN fire lines still
     ship as failed. Live tony-omen shipped-delta verification pending merge + exec-checkout sync — expect ~7k docs/day
     reduction.'
+- at: 2026-12-22 16:38
+  from: tony-dell
+  text: 'finished (ok): exit=0 mage.version=1.11.0, io.modelcontextprotocol.server.name=io.github.github/github-mcp-server)
+    | devin-task-2569122'
+- at: 2026-12-22 16:38
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-22 16:38
+  from: chaba
+  text: pushed dispatch/25691222-163158-found-2026-12-22-during-host-l to origin
+- at: 2026-12-22 16:38
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 16:38
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 16:38
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 16:38
+  from: chaba
+  text: auto-merged 0c5ef870 (dispatch/25691222-163158-found-2026-12-22-during-host-l) → origin/master
+- at: 2026-12-22 16:38
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691222-163158-found-2026-12-22-during-host-l,
+    branch dispatch/25691222-163158-found-2026-12-22-during-host-l'
 ref: SYS-3035
 claim:
   since: 2026-12-22 16:31
-  session: 25691222-163158-found-2026-12-22-during-host-l
+review_kind: verify
