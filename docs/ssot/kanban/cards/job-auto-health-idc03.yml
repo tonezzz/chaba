@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-22 23:24
+updated: 2026-12-23 01:23
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,10 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-20 06:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: yomi-update-all — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-yomi-update-all-rec-e7
 - at: 2026-12-20 07:24
   from: chaba
   text: '[job-health-sweep] NEW failure on idc03: qc-scoreboard (QC Scoreboard (morning+evening)) — timer-no-next-elapse
@@ -1051,5 +1047,9 @@ comms:
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: kanban-sync — was failing (timer-no-next-elapse), now green.'
   req: jhs-idc03-kanban-sync-rec-e29
+- at: 2026-12-23 01:23
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: board-janitor — was failing (consecutive-failures:7), now green.'
+  req: jhs-idc03-board-janitor-rec-e10
 action:
   status: done
