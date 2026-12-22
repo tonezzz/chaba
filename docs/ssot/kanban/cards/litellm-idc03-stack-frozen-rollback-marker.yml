@@ -1,7 +1,7 @@
 id: litellm-idc03-stack-frozen-rollback-marker
 title: Mark stacks/idc03/litellm + deploy-litellm-gateway.yml as frozen rollback (post MEM-1879)
 column: doing
-updated: 2026-12-22 19:14
+updated: 2026-12-22 19:29
 priority: low
 tags:
 - ops
@@ -118,6 +118,13 @@ comms:
     the grand-rename — the live instance was on idc02 (mo; Gateway-host moves silently stale per-host vault slots
     — re-run the render-vs-li; Playbook-embedded unit copies and ssot.jobs.yml rendered units drift silently — ;
     `docs/ssot/infrastructure/ssot.home-assistant.tony.yml` is st'
+- at: 2026-12-22 19:29
+  from: devin
+  text: 'DONE (dispatch 25691222-191409, commits e5b1ac6 + cb8478e on dispatch branch). Chose (a) hardened: deploy-litellm-gateway.yml
+    header marked FROZEN-ROLLBACK-DO-NOT-CONVERGE AND hard-gated — refuses every run incl --check without -e litellm_frozen_ack=true,
+    so the stale-config trap cannot fire; rollback path preserved. stacks/idc03/litellm/{stack.yml,config.yaml,deploy.sh}
+    all carry the frozen marker. Units decision: litellm-ledger/-restart/-budget-watch confirmed MOVED to idc02
+    (ssot.jobs.yml hos'
 ref: OPS-3056
 claim:
   since: 2026-12-22 19:13
