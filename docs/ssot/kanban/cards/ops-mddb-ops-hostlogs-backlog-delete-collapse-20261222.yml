@@ -1,0 +1,70 @@
+id: ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222
+title: 'mddb-ops host-logs: 626k expired-doc backlog on 33GB bloat — delete path ~0.5 docs/s, prune-old-docs cannot
+  drain'
+column: backlog
+updated: 2026-12-22 07:14
+priority: high
+tags:
+- mddb
+- retention
+- prune-old-docs
+- idc03
+- ops-bank
+spec: 'Found during ops-mddb-cms-jobruns-prune-bbolt-compact-20261222 (2026-12-22). prune-old-docs.service on idc03
+  has timed out at the 3h cap on 12-19/20/21 (OPS-1679 recurring). Root cause is NOT job-runs: host-logs on mddb-ops
+  :11026 holds 917,052 docs of which 626,826 are expired (>3d) — a ~3-week backlog. Measured on 2026-12-22 ~07:1x
+  ICT: /v1/export streams all 917k docs (456MB) in <60s, but a single 500-doc /v1/delete-batch exceeded the 300s
+  client timeout and committed only ~167-219 docs server-side (~0.1-0.6 docs/s vs ~23 docs/s verified 2026-12-06).
+  The ops DB is 33.2GB with metaIndexCount=4.62M on host-logs alone; it regrew 7.48GB -> 33GB in ~2 days after the
+  2026-12-20 compact (delete churn + meta-index/bloat, not ingest ~88k docs/day x ~0.5KB). Host state amplifies:
+  load ~7.8 on 4 cores, 6G swap used, mddb-ops container MemoryMax=2G/GOMEMLIMIT=1300MiB with ~46MB available. At
+  current delete speed the backlog needs weeks of continuous deleting — every 09:30 run burns 3h, deletes a slice,
+  SIGTERMs; backlog self-reinforces. Evidence trail: docs/ssot/jobs/mddb/2026-12-22-jobruns-prune-dryrun-timer-diagnosis.yml.
+  GATE: do NOT run deletes, compaction, or collection drops until Tony picks an approach on this card''s request
+  — options cover compact-then-drain vs drop/recreate vs fork fix. Note the compact lane headroom gate needs ~1.2x33G+10GiB
+  ~= 50GiB free vs ~43GiB avail on idc03 / — freeing the 65G mddb-cms precompact rollback (soaked ~30h, health verified)
+  is the obvious enabler but is itself a decision.'
+ref: MEM-2967
+comms:
+- at: 2026-12-22 07:14
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 07:14
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 07:14
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 07:14
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-22 07:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-mddb-cms-jobruns-prune-bbolt-compact-20261222'' (doing/running
+    shares 20261222, bbolt, compact, prune)'
+- at: 2026-12-22 07:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares cause, collapse,
+    drain, ict, load)'
+- at: 2026-12-22 07:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-market-sentiment-doc-is-rolling-1-d-c5888d'' (review/done
+    shares churn, server, side)'
+- at: 2026-12-22 07:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares 300, 500)'
+- at: 2026-12-22 07:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''xrdp-consumer-failure-readonly-diagnosis'' (backlog/queued shares
+    diagnosi, rollback)'
+- at: 2026-12-22 07:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares alone, cannot,
+    fork)'
+- at: 2026-12-22 07:14
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares cause,
+    committed)'
