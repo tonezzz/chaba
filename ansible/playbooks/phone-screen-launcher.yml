@@ -101,8 +101,12 @@
       check_mode: false
 
     - name: Check whether an existing Phone Screen launcher is ours
-      ansible.builtin.command: >-
-        grep -q '^Exec={{ phone_screen_wrapper }}$' {{ phone_screen_desktop }}
+      ansible.builtin.command:
+        argv:
+          - grep
+          - "-q"
+          - "^Exec={{ phone_screen_wrapper }}$"
+          - "{{ phone_screen_desktop }}"
       register: phone_screen_desktop_managed
       changed_when: false
       failed_when: false
@@ -167,8 +171,13 @@
         - phone_screen_enabled | bool
 
     - name: Mark launcher trusted where the desktop metadata service permits it
-      ansible.builtin.command: >-
-        gio set {{ phone_screen_desktop }} metadata::trusted true
+      ansible.builtin.command:
+        argv:
+          - gio
+          - set
+          - "{{ phone_screen_desktop }}"
+          - metadata::trusted
+          - "true"
       changed_when: false
       failed_when: false
       when:
@@ -184,7 +193,10 @@
         - not ansible_check_mode
 
     - name: Validate desktop launcher syntax
-      ansible.builtin.command: desktop-file-validate {{ phone_screen_desktop }}
+      ansible.builtin.command:
+        argv:
+          - desktop-file-validate
+          - "{{ phone_screen_desktop }}"
       changed_when: false
       when:
         - phone_screen_apply | bool
