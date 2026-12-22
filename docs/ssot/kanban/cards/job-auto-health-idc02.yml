@@ -1,7 +1,7 @@
 id: job-auto-health-idc02
 title: Job health sweep — declared-job failures on idc02
-column: done
-updated: 2026-12-22 23:27
+column: review
+updated: 2026-12-23 01:27
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -21,21 +21,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc02.'
 ref: OPS-1461
 comms:
-- at: 2026-12-16 13:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: embed-pool-capacity-idc02 (Embed-pool capacity producer (idc02
-    -> MDDB embed-pool-capacity)) — timer-no-next-elapse — journal: 1213 attempt(s), 1207 success(es), consec-fail=0'
-  req: jhs-idc02-embed-pool-capacity-idc02-new-e6
-- at: 2026-12-16 13:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: kk-mac-model-status (Refresh kk-mac model status annotation (OpenChamber
-    picker)) — timer-no-next-elapse — journal: 3458 attempt(s), 3458 success(es), consec-fail=0'
-  req: jhs-idc02-kk-mac-model-status-new-e28
-- at: 2026-12-16 13:23
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc02: takeout-nest-pack-worker (Takeout-nest pack worker — idc02) —
-    timer-no-next-elapse — journal: 3459 attempt(s), 3459 success(es), consec-fail=0'
-  req: jhs-idc02-takeout-nest-pack-worker-new-e37
 - at: 2026-12-16 14:27
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc02: cms-publish-site — was failing (timer-no-next-elapse), now green.'
@@ -1047,5 +1032,16 @@ comms:
 - at: 2026-12-22 23:27
   from: chaba
   text: closed by chaba
+- at: 2026-12-23 01:27
+  from: chaba
+  text: moved done -> review
+- at: 2026-12-23 01:27
+  from: chaba
+  text: '[job-health-sweep] 1 job(s) failing again on idc02 — card reopened.'
+- at: 2026-12-23 01:27
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc02: log-shipper (Log shipper (local journald -> MDDB host-logs)) —
+    timer-no-next-elapse — journal: 61 attempt(s), 55 success(es), consec-fail=0'
+  req: jhs-idc02-log-shipper-new-e36
 action:
   status: done
