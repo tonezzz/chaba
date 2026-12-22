@@ -2,7 +2,7 @@ id: ops-embed-pool-degraded-to-single-upstre-ba85be
 title: 'ops: embed-pool degraded to single upstream (tony-omen) — idc02 ollama inactive, dell tunnel dead; CMS vector-search
   embeds ~2-4.5s vs 2.5s breaker'
 column: doing
-updated: 2026-12-22 07:11
+updated: 2026-12-22 07:21
 priority: high
 spec: 'Found during ops-mddb-cms-vector-search-latency-recall-20261222 (2026-12-22 ~07:00 +07 probes).
 
@@ -146,6 +146,13 @@ comms:
     on 1500-char batches when upstreams are cold/degrade; Duplicate systemd units survive job migrations: ssot.jobs.yml
     said con01 but ome; embed-pool-shim /health `upstreams`/`defer_upstreams` membership changes over ti; job timeout
     bumps in ssot.jobs.yml only take effect on the li'
+- at: 2026-12-22 07:21
+  from: devin
+  text: done — live remediation + watch fix committed on dispatch branch (4d37e43). (A) idc02 ollama restarted;
+    ollama-data volume was EMPTY so bge-m3+nomic re-pulled, embed verified. (B) idc03 tonydell-ollama-tunnel ssh
+    session was half-dead (channels connect-failed, unit active) — restarted, :11446 embed 200 ~10s. Overflow tier
+    now 3/5 serving (idc02 ~9s, con01 ~14s, dell ~10s); kk-mac+bridge down by design. (D) embed-upstream-watch now
+    probes every defer upstream with a direct /api/embed (parallel, 1
 ref: MEM-2965
 claim:
   since: 2026-12-22 07:10
