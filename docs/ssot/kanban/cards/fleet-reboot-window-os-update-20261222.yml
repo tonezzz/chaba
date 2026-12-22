@@ -1,6 +1,6 @@
 id: fleet-reboot-window-os-update-20261222
 title: Fleet reboot window — 5 hosts pending kernel/lib updates from os-update run
-column: backlog
+column: doing
 updated: 2026-12-22 09:37
 brief: 'OPS-2973 applied 233+127+102+81+25+21+18 package updates across 7 hosts cleanly, but 5 require reboot to
   activate: tony-dell, tony-omen, idc03, idc02, con01. Verified live: idc03 reboot-required (7 pkgs), tony-dell
@@ -18,15 +18,16 @@ spec: 'Decision needed from Tony: when to reboot the 5 pending hosts. Constraint
   clears + critical units active (board-api, mddb, tailscale) before moving to next host.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797907035
   lane: devin
   lane_source: fallback
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-22 09:35
     session_gone: 2026-12-22 09:35
+  runner: idc02
 comms:
 - at: 2026-12-22 09:21
   from: chaba
@@ -125,7 +126,10 @@ comms:
   from: local
   text: 'pub alert: card stalled: fleet-reboot-window-os-update-20261222 on idc03 — runner tony-dell unreachable
     — requeued — runner tony-dell unreachable — requeued [evt-bc3f15e2a330c9fd]'
+- at: 2026-12-22 09:37
+  from: idc02
+  text: claimed
 ref: OPS-2977
 claim:
-  since: 2026-12-22 09:22
+  since: 2026-12-22 09:37
 spec_verified: '2026-12-22'
