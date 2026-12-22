@@ -1,7 +1,7 @@
 id: fix-models-sync-route-truth-idc02
 title: opencode-models-sync reads stale litellm config — route truth moved idc03->idc02 (MEM-1879)
-column: doing
-updated: 2026-12-22 19:02
+column: review
+updated: 2026-12-22 19:10
 spec_verified: '2026-12-19'
 brief: 'DIAGNOSED 2026-12-19: all 5 opencode-models-sync jobs pass --from-config stacks/idc03/litellm/config.yaml
   as route truth, but litellm now serves fleet-wide FROM idc02 (idc03 runs litellm-fwd.socket TCP-forward -> idc02:4000,
@@ -106,9 +106,33 @@ comms:
     18:46, idc02 18:40, omen 18:53, mn01 18:54), 0 profile_route_missing in 6h journals, all 13 pin/alert cards
     done. Closed remaining spec gap in f8614c15e54: all 6 opencode-models-sync notes now name idc02 config as route
     truth post MEM-1879 + flag stacks/idc03 copy as stale roll'
+- at: 2026-12-22 19:10
+  from: idc02
+  text: 'finished (ok): exit=0 : ~/.local/share/devin-dispatch/tasks/20261222-185010-fix-in-docs-ssot-infrastructur/transcript.json
+    | devin-task'
+- at: 2026-12-22 19:10
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 19:10
+  from: chaba
+  text: pushed dispatch/20261222-185010-fix-in-docs-ssot-infrastructur to origin
+- at: 2026-12-22 19:10
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 19:10
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 19:10
+  from: chaba
+  text: auto-merged ef4b097b (dispatch/20261222-185010-fix-in-docs-ssot-infrastructur) → origin/master
+- at: 2026-12-22 19:10
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-185010-fix-in-docs-ssot-infrastructur,
+    branch dispatch/20261222-185010-fix-in-docs-ssot-infrastructur'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797940149
   target_host: idc02
   lane: devin
@@ -117,6 +141,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261222-185010-fix-in-docs-ssot-infrastructur
+  result: 'exit=0 : ~/.local/share/devin-dispatch/tasks/20261222-185010-fix-in-docs-ssot-infrastructur/transcript.json
+    | devin-task-20261222-185010-fix-in-docs-ssot-infrastructur.service: Consumed 5min 27.228s CPU time, 1.0G memory
+    peak, 0B memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-22 18:49
-  session: 20261222-185010-fix-in-docs-ssot-infrastructur
+review_kind: verify
