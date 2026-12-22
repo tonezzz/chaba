@@ -1,0 +1,68 @@
+---
+title: "job-runs >21d prune dry-run (expired=0) + prune-old-docs timer failure diagnosis — host-logs ops-bank delete collapse"
+subtitle: >
+  2026-12-22 ~07:20 ICT, card ops-mddb-cms-jobruns-prune-bbolt-compact-20261222
+  (idc03 dispatch). Dry-run against :11027 job-runs returned expired=0 —
+  nothing to prune; the 57GiB bbolt was already reclaimed the prior night
+  by mddb-cms-job-runs-fts-reindex-purge-off-92c07f (69.4GB -> 5.9GB,
+  boot 1m15s -> 0.77s). The recurring prune-old-docs.service timeouts are
+  NOT a job-runs problem: they are the host-logs bulk drain on mddb-ops
+  :11026, where a 626k-doc expired backlog meets a 33GB bloated DB whose
+  delete path runs at ~0.1-0.6 docs/s — three orders of magnitude too
+  slow for the 3h unit cap.
+icon: database-search
+date: 2026-12-22
+card: ops-mddb-cms-jobruns-prune-bbolt-compact-20261222
+status: diagnosed
+owner: devin
+
+summary: |
+  Two questions, two answers. (1) job-runs >21d prune: dry-run says
+  expired=0 — correct, not a bug. meta.ts stamping began ~2026-12-13
+  (job-run-distill-mddb-scan-fix); the ~466k older docs carry no ts and
+  are permanent bounded residue per ssot.mddb-retention.yml, and every
+  ts-bearing doc is <=9d old. The 21d window first matches ~2027-01-03.
+  (2) prune-old-docs.service timeouts (OPS-1679, recurring 12-19/20/21):
+  root cause is host-logs on mddb-ops :11026 — 917,052 docs of which
+  626,826 are expired (>3d), a ~3-week backlog built while the sweep kept
+  dying at the 3h TimeoutStartSec. Export is fine (456MB ndjson in <60s)
+  but deletes collapsed: one 500-doc /v1/delete-batch exceeded the 300s
+  client timeout and committed only ~167-219 docs server-side
+  (~0.1-0.6 docs/s effective vs the ~23 docs/s verified shape of
+  2026-12-06). At that rate the 626k backlog needs weeks of continuous
+  deleting — the sweep can never catch up, so every 09:30 run burns 3h,
+  deletes a small slice, SIGTERMs, and the timer-alert reopens.
+
+verified_state:
+  cms_job_runs: "601,319 docs on :11027; mddb.db 6,089,859,072B (was 69,369,376,768B pre-compact); startup complete elapsed=774ms at 2026-12-22 01:06 (was 1m14.9s at 12-21 19:50)"
+  cms_dry_run: "python3 scripts/ada/prune-old-docs.py --dry-run --only job-runs -> 'job-runs: expired 0, would delete 0 (>21d on ts @100.102.134.91:11027, deleteWhere)' in 2s"
+  ts_stamp_check: "job-runs docs written >=2026-12-21 carry meta.ts ISO-UTC (e.g. acme-cron/20261221T195347p0700 ts=2026-12-21T12:53:47+00:00); pre-12-13 docs have no ts (sample acme-cron/20261208T195403p0700)"
+  ops_host_logs: "917,052 docs / 3,498 revs / metaIndexCount=4,619,642 on :11026; deleteWhere dryRun matched=626,826 for ts<2026-12-19 (3d cutoff approx); total db 33.2GB"
+  ops_db_regrowth: "mddb-ops-compact result json (tony-dell): 2026-12-19T23:30Z compacted 14.17GB -> 7.48GB (docs_post=851,231); file is 31-33GB again by 2026-12-22 07:12 — ~4x regrowth in ~2 days driven by delete churn + meta-index/bloat, NOT ingest (~88k docs/day x ~0.5KB)"
+  delete_probe: "500-doc delete-batch from live export keys: curl -m 300 timed out, no response; matched fell 626,826 -> 626,607 over ~15min (~0.1-0.6 docs/s); orphaned server handler kept committing past client timeout (OPS-1502 shape)"
+  export_probe: "POST /v1/export host-logs ndjson: 456,316,119B / 917,052 lines in <60s — export is NOT the bottleneck"
+  sweep_order: "SSOT sweeps list host-logs ops bulk FIRST — the dying leg blocks every later collection (ada-ha-*, devin-handoff 250k, job-runs) until the 3h SIGTERM"
+
+root_cause_chain:
+  - "host-logs inflow ~88k docs/day (measured: 290k non-expired over ~3.3d) — ~3x the ~30k/day the SSOT notes assume; 3d retention steady-state ~264k docs, meta-index ~1.3M entries"
+  - "sweep started missing runs (timeouts since at least 12-19; journal only retains 12-20/21 — both result=timeout, ~12-16s CPU in 3h wall = blocked on I/O)"
+  - "backlog -> 917k docs / 4.6M meta-index entries -> ops DB bloated to 33GB (post-compact regrowth)"
+  - "bbolt delete on a 33GB file under memory pressure (host: load ~7.8/4 cores, 6G swap used, mddb-ops container at MemoryMax=2G/GOMEMLIMIT=1300MiB, 46MB available) -> ~0.1-0.6 docs/s"
+  - "deleteWhere fallback is worse (~55 docs/min historical) — bulk path is correct, the DB state is the problem"
+
+recommended_next_steps:
+  - "Off-cycle mddb-ops compaction in a quiet window (lane exists: playbooks/mddb-ops-maintenance.yml --tags compact -e mddb_compact_target=ops; NOTE headroom gate needs ~1.2x33G+10GiB ~= 50GiB free vs 43GiB avail — may need the 65G cms precompact rollback or other space freed first, or gate relaxation)"
+  - "After compact, run ONE extended manual drain: systemd-run --user prune-old-docs.py --budget-seconds 0 (or repeated nightly runs) — deletes are idempotent; even at recovered ~23 docs/s the 626k backlog needs ~7.5h continuous"
+  - "Alternative for the backlog specifically: collection drop/recreate loses ~290k live (<3d) docs — logs-report.py 7-day baseline degrades for days; Tony decision, not dispatch-safe"
+  - "Consider fork/script change: smaller BULK_DELETE_CHUNK (e.g. 100-200) so each call fits the write timeout without orphaned handlers, or a deleteWhere limit raise on compacted DBs"
+  - "Re-check host-logs inflow measurement (~88k/day vs ~30k assumed) — shipper fleet may have grown; retention math in ssot.mddb-retention.yml notes may need updating"
+
+non_goals:
+  - "No deletes were run against job-runs (expired=0 — nothing to delete)"
+  - "No changes to prune-old-docs.py or ssot.mddb-retention.yml — the policy is correct; the DB state is the problem"
+  - "mddb-ops compaction NOT attempted — headroom gate would skip (43GiB free < ~50GiB needed) and it is a different bank/card scope"
+
+verification:
+  - "dry-run command + output captured above (exit 0, 2s)"
+  - "mddb-cms /v1/health healthy; /v1/stats job-runs documentCount=601,319"
+  - "deleteWhere dryRun matched counts recorded at three points (626,826 / 626,659 / 626,607) proving slow server-side commit of the probe batch"
