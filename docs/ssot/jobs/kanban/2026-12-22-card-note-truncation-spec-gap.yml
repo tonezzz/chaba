@@ -1,0 +1,55 @@
+title: Card note 500-char silent truncation — spec-gap root cause + fix
+subtitle: >
+  2026-12-22 ~07:4x-08:xx +07: dispatch
+  20261022-073824-remainder-of-ops-mddb-cms-vect (attempt 2).
+  ops-mddb-cms-vector-search-latency-recall-20261222-spec-gap's only
+  "uncovered item" was a phantom — the parent card's note was cut
+  mid-word at capture. Root-caused to board-api's note[:500] cap and
+  made the truncation visible instead of silent.
+icon: wrench
+card: ops-mddb-cms-vector-search-latency-recall-20261222-spec-gap
+parent_card: ops-mddb-cms-vector-search-latency-recall-20261222
+date: 2026-12-22
+dispatch: 20261222-073824-remainder-of-ops-mddb-cms-vect
+status: done
+owner: devin
+
+summary: |
+  The spec-gap remainder existed because the parent card's `note:`
+  field ends mid-word at "...rescore/disk I/O ac" — board-api's
+  do_create caps `note` at 500 chars (`card["note"] = note[:500]`).
+  Dispatch task text falls back to `title + note` when `spec` is
+  absent (dispatch_task.build_task_text), so for note-only ops cards
+  the note IS the spec — and the cap silently cut the done-conditions
+  list. The first dispatch covered both visible asks (latency
+  breakdown + oversample=10 recall, both verified) but honestly
+  declared the truncated tail not-done; merge-sweep auto-carded this
+  remainder; attempt 1 produced nothing and failed the gate.
+
+  Recovery attempt: the full note text is unrecoverable — the cap
+  applied at capture (first card commit 7e76287907f already stores
+  the truncated text; live /cards returns the same). No spec:/help:
+  field was sent; the pre-truncation body existed only in the capture
+  client.
+
+  Fix (this branch): over-cap notes now store `note[:497] + "..."`
+  and do_create appends a chaba comms warning naming the dropped char
+  count and pointing spec-length text at `spec:`. Truncation is now
+  visible in the YAML, the board UI, and the dispatch prompt instead
+  of silent. Matches the codebase's own "over-cap is a loud 400,
+  never silent truncation" rule for lesson bodies
+  (card lesson-body-max-20000-silent-truncation-190549).
+
+changes:
+  - "scripts/board/board-api.py do_create — note >500 chars stores a '...'-terminated 500-char note + comms warning 'note truncated at 500 chars (N dropped) — long spec/done-conditions text belongs in spec:'"
+  - "tests/board/test_executor_contract.py — test_create_note_truncation_is_visible (marker + warning + short-note passthrough)"
+
+verification:
+  - "python3 -m pytest tests/board/test_executor_contract.py::BoardApiContractTest — 16 passed, 6 subtests"
+  - "python3 -m pytest tests/board/test_card_set_ref.py — 7 passed"
+  - "test_ref_allocation.py::test_explicit_ref_reserves_number_for_next_auto_ref fails identically on clean tree — pre-existing, unrelated"
+  - "deploy note: board-api runs from the idc03 served checkout; the fix lands on next repo-sync + service restart — no live mutation performed by this dispatch"
+
+followups:
+  - "board request on the spec-gap card asks Tony whether the truncated note held done-conditions beyond the two title asks — recommended answer 'no'"
+  - "capture-side habit: spec/done-conditions belong in the spec: field (12k cap), not note: (500 cap) — the comms warning now says so at the door"

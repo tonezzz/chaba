@@ -1229,6 +1229,31 @@ class BoardApiContractTest(unittest.TestCase):
         self.assertEqual(a["target_host"], "idc02")
         self.assertEqual(a["model"], "litellm/gemini-3.5-flash-lite")
 
+    def test_create_note_truncation_is_visible(self):
+        """card note-truncation-spec-gap-20261222: dispatch task text
+        falls back to title+note when spec is absent — a silently cut
+        note is a silently cut spec (ops-mddb-cms-vector-search-
+        latency-recall-20261222 lost its done-conditions mid-word and
+        auto-carded a phantom spec-gap). Over-cap notes get a '...'
+        marker plus a comms warning instead of a silent cut."""
+        self.mod.do_create(
+            {"id": "c-note-long", "title": "t", "note": "x" * 600},
+            "devin")
+        saved = self.mod.load(Path(self.td.name) / "c-note-long.yml")
+        self.assertEqual(len(saved["note"]), 500)
+        self.assertTrue(saved["note"].endswith("..."))
+        warns = [c for c in saved["comms"]
+                 if "note truncated" in str(c.get("text"))]
+        self.assertEqual(len(warns), 1)
+        self.assertIn("100 dropped", warns[0]["text"])
+
+        self.mod.do_create(
+            {"id": "c-note-ok", "title": "t", "note": "short"}, "devin")
+        saved2 = self.mod.load(Path(self.td.name) / "c-note-ok.yml")
+        self.assertEqual(saved2["note"], "short")
+        self.assertFalse(any("note truncated" in str(c.get("text"))
+                             for c in saved2["comms"]))
+
     def test_create_preserves_typed_lane_envelope(self):
         runner = _load("runner-agent.py")
         ocp = runner.oc_profiles_module()
