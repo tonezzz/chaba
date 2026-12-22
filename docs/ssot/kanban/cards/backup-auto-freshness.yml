@@ -1,7 +1,7 @@
 id: backup-auto-freshness
 title: Backup freshness watch — stale/missing backup heartbeats
 column: review
-updated: 2026-12-22 08:28
+updated: 2026-12-22 13:11
 brief: Automated fleet sweep (scripts/ops/backup-freshness-watch.py, ssot.backup-repos.yml, card backup-freshness-heartbeat).
   Backup producers push heartbeats to board-api /backup-heartbeat; this card lists declared repos whose last success
   is stale, whose last run reported failure, or that never reported at all. Fix the producer/host; the card auto-closes
@@ -486,5 +486,17 @@ comms:
   text: '[backup-freshness-watch] RECOVERED: restic-tony-macbook-sdb — was failing (stale — last_ok 50.2h ago >
     50h limit), now green.'
   req: bfw-restic-tony-macbook-sdb-rec-e3
+- at: 2026-12-22 13:11
+  from: chaba
+  text: '[backup-freshness-watch] still-failing summary (4 repo(s)):
+
+    - job:dell-restic-lab@tony_dell: undeclared-backup-job — ssot.jobs.yml declares dell-restic-lab on tony_dell
+    but ssot.backup-repos.yml has no heartbeat repo for it (add one + a converge drop-in) (since 2026-12-14)
+
+    - mddb-backup-idc03: reported-failure — last run ended non-zero (heartbeat 2026-12-22T02:51:53+07:00) (since
+    2026-12-20)
+
+    - monitor-backup-heartbeat-watchdog: no-heartbeat — producer never reported (dead timer/host or heartbeat'
+  req: bfw-summary-2026-12-22
 action:
   status: done
