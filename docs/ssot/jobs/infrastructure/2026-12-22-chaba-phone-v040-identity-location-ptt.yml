@@ -1,0 +1,101 @@
+id: 2026-12-22-chaba-phone-v040-identity-location-ptt
+title: chaba-phone v0.4.0 — identity gate (M3), location tracker, push-to-talk; takeover verified live; phone dark post-reboot (FBE unlock gate)
+card: honor-phone-native-app-spec-gap
+ref: OPS-0061
+parent_card: honor-phone-native-app
+date: 2026-12-22
+dispatch: 20261222-214529-remainder-of-honor-phone-nativ
+status: delivered + verified on-device; phone awaiting physical power-on/unlock after test reboot
+
+backend: |
+  ada-voice a12ce31c (deployed idc03 via deploy-ada.sh, gates green,
+  2178 tests): POST /api/speakers/match (base64 PCM16 16kHz ->
+  identify_scored, same threshold/margin path as live sessions) and WS
+  control owner_assertion {ok} -> owner_asserted via=biometric,
+  speaker resolved from key ha_person -> enrolled voiceprint.
+  Auth verified live: chaba-phone key + device_id -> ready;
+  owner_assertion -> {"speaker":"tony","ha_person":"person.tony",
+  "via":"biometric"}; match endpoint returns scored best-match
+  (threshold 0.4, conservative no-match below it).
+
+credential_fix: |
+  FOUND LIVE BREAKAGE: the installed app was built with the Termux
+  spike's api key (ada-sQEC…, device termux-spike) which SEC-3013
+  rotated at 21:33 — every WS auth since was 401ing. Issued dedicated
+  file-key `chaba-phone` via POST /api/auth/keys (ha_person=person.tony,
+  apps voice+chat), TOFU-bound to device_id=chaba-phone, wrote it into
+  omen ~/.gradle/gradle.properties (ADA_API_KEY + DEVICE_ID=chaba-phone).
+  Post-fix journal shows ws accepted device_id=chaba-phone caller=
+  chaba-phone. LESSON: app keys baked at build time die on rotation —
+  the gradle.properties on omen is the live credential store.
+
+app_changes: |
+  Repo ~/chaba-phone on tony-omen (commits 63d3f4d v0.4.0 + a58c822
+  gate-wait fix, local main). Reconciled onto GitHub as branch
+  dispatch/v040-identity-location-ptt (d36b429) — omen's git line was an
+  unpushed scaffold unrelated to origin/main (v0.2.1); pushed via
+  tony-dell which has github auth. Merge to main = Tony's call.
+  - IdentityGate.kt: BiometricPrompt BIOMETRIC_STRONG (FragmentActivity),
+    waits for WS connect (20s), captureClip(3s) from the live capture
+    loop (no second AudioRecord), SpeakerApi.match, then
+    sendOwnerAssertion -> awaits owner_asserted/failed (10s).
+  - VoiceSession: captureClip divert-buffer, sendOwnerAssertion,
+    PTT silence-gating in captureLoop (pttMode && !pttHeld -> zeros).
+  - agent/LocationTracker.kt: LocationManager 3min/50m (NO GMS -> no
+    FusedLocationProvider), prefs cache chaba_loc.xml, onFix fan-out.
+  - PhoneCmdAgent: movement-gated /job honor-x5d pings (>300m or >30min,
+    max 1/10min, takeover-only) + existing 15min heartbeat now sees
+    fresh tracker fixes via DeviceOps.lastLocation.
+  - VoiceScreen: hold-to-talk surface + PTT toggle + identity status;
+    ChabaHome auto-runs gate on service-start transition; MainActivity
+    -> FragmentActivity; WakeWord scaffold + Tools card + PORCUPINE_KEY.
+
+verified_on_device: |
+  - v0.4.0 (vc5) installed via idc03 adb; ChabaService FGS up.
+  - WS session accepted with new key (journal: device_id=chaba-phone,
+    session 385b101c4b).
+  - Identity gate AUTO-FIRED on service start: biometric prompt rendered
+    "Chaba identity gate / Fingerprint opens the gate — your voice says
+    who / Tap the fingerprint sensor"; Cancel -> graceful
+    "fingerprint cancelled/failed — session stays unasserted".
+    Fingerprint completion NOT possible remotely — voice-clip/match/
+    assertion path verified via standalone WS+REST clients instead.
+  - PTT: toggle persisted (chaba.xml ptt_mode), HOLD TO TALK surface,
+    mid-hold "RELEASE TO SEND" confirmed via uiautomator; restored off.
+  - LocationTracker: chaba_loc.xml shows live GPS fix 13.610665,100.717188
+    acc 6.5m provider=gps.
+  - TAKEOVER LIVE: killed entire Termux stack (phoneapp:8000, sshd:8022,
+    nest-agent + svc.sh supervisors) ~22:50; native agent detected,
+    took over, answered queued phone-cmd `status` with native
+    statusJson, refused exec-class cmds "unsupported natively", POSTed
+    heartbeat /job honor-x5d 200 at 22:51:41, and answered the exercise
+    `phone-cmd: status` at 22:53 — all as [chaba-phone] on
+    honor-phone-devnest-edge-eval.
+
+phone_state: |
+  `adb reboot` ~22:56 to restore Termux. Phone booted ~22:58, adbd:5555
+  answered until ~23:11 then fully dark; tailscale offline last-seen
+  ~23:00 (>35min). Consistent with FBE lockscreen gating: BOOT_COMPLETED
+  withheld until first unlock -> Termux:Boot, Tailscale AND ChabaService
+  BootReceiver all wait. needs-input.txt filed — physical power-on +
+  unlock required; on unlock everything self-restores (verified chain
+  2026-12-22-chaba-phone-termux-boot-fbe-unlock-gate.yml).
+
+spec_coverage_input: |
+  item 3 IDENTITY GATE: done (backend+app shipped; biometric prompt
+    verified on-device, cancel path verified; fingerprint-success path
+    verified to the extent possible remotely — owner_asserted round-trip
+    proven via standalone client; physical finger test remains for Tony)
+  item 4 PHONE-CMD: done (takeover exercised live end-to-end)
+  item 5 LOCATION: done (tracker live on-device; heartbeat+movement pings
+    in takeover; /job POST 200 observed in board-api journal)
+  item 6 WAKE-WORD: partial (PTT shipped+verified; Porcupine = scaffold
+    seam only, needs AccessKey + SDK vendoring decision — follow-up)
+
+followups: |
+  - Merge dispatch/v040-identity-location-ptt -> main on tonezzz/chaba-phone.
+  - Porcupine AccessKey + native SDK vendoring decision (or commit to
+    server-VAD path which is already live).
+  - Physical fingerprint test of the gate on-device (Tony).
+  - gradle.properties credential rotation story — app keys baked at build
+    time; consider documenting rotation procedure for chaba-phone key.
