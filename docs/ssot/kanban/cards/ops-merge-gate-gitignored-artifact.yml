@@ -1,7 +1,7 @@
 id: ops-merge-gate-gitignored-artifact
 title: merge-sweep false-fails report lanes whose artifact is gitignored
 column: backlog
-updated: 2026-12-22 20:04
+updated: 2026-12-22 20:05
 priority: high
 tags:
 - dispatch
@@ -15,7 +15,13 @@ spec: '2026-12-15 OPS-2558 paid canary: profile run VERIFIED (exit=0, held-out v
   delta — the artifact IS the deliverable (worktree + taskdir/artifact.out). Done: a verified profile-run card closes
   to review/done without needing a merge; no retry loop.'
 action:
-  type: manual
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1797944737
+  lane: free_lane
+  lane_source: kw
+  executor: devin
 ref: OPS-0082
 comms:
 - at: 2026-12-18 14:14
@@ -39,4 +45,14 @@ comms:
 - at: 2026-12-22 20:04
   from: chaba
   text: action.type=manual — human-owned work, not runner-dispatchable
+- at: 2026-12-22 20:05
+  from: chaba
+  text: classified as free_lane (kw:report* conf 1.00)
+- at: 2026-12-22 20:05
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-22 20:05
+  from: devin
+  text: re-spawned from report page
 awaiting_action: true
+claim: {}
