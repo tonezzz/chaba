@@ -1,7 +1,7 @@
 id: honor-phone-native-app
 title: Chaba Phone — native Android app for Honor X5d (voice endpoint + background services + biometric ID)
 column: doing
-updated: 2026-12-22 21:14
+updated: 2026-12-22 21:29
 spec: 'Parent eval: OPS-0061 (honor-phone-devnest-edge-eval). Build a native Kotlin Android app (''Chaba Phone'')
   for the Honor NAA-LX2 pilot. Goal: beat the PWA on the metrics that matter for a grab-and-ask comms device, and
   unlock what Termux/PWA cannot do.
@@ -224,6 +224,13 @@ comms:
     next milestone now: M5 phone-cmd channel natively (port of nest-agent.py contract: poll /card/honor-phone-devnest-edge-eval
     comms_tail=40, allowlisted verbs, [chaba-phone] replies) + location heartbeat to /job honor-x5d, with Termux-alive
     probe so the two agents never double-execute. '
+- at: 2026-12-22 21:29
+  from: devin
+  text: 'DONE (dispatch 210941): shipped + installed Chaba App v0.3.0 (vc4) — native phone-cmd channel per spec
+    item 4/5. PhoneCmdAgent.kt ports the nest-agent.py contract: probes phoneapp:8000+sshd:8022, stays quiet while
+    Termux lives, takes over automatically when both die — polls /card/honor-phone-devnest-edge-eval comms, runs
+    status|location|photo|mic|wake natively (CameraX->MediaStore, MediaRecorder->MediaStore), replies [chaba-phone]
+    via /comment, heartbeats /job honor-x5d 15min. Verified live: FGS'
 spec_verified: '2026-12-19'
 action:
   type: dispatch
