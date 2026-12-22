@@ -1,0 +1,77 @@
+id: mddb-cms-int8-recall-tradeoff-decision
+title: 'Decision: mddb-cms int8 recall residual vs checkpoint persistence'
+column: backlog
+updated: 2026-12-22 07:32
+priority: medium
+tags:
+- mddb
+- decision
+- recall
+spec: 'Decision needed from Tony — non-blocking but real retrieval-quality tradeoff discovered after the approved
+  mddb-cms quantization fleet rollout.
+
+
+  Verified state (docs/ssot/jobs/mddb/2026-12-21-mddb-cms-quantization-fleet-all.yml and 2026-12-22 vector-search
+  job trail):
+
+  - Fleet int8 + diskOnlyVectors is live on all 21 non-skip collections; job-runs remains skipped/float32.
+
+  - Checkpoint persistence works: 19 vector-bearing collections have .ann checkpoints and current /health shows
+  vectorIndexCheckpoints fromDisk=19, partial=0, rebuilt=0.
+
+  - Recall at default oversample regressed ~14pt r@5 after int8 fleet rollout.
+
+  - oversample=10 mitigation is live and recovers most of it: measured r@5 about 0.60-0.61 vs pre-pilot float32
+  baseline about 0.647; residual loss is roughly 3-5pt depending on run.
+
+  - Server-side quantized scan + disk rescore itself is fast (50-370ms once embed is isolated); the larger current
+  latency risk is the degraded embed pool, tracked separately by MEM-2965.
+
+
+  Decision: accept the residual recall loss fleet-wide in exchange for checkpoint persistence/lower RAM/faster restarts,
+  or selectively revert high-value collections to float32 and lose checkpoint persistence for those collections.
+
+
+  Options:
+
+  1. ACCEPT fleet-wide residual loss (recommended if restart reliability/RAM matters most).
+
+  2. PARTIAL-REVERT selected high-value collections such as infrastructure-ssot/ada-cms-pages to float32.
+
+  3. FULL-REVERT fleet to float32.
+
+  4. DEFER and gather more recall/usage evidence.'
+ref: MEM-2971
+comms:
+- at: 2026-12-22 07:32
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 07:32
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-22 07:32
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''geopolitical_risk'' (verdict/NULL owned by geopolitical-risk-phase3-event-study)'
+- at: 2026-12-22 07:32
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-22 07:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares defer, restart,
+    vector)'
+- at: 2026-12-22 07:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-market-sentiment-doc-is-rolling-1-d-c5888d'' (review/done
+    shares loss, server, side)'
+- at: 2026-12-22 07:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ops-mddb-cms-vector-search-latency-recall-20261222-spec-gap'' (backlog/queued
+    shares latency, recall, vector)'
+- at: 2026-12-22 07:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-rate-limit-governance'' (backlog/queued shares default,
+    usage)'
+- at: 2026-12-22 07:32
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-models-sync-route-truth-idc02'' (backlog/idle shares mem, wide)'
