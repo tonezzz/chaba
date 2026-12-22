@@ -52,18 +52,28 @@ auto_remeasure:
     Payload script: scripts/mddb/verify-add-bar-post.py (this commit) —
     runs verify-add-bar.py --host localhost --since "24 hours ago"
     --json and POSTs a compact verdict + per-axis evidence to board-api
-    /comment on card mddb-embed-throughput-idc03-spec-gap
-    (from=mddb-verify-timer). Read-only: journalctl + one HTTPS POST.
+    /comment on card mddb-embed-throughput-idc03-spec-gap, then POSTs
+    /action do=queue to re-arm the card so the verdict wakes a dispatch
+    without waiting for a human re-queue. Posts go out from=chaba —
+    board-api ACTORS={devin,ada,chaba,tony} rejects the original
+    from=mddb-verify-timer (fixed 2026-12-22 ~15:00 after the first armed
+    revision was found uncommitted on the failed 145427 dispatch; the
+    deployed ~/.local/bin copy already carried the fix and is what the
+    timer actually runs). do=queue no-ops on queued/running cards and is
+    skipped when the card is already done. Journalctl + two board-api
+    POSTs; no service, unit, or data changes.
   deployed_copy: |
     Timer calls ~/.local/bin/mddb-embed-verify-24h-post.py on idc03 —
-    an exact copy of the repo script, placed directly so the fire does
-    not depend on merge->chaba-repo-sync timing (repo-sync is 15-min on
-    idc03; the canonical copy lands at
+    placed directly so the fire does not depend on merge->chaba-repo-sync
+    timing (repo-sync is 15-min on idc03; the canonical copy lands at
     ~/CascadeProjects/chaba/scripts/mddb/verify-add-bar-post.py after
     this dispatch merges). The script resolves verify-add-bar.py via
     VERIFY_ADD_BAR env -> sibling -> canonical exec-checkout path, so
     the ~/.local/bin copy still finds the (already-synced)
-    verify-add-bar.py.
+    verify-add-bar.py. Copy was refreshed 2026-12-22 15:01 by dispatch
+    145427 with the from=chaba actor fix + do=queue wake (recovered
+    into the repo script by dispatch 165108 — the 145427 worktree was
+    GC'd dirty before its checkpoint commit landed).
   verify: |
     ssh idc03 'systemctl --user list-timers mddb-embed-verify-24h.timer'
     -> NEXT Wed 2026-12-23 13:00:00 +07 (confirmed armed 14:37 +07).
@@ -73,10 +83,12 @@ auto_remeasure:
     - Transient timer does NOT survive an idc03 reboot before 13:00 —
       if the host reboots, no auto-post; the spec-gap chain re-cards and
       a dispatch re-arms (recipe: this doc + verify-add-bar-post.py).
-    - The post is a board COMMENT, not a close: lane=devin is outside
-      verify_closeout.auto_close_lanes [free_lane], so even a structured
-      verify: block could not auto-close this card. The comment carries
-      the evidence; a dispatch/human declares spec_coverage.
+    - The post is a board COMMENT + queue verb, not a close:
+      lane=devin is outside verify_closeout.auto_close_lanes
+      [free_lane], so even a structured verify: block could not
+      auto-close this card. The comment carries the evidence and the
+      do=queue wake gets a dispatch claimed promptly; that dispatch
+      declares spec_coverage (or a human closes on the PASS evidence).
     - mddb-ops-daily-restart (04:31) restarts mddb-ops (:11026), not
       mddb-cms — it lands inside the window but does not touch the
       canary target. mddb-restart.timer (all banks) is Sundays 05:00 —

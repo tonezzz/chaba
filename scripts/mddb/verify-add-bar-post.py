@@ -16,8 +16,19 @@ transient timer on idc03:
 
 It measures at fire time and drops the verdict + evidence on the card so
 merge-sweep / the next dispatch can declare spec_coverage without
-another measurement session. Read-only: journalctl via verify-add-bar.py
-+ board-api POST /comment. No service, unit, or data changes.
+another measurement session. After posting it also re-queues the card
+(/action do=queue) so the verdict wakes a dispatch promptly instead of
+waiting for a human re-arm — do=queue is a no-op on already
+queued/running cards, and is skipped when the card is already done.
+Read-only apart from that queue verb: journalctl via verify-add-bar.py
++ board-api POST /comment + POST /action. No service, unit, or data
+changes.
+
+Actor note: board-api ACTORS = {devin, ada, chaba, tony} — the first
+armed revision posted from=mddb-verify-timer which actor() rejects
+with 'from must be one of ...', so the verdict would have been lost at
+fire time. All posts now go out as from=chaba (the ops identity every
+sweep uses); the [verify-bar] text prefix carries the real provenance.
 
 Run on the mddb host (idc03), normally from the exec checkout
 ~/CascadeProjects/chaba (kept current by chaba-repo-sync). A copy under
@@ -138,15 +149,44 @@ def build_comment(d: dict | None, rc: int, err: str,
     return "\n".join(lines)
 
 
-def post(api: str, card: str, text: str) -> None:
-    payload = json.dumps({"id": card, "from": "mddb-verify-timer",
-                          "text": text}).encode()
+def _post_json(api: str, path: str, payload: dict, timeout: int = 30):
     req = urllib.request.Request(
-        f"{api.rstrip('/')}/comment", data=payload,
+        f"{api.rstrip('/')}/{path}", data=json.dumps(payload).encode(),
         headers={"Content-Type": "application/json"})
-    with urllib.request.urlopen(req, timeout=30) as r:
-        body = r.read()[:300]
-    print(f"posted to {card}: HTTP {r.status} {body!r}")
+    with urllib.request.urlopen(req, timeout=timeout) as r:
+        return r.status, r.read()[:300]
+
+
+def post(api: str, card: str, text: str) -> None:
+    status, body = _post_json(api, "comment",
+                              {"id": card, "from": "chaba",
+                               "text": text})
+    print(f"posted to {card}: HTTP {status} {body!r}")
+
+
+def wake(api: str, card: str) -> None:
+    """Re-queue the card so the verdict gets a dispatch without waiting
+    for a human re-arm. Skips a done card (a human may have closed it
+    after the verdict was measured) and any non-queueable state —
+    do=queue itself no-ops on queued/running."""
+    try:
+        with urllib.request.urlopen(
+                f"{api.rstrip('/')}/card/{card}", timeout=15) as r:
+            d = json.loads(r.read())
+        c = d.get("card", d) if isinstance(d, dict) else {}
+        if str(c.get("column") or "") == "done":
+            print("wake: card already done — not re-queueing")
+            return
+    except Exception as e:
+        print(f"wake: card fetch failed ({e}) — queueing anyway",
+              file=sys.stderr)
+    try:
+        status, rbody = _post_json(api, "action",
+                                   {"id": card, "do": "queue",
+                                    "from": "chaba"})
+        print(f"wake: queue -> HTTP {status} {rbody!r}")
+    except Exception as e:
+        print(f"wake: queue failed ({e})", file=sys.stderr)
 
 
 def main() -> int:
@@ -166,6 +206,7 @@ def main() -> int:
     text = build_comment(d, rc, err, a.card, a.since)
     if a.dry_run:
         print(text)
+        print("\n[dry-run] would POST /comment then /action do=queue")
         return 0
     try:
         post(a.api, a.card, text)
@@ -173,6 +214,7 @@ def main() -> int:
         print(f"board-api post failed: {e}", file=sys.stderr)
         print(text, file=sys.stderr)
         return 1
+    wake(a.api, a.card)
     return 0
 
 

@@ -1,0 +1,102 @@
+---
+title: "mddb-embed verify bar — window recheck 16:55 +07: green at ~4.5h/24h, timer armed, poster actor fix recovered"
+subtitle: >
+  2026-12-22 ~16:50-17:00 +07: dispatch
+  25691222-165108-remainder-of-mddb-embed-throug (attempt 2 — prior
+  145427 run exited 0 but its checkpoint commit failed on idc02, leaving
+  2 dirty files and no merge). Re-measured the clean window opened by
+  the 12:18 wedge-watchdog restart, re-confirmed item (3) live, verified
+  the auto-remeasure timer is still armed, and recovered the failed
+  dispatch's uncommitted fix to verify-add-bar-post.py from the deployed
+  ~/.local/bin copy on idc03.
+icon: database-check
+date: 2026-12-22
+card: mddb-embed-throughput-idc03-spec-gap
+parent_card: mddb-embed-throughput-idc03
+ref: OPS-2769
+status: window-in-progress-green
+owner: devin
+
+verify_bar: "sustained /v1/add p95 < 5s over 24h with queue depth < 100, zero wedge-watchdog restarts"
+
+window: "2026-12-22 12:20 -> 2026-12-22 ~16:55 +07 (~4.5h of required 24h; earliest honest close ~12:20 2026-12-23)"
+
+method: |
+  python3 scripts/mddb/verify-add-bar.py --host idc03 --since
+  "2026-12-22 12:20" --json (watchdog canary journal, ~2min cadence)
+  + curl /v1/health on 100.102.134.91:11027 + watchdog state.json +
+  systemctl --user list-timers on idc03.
+
+results:
+  canary_add:
+    samples: 137
+    ok: 136
+    fail: 1
+    all_probe_p95_s: 0.0
+    ok_latency: "p50=0.0s p90=0.0s p95=0.0s p99=0.1s max=0.2s"
+    sole_fail: "probe stamped 12:18 (journaled 12:20:11) — the last wedge-episode probe caught by the --since boundary; watchdog restarted mddb-cms at 12:18:45, first clean probe ok 12:20:15"
+    verdict: "PASS — p95 axis green"
+  embed_queue_depth:
+    p50: 1
+    p95: 47
+    max: 76
+    violations_ge_100: 0
+    verdict: "PASS — max 76 < 100, but up from max=13 at the 14:35 check; embed bursts still occur, watch item not a violation"
+  watchdog_restarts: 0
+  cms_service_starts: 0
+  write_timeout_warnings: 0
+  overall: "PASS on all 3 axes — but only ~4.5h of the required 24h elapsed; verify item stays partial"
+
+item_3_backpressure_reconfirmed:
+  health: "GET http://100.102.134.91:11027/v1/health -> 200 healthy, writeAdmission{inflight:0, limit:16, refused:0}, vectorIndexCheckpoints{fromDisk:19, partial:0, rebuilt:0}"
+  journal_window: "0x 'write admission saturated' 503s since 12:20 — no write pressure in window (refused counter idle at 0); backpressure path live but not exercised"
+  image: "localhost/mddb:2.19.14-vectorskip (writegate line)"
+  watchdog_state: "consecutive_failures=0, last_status=ok, last_ok_at=16:51, restarts_today=1 (the 12:18 wedge restart), last_queue depth=0/4000"
+
+recovered_uncommitted_work:
+  what: >
+    Dispatch 145427 (idc02, 14:54-15:04) modified
+    scripts/mddb/verify-add-bar-post.py and deployed the result to
+    idc03:~/.local/bin/mddb-embed-verify-24h-post.py (mtime 15:01), ran
+    a manual partial-window post at 15:01 (the '[verify-bar]
+    auto-remeasure' card comment, window='2026-12-22 12:20', VERDICT=PASS
+    over ~2.7h), then exited — but its checkpoint `git commit` failed
+    and the worktree was kept dirty; merge-sweep counted the dispatch
+    unverified. The script fix existed ONLY in the deployed copy.
+  fix_contents:
+    - "post() from=mddb-verify-timer -> from=chaba: board-api ACTORS={devin,ada,chaba,tony} (board-api.py:445,1833) rejects unknown actors — the armed timer's verdict would have 400'd at fire time and been lost."
+    - "new wake(): GET /card/<id>, skip when column=done, else POST /action {do:queue, from:chaba} — re-arms the card so tomorrow's PASS wakes a dispatch to declare spec_coverage instead of waiting for a human re-queue. do=queue no-ops on queued/running (board-api.py:2294-2365)."
+    - "dry-run prints the would-be wake; all board writes remain best-effort (try/except, never fails the measure)."
+  recovery: >
+    Deployed copy pulled from idc03 and committed verbatim as
+    scripts/mddb/verify-add-bar-post.py — deployed copy and repo copy
+    are now byte-identical, so the armed timer and canonical source
+    cannot drift.
+  verified: >
+    py_compile OK; endpoints cross-checked against board-api.py
+    (/card/<id> GET at :10181, /action do=queue at :10702,
+    actor() ACTORS gate at :1833-1836); the 15:01 manual run already
+    proved the from=chaba path end-to-end (comment landed on card).
+
+auto_remeasure_status:
+  timer: "mddb-embed-verify-24h.timer still armed on idc03 — NEXT Wed 2026-12-23 13:00:00 +07 (confirmed 16:52 via systemctl --user list-timers)"
+  payload: "~/.local/bin/mddb-embed-verify-24h-post.py = fixed version (from=chaba + wake)"
+  window_at_fire: "trailing 24h = 2026-12-22 13:00 -> 2026-12-23 13:00 +07, fully post-remediation"
+  caveat: "transient timer does not survive an idc03 reboot before fire time — re-arm recipe in 2026-12-22-mddb-embed-verify-24h-auto-remeasure.yml"
+
+next_steps: |
+  2026-12-23 13:00 +07 the timer posts [verify-bar] auto-remeasure +
+  do=queue. PASS -> claimed dispatch re-runs verify-add-bar.py --host
+  idc03 --since "24 hours ago" for the trail doc and declares the verify
+  item done. FAIL -> failing axis names the surface; do not re-declare.
+  If idc03 rebooted before 13:00, no auto-post — re-arm:
+    ssh idc03 'systemd-run --user --on-calendar="<new fire time>" \
+      --unit=mddb-embed-verify-24h --collect \
+      python3 ~/.local/bin/mddb-embed-verify-24h-post.py'
+
+related:
+  - docs/ssot/jobs/mddb/2026-12-22-mddb-embed-verify-24h.yml (prior 24h FAIL measurement + method)
+  - docs/ssot/jobs/mddb/2026-12-22-mddb-embed-verify-24h-auto-remeasure.yml (armed timer; mechanism section updated for actor fix + wake)
+  - docs/ssot/jobs/mddb/2026-12-20-mddb-cms-write-backpressure-decision.yml (item 3 decision)
+  - scripts/mddb/verify-add-bar.py (the measurement)
+  - scripts/mddb/verify-add-bar-post.py (timer payload — actor fix + wake recovered this dispatch)
