@@ -1,0 +1,40 @@
+title: ada-hub — Unified Persona + Media Shell
+subtitle: One PWA fronting the Ada personas (Chaba/Michael/Kaewta) plus shared media tabs — Navidrome music and Immich photos. Card ada-hub-persona-media-pwa (ADA-3004).
+icon: "🧭"
+sections:
+  - title: What it is
+    icon: "✅"
+    layout: list
+    items:
+      - label: Top tabs
+        text: "👥 Personas | 🎙 Voice | 💬 Chat | 🎵 Music | 📷 Photos — single-page app at /apps/ada/ on tony-dell. PWA manifest + icon for Add-to-Home-Screen install."
+      - label: Personas tab
+        text: "Cards for the three live ada-voice backends — Chaba (tony, idc03:8002 /apps/ha/ada-tony/), Ada-Michael (idc03:8003 /apps/ha/ada-michael/), Kaewta (idc03:8007 /apps/ha/ada-kk/). Select sets the active persona (localStorage ada_hub_persona) used by Voice/Chat tabs; per-instance memory/HA/tools stay isolated — the hub routes, never merges. ada-dev excluded (lab lane)."
+      - label: Voice + Chat tabs (v1)
+        text: "iframe-embed the selected persona's existing PWA — zero new voice/chat code. Voice frame loads persona base URL; Chat frame loads <base>chat.html (ada-chat-card). Native hub ws client is P4."
+      - label: Music tab
+        text: "Navidrome Subsonic client against /apps/navidrome/rest/* (same-origin Caddy proxy -> tony-dell :4533 -> rclone gdrive:KK-Music). Album grid -> tracklist -> bottom player bar with queue, prev/next, per-track 🎆 visualize (opens /apps/viz/?src=<stream-url>&theme=spectrum&auto=1). Auth = Subsonic token t=md5(pw+salt) computed client-side; password entered once, only the token is stored (localStorage ada_hub_navauth) — raw password never persisted."
+      - label: Photos tab
+        text: "Immich REST client — server URL (default http://100.72.146.39:2283 con01 tailnet) + API key entered once (localStorage ada_hub_immich). GET /api/assets grid; thumbnails fetched as blobs with x-api-key (img tags can't send headers). Public edge pending card immich-public-edge-photos."
+  - title: Auth model (v1 -> later)
+    icon: "🔐"
+    layout: list
+    items:
+      - label: v1 — device-entered creds
+        text: "Navidrome password and Immich API key are typed once per device and kept in localStorage. Tailnet-only surface, acceptable for v1 per Tony 2026-12-22."
+      - label: later — server-side proxy
+        text: "board-api or input-bridge injects navidrome/immich credentials server-side so no secret touches the client — planned follow-up, not in P0-P3."
+  - title: Phases
+    icon: "🧭"
+    layout: list
+    items:
+      - label: P0-P2 shipped in first cut
+        text: "Hub shell + persona cards + iframe voice/chat + full Music tab + Photos tab all landed together 2026-12-22 (smaller than phased plan — music/photos were already verified live)."
+      - label: P3-P4 remaining
+        text: "P3 native hub voice client (replace iframe), cross-persona handoff, now-playing -> viz/screens cast via /api/input-bridge/viz, server-side cred proxy, TWA/APK wrap if wanted."
+  - title: Files
+    icon: "📁"
+    layout: list
+    items:
+      - label: stacks/web/public/apps/ada/
+        text: "index.html + app.js + manifest.json + icon.svg — static app, served by web container /srv/public catch-all. Registered in apps.yml (id ada-hub) + ssot.routes.yml (kind static)."
