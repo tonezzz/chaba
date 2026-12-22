@@ -1,7 +1,7 @@
 id: ops-deploy-ada-ha-tony-20261221
 title: 'ops: merge DEV-2906 & deploy ada-voice main (ADA-2900 + DEV-2906) to ada-ha-tony on idc03'
-column: doing
-updated: 2026-12-22 12:01
+column: review
+updated: 2026-12-22 12:02
 brief: Merge pushed DEV-2906 branch (dispatch/25691221-111731-repro-evidence-mddb-ops-11025-, held by 300s test-gate
   timeout despite 2130 tests passing) to origin/main, then pull/deploy ada-voice main to ada-ha-tony on idc03 (includes
   ADA-2900 :11027 circuit breaker + DEV-2906 revoice fix).
@@ -32,7 +32,7 @@ action:
   repo: ada-voice
   executor: devin
   lane: free_lane
-  status: running
+  status: done
   queued_at: 1797914661
   attempts: 2
   sweep:
@@ -40,9 +40,8 @@ action:
     merge_err: 2026-12-21 12:36
     zero_commit: 2026-12-22 11:44
     zero_commit_streak: 1
-  result: 'exit=0 : ~/.local/share/devin-dispatch/tasks/20261221-121308-goal-land-dev-2906-and-deploy-/transcript.json
-    | devin-task-20261221-121308-goal-land-dev-2906-and-deploy-.service: Consumed 2min 28.152s CPU time, 1.3G memory
-    peak, 0B memory swap peak.'
+  result: 'exit=0 87761f8587395b3e1a04b5386b2611252cd1, org.opencontainers.image.title=github-mcp-server) | devin-task-25691222-115500-goal-land-dev-2906-and-deploy-.service:
+    Consumed 2min 52.254s CPU time over 6min 12.496s wall clock time, 1.8G memory peak.'
   verified: false
   last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: exit_code=0; retry hint:
     land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
@@ -216,8 +215,22 @@ comms:
     cm errors:{}; journalctl clean startup. DEV-2906+ADA-2900 confirmed on origin/main; comments posted on both
     cards (already in done). Outcome doc: dispatch-outcome-25691222-115500-goal-land-dev-2906-and-deploy-.md on
     main.'
+- at: 2026-12-22 12:02
+  from: tony-dell
+  text: 'finished (ok): exit=0 87761f8587395b3e1a04b5386b2611252cd1, org.opencontainers.image.title=github-mcp-server)
+    | devin-task-25691222-115'
+- at: 2026-12-22 12:02
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-22 12:02
+  from: chaba
+  text: session produced no commits — the branch head is just an old base commit; NOT verified (merge-sweep counts
+    this a failed dispatch attempt)
+- at: 2026-12-22 12:02
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691222-115500-goal-land-dev-2906-and-deploy-,
+    branch dispatch/25691222-115500-goal-land-dev-2906-and-deploy-'
 spec_verified: '2026-12-21'
 claim:
   since: 2026-12-22 11:54
-  session: 25691222-115500-goal-land-dev-2906-and-deploy-
 review_kind: verify
