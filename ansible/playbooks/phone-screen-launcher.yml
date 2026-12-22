@@ -1,0 +1,218 @@
+---
+# phone-screen-launcher.yml — governed "Phone Screen" desktop launcher.
+#
+# Card: phone-remote-screen-icon-tony-dell (+ spec-gap remainder
+# phone-remote-screen-icon-tony-dell-spec-gap), OPS-2989, 2026-12-22.
+# Tony wants a tony-dell desktop icon that mirrors the Honor phone screen
+# (chaba-phone program) so phone recovery/actions can be done remotely.
+#
+# Shape (mirrors openchamber-rdp-launcher.yml): user-level files only —
+#   ~/.local/bin/phone-screen        (wrapper, mode 0755)
+#   ~/Desktop/Phone Screen.desktop   (launcher, mode 0755)
+# Payloads live in ansible/files/phone-screen-launcher/. The wrapper
+# prefers tailnet 100.92.65.6:5555, falls back to adb mDNS
+# wireless-debugging endpoints, then existing adb devices, and launches
+# scrcpy --window-title "Phone Screen (chaba-phone)". Every failure path
+# is visible (stderr + notify-send + zenity when DISPLAY exists) and exits
+# nonzero; all adb connects are timeout-bounded so it cannot hang.
+#
+# SPEC PRECONDITION enforced structurally: the spec installs the launcher
+# only "if adb+scrcpy are already present". The apply gate asserts both
+# binaries exist, so this playbook CANNOT install the launcher while
+# scrcpy is missing — it stays probe-only until the pending install
+# decision on the parent card is answered and scrcpy lands.
+#
+# Probe-only by default. Apply requires:
+#   -e phone_screen_apply=true -e card_id=<card> --limit tony-dell
+# Rollback:
+#   same apply gate plus -e phone_screen_enabled=false
+#   (removes the wrapper + the desktop file only if it is ours — an
+#   unmanaged pre-existing ~/Desktop/"Phone Screen".desktop is kept)
+#
+# Usage:
+#   scripts/ansible-run.sh playbooks/phone-screen-launcher.yml --limit tony-dell
+#   scripts/ansible-run.sh playbooks/phone-screen-launcher.yml --check --diff --limit tony-dell \
+#     -e phone_screen_apply=true -e card_id=phone-remote-screen-icon-tony-dell
+#   scripts/ansible-run.sh playbooks/phone-screen-launcher.yml --limit tony-dell \
+#     -e phone_screen_apply=true -e card_id=phone-remote-screen-icon-tony-dell
+
+- name: Govern Phone Screen desktop launcher
+  hosts: "{{ phone_screen_hosts | default('tony-dell') }}"
+  gather_facts: true
+  become: false
+  serial: 1
+  any_errors_fatal: true
+
+  vars:
+    phone_screen_apply: false
+    phone_screen_enabled: true
+    phone_screen_tailnet_host: "100.92.65.6"
+    phone_screen_tailnet_port: "5555"
+    phone_screen_adb_timeout: 6
+    phone_screen_wrapper: /home/tony/.local/bin/phone-screen
+    phone_screen_desktop: /home/tony/Desktop/Phone Screen.desktop
+    phone_screen_payload_dir: "{{ playbook_dir }}/../files/phone-screen-launcher"
+
+  tasks:
+    - name: Probe adb binary
+      ansible.builtin.shell: >-
+        command -v adb 2>/dev/null ||
+        ls /usr/bin/adb /usr/local/bin/adb /home/tony/.local/bin/adb 2>/dev/null | head -1
+      register: phone_screen_adb_bin
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Probe scrcpy binary (PATH, then user-level install locations)
+      ansible.builtin.shell: >-
+        command -v scrcpy 2>/dev/null ||
+        ls /home/tony/.local/opt/scrcpy/scrcpy /home/tony/.local/bin/scrcpy 2>/dev/null | head -1
+      register: phone_screen_scrcpy_bin
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Probe adb devices
+      ansible.builtin.command: timeout 5 adb devices
+      register: phone_screen_adb_devices
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Probe phone adb reachability (tailnet :5555, bounded)
+      ansible.builtin.command: >-
+        timeout {{ phone_screen_adb_timeout }} adb connect {{ phone_screen_tailnet_host }}:{{ phone_screen_tailnet_port }}
+      register: phone_screen_adb_probe
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Probe adb mDNS services
+      ansible.builtin.command: timeout 5 adb mdns services
+      register: phone_screen_mdns
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Probe current Phone Screen desktop launcher
+      ansible.builtin.stat:
+        path: "{{ phone_screen_desktop }}"
+      register: phone_screen_desktop_stat
+      check_mode: false
+
+    - name: Check whether an existing Phone Screen launcher is ours
+      ansible.builtin.command: >-
+        grep -q '^Exec={{ phone_screen_wrapper }}$' {{ phone_screen_desktop }}
+      register: phone_screen_desktop_managed
+      changed_when: false
+      failed_when: false
+      check_mode: false
+
+    - name: Report current launcher posture
+      ansible.builtin.debug:
+        msg:
+          - "adb_binary='{{ phone_screen_adb_bin.stdout | default('') | trim }}'"
+          - "scrcpy_binary='{{ phone_screen_scrcpy_bin.stdout | default('') | trim }}'"
+          - "adb_devices={{ phone_screen_adb_devices.stdout_lines | default([]) }}"
+          - "tailnet_probe='{{ (phone_screen_adb_probe.stdout_lines | default([])) | join(' / ') }}'"
+          - "mdns='{{ (phone_screen_mdns.stdout_lines | default([])) | join(' / ') }}'"
+          - "existing_desktop={{ phone_screen_desktop_stat.stat.exists | default(false) }} managed_rc={{ phone_screen_desktop_managed.rc }}"
+          - "apply={{ phone_screen_apply | bool }} enabled={{ phone_screen_enabled | bool }}"
+
+    - name: Apply gate — approval var + card_id + explicit --limit
+      ansible.builtin.assert:
+        that:
+          - ansible_limit | default('') | length > 0
+          - card_id is defined and (card_id | length) > 0
+        fail_msg: >-
+          phone-screen-launcher apply requires -e phone_screen_apply=true,
+          -e card_id=<CARD>, and an explicit --limit <host>.
+      when: phone_screen_apply | bool
+
+    - name: Require adb+scrcpy present before applying (spec precondition)
+      ansible.builtin.assert:
+        that:
+          - phone_screen_adb_bin.stdout | default('') | trim | length > 0
+          - phone_screen_scrcpy_bin.stdout | default('') | trim | length > 0
+        fail_msg: >-
+          Refusing to install the launcher: spec installs it only when
+          adb AND scrcpy are already present. scrcpy is still missing on
+          tony-dell — resolve the pending install decision on card
+          phone-remote-screen-icon-tony-dell first (board request
+          scrcpy-is-not-installed-on-tony-dell-pro-1db495).
+      when:
+        - phone_screen_apply | bool
+        - phone_screen_enabled | bool
+
+    - name: Install the phone-screen wrapper
+      ansible.builtin.copy:
+        src: "{{ phone_screen_payload_dir }}/phone-screen"
+        dest: "{{ phone_screen_wrapper }}"
+        owner: tony
+        group: tony
+        mode: "0755"
+      when:
+        - phone_screen_apply | bool
+        - phone_screen_enabled | bool
+
+    - name: Install the Phone Screen desktop launcher
+      ansible.builtin.copy:
+        src: "{{ phone_screen_payload_dir }}/phone-screen.desktop"
+        dest: "{{ phone_screen_desktop }}"
+        owner: tony
+        group: tony
+        mode: "0755"
+      when:
+        - phone_screen_apply | bool
+        - phone_screen_enabled | bool
+
+    - name: Mark launcher trusted where the desktop metadata service permits it
+      ansible.builtin.command: >-
+        gio set {{ phone_screen_desktop }} metadata::trusted true
+      changed_when: false
+      failed_when: false
+      when:
+        - phone_screen_apply | bool
+        - phone_screen_enabled | bool
+
+    - name: Validate wrapper script syntax
+      ansible.builtin.command: bash -n {{ phone_screen_wrapper }}
+      changed_when: false
+      when:
+        - phone_screen_apply | bool
+        - phone_screen_enabled | bool
+        - not ansible_check_mode
+
+    - name: Validate desktop launcher syntax
+      ansible.builtin.command: desktop-file-validate {{ phone_screen_desktop }}
+      changed_when: false
+      when:
+        - phone_screen_apply | bool
+        - phone_screen_enabled | bool
+        - not ansible_check_mode
+
+    - name: Remove managed Phone Screen desktop launcher for rollback
+      ansible.builtin.file:
+        path: "{{ phone_screen_desktop }}"
+        state: absent
+      when:
+        - phone_screen_apply | bool
+        - not (phone_screen_enabled | bool)
+        - phone_screen_desktop_managed.rc == 0
+
+    - name: Remove the phone-screen wrapper for rollback
+      ansible.builtin.file:
+        path: "{{ phone_screen_wrapper }}"
+        state: absent
+      when:
+        - phone_screen_apply | bool
+        - not (phone_screen_enabled | bool)
+
+    - name: Report completion posture
+      ansible.builtin.debug:
+        msg:
+          - "Phone Screen launcher: {{ phone_screen_desktop }}"
+          - "Wrapper: {{ phone_screen_wrapper }}"
+          - "scrcpy='{{ phone_screen_scrcpy_bin.stdout | default('') | trim }}'"
+          - "enabled={{ phone_screen_enabled | bool }} check_mode={{ ansible_check_mode }}"
+      when: phone_screen_apply | bool

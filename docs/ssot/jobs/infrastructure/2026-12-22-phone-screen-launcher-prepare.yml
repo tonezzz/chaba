@@ -1,0 +1,82 @@
+title: Phone Screen desktop launcher — governed ansible path prepared, host install gated on scrcpy
+subtitle: >
+  2026-12-22 ~11:1x-11:4x +07: dispatch
+  25691222-111413-remainder-of-phone-remote-scre on tony-dell.
+  Spec-gap remainder of phone-remote-screen-icon-tony-dell (OPS-2989):
+  the three uncovered items are all conditional on "adb+scrcpy present".
+  scrcpy is still absent and Tony's install-decision request is still
+  open, so per the spec's missing-tool branch nothing was installed on
+  the host — instead the install path is now codified as a governed
+  ansible playbook that structurally refuses to apply without scrcpy.
+icon: wrench
+card: phone-remote-screen-icon-tony-dell-spec-gap
+parent_card: phone-remote-screen-icon-tony-dell
+date: 2026-12-22
+dispatch: 25691222-111413-remainder-of-phone-remote-scre
+status: partial
+owner: devin
+
+summary: |
+  Re-probed tony-dell at ~11:15 +07: adb 34.0.5-debian still at
+  /usr/bin/adb, scrcpy still absent everywhere (dpkg none, not on PATH,
+  nothing under ~/.local), phone adb still unreachable
+  (100.92.65.6:5555 refused, `adb mdns services` empty, 0 devices).
+  Both board requests on the parent card
+  (scrcpy-is-not-installed-on-tony-dell-pro-1db495,
+  job-input-phone-remote-screen-icon-tony-dell-1797911101) remain
+  OPEN — no answer in answers.jsonl or card comms.
+
+  Per the parent spec ("If adb/scrcpy are missing, stop and report the
+  install decision rather than improvising"; "Do not install packages"),
+  no host mutation was made. What this dispatch added instead:
+
+  - ansible/playbooks/phone-screen-launcher.yml — governed playbook in
+    the openchamber-rdp-launcher.yml shape: probe-only by default,
+    apply gated on -e phone_screen_apply=true -e card_id=<card>
+    --limit tony-dell, rollback via -e phone_screen_enabled=false.
+    The apply path ASSERTS adb+scrcpy presence before installing, so
+    the spec's "if adb+scrcpy present" precondition is enforced by the
+    tool, not by agent judgment. Verified: --check probe run clean
+    (ok=9 changed=0), and a simulated apply correctly FAILS at the
+    scrcpy assert while scrcpy is missing.
+  - ansible/files/phone-screen-launcher/phone-screen — the wrapper:
+    prefers adb connect 100.92.65.6:5555, then adb mDNS
+    wireless-debugging endpoints (_adb-tls-connect/_adb._tcp;
+    _adb-tls-pairing skipped — needs interactive adb pair), then
+    existing adb devices; first serial in `device` state gets
+    `scrcpy -s <serial> --window-title "Phone Screen (chaba-phone)"`.
+    scrcpy resolved via PHONE_SCREEN_SCRCPY env, PATH, or
+    ~/.local/opt/scrcpy|~/.local/bin (covers both pending install
+    options). Every adb connect is `timeout`-bounded; failure path =
+    stderr + notify-send (timeout 5) + zenity --error (timeout 20,
+    DISPLAY-gated) + exit 1.
+  - ansible/files/phone-screen-launcher/phone-screen.desktop —
+    ~/Desktop/"Phone Screen" launcher, Icon=phone, Terminal=false.
+
+changes:
+  - "ansible/playbooks/phone-screen-launcher.yml — new governed playbook (probe/apply/rollback)"
+  - "ansible/files/phone-screen-launcher/phone-screen — new wrapper payload"
+  - "ansible/files/phone-screen-launcher/phone-screen.desktop — new launcher payload"
+
+verification:
+  - "bash -n ansible/files/phone-screen-launcher/phone-screen — clean"
+  - "desktop-file-validate ansible/files/phone-screen-launcher/phone-screen.desktop — clean"
+  - "ansible-playbook --syntax-check playbooks/phone-screen-launcher.yml — clean"
+  - "scripts/ansible-run.sh playbooks/phone-screen-launcher.yml --check --diff --limit tony-dell — ok=9 changed=0 failed=0; posture: adb=/usr/bin/adb, scrcpy='', tailnet 5555 refused, mDNS empty, no existing launcher"
+  - "same run with -e phone_screen_apply=true -e card_id=... — apply gate passes, scrcpy-precondition assert FAILs as designed (install impossible while scrcpy missing)"
+  - "wrapper failure-path tests (local, stubbed): scrcpy-missing -> rc=1 in 0.02s headless; fake-scrcpy+unreachable-phone -> rc=1 in 0.06s; fake-scrcpy+reachable-device stub -> execs scrcpy -s 100.92.65.6:5555 --window-title 'Phone Screen (chaba-phone)' rc=0"
+  - "gotcha found+fixed during test: bare notify-send blocks ~20s without a session bus — wrapped in timeout 5; zenity --error is timeout 20 and only fires when DISPLAY is set (it did pop a self-dismissing dialog on :0 during testing)"
+  - "NOT verified: live scrcpy launch — scrcpy absent and phone adb down; no consumer proof claimed, per spec"
+
+rollback: |
+  Nothing was installed on the host — rollback is a no-op for this
+  dispatch. Once the playbook is applied later:
+  scripts/ansible-run.sh playbooks/phone-screen-launcher.yml --limit tony-dell \
+    -e phone_screen_apply=true -e card_id=<card> -e phone_screen_enabled=false
+  removes ~/.local/bin/phone-screen and ~/Desktop/"Phone Screen".desktop
+  (desktop file only if it Execs our wrapper). Manual rollback = rm those
+  two files.
+
+followups:
+  - "BLOCKED on Tony: board request scrcpy-is-not-installed-on-tony-dell-pro-1db495 (A=apt install suggested / B=portable ~/.local tarball / C=defer) still open — after scrcpy lands, one governed apply installs wrapper+launcher"
+  - "after apply, first real launch still needs phone adb recovery (phone-watchdog on idc03 may self-heal; 5555 refused + mDNS empty at probe time)"
