@@ -1,7 +1,7 @@
 id: embed-pool-shim-dead-upstream-marks-neve-ba5d78
 title: 'embed-pool-shim: dead-upstream marks never recover — pool wedged 10h on saturated primary'
 column: doing
-updated: 2026-12-23 06:18
+updated: 2026-12-23 06:20
 brief: '2026-12-23 ~06:00-06:15: ada_memory_search degraded 11x/3h (vector_leg timeout, ~5s, 0 hits). Root cause:
   embed-pool-shim on idc03 (:11436) marked upstreams dead in-memory; sole active upstream tony-omen ollama saturated
   (load 9.3, LLM-bound) -> every /api/embed raced to 16s timeout -> 504 ''no upstream answered in time'' even though
@@ -98,6 +98,12 @@ comms:
     `upstreams`/`defer_upstreams` membership changes over ti; embed-pool-shim /health `consec`/`dead` stats are
     RACE stats — defer legs only r; [ops-embed-pool-degraded-to-single-upstre-ba85be] primer injected 8 lesson(s):
     i; "embed-pool-shim dead-marks flapping upstreams but embed-upst'
+- at: 2026-12-23 06:20
+  from: devin
+  text: 'dispatch started — root cause found in scripts/nest/embed-pool-shim.py: park marks (dead_until/slow_until)
+    only clear by WINNING a race; a healthy-but-slower upstream is aborted by the faster winner before recording,
+    so marks never clear and one timeout re-parks. Also: when capacity marks ALL primaries penalized, deferred tier
+    still waits defer_after_ms. Fixing both + adding half-open probe + tests.'
 ref: MEM-3093
 claim:
   since: 2026-12-23 06:17
