@@ -1,0 +1,84 @@
+title: "opencode lane S3 steady-state quota — audit + decision: quota was a promotion-sample bound, not a lifetime cap"
+date: 2026-12-22
+card: opencode-lane-idc02-s3-quota-exhausted-2-0ec954
+session: "devin-dispatch 20261222-152034 on con01"
+status: done — quota_exceeded cleared on idc02, staged card claimed, code fix committed on dispatch branch
+
+decision: >-
+  STAGES.S3.quota 20 -> None. The quota was sized as the promotion
+  SAMPLE bound (promote_gate needs 10-20 executed jobs @>=80% verified).
+  Decision C (OPS-2610, card opencode-lane-promotion-decision) made S3
+  the terminal operational stage — "promote only to S3 for free
+  read-only/report work, keep code on devin permanently". With no
+  further climb, jobs_completed.S3 only resets on requalify, so
+  quota=20 degenerated into a LIFETIME cap: idc02 hit 20/20 on
+  2026-12-22 and every staged free_lane claim denied
+  (quota_exceeded:S3 did 20/20), leaving ZERO opencode claim capacity
+  fleet-wide (con01 lane S1 supervised-only pending KNB-2780;
+  mn01/tony-omen OPENCODE_LANES=1 but S0 and not in STAGED_LANE_HOSTS).
+  Steady state is now uncapped like S4/S5; provider-side free-tier
+  quotas (~20 req/day/GCP project per ops-lane-quota-math-docs) still
+  apply downstream and surface as provider_quota infra failures,
+  which _executed already excludes from evidence.
+
+audit: >-
+  idc02 ~/.local/state/opencode-lane/stage.json jobs_completed.S3=20
+  audited against metrics.jsonl (snapshot 2026-12-22 ~15:21 +07).
+  Current epoch began 2026-12-19T04:14:01Z (requalify, ledger_bytes
+  985206). In-epoch S3 records: 38 total, 25 _executed records /
+  23 unique executed job_ids — ALL legitimate token-consuming runs
+  (opencode-pilot probe2/ssot/dryrun2 + 3 timer-alert ops-readonly
+  jobs), ZERO infra-death pollution since the OPS-2626 _executed gate
+  (235a307682a). Counter (20) UNDER-counts vs 23 unique executed ids
+  (~3 gap, likely runs via paths that don't reach the
+  opencode_profiles increment) — conservative, not polluted.
+  quota-correct was NOT justified on pollution grounds; the count was
+  real, the CAP was wrong.
+
+fix_applied:
+  code: >-
+    scripts/devnest/lane_gate.py STAGES.S3.quota 20 -> None with
+    dated comment (dispatch branch
+    dispatch/20261222-152034-evidence-live-queue-verdict-20,
+    commit a8fcfd65f1c). Verified locally against a byte-copied
+    idc02 stage dir via OPENCODE_LANE_STATE: quota=20 reproduces
+    quota_exceeded:S3 did 20/20; quota=None -> admit=true for the
+    opencode-pilot-20261220-ssot envelope.
+  host_local: >-
+    idc02 `lane_gate.py quota-correct S3 -20` -> jobs_completed.S3
+    20->0, audited history entry written (by=lane_gate, full reason
+    string on the card + stage.json history). This is a policy
+    correction of the admission throttle, NOT evidence falsification:
+    jobs_completed is per-epoch operational state that resets on
+    every requalify; promotion evidence lives in metrics.jsonl +
+    committed evals/opencode-lane/*-promotion-review.* pairs, all
+    untouched. Interim headroom under still-deployed quota=20 code
+    until merge + idc02 chaba-repo-sync picks up the commit.
+  live_verification: >-
+    /queue verdict for opencode-pilot-20261220-ssot flipped within
+    ~90s of the correction: idc02 verdict ok, card CLAIMED as
+    devin-task-opencode-pilot-20261220-ssot-1797927996 at
+    2026-12-22 ~15:26 +07 (was quota_exceeded denial at 15:10).
+
+side_findings:
+  devin-lane-rate-limit-governance_hold: >-
+    pos-1 queued card held with "lane_envelope not staged
+    (mutating-intent)" is BY DESIGN, not a bug — it is a mutating-class
+    code task (runner-agent.py) and classifier-staging-impossible-
+    envelopes correctly refuses to stage an opencode envelope for it
+    (S3 admits read_only/report only). It needs an executor=devin pin
+    or a lane policy change; ironically the card's own spec is about
+    this executor-routing problem. No action taken — flagged on the
+    card comms.
+  latent_issue: >-
+    STAGES.S3.promote_gate remains active (min_jobs=10 @>=80%). A
+    weekly `lane_gate.py review` at S3 can still emit a "promote ->
+    S4" recommendation. Promote is operator-gated (no automated
+    promote timer found), so this is advisory only — but if decision C
+    is meant to be permanent, a follow-up could set S3
+    promote_gate=None to make the terminal status explicit in code.
+    Not changed here (out of scope; quota was the live bug).
+
+followups:
+  - "con01 S0->S3 climb remains gated on Tony's request con01-s1-canary-or-fasttrack (KNB-2780) — the only remaining fleet capacity expansion path"
+  - "mn01/tony-omen have OPENCODE_LANES=1 but lane S0 and are not in STAGED_LANE_HOSTS {idc02,con01} — adding them needs both a stage climb and a dispatch_repos/runner-agent host-map change"
