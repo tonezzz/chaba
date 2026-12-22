@@ -43,21 +43,21 @@ key_findings:
 
 changes:
   - ansible/files/screen-blank-seat.sh: >-
-    New self-probing oneshot. `--probe` mode prints session/display/
-    xauthority key=value lines (read-only, logs to stderr) for drift
-    checks and debugging — this is the in-repo successor to ans-fleet's
-    untracked fix_session.sh debug script.
+      New self-probing oneshot. `--probe` mode prints session/display/
+      xauthority key=value lines (read-only, logs to stderr) for drift
+      checks and debugging — this is the in-repo successor to ans-fleet's
+      untracked fix_session.sh debug script.
   - ansible/playbooks/host-login-screen.yml seat play: >-
-    Probe task (read-only, runs in --check) emits the same key=value
-    facts; set_fact parses them; the xset drift check and unit
-    descriptions now use probed values instead of constants. The
-    deployed screen-blank-seat.service ExecStart is just
-    `%h/.local/bin/screen-blank-seat.sh 900` — no DISPLAY/XAUTHORITY
-    Environment lines at all.
+      Probe task (read-only, runs in --check) emits the same key=value
+      facts; set_fact parses them; the xset drift check and unit
+      descriptions now use probed values instead of constants. The
+      deployed screen-blank-seat.service ExecStart is just
+      `%h/.local/bin/screen-blank-seat.sh 900` — no DISPLAY/XAUTHORITY
+      Environment lines at all.
   - ansible/playbooks/host-login-screen.yml play 1 daemon: >-
-    screen-timeout-daemon.sh now builds its display list from
-    /tmp/.X11-unix sockets (+$DISPLAY, static fallback) and resolves
-    /run/user/$(id -u) instead of hardcoded uid 1000.
+      screen-timeout-daemon.sh now builds its display list from
+      /tmp/.X11-unix sockets (+$DISPLAY, static fallback) and resolves
+      /run/user/$(id -u) instead of hardcoded uid 1000.
 
 ans_fleet_review: >-
   ans-fleet was consolidated into chaba/ansible under OPS-1573, but

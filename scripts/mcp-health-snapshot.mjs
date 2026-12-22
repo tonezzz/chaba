@@ -18,9 +18,7 @@ const LOG_DIR = "/home/tony/CascadeProjects/chaba/logs";
 const LOG_FILE = join(LOG_DIR, "mcp-health-snapshot.log");
 const BOARD_API = (process.env.BOARD_API ||
   "https://idc03.taila0626a.ts.net:10000").replace(/\/+$/, "");
-// MCP_HEALTH_WRAPPER overrides the SSH wrapper (testing/ops).
-const WRAPPER = process.env.MCP_HEALTH_WRAPPER ||
-  "/home/tony/.config/devin/mcp-scripts/mcp-health-ssh.sh";
+const WRAPPER = "/home/tony/.config/devin/mcp-scripts/mcp-health-ssh.sh";
 const STATE_FILE = "/home/tony/.local/state/mcp-health-snapshot.json";
 const ALERT_REPEAT_MS = 6 * 3600 * 1000;
 // health_checks rows must be younger than ~2x the 15min cadence; anything
@@ -34,7 +32,7 @@ function lastAlertAt(kind) {
   try {
     return JSON.parse(readFileSync(STATE_FILE, "utf8"))[kind] || 0;
   } catch {
-    return {};
+    return 0;
   }
 }
 
@@ -49,22 +47,6 @@ function markAlerted(kind) {
   } catch (e) {
     log(`state write failed: ${e.message}`);
   }
-}
-
-function lastAlertAt() {
-  return readState().at || 0;
-}
-
-function markAlerted() {
-  writeState({ at: Date.now() });
-}
-
-function lastFullCheckAt() {
-  return readState().full_at || 0;
-}
-
-function markFullCheck() {
-  writeState({ full_at: Date.now() });
 }
 
 function log(message) {
@@ -163,7 +145,6 @@ async function runSnapshot() {
     }
 
     const status = JSON.parse(text);
-    if (mode === "full") markFullCheck();
     const { healthy, degraded, error, unknown, total } = status.summary || {};
     log(
       `summary total=${total} healthy=${healthy} degraded=${degraded} error=${error} unknown=${unknown}`
