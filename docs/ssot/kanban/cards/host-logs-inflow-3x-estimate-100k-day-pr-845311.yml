@@ -2,7 +2,7 @@ id: host-logs-inflow-3x-estimate-100k-day-pr-845311
 title: host-logs inflow 3x estimate (~100k/day) + prune-old-docs cannot keep up — sweep throughput vs retention
   math
 column: review
-updated: 2026-12-22 16:19
+updated: 2026-12-22 16:27
 priority: high
 spec: 'Found 2026-12-22 during idc03 disk dig (card idc03-disk-full-mddb-growth): mddb-ops host-logs = 927k docs
   / ~37G of the 39.8G bank. Measured inflow ~100k docs/day via ts-filtered X-Total-Count (32k on 12-22 partial,
@@ -28,6 +28,7 @@ action:
   task_id: 20261222-152348-found-2026-12-22-during-idc03-
   sweep:
     stale_running: 2026-12-22 16:13
+    close_held: 2026-12-22 16:27
   verified: true
 comms:
 - at: 2026-12-22 15:20
@@ -177,6 +178,10 @@ comms:
     (written before TTL deploy 2026-12-13 commit bfe57a3f — no expiresAt, sweep is their only deleter). Sweep bulk
     export now CANNOT complete: /v1/export materializes the whole collection server-side and 37GB exceeds the 900s
     MDDB_HTTP_WRITE_TIMEOUT — the collection outgrew the export path. O'
+- at: 2026-12-22 16:27
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261222-152348-found-2026-12-22-during-idc03-.md
+    declares not-done/partial: "verify: after catch-up drain, host-logs ~300k and flat day-o")'
 ref: SYS-3028
 claim:
   since: 2026-12-22 15:23
