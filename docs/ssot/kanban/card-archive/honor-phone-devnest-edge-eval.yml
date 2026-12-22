@@ -12,3 +12,30 @@ comms:
     is specifically a PERFORMANCE comparison vs PWA, not just a new surface. Prior art found in devin-kb tools/ai-workforce-eval.md:
     ADA-0816/0817 voice-miniapp on tony-omen (MediaRecorder webm -> ffmpeg -> faster-whisper -> hermes3:8b -> Piper
     TTS, VAD endpointing, barge-in'
+- at: 2026-12-18 09:07
+  from: devin
+  text: 'Verified device specs via adb over USB (tony-macbook, 2026-12-18): HONOR NAA-LX2 (Honor X5d), MT6768/Helio
+    P35 octa-core Cortex-A53 + Mali-G52, 4GB RAM (3.7GiB usable), 64GB storage (27G free), Android 15 / MagicOS
+    build 9.0.0.354, arm64-v8a, serial AUMKBB6405107043. Implications: no usable NPU — on-device LLM capped at ~1B-class
+    Q4 models at a few tok/s; DevNest lane = thin-client/burst jobs only; native comms app unaffected (audio endpoint,
+    not compute). Phone already on tailnet as honor-x5d ('
+- at: 2026-12-18 09:13
+  from: devin
+  text: 'Biometric identity test plan (Tony 2026-12-18) — Honor NAA-LX2, in-app for the pilot app.
+
+
+    CONSTRAINT: Android BiometricPrompt returns only success/fail — the app cannot tell WHICH enrolled finger touched.
+    Per-person distinction via fingerprint alone is not possible on public API (Honor vendor API closed; multi-user
+    Android profiles too heavy). Design = fingerprint as enrolled-member GATE + voice as WHO.
+
+
+    PHASE B — identity test:
+
+    - B0 enroll: each member adds a fingerprint in Android Settings (m'
+- at: 2026-12-18 10:44
+  from: devin
+  text: 'LIVE STATE 2026-12-18: Honor X5d fully remote-managed. scrcpy mirror on tony-dell; sshd in Termux (port
+    8022, alias ''ssh honor-phone'' on dell, key auth); allow-external-apps=true; nmap 7.993 installed; verified
+    LAN scan 192.168.2.0/24 in 6.3s -> 12+ hosts (3x Tuya, ESP32/Espressif, Bouffalo IoT, HP printer, TP-Link, iPhone-15,
+    tony-omen, tony-macbook, mn01, unknowns .67/.73/.81/.83/.91). CAVEAT: sshd dies if Termux is killed -> needs
+    battery whitelist + Termux:Boot autostart (com.termux.boot ins'
