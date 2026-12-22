@@ -10,6 +10,11 @@ Sources (tonezzz@hotmail.com via Graph, hotmail-graph.py plumbing):
   - KPLUS@kasikornbank.com "Acknowledging redemption order" — order-level
 
 Output: kasset_trades.jsonl — one JSON per parsed row/event.
+
+Modes: --delta (daily timer) fetches only mail received since the last
+run via Graph $filter; --search refreshes the persistent $search caches
+in ~/bank-harvest/kasset-search/ and reprocesses all cached candidates;
+no flag reads the caches as-is (legacy).
 """
 import glob
 import html
@@ -18,6 +23,7 @@ import json
 import os
 import re
 import sys
+import time
 import urllib.parse
 from datetime import datetime, timezone, timedelta
 from pathlib import Path
@@ -31,6 +37,11 @@ HG_PATH = HERE / "hotmail-graph.py"
 SEARCH_DIR = Path("/tmp")
 OUT = HERE / "kasset_trades.jsonl"
 REPORT = HERE / "kasset_trades_report.txt"
+DELTA_STATE = HERE / "kasset-delta-state.json"
+SEARCH_DIR_PERSIST = HERE / "kasset-search"
+DELTA_OVERLAP = timedelta(minutes=30)
+DELTA_FALLBACK = timedelta(days=14)
+CACHE_REFRESH_AGE = timedelta(days=7)
 
 spec = importlib.util.spec_from_file_location("hotmail_graph", HG_PATH)
 hg = importlib.util.module_from_spec(spec)
@@ -417,6 +428,67 @@ def run_searches(env):
     return outdir
 
 
+def load_cached_msgs():
+    """Union of persistent search caches + legacy /tmp caches."""
+    msgs = {}
+    for f in (glob.glob(str(SEARCH_DIR_PERSIST / "kasset_*.json")) +
+              glob.glob(str(SEARCH_DIR / "kasset_*.json"))):
+        try:
+            for m in json.load(open(f)):
+                msgs[m["id"]] = m
+        except Exception:
+            pass
+    return msgs
+
+
+def _delta_since():
+    """Watermark for the delta query: last successful run minus overlap.
+
+    Falls back to DELTA_FALLBACK when no state exists (first delta run
+    after the weekly->daily switch) so recent mail is still caught.
+    """
+    try:
+        last = datetime.fromisoformat(
+            json.loads(DELTA_STATE.read_text())["last_run"])
+        if last.tzinfo is None:
+            last = last.replace(tzinfo=timezone.utc)
+    except Exception:
+        last = datetime.now(timezone.utc) - DELTA_FALLBACK
+    return last - DELTA_OVERLAP
+
+
+def fetch_delta(env):
+    """Messages received since the last delta run, via $filter — no
+    $search, no body refetch of the whole candidate pool."""
+    since = _delta_since()
+    params = urllib.parse.urlencode({
+        "$filter": f"receivedDateTime ge {since.strftime('%Y-%m-%dT%H:%M:%SZ')}",
+        "$top": "200",
+        "$select": "id,subject,from,receivedDateTime,isRead",
+        "$orderby": "receivedDateTime asc",
+    })
+    found = hg.graph_list(env, "me/messages?" + params, 1000)
+    msgs = {m["id"]: m for m in found if m.get("id")}
+    print(f"  delta since {since.isoformat()}: {len(msgs)} msgs")
+    return msgs
+
+
+def refresh_searches_if_stale(env):
+    """Weekly cache refresh: the persistent $search caches feed the
+    abort-guard and manual --search runs; refresh when >7d old so the
+    daily delta run stays cheap."""
+    caches = list(SEARCH_DIR_PERSIST.glob("kasset_*.json"))
+    newest = max((c.stat().st_mtime for c in caches), default=0)
+    if time.time() - newest > CACHE_REFRESH_AGE.total_seconds():
+        print("  search caches stale (>7d) — refreshing")
+        run_searches(env)
+
+
+def save_delta_state(run_started):
+    DELTA_STATE.write_text(json.dumps(
+        {"last_run": run_started.strftime("%Y-%m-%dT%H:%M:%SZ")}))
+
+
 def merge_existing(recs):
     """Multiset union of fresh recs with existing OUT — never lose rows
     when a search returns fewer hits, and preserve legitimately repeated
@@ -452,20 +524,19 @@ def merge_existing(recs):
 
 
 def main():
+    run_started = datetime.now(timezone.utc)
     env = hg.load_env()
-    search = "--search" in sys.argv
+    args = set(sys.argv[1:])
+    search = "--search" in args
+    delta = "--delta" in args
     if search:
         sdir = run_searches(env)
+        msgs = load_cached_msgs()
+    elif delta:
+        refresh_searches_if_stale(env)
+        msgs = fetch_delta(env)
     else:
-        sdir = SEARCH_DIR
-    msgs = {}
-    for f in glob.glob(str(sdir / "kasset_*.json")) + \
-            glob.glob(str(SEARCH_DIR / "kasset_*.json")):
-        try:
-            for m in json.load(open(f)):
-                msgs[m["id"]] = m
-        except Exception:
-            pass
+        msgs = load_cached_msgs()
 
     # filter candidates: fund-trade senders, drop newsletters/apps
     DROP_SUBJ = ("Fun Fun", "ปิดปรับปรุง", "เลื่อนกำหนดการ", "Statement",
@@ -483,7 +554,8 @@ def main():
             continue
         cands.append(m)
     print(f"candidates: {len(cands)}")
-    if not cands and OUT.exists() and OUT.stat().st_size > 0:
+    if not cands and not delta and OUT.exists() \
+            and OUT.stat().st_size > 0:
         print(f"ABORT: 0 candidates but {OUT} has data — "
               "search caches missing/stale; refusing to overwrite. "
               "Re-run with --search to refresh.", file=sys.stderr)
@@ -536,6 +608,8 @@ def main():
     merged = merge_existing(recs)
     OUT.write_text("\n".join(json.dumps(r, ensure_ascii=False)
                              for r in merged) + "\n")
+    if delta:
+        save_delta_state(run_started)
     print(f"\nwrote {len(merged)} records ({len(recs)} new) -> {OUT}")
     print(f"unparsed/failed: {len(failures)}")
     for s, why in failures[:30]:
