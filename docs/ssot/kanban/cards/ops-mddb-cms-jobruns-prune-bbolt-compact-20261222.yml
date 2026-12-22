@@ -1,7 +1,7 @@
 id: ops-mddb-cms-jobruns-prune-bbolt-compact-20261222
 title: Prune >21d job-runs docs & offline-compact mddb-cms bbolt (~57 GB) on idc03
-column: review
-updated: 2026-12-22 07:28
+column: done
+updated: 2026-12-22 07:30
 priority: high
 spec_verified: '2026-12-22'
 action:
@@ -15,7 +15,7 @@ action:
   attempts: 1
   task_id: 20261222-065955-prune-21d-job-runs-docs-offlin
   result: 20261222-065955-prune-21d-job-runs-docs-offlin finished (inactive) — see `devin-dispatch logs 20261222-065955-prune-21d-job-runs-docs-offlin`
-  merge_pending: true
+  verified: true
 note: 'Context: MEM-2945 (VECTOR_SKIP) stopped job-runs from loading/indexing vectors on boot, cutting startup vector
   load from 354k to 22.5k docs, but 601,319 job-runs docs and legacy float32 vector bytes still occupy ~57 GB in
   mddb-cms mddb.db on 4-core idc03 (boot still ~1m44s; page-cache pressure). Also check why timer prune-old-docs.service
@@ -90,3 +90,7 @@ comms:
 claim:
   since: 2026-12-22 07:00
 review_kind: verify
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 07:30
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261222-065955-prune-21d-job-runs-docs-offlin.md
