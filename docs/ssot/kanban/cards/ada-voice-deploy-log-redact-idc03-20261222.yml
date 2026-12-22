@@ -1,0 +1,90 @@
+id: ada-voice-deploy-log-redact-idc03-20261222
+title: 'ops: deploy ada-voice main to idc03 — activate ws api_key log redaction (live leak)'
+column: backlog
+updated: 2026-12-22 21:52
+priority: high
+tags:
+- ada-voice
+- deploy
+- ops
+- security
+spec: 'LIVE LEAK — deploy only, no code changes.
+
+
+  backend/log_redact.py (SecretScrubFilter on uvicorn.access + uvicorn.error, scrubs ?api_key=/token/path-token
+  secrets to <redacted>) merged to ada-voice origin/main as 01c543a9 (card ada-voice-ws-api-key-leaks-into-uvicorn-2248c0
+  / SEC-3013) but is NOT deployed: idc03 ~/CascadeProjects/ada-voice checkout was at e8f75a1 and ada-ha-tony.service
+  active since 20:47 on 2026-12-22 — pre-redaction code. journalctl --user -u ada-ha-tony shows 58 plaintext api_key=ada-...
+  hits today (latest 21:21 termux-spike). Every ?api_key= ws/http connect keeps leaking member keys until deploy.
+
+
+  Steps:
+
+  1. ssh idc03; cd ~/CascadeProjects/ada-voice; confirm checkout is behind origin/main and backend/log_redact.py
+  is absent.
+
+  2. Run ~/.local/bin/deploy-ada.sh (canonical scripts/deploy-ada.sh in repo) — snapshots dirty state, ff-merges
+  origin/main, runs gates (scripts/tool-lint.py + pytest), drains live /ws sessions (ADA_DRAIN_S), restarts ada-*
+  units, verifies active. Do NOT hand-edit or git-reset the idc03 checkout — deploy-ada.sh owns it.
+
+  3. Producer verify: systemctl --user is-active ada-ha-tony ada-line-relay ada-tg-relay (and any other ada-* backend
+  units deploy-ada restarts); GET https://idc03.taila0626a.ts.net:10000/apps/ha/ada-tony/api/health → 200.
+
+  4. Consumer verify (the point of the card): force a ws connect carrying ?api_key= (curl --http1.1 with Upgrade
+  headers, or any fallback-path client) → journalctl --user -u ada-ha-tony --since -2min shows api_key=<redacted>
+  — NOT the raw key. Also spot-check one HTTP ?api_key= request lands redacted in uvicorn.access.
+
+  5. Comment outcome + evidence on this card.
+
+
+  Note: deploy carries ALL of origin/main (~30 commits incl. memory/market-quote work merged today) — that is the
+  normal flow; deploy gates protect. Follow-up hardening (device_id hashing in logs, ada-webchat-card subprotocol
+  auth) is carded separately — this card is deploy+verify only. Context: parent SEC-2888 chaba-side client fix merged
+  (dispatch/20261222-204745); devin-spike-20261222 key already rotated 2026-12-22 21:33.'
+action:
+  type: dispatch
+  repo: ada-voice
+  executor: devin
+ref: OPS-3080
+comms:
+- at: 2026-12-22 21:52
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    git, header, plaintext, scrub, secret, security)'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-voice-ws-api-key-leaks-into-uvicorn-2248c0'' (review/done shares
+    2248c0, leak, security, uvicorn)'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-ws-apikey-query-log-hygiene'' (review/done shares connect,
+    security, uvicorn)'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''xrdp-consumer-failure-readonly-diagnosis'' (review/done shares
+    connect, consumer, hardening)'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gcp-oauth-client-hygiene'' (backlog/idle shares client, confirm,
+    consumer, secret)'
+- at: 2026-12-22 21:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-market-sentiment-doc-is-rolling-1-d-c5888d'' (review/done
+    shares latest, reset, side, snapshot)'
