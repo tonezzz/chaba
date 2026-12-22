@@ -1,7 +1,7 @@
 id: speaker-profiles-live-write-race
 title: speaker_profiles.json out-of-band edits are overwritten by live service _save_enrolled
 column: doing
-updated: 2026-12-23 06:50
+updated: 2026-12-23 06:51
 brief: '2026-12-23: kk+พรศิริ profiles were deleted via a separate SpeakerIdentifier process while ada-ha-tony held
   its own in-memory copy. File stayed clean only because no auto-learn fired before a manual service restart; the
   next _save_enrolled from the live process would have resurrected kk and dropped the โทนี่->tony merge. All profile
@@ -25,6 +25,7 @@ action:
   runner: mn01
   repo: chaba
   attempts: 1
+  task_id: 20261223-065102-fix-options-a-sighup-endpoint-
 comms:
 - at: 2026-12-23 06:18
   from: chaba
@@ -110,6 +111,17 @@ comms:
 - at: 2026-12-23 06:50
   from: mn01
   text: claimed
+- at: 2026-12-23 06:51
+  from: chaba
+  text: started devin-task-20261223-065102-fix-options-a-sighup-endpoint- on mn01 (dispatch)
+- at: 2026-12-23 06:51
+  from: chaba
+  text: 'primer injected 8 lesson(s): Merging a fix ≠ deploying it: the smoke gate runs a *staged* copy in ~/.local/sh;
+    condition_path on the job unit is the clean pre-merge gate: service skips (not f; tony-dell `~/.local/share/devin/ada-audit-marker`
+    was ~15d stale; session-audit ; tony-macbook runner-agent.service PATH lacks ~/.local/bin → the dispatch_repos
+    u; ssot.jobs.yml has manifest/generated drift on idc02/idc03/tony_omen (memory-reca; "Env-file edits need a
+    service restart to take effect; onesho'
 ref: OPS-3094
 claim:
   since: 2026-12-23 06:50
+  session: 20261223-065102-fix-options-a-sighup-endpoint-
