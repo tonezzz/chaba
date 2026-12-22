@@ -1,7 +1,7 @@
 id: kasset-portfolio-settlement-watch
 title: 'KAsset portfolio report: ''where''s my money'' map + settlement/in-transit tracker'
-column: doing
-updated: 2026-12-22 13:19
+column: done
+updated: 2026-12-22 13:28
 brief: 'Tony moved K-WPBALANCED (~฿395k) into K-FIXED-A on 2026-12-22 and wants continuous visibility: where every
   baht sits AND what''s in-flight during settlement (''moving wait time''). Existing pieces: bank-harvest/kasset-recon.py
   reconciles trades+NAV into kasset_summary.json; experiments/kasset-fund-recon/live/my_funds.py renders the My-Funds-Portfolio
@@ -201,7 +201,7 @@ comms:
     tony-dell: 36 settled / 4 honest awaiting_evidence / 1 PEN'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797919385
   lane: devin
   lane_source: kw
@@ -212,10 +212,13 @@ action:
   sweep:
     stale_running: 2026-12-22 12:42
     zero_commit: 2026-12-22 12:42
-    zero_commit_streak: 1
   runner: con01
   task_id: 20261222-130603-add-a-settlement-watch-layer-t
+  verified: true
 claim:
   since: 2026-12-22 13:03
-  session: 20261222-130603-add-a-settlement-watch-layer-t
 spec_verified: '2026-12-22'
+auto_close:
+  by: merge-sweep
+  at: 2026-12-22 13:28
+  note: verified — exit_code=0; outcome doc dispatch-outcome-20261222-130603-add-a-settlement-watch-layer-t.md
