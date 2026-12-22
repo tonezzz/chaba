@@ -1,0 +1,55 @@
+id: memory-recall-bench-v1
+title: Memory recall benchmark v1 — LoCoMo-class eval over ada-* banks
+column: backlog
+updated: 2026-12-22 13:17
+brief: 'Build a real recall benchmark for Ada''s MDDB memory banks: expanded golden set (doc-level expect_key/subject/text
+  + bank-routing labels), runner mirroring memory_search merge logic, metrics recall@1/3/5/10 + MRR + per-bank routing
+  accuracy + latency, held-out split, baseline run, artifacts under docs/reports/. Existing recall-canary is 12
+  cases pass/fail; bankq corpus gives routing labels. Goal: quantify which retrieval changes (threshold, topK, rerank,
+  bank routing) actually improve recall.'
+priority: medium
+tags:
+- ada-memory
+- benchmark
+spec: 'Context: matrixorigin/memoria prior-art verdict was adopt-nothing; the real gap is a rigorous recall benchmark
+  (docs/kb/memory-prior-art.md notes MemBase harness was never adopted). Today we have scripts/ada/recall-canary.py
+  (12 cases, pass/fail) and ada-voice tests/bench bankq cases (routing labels only). Build memory-recall-bench:
+  (1) cases file stratified across the 25 banks in ~/.config/ada/memory-banks.json, doc-level matchers like recall-canary
+  plus bankq-style expected-bank routing cases, held-out split; (2) runner mirroring backend/memory_ops.memory_search
+  ''all'' fan-out (per-bank vector-search topK=limit*3, threshold ADA_BANK_SEARCH_THRESHOLD, status=active filter
+  on writable banks, archive demote + writable tie-break merge); (3) metrics recall@k, MRR, routing accuracy, p50/p95
+  latency; (4) baseline run vs live :11023/:11027, artifacts committed; (5) arms to compare: threshold sweep, topK,
+  hybrid keyword, rerank on/off. Evidence bar: >=3 seeds for nondeterministic arms, report deltas not just scores.'
+ref: BEN-3010
+comms:
+- at: 2026-12-22 13:17
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 13:17
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 13:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares arm, expected, mirroring)'
+- at: 2026-12-22 13:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares canary, text,
+    vector)'
+- at: 2026-12-22 13:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-phase-0-spike-termux-ws-voic-0f06d9'' (backlog/queued
+    shares baseline, latency)'
+- at: 2026-12-22 13:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-rate-limit-governance'' (backlog/queued shares routing)'
+- at: 2026-12-22 13:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares writable)'
+- at: 2026-12-22 13:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dispatch-closeout-outcome-landing-gap'' (backlog/idle shares committed)'
+- at: 2026-12-22 13:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-spec-freshness-scheduled-sweep'' (review/done shares baseline)'
