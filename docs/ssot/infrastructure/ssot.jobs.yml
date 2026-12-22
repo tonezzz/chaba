@@ -789,6 +789,24 @@ jobs:
     so post-warmup breakage restarts on the first failing run — no
     added detection latency. Env adds: MDDB_CMS_WARMUP_GRACE_S,
     MDDB_CMS_WARMUP_MAX_S.
+    2026-12-22 maintenance flag (card
+    mddb-wedge-watchdog-canary-io-false-positive): planned heavy IO on
+    mddb-cms (fts-reindex scans, the mddb-ops-maintenance compact lane)
+    stalls the write canary while the service is healthy — the 23:06
+    false restart killed fts-reindex attempt 1. IO-pressure/load
+    heuristics were rejected (the 2026-12-22 12:18 REAL wedge looks
+    identical under load), so suppression is operator-declared: while
+    ~/.local/state/mddb-ops-maintenance/active exists and is younger
+    than MDDB_CMS_MAINTENANCE_FLAG_MAX_AGE_S=21600 (6h backstop against
+    forgotten flags), alert/restart/milestone actions are suppressed
+    warmup-style — probe failures still count, so a real wedge restarts
+    on the first run after the flag clears (zero added detection
+    latency for undeclared wedges). One deduped MAINTENANCE SUPPRESSION
+    comment per episode keeps the audit trail. The playbook compact
+    lane creates/removes the flag itself; manual heavy-IO ops must
+    touch it for the window. Env adds: MDDB_CMS_MAINTENANCE_FLAG,
+    MDDB_CMS_MAINTENANCE_FLAG_MAX_AGE_S. Script-only change — repo-sync
+    pickup, no unit reinstall needed.
     Install after merge: scripts/ansible-run.sh
     playbooks/jobs-units-converge.yml --limit idc03 -e jobs_units_apply=true.
 - id: mddb-ops-compact

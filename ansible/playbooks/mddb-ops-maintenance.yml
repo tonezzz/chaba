@@ -127,6 +127,14 @@
     mddb_compact_min_reclaim_bytes: 4294967296   # 4GiB
     mddb_compact_state_path: /home/tony/var/chaba/mddb-compact-state.json
     mddb_compact_kill_path: /home/tony/var/chaba/mddb-compact.off
+    # Wedge-watchdog maintenance flag (card
+    # mddb-wedge-watchdog-canary-io-false-positive): while this file
+    # exists and is <6h old, cms-wedge-watchdog suppresses alert/
+    # restart on probe failures. The compact lane declares its window
+    # with it so the watchdog cannot restart mddb-cms mid-compact —
+    # the service is intentionally DOWN for minutes here, which reads
+    # as a hard wedge to the probes.
+    mddb_wedge_maint_flag: /home/tony/.local/state/mddb-ops-maintenance/active
     mddb_compact_result_remote: >-
       /home/tony/var/chaba/mddb-compact-latest-{{ mddb_compact_target }}.json
     mddb_compact_report_dir: '{{ playbook_dir }}/../../reports/mddb-compact'
@@ -472,6 +480,33 @@
             fail_msg: mddb bank compaction is only declared for idc03
           tags: [compact]
 
+        - name: compact | Wedge-watchdog flag — dir + pre-existing check
+          ansible.builtin.file:
+            path: '{{ mddb_wedge_maint_flag | dirname }}'
+            state: directory
+            mode: '0755'
+          tags: [compact]
+
+        - name: compact | Wedge-watchdog flag — pre-existing check
+          ansible.builtin.stat:
+            path: '{{ mddb_wedge_maint_flag }}'
+          register: mddb_wedge_flag_pre
+          tags: [compact]
+
+        - name: compact | Wedge-watchdog flag — declare maintenance window
+          # Only create when absent: a pre-existing flag belongs to
+          # another declared op (e.g. a manual fts-reindex) and the
+          # always-cleanup below must not clear it.
+          ansible.builtin.copy:
+            content: >-
+              mddb-ops-maintenance compact {{ mddb_compact_target }} —
+              {{ ansible_date_time.iso8601 }}
+            dest: '{{ mddb_wedge_maint_flag }}'
+            mode: '0644'
+          when: not (mddb_wedge_flag_pre.stat.exists | default(false))
+          register: mddb_wedge_flag_set
+          tags: [compact]
+
         - name: compact | Refuse while mddb-backup is running
           ansible.builtin.command: systemctl --user is-active mddb-backup.service
           environment:
@@ -797,6 +832,22 @@
                       }}))}) }}
             dest: '{{ mddb_compact_state_path }}'
             mode: '0644'
+          tags: [compact]
+      always:
+        # Clear the wedge-watchdog maintenance flag — but ONLY when this
+        # run created it (pre-existing flag = another op's window, e.g.
+        # a manual fts-reindex; flag_set.changed proves we wrote it).
+        # If the play is interrupted before this runs, the watchdog's
+        # 6h flag max-age is the backstop.
+        - name: compact | Wedge-watchdog flag — clear maintenance window
+          ansible.builtin.file:
+            path: '{{ mddb_wedge_maint_flag }}'
+            state: absent
+          when: >-
+            mddb_wedge_flag_pre is defined and
+            not (mddb_wedge_flag_pre.stat.exists | default(false)) and
+            mddb_wedge_flag_set is defined and
+            mddb_wedge_flag_set is changed
           tags: [compact]
 
     # ── compact result fetch — runs after either branch above; pulls the
