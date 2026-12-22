@@ -1,0 +1,37 @@
+title: WS api_key log-hygiene spec-gap r3 — SEC-3081 merged, deploy orphaned and re-carded
+subtitle: device_id hashing + ada-key.* subprotocol verified in ada-voice origin/main; OPS-3085 queued to run deploy-ada.sh on idc03
+icon: shield-check
+id: 2026-12-22-ws-apikey-log-hygiene-spec-gap-r3
+status: done
+owner: devin-dispatch
+project: chaba
+started: "2026-12-22"
+completed: "2026-12-22"
+card: ada-ws-apikey-query-log-hygiene-spec-gap-spec-gap-spec-gap
+
+context: >
+  Fourth-level spec-gap remainder of ada-ws-apikey-query-log-hygiene
+  (SEC-2888). Prior dispatch (20261222-221809) verified backend log
+  redaction live, queued SEC-3081 (device_id hashing + webchat
+  subprotocol auth), and predicted this dispatch's job: "verify
+  SEC-3081's merge+deploy live state and close the chain."
+
+state_verified:
+  - "SEC-3081 code MERGED to ada-voice origin/main at 23:00 +07: 8275bb8 (security(ws): hash device_id in logs + ada-key.* subprotocol auth) + b2bba33 docs + 972ecdc2 merge. Verified in-tree via git show origin/main: backend/log_redact.py _DEVICE_ID_RE -> dev-<sha256[:12]>; backend/auth.py WS_SUBPROTOCOL=ada-auth / WS_KEY_PREFIX=ada-key. / precedence header->subprotocol->query->cookie; pwa/cards/ada-webchat-card.js offers [ada-auth, ada-key.<key>] keyless-URL with one-shot ?api_key= fallback."
+  - "NOT DEPLOYED: idc03 ~/CascadeProjects/ada-voice still at a12ce31 (behind origin/main by 3); ada-ha-tony.service active since 22:06:07 — pre-SEC-3081 code. Live journal 22:50+07: `WebSocket /ws?device_id=chaba-phone&api_key=<redacted>` [accepted] — api_key scrub live (OPS-3080), device_id RAW."
+  - "Deploy step ORPHANED: SEC-3081 card sits in review, action.status=done, verified withheld — and carries NO deploy: block, so deploy-preflight.py skips it (no-deploy-block). Its outcome doc explicitly declared deploy 'Not run — it is explicitly after merge'. No open card owned the deploy (grep deploy-ada across cards: only done cards + SEC-3081 in review)."
+  - "OPS-3080 precedent: dedicated deploy-only dispatch card is the established vehicle for ada-voice prod deploys (it verified-done without running because an unrelated ff-merge had already carried its delta)."
+
+action_taken:
+  - "Filed OPS-3085 ada-voice-deploy-sec3081-idc03-20261222 via POST /card from=devin -> auto-armed queued (OPS-2688). repo: ada-voice, dispatch/devin. Spec carries: context+evidence, exact deploy-ada.sh steps, producer verify (units active + /api/health ok), consumer verify (fake-key ws probe must log api_key=<redacted> AND device_id=dev-<12hex>, never raw), webchat residual note, rollback."
+  - "Did NOT run deploy-ada.sh myself — dispatch rails bar deploy unless the task says so; prod restart of 7 ada units + ws drain belongs to the queued deploy card."
+
+residual:
+  - "Until OPS-3085 runs: device_id plaintext in journal (lower sensitivity per parent spec), webchat card still sends ?api_key= on old-lane fallback (server-side scrub covers it). After deploy: journal must show device_id=dev-<hash>; first real webchat connect self-heals to subprotocol."
+  - "spec_coverage declares both items partial (merged+verified in tree, not live) — merge-sweep will auto-card a level-4 remainder; that dispatch should be verify-only against OPS-3085's outcome."
+  - "Known unrelated journal noise: /api/speakers/match?device_id=chaba-phone HTTP access lines also carry raw device_id pre-deploy; the merged log_redact hashes device_id in ALL request targets, so deploy fixes those too."
+
+lessons:
+  - "A dispatch card whose spec ends with 'deploy after merge' but runs on a non-target host can strand the deploy: SEC-3081 merged fine yet never deployed — always check whether the merged delta actually reached the prod checkout (git log -1 + ActiveEnterTimestamp) before declaring a spec-gap chain closed."
+  - "Cards in review with action.status=done but no deploy: block are invisible to deploy-preflight.py — if a merged ada-voice card needs prod, the deploy must be an explicit dispatch card (OPS-3080/OPS-3085 pattern) or the card needs the deploy: target block."
+  - "POST /card from=devin + backlog + non-empty spec auto-arms to queued (OPS-2688) — the deploy card armed on create with no separate queue step; response status:'queued' confirms."
