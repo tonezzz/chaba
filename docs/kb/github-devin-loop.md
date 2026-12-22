@@ -61,6 +61,15 @@ Devin Settings → Preferences git-author mode + links their GitHub
 account (Settings → Connections). Set 2026-12-22 — verify on the next
 session PR.
 
+## Steering work from GitHub
+
+Convention for agents and Tony: on any open PR, a comment starting with
+`/devin <prompt>` starts or continues a Devin session with the PR as
+context (`/devin review` = one-off review; `/devin fix X` = session
+work). Prefer this over card-comms round-trips for PR-scoped feedback —
+the session that owns the PR usually receives the comment directly.
+Requires write access on the repo and a linked GitHub account.
+
 ## Failure modes seen / avoided
 
 - Required-check footgun: never require a path-filtered workflow's
