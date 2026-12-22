@@ -1,0 +1,86 @@
+id: timer-sentinel-unchanged-log-spam-host-logs
+title: timer-sentinel UNCHANGED stdout lines ship to host-logs (~7k docs/day on tony-omen)
+column: backlog
+updated: 2026-12-22 16:07
+priority: medium
+tags:
+- log-shipper
+- host-logs
+- noise
+- timer-sentinel
+spec: 'Found 2026-12-22 during host-logs inflow attribution (card host-logs-inflow-3x-estimate-100k-day-pr-845311,
+  docs/ssot/jobs/mddb/2026-12-22-hostlogs-inflow-attribution.yml).
+
+
+  scripts/ada/timer-sentinel.py prints "UNCHANGED <card-id>: <body>" to stdout for every still-open timer-alert
+  card on each 10-min run (tony-omen). The body text contains failure keywords (result=exit-code, failed, etc.)
+  so log-shipper''s GREP ships each line to MDDB host-logs. Measured: ~12,412 docs over 2026-12-18/19 UTC (~7k/day)
+  — the single biggest unit on tony-omen, ~12% of that host''s ship volume.
+
+
+  Fix direction (pick one): (a) sentinel emits UNCHANGED lines in a form the shipper drops — e.g. a stable prefix
+  added to log-shipper DROP ("UNCHANGED timer-alert") or strip the triggering keywords from the printed body; (b)
+  shipper-side: DROP += ["UNCHANGED timer-alert"] in scripts/ada/log-shipper.py — simplest, one line, covers the
+  class. Note [still suspicious] COMMENT lines and real FIRE lines must keep shipping.
+
+
+  Done-when: a steady-state timer-sentinel run produces ~0 new host-logs docs while a genuinely new/suspicious timer
+  still ships its card-fire line. Verify via shipper journal "N shipped" delta on tony-omen before/after.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797930441
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-22 16:07
+  from: chaba
+  text: classified as free_lane (kw:docs/ conf 1.00)
+- at: 2026-12-22 16:07
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-22 16:07
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 16:07
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''host-logs-inflow-3x-estimate-100k-day-pr-845311'' (doing/running
+    shares 100k, 845311, estimate, inflow)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''gold-sell-side-mtf-cap-oos'' (backlog/idle shares direction, side)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-boot-did-not-restore-9494a6'' (backlog/idle
+    shares contain)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    contain)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares etc)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''forecast-report-cms-timeout'' (backlog/idle shares utc)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kanban-act-gated-by-kanban-brief-step'' (review/idle shares etc)'
+- at: 2026-12-22 16:07
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares text)'
+ref: SYS-3035
