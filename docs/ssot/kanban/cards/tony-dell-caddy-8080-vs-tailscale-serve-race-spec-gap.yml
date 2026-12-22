@@ -1,7 +1,7 @@
 id: tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap
 title: 'tony-dell-caddy-8080-vs-tailscale-serve-race: spec-gap remainder (1 item(s))'
 column: doing
-updated: 2026-12-22 10:46
+updated: 2026-12-22 10:54
 brief: 'Auto-carded by merge-sweep: dispatch 20261222-100831-resolve-the-8080-ownership-con covered only part of
   tony-dell-caddy-8080-vs-tailscale-serve-race''s spec — these items were declared not-done/partial in its outcome
   doc.'
@@ -131,6 +131,13 @@ comms:
   from: devin
   text: 'remainder dispatch started on tony-dell: current boot is 09:48 (pre-fix) — fix merged ~10:28, no post-fix
     reboot yet. Checking live state + whether a reboot window is scheduled before deciding verify path.'
+- at: 2026-12-22 10:54
+  from: devin
+  text: 'DONE (partial, time-gated): added must-check caddy-8080-bind-owner to ssot.operations.yml tony_dell post_restart_checks
+    — whitelists {127.0.0.1,::1,tailnet-v4,fd7a:*} :8080 binds + requires both caddy-loopback and tailscaled-tailnet
+    present; dry-run PASS live. Evidence: disjoint binds verified, both orders exercised today (serve 10:14, web
+    cold-start 10:19), journal 0 EADDRINUSE since fix, this boot''s verify report caddy-tailnet=200. Literal post-fix-boot
+    journal still pending — next tony-dell r'
 ref: OPS-2990
 claim:
   since: 2026-12-22 10:45
