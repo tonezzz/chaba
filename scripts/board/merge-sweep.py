@@ -413,6 +413,19 @@ try:
     out["usage"] = json.loads((tdir / "usage.json").read_text())
 except Exception:
     out["usage"] = {}
+# profile-run closeout evidence (ops-merge-gate-gitignored-artifact):
+# executor=opencode:profile-run's deliverable is the verified artifact
+# under the gitignored evals/ run dir plus its taskdir copies — the
+# session branch legitimately carries zero commits, so the verified
+# gate reads these taskdir files instead of a diff. Written by
+# runner-agent's finish_profile_dispatch only after the held-out
+# verifier re-passes and the artifact sha256 is recorded.
+try:
+    _pv = json.loads((tdir / "profile-verified.json").read_text())
+    out["profile_verified"] = _pv if isinstance(_pv, dict) else None
+except Exception:
+    out["profile_verified"] = None
+out["artifact_out"] = (tdir / "artifact.out").is_file()
 try:
     _tj = json.loads((tdir / "transcript.json").read_text())
     _fm = _tj.get("final_metrics") or {}
@@ -623,6 +636,14 @@ def _local_exit_evidence(tid: str, out: dict) -> None:
         out["usage"] = json.loads((tdir / "usage.json").read_text())
     except Exception:
         out["usage"] = {}
+    # same profile-run closeout evidence the REMOTE_SESSION_PROBE
+    # collects (ops-merge-gate-gitignored-artifact)
+    try:
+        pv = json.loads((tdir / "profile-verified.json").read_text())
+        out["profile_verified"] = pv if isinstance(pv, dict) else None
+    except Exception:
+        out["profile_verified"] = None
+    out["artifact_out"] = (tdir / "artifact.out").is_file()
     try:
         tj = json.loads((tdir / "transcript.json").read_text())
         fm = tj.get("final_metrics") or {}
@@ -981,6 +1002,16 @@ def _verdict_notify(cid: str, detail: str, event: str = "verified") -> None:
 #       ancestor of the fetched base ref or the branch ref at head via
 #       ls-remote; a runner-local head is stranded, not delivered.
 #
+# Gitignored-artifact exception (ops-merge-gate-gitignored-artifact,
+# the 2026-12-15 OPS-2558 paid canary): executor=opencode:profile-run
+# sessions deliver an artifact under gitignored evals/ — the branch
+# has zero commit delta BY DESIGN. profile_run_gate() substitutes the
+# taskdir closeout evidence (profile-verified.json + artifact_landed +
+# verifier pass + artifact.out) for (b); while that evidence is still
+# pending the gate HOLDS instead of failing, so the runner's own
+# finish_profile_dispatch verdict — never a bare commit count —
+# decides the card.
+#
 # A provable failure (nonzero exit on unmerged work, or no deliverable
 # at all) marks the attempt failed and requeues it on the same path
 # kanban-dispatch's merge step uses. Undecidable states (work landed but
@@ -1111,6 +1142,57 @@ def produced_work(repo: Path, head: str, base_tip: str,
     return False, "no changed files vs base and no outcome doc"
 
 
+def profile_run_gate(probe: dict, card: dict) -> tuple:
+    """(state, detail) for executor=opencode:profile-run sessions —
+    'verified' when the runner closeout's artifact proof is complete,
+    'pending' when the run finished but closeout evidence hasn't
+    landed, 'none' for every other executor.
+
+    ops-merge-gate-gitignored-artifact (the 2026-12-15 OPS-2558 paid
+    canary): a profile run's deliverable is the artifact under the
+    GITIGNORED evals/opencode-lane/ tree plus its taskdir copies —
+    the session branch legitimately carries zero commits, so
+    produced_work's 'nothing committed' verdict is a false failure
+    that re-armed the card and burned 8 retries overnight. The gate
+    reads the taskdir evidence the probe collected instead of a diff:
+
+      - meta.executor == 'opencode:profile-run' (stamped at launch by
+        runner-agent.launch_profile_dispatch)
+      - profile-verified.json present — written by
+        finish_profile_dispatch ONLY after the held-out verifier
+        re-passes and the landed artifact's sha256 is recorded
+      - usage.json artifact_landed=true + verifier pass (verdict=pass
+        or the run metric's verifier_pass)
+      - taskdir artifact.out present (the durable deliverable copy)
+
+    'pending' means exit evidence exists but the closeout verdict
+    doesn't yet — merge-sweep must HOLD, not fail: failing requeues
+    the card while the runner's own closeout is mid-flight."""
+    meta = probe.get("meta") or {}
+    usage = probe.get("usage") or {}
+    ex = str(meta.get("executor")
+             or usage.get("executor") or "").strip()
+    if ex != "opencode:profile-run":
+        return "none", ""
+    pv = probe.get("profile_verified")
+    cid = card.get("id") or ""
+    if (isinstance(pv, dict) and pv.get("artifact_sha256")
+            and (not pv.get("card") or pv.get("card") == cid)
+            and usage.get("artifact_landed") is True
+            and (usage.get("verifier_pass") is True
+                 or usage.get("verdict") == "pass")
+            and probe.get("artifact_out")):
+        return "verified", (
+            f"profile-run artifact verified "
+            f"(sha256={str(pv['artifact_sha256'])[:12]}…, "
+            "artifact_landed + verifier pass — gitignored deliverable, "
+            "no merge delta required)")
+    return "pending", (
+        "opencode:profile-run session — artifact verdict not landed "
+        "yet (profile-verified.json/artifact_landed incomplete); the "
+        "runner closeout owns this card's verified stamp")
+
+
 _KA = None
 _KA_TRIED = False
 
@@ -1169,8 +1251,13 @@ def verify_gate(card: dict, probe: dict, repo: Path, head: str,
                 base_tip: str, m: dict, tid: str, by_id: dict) -> dict:
     """The (a) exit / (b) deliverable / (c) auto_done_when conjunction.
     Returns {"verify"|"fail"|"hold"|"defer": True, "why": ...}."""
+    prof_state, prof_why = profile_run_gate(probe, card)
     ok_b, why_b = produced_work(repo, head, base_tip, m, tid)
-    if ok_b is False:
+    if prof_state == "verified":
+        # gitignored-artifact lane: the landed+verified artifact IS the
+        # deliverable — the commit delta is irrelevant by construction
+        ok_b, why_b = True, prof_why
+    elif ok_b is False:
         # a provably-empty delivery still verifies when the session
         # declared the no-op in card comms — the marker IS the
         # deliverable. ok_b None ('can't reconstruct the diff') is NOT
@@ -1180,6 +1267,18 @@ def verify_gate(card: dict, probe: dict, repo: Path, head: str,
         if noop:
             ok_b, why_b = True, f"no-op declared — {noop}"
     ok_a, why_a = unit_exit(probe, card)
+    if prof_state == "pending" and ok_b is False:
+        # zero commits is EXPECTED for a profile-run (the artifact
+        # lands under gitignored evals/) — failing here requeues the
+        # card while the runner's own closeout is still deciding the
+        # artifact verdict (the OPS-2558 overnight retry burn). Hold
+        # as unproven either way: finish_profile_dispatch owns the
+        # pass/fail call (it re-runs the held-out verifier itself),
+        # and a nonzero exit there posts verified=False through the
+        # normal finish path — the sweep must not double-fail a paid
+        # run on a bare exit code.
+        return {"hold": True,
+                "why": f"{prof_why}; unit: {why_a}"}
     if ok_b is False:
         return {"fail": True, "zero_commit": True,
                 "why": f"no delivered work — {why_b}; unit: {why_a}; "
@@ -1764,6 +1863,14 @@ def gc_runner_worktree(card: dict, runner: str, probe: dict,
     removal; unreachable runners retry on a later pass. KANBAN_WTGC=0
     disables."""
     if os.environ.get("KANBAN_WTGC", "1") == "0":
+        return False
+    # profile-run sessions keep their worktree: the gitignored run dir
+    # (run.json/events.jsonl/manifest/artifact) IS the deliverable's
+    # evidence — taskdir/artifact.out is only the durable copy, and a
+    # pending closeout still needs the tree. dispatch-wt-sweep's
+    # forensic window reaps it later (ops-merge-gate-gitignored-
+    # artifact).
+    if profile_run_gate(probe or {}, card)[0] != "none":
         return False
     wt = str(probe.get("worktree") or "")
     if not wt or not probe.get("wt_exists") or not head:
