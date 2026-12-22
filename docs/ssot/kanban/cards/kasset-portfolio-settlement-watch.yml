@@ -1,7 +1,7 @@
 id: kasset-portfolio-settlement-watch
 title: 'KAsset portfolio report: ''where''s my money'' map + settlement/in-transit tracker'
 column: backlog
-updated: 2026-12-22 13:02
+updated: 2026-12-22 13:03
 brief: 'Tony moved K-WPBALANCED (~฿395k) into K-FIXED-A on 2026-12-22 and wants continuous visibility: where every
   baht sits AND what''s in-flight during settlement (''moving wait time''). Existing pieces: bank-harvest/kasset-recon.py
   reconciles trades+NAV into kasset_summary.json; experiments/kasset-fund-recon/live/my_funds.py renders the My-Funds-Portfolio
@@ -152,24 +152,23 @@ comms:
     Live example just landed: 2026-12-22T05:25Z ''Acknowledging fund switching order'' — switch K-WPBALANCED->K-FIXED-A,
     out-leg priced NAV 22/12, in-leg priced NAV 30/12, units 39,042.2423, ref 016356122516CPW01249. So in-transit
     window = ~8 days (order->in-leg NAV date); a SECOND confirmatio'
+- at: 2026-12-22 13:03
+  from: tony
+  text: retry requested
 action:
   type: dispatch
-  status: failed
-  queued_at: 1797918121
+  status: queued
+  queued_at: 1797919385
   lane: devin
   lane_source: kw
   repo: chaba
-  attempts: 2
-  result: 'exit=1 a-settlement-watch-layer-t.service: Failed with result ''exit-code''. | devin-task-20261222-123641-add-a-settlement-watch-layer-t.service:
+  attempts: 0
+  last_failure: 'exit=1 a-settlement-watch-layer-t.service: Failed with result ''exit-code''. | devin-task-20261222-123641-add-a-settlement-watch-layer-t.service:
     Consumed 46.486s CPU time over 4min 34.938s wall clock time, 1.2G memory peak, 680.1M memory swap peak.'
-  last_failure: 'no delivered work — head is an old base commit — nothing committed; unit: exit_code=1; retry hint:
-    land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced nothing'
-  runner: con01
   sweep:
     stale_running: 2026-12-22 12:42
     zero_commit: 2026-12-22 12:42
     zero_commit_streak: 1
-  verified: false
 claim:
   since: 2026-12-22 12:42
 spec_verified: '2026-12-22'
