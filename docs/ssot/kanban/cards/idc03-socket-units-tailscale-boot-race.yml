@@ -1,7 +1,7 @@
 id: idc03-socket-units-tailscale-boot-race
 title: idc03 user socket units race tailscaled at boot — tailnet-IP binds fail permanently
 column: review
-updated: 2026-12-22 10:07
+updated: 2026-12-22 10:12
 brief: '2026-12-22 fleet reboot: 5 user .socket units on idc03 binding tailnet IP 100.102.134.91 failed at boot
   (~19s post-boot) with Result=resources Cannot assign requested address — tailscaled had not yet assigned the tailnet
   IP. Socket units do not retry; they stayed failed until manual `systemctl --user restart`, leaving :4000/:8912/:1144x
@@ -34,6 +34,8 @@ action:
     Failed to open /run/user/1001/systemd/transient/devin-task-20261222-095207-fix-the-boot-order-race-for-id.service:
     No such file or directory'
   verified: true
+  sweep:
+    close_held: 2026-12-22 10:12
 comms:
 - at: 2026-12-22 09:48
   from: chaba
@@ -141,6 +143,11 @@ comms:
   from: chaba
   text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-095207-fix-the-boot-order-race-for-id,
     branch dispatch/20261222-095207-fix-the-boot-order-race-for-id'
+- at: 2026-12-22 10:12
+  from: chaba
+  text: 'merge-sweep: verified — held in review (spec coverage incomplete — dispatch-outcome-20261222-095207-fix-the-boot-order-race-for-id.md
+    declares not-done/partial: "Verify: restart tailscaled or reboot idc03 in maintenance wi", "Evidence: dispatch-outcome
+    + docs/ssot/jobs/infrastructure/2")'
 ref: SYS-2981
 claim:
   since: 2026-12-22 09:48
