@@ -7,7 +7,7 @@ subtitle: >-
   (idc03 last — kanban writer + board-api). This record is the independent
   verification trail from dispatch attempt-2 on idc02.
 id: 2026-12-22-fleet-reboot-rollout
-status: in-progress
+status: in-progress  # tony-dell still down at last check; see verification_log
 owner: devin-dispatch (verify) / tony-macbook session (execute)
 project: chaba
 started: "2026-12-22"
@@ -56,13 +56,28 @@ verification_log:
       caddy :8080, seat :0 LXQt) apply once sshd is back.
     verified_by: pending
   idc03:
-    status: pending — last in approved order
-    pre_state: >-
-      up since 2026-11-23, /var/run/reboot-required present (7 pkgs),
-      system running. Post-reboot MUST verify: kanban-commit.timer active,
-      board-api.service active + https://idc03...:10000/cards answering,
-      chaba-repo-sync.timer, mddb surfaces.
-    verified_by: pending
+    rebooted_at: "2026-12-22 09:40:32"
+    result: >-
+      PASS with one fixed defect. reboot-required cleared; 0 failed system
+      units; tailscaled+ssh active. Writer stack verified: board-api answers
+      https://idc03...:10000/cards 200 + /health ok (uptime matched boot,
+      outboxes empty); user units chaba-board-api.service active running,
+      kanban-commit.timer/kanban-sync.timer/kanban-dispatch.timer/
+      kanban-notify.timer/chaba-repo-sync.timer all scheduled.
+      DEFECT FOUND+FIXED: 5 user .socket units binding tailnet IP
+      100.102.134.91 (litellm-fwd :4000, ada-relay-fwd :8912,
+      upstream-fwd-11446/11447/11448) failed at 09:40:51 — ~19s post-boot,
+      before tailscaled assigned the tailnet IP ("Cannot assign requested
+      address", Result=resources). Socket units don't retry; :4000 stayed
+      dark -> litellm-liveliness-watchdog false-failed every 5min. Fixed by
+      `systemctl --user restart` of all 5 sockets; :4000 liveliness -> 200
+      "I'm alive!", watchdog manual run Result=success. Recurrence carded:
+      SYS-2981 idc03-socket-units-tailscale-boot-race.
+      Remaining failed user units are environmental/transient: board-janitor
+      exit-1 because merge-sweep timed out reaching tony-dell (still down);
+      embed-upstream-watch/house-timeline/litellm-* oneshots failed during
+      the :4000-dark window — timers re-armed, expected green next runs.
+    verified_by: attempt-2 dispatch 09:44-09:55
 
 incidents:
   - >-
@@ -70,14 +85,26 @@ incidents:
     rebooted under it — runner-unreachable requeue is the designed recovery;
     attempt-2 landed on idc02 (already rebooted, stable runner).
   - >-
-    tony-dell reboot window longer than siblings (>10min ssh-down at 09:44)
-    — consistent with 102-package update + possible fsck; not yet alarming,
-    escalate if still unreachable by ~10:15 +07.
+    tony-dell reboot window longer than siblings (>17min fully off tailnet
+    at 09:52 — ssh timeout AND tailscale ping no reply, so OS not up yet).
+    Consistent with 102-package update + possible fsck, but if still down
+    by ~10:15 +07 treat as boot hang — tony-dell is a physical workstation,
+    may need hands-on (screen/fsck prompt). Executor = tony-macbook session.
+  - >-
+    Actual executed order observed: con01 09:25:40 -> idc02 09:29:57 ->
+    tony-dell ~09:33 (down since, killed dispatch attempt-1) -> tony-omen
+    09:39:20 -> idc03 09:40:32. Executor proceeded past dell rather than
+    blocking the rollout on its slow boot — reasonable, but leaves dell as
+    the open verification item.
 
 followups:
   - >-
-    post-reboot verify of idc03 writer stack (kanban-commit.timer,
-    board-api.service, /cards 200) — highest-risk host, last in order.
+    SYS-2981 (queued): idc03 socket-units vs tailscaled boot race — the one
+    real defect this rollout surfaced; recurs every idc03 reboot.
+  - >-
+    tony-dell post-boot verification once it returns: containers
+    (podman ps), gpu-queue :3001, yomi :3000, caddy https :8080, ha-live
+    :8444, seat :0 LXQt — checklist in docs/kb/host-reboot-verification.md.
   - >-
     OPS-2974 fleet-status os-update vitals / OPS-2975 update cadence remain
     the cadence follow-ups from the os-update run.
