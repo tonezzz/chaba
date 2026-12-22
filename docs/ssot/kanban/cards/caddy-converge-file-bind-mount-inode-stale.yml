@@ -1,7 +1,7 @@
 id: caddy-converge-file-bind-mount-inode-stale
 title: 'caddy-converge reload silently no-ops: bind-mounted Caddyfile pins old inode'
-column: doing
-updated: 2026-12-22 20:33
+column: review
+updated: 2026-12-22 20:41
 brief: 'ansible/playbooks/caddy-converge.yml copies the canonical Caddyfile over ~/.config/caddy/Caddyfile then
   runs `caddy reload` — but caddy-edge bind-mounts the FILE, so an atomic replace leaves the container reading the
   old inode and reload reports ''config is unchanged''. Observed 2026-12-22 deploying musics/photos blocks: converge
@@ -120,9 +120,32 @@ comms:
     runtime restart (systemctl --user restart <ctr>.service / docker restart) -> sha256 verify. Verified on idc02
     via dell controller: healed the already-stale web mount (inode 1584106->2181844), then a staged test route was
     served through caddy-edge (tony-ha.surf-thailand.com/apps/system'
+- at: 2026-12-22 20:41
+  from: tony-omen
+  text: 'finished (ok): exit=0 0261222-201943-fix-caddy-converge-so-a-copied/transcript.json | devin-task-20261222-201943-fix-caddy-converge-so-'
+- at: 2026-12-22 20:41
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-22 20:41
+  from: chaba
+  text: pushed dispatch/20261222-201943-fix-caddy-converge-so-a-copied to origin
+- at: 2026-12-22 20:41
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 20:41
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 20:41
+  from: chaba
+  text: auto-merged bea2567b (dispatch/20261222-201943-fix-caddy-converge-so-a-copied) → origin/master
+- at: 2026-12-22 20:41
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-201943-fix-caddy-converge-so-a-copied,
+    branch dispatch/20261222-201943-fix-caddy-converge-so-a-copied'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797944318
   lane: free_lane
   lane_source: kw
@@ -131,6 +154,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261222-201943-fix-caddy-converge-so-a-copied
+  result: 'exit=0 0261222-201943-fix-caddy-converge-so-a-copied/transcript.json | devin-task-20261222-201943-fix-caddy-converge-so-a-copied.service:
+    Consumed 1min 55.319s CPU time over 14min 45.504s wall clock time, 1.8G memory peak, 488.7M memory swap peak.'
+  verified: true
 claim:
   since: 2026-12-22 20:17
-  session: 20261222-201943-fix-caddy-converge-so-a-copied
+review_kind: verify
