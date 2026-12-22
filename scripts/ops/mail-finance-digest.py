@@ -244,6 +244,16 @@ def digest_body(rows):
 
 
 def main():
+    # MIGRATED (card digest-engine-multi-source, tenant 4): this job now
+    # runs as digest-engine source `mail-finance`
+    # (scripts/ops/digest_sources/mail_finance.py) which reuses the
+    # functions above. Delegate so manual runs share the engine's
+    # flock, ~/.local/state/digest-engine/ state and email+TG delivery —
+    # the code below is kept as the inert reference impl.
+    os.execv(sys.executable, [
+        sys.executable,
+        str(Path(__file__).resolve().parent / "digest-engine.py"),
+        "--source", "mail-finance", *sys.argv[1:]])
     if OFF_FILE.exists():
         return 0
     cutoff = datetime.now(timezone.utc) - timedelta(days=WINDOW_D)

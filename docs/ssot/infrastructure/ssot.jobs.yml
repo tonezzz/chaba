@@ -9508,38 +9508,37 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     `touch ~/.config/gmail-mail-archive.off`. Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — board_notify tg hits ada-tg-relay 127.0.0.1:8911 which is loopback on idc03 only; dell pushes get connection refused.'
 
 - id: gmail-netdata-digest
-  name: Netdata alert-mail digest — day/week/month/year -> email + TG, trash after digest
+  name: Netdata alert-mail digest — day/week/month/year -> email + TG, trash after digest (digest-engine source netdata-mail)
   host: idc03
   dispatch: systemd
   emit_run: true
   on_calendar: '*-*-* 06:45:00'
   persistent: true
   timeout: 20m
-  condition_path: '%h/CascadeProjects/chaba/scripts/ops/gmail-netdata-digest.py'
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/digest-engine.py'
   env:
-    BOARD_NOTIFY_CHANNEL: tg
     BOARD_NOTIFY_TG_CHAT_ID: '-5410424865'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/gmail-netdata-digest.py
-  note: 'Card netdata-mail-digest-lane (ref OPS-1733). Daily 06:45 drain
-    of the Archive/Monitoring/Netdata Gmail label (fed by
-    gmail-mail-watch 15m fast-file, hourly gmail-netdata-hygiene, and
-    this archive job''s ~1d SHORT_FUSE for netdata.cloud). Ingests
-    unlabeled mail (format=full, 4-threaded) into per-day stats
-    buckets, then sends deterministic digests — day (every run with
-    pending mail), week (Sun, >7d catch-up), month (1st, >40d), year
-    (Jan 1, >400d) — as counts by host / alert class / Raised->Recovered
-    transitions with repeat-alert storms collapsed. Rollups read the
-    persisted stats store, not raw mail. Delivery is BOTH
-    scripts/gmail.py mail-send to self AND board_notify tg (ada-tg-
-    relay 127.0.0.1:8911 loopback); channels tracked per cadence-window
-    so a failed channel retries without duplicating. After the day
-    digest lands: Netdata/Digested-<cad> marker labels then Trash
-    (batchModify TRASH, /trash fallback — 30d recovery). State
-    ~/.local/state/gmail-netdata-digest/state.json; OFF SWITCH:
-    `touch ~/.config/gmail-netdata-digest.off`. condition_path keeps
-    the unit inert until the script reaches the idc03 exec checkout
-    post-merge. Canonical idc03 (OPS-2274 dedup) — board_notify tg is
-    idc03-loopback only.'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/digest-engine.py --source netdata-mail
+  note: 'Card netdata-mail-digest-lane (ref OPS-1733); MIGRATED to the
+    digest engine 2026-12-22 (card digest-engine-multi-source tenant
+    3) — same 06:45 slot, now `digest-engine.py --source netdata-mail`
+    driving scripts/ops/digest_sources/netdata_mail.py, an adapter
+    over the proven gmail-netdata-digest.py functions (manual runs of
+    that script execv into the same engine path). Daily drain of the
+    Archive/Monitoring/Netdata Gmail label into per-day stats buckets,
+    then deterministic digests — day (every run with pending mail),
+    week (Sun, >7d catch-up), month (1st, >40d), year (Jan 1, >400d) —
+    counts by host / alert class / Raised->Recovered with storms
+    collapsed. Rollups read persisted stats, not raw mail. Delivery is
+    BOTH gmail.py mail-send to self AND board_notify tg (ada-tg-relay
+    127.0.0.1:8911 loopback) via the engine''s per-window channel
+    tracking — a failed channel retries without duplicating. After the
+    day digest lands: Netdata/Digested-<cad> markers then Trash.
+    State moved to ~/.local/state/digest-engine/netdata-mail/state.json
+    (legacy file auto-migrated); OFF SWITCHES:
+    `touch ~/.config/digest-engine/netdata-mail.off` OR the legacy
+    `touch ~/.config/gmail-netdata-digest.off` (both honored). Canonical
+    idc03 (OPS-2274 dedup) — board_notify tg is idc03-loopback only.'
 
 - id: hotmail-mail-archive
   name: Hotmail auto-archive — read inbox mail -> Archive/<topic>/ sweep
@@ -9685,30 +9684,43 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     entry for details.'
 
 - id: mail-finance-digest
-  name: Weekly finance-mail digest — banks/receipts -> TG + mark read
+  name: Weekly finance-mail digest — banks/receipts -> email + TG + mark read (digest-engine source mail-finance)
   host: idc03
   dispatch: systemd
   emit_run: true
   on_calendar: Mon *-*-* 07:30:00
   persistent: true
   timeout: 15m
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/digest-engine.py'
   env:
-    BOARD_NOTIFY_CHANNEL: tg
     BOARD_NOTIFY_TG_CHAT_ID: '-5410424865'
-  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/mail-finance-digest.py
-  note: 'Card mail-notification-distillation (OPS-2019) follow-up.
-    Weekly (Mon 07:30) scan of BOTH inboxes for finance-sender mail in
-    the last MAIL_FINANCE_DIGEST_WINDOW_D (8d, 1d overlap + done-state
-    dedup): banks (krungthai/ktc/kbank/scb/truecorp), gold wallet
-    (ylg), bills (mea/mwa/secureserver), payments (link.com/stripe/
-    anthropic), billing (readyidc/aws/godaddy/google-billing/monee).
-    ttbwealth research deliberately excluded. Compiles ONE
-    board_notify tg digest grouped Statements / Receipts & invoices /
-    Alerts & confirmations / Other (EN+TH subject keywords), then marks
-    items read — they stay in inbox until the daily archive jobs file
-    them under Archive/Finance/* (30d) or the 7d noise rule. Digest is
-    the review surface; raw mail becomes redundant. OFF SWITCH:
-    `touch ~/.config/mail-finance-digest.off`. Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed — board_notify tg hits ada-tg-relay 127.0.0.1:8911 which is loopback on idc03 only; dell pushes get connection refused.'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/digest-engine.py --source mail-finance
+  note: 'Card mail-notification-distillation (OPS-2019) follow-up;
+    MIGRATED to the digest engine 2026-12-22 (card
+    digest-engine-multi-source tenant 4) — same Mon 07:30 slot, now
+    `digest-engine.py --source mail-finance` driving
+    scripts/ops/digest_sources/mail_finance.py, an adapter over the
+    proven mail-finance-digest.py functions (manual runs of that
+    script execv into the same engine path). Weekly (Mon 07:30 + 7d
+    catch-up) scan of BOTH inboxes for finance-sender mail in the last
+    MAIL_FINANCE_DIGEST_WINDOW_D (8d, 1d overlap + done-state dedup):
+    banks (krungthai/ktc/kbank/scb/truecorp), gold wallet (ylg), bills
+    (mea/mwa/secureserver), payments (link.com/stripe/anthropic),
+    billing (readyidc/aws/godaddy/google-billing/monee). ttbwealth
+    research deliberately excluded. Compiles ONE digest grouped
+    Statements / Receipts & invoices / Alerts & confirmations / Other
+    (EN+TH subject keywords), delivered email+TG via the engine
+    (legacy was TG-only — engine adds the standard self-email), then
+    marks items read — they stay in inbox until the daily archive jobs
+    file them under Archive/Finance/* (30d) or the 7d noise rule.
+    Undelivered rows persist in engine state and retry next run.
+    State moved to ~/.local/state/digest-engine/mail-finance/state.json
+    (legacy file auto-migrated); OFF SWITCHES:
+    `touch ~/.config/digest-engine/mail-finance.off` OR the legacy
+    `touch ~/.config/mail-finance-digest.off` (both honored).
+    Canonical idc03 (OPS-2274 dedup 2026-12-13) — tony_dell copy removed
+    — board_notify tg hits ada-tg-relay 127.0.0.1:8911 which is loopback
+    on idc03 only; dell pushes get connection refused.'
 
 
 - id: lab-news-headlines-archive
@@ -11082,6 +11094,70 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     disk-headroom) — no mutation gate needed. Units auto-install via
     converge-check jobs-units-converge COPY+ACTIVATE within one daily
     cycle post-merge; no manual render-jobs --install required.'
+- id: digest-engine-fleet-health
+  name: Fleet-health digest — daily what-broke/what-recovered -> email + TG (digest-engine source fleet-health)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 07:10:00'
+  persistent: true
+  timeout: 10m
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/digest-engine.py'
+  env:
+    BOARD_NOTIFY_TG_CHAT_ID: '-5410424865'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/digest-engine.py --source fleet-health
+  note: 'Card digest-engine-multi-source tenant 1 — first non-mail
+    source on the digest engine. Daily 07:10 (after the 06:45 mail
+    digest) "what broke / what recovered" pulse: job-runs MDDB
+    envelopes (fleet mirror of per-host job-runs.jsonl via job-emit)
+    over a 24h window with 48h fetch for recovery context — BROKEN
+    (latest run failed), RECOVERED (fail->ok in window), FLAKY
+    (>=3 fail+success); plus timer-timeline rollup diff (NEW/changed,
+    still failing, recovered timers) and local systemctl --user failed
+    units on idc03. Week (Sun) / month (1st) / year (Jan 1) rollups
+    read persisted per-day buckets in
+    ~/.local/state/digest-engine/fleet-health/state.json — never
+    re-scan MDDB. Deterministic template, no LLM. Day always sends
+    (all-clear included — it is the fleet pulse); empty rollups mark
+    the window processed without sending. Delivery email+TG via the
+    engine''s per-window channel tracking. OFF SWITCH:
+    `touch ~/.config/digest-engine/fleet-health.off`. Env:
+    FLEET_HEALTH_WINDOW_H (24), FLEET_HEALTH_FETCH_H (48),
+    FLEET_HEALTH_LOCAL_UNITS (1), FLEET_HEALTH_MAX_JOBS (15).
+    Canonical idc03 — board_notify tg is idc03-loopback only.'
+
+- id: digest-engine-tierc-mail
+  name: Tier-C mail noise digest — day/week/month/year -> email + TG, Digest/TierC mark (digest-engine source tierc-mail)
+  host: idc03
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 07:30:00'
+  persistent: true
+  timeout: 20m
+  condition_path: '%h/CascadeProjects/chaba/scripts/ops/digest-engine.py'
+  env:
+    BOARD_NOTIFY_TG_CHAT_ID: '-5410424865'
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/ops/digest-engine.py --source tierc-mail
+  note: 'Card digest-engine-multi-source tenant 2 — OPS-2680 Phase B
+    consumer: steady-state tier-C mail noise digest. Daily 07:30 scans
+    Gmail in:anywhere newer_than:TIERC_WINDOW_D (9d) across from:
+    tokens built from every tier-C rule in
+    docs/ssot/apps/ssot.apps.mail-triage.yml, metadata-fetches
+    candidates and keeps classify()==C only (skips Digest/*-marked).
+    Day digest (only when pending non-empty) groups by triage group
+    (marketing/social/notifications/saas/dev) + top senders + latest
+    samples; week/month/year rollups read persisted daily buckets.
+    After the day digest lands, pending ids get the Digest/TierC
+    marker label — TRASH IS OFF by default (TIERC_TRASH=1 env enables;
+    the rules file is still proposed-v1 so new-arrival trash waits for
+    Tony''s call — see card comms). Marked mail is skipped forever;
+    unmarked pending retries next run. State
+    ~/.local/state/digest-engine/tierc-mail/state.json. OFF SWITCH:
+    `touch ~/.config/digest-engine/tierc-mail.off`. Env:
+    TIERC_WINDOW_D (9), TIERC_INGEST_CAP (3000), TIERC_TRASH (0),
+    TIERC_RULES. Canonical idc03 — board_notify tg is idc03-loopback
+    only.'
+
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

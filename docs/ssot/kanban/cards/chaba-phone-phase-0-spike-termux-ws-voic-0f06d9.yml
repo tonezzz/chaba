@@ -1,0 +1,103 @@
+id: chaba-phone-phase-0-spike-termux-ws-voic-0f06d9
+title: 'chaba-phone Phase-0 spike: Termux WS voice client — protocol check + latency baseline'
+column: backlog
+updated: 2026-12-22 12:30
+priority: medium
+tags:
+- chaba-phone
+- ada-voice
+- pilot
+- phase-0
+spec: 'Parent: honor-phone-native-app (OPS-0075). Phase 0 of the pilot plan (card comms 2026-12-22): answer the
+  open question ''does the ada-voice WS backend accept a raw PCM client, and what is the latency vs the PWA baseline
+  (ADA-0816)?'' WITHOUT building any APK.
+
+
+  ENVIRONMENT (verified 2026-12-22 ~12:30 +07): phone recovered by phone-watchdog v3.9 at 11:55 — ssh ok via ep=100.92.65.6:5555,
+  mode=guard. ssh from idc03: ''ssh -i ~/.ssh/id_ed25519_phone -p 8022 tony@100.92.65.6'' (only id_ed25519_phone
+  authorized). adb also live at 100.92.65.6:5555. phoneapp.py already exposes /voice (qwen3-asr) — INVESTIGATE its
+  mic-capture path first, it may be the fastest capture route.
+
+
+  WORK:
+
+  1. Read the ada-voice voice protocol: realtime_provider.py + voice-miniapp server.py (checkout on idc03 ~/CascadeProjects/ada-voice
+  or the repo) — document the WS endpoint, auth, message framing, audio format (PCM rate/width, Opus?), and turn-taking
+  signals.
+
+  2. Write a Termux-runnable spike script (python3, Termux stdlib+pip ok — check installed packages first): capture
+  mic -> stream to the ada WS endpoint -> play response audio -> log timestamps for speech-end->first-audio latency.
+  Reuse phoneapp.py''s existing capture mechanism if it already streams audio.
+
+  3. Deploy to phone (scp via the ssh path above), run 3-5 trial turns, record latency numbers. Do NOT modify or
+  stop phoneapp/telemetry/board-watch/dcim-sync services; spike runs alongside on its own port/process and is killed
+  after.
+
+  4. Commit the spike script + a short findings note under scripts/phone/ (or the convention you find) in the chaba
+  repo; post results as card comms on honor-phone-native-app AND this card.
+
+
+  DONE WHEN: WS protocol documented, spike script committed, >=3 measured turns with latency numbers, verdict on
+  raw-PCM-client feasibility for the Phase-1 Kotlin port.'
+action:
+  type: dispatch
+  repo: chaba
+  host: idc03
+  executor: devin
+  prompt: 'Phase-0 Termux WS voice spike for chaba-phone — see card spec. Phone ssh: ssh -i ~/.ssh/id_ed25519_phone
+    -p 8022 tony@100.92.65.6 from idc03. Read ada-voice protocol first, reuse phoneapp.py /voice capture path if
+    possible. Deliverable: committed spike script + latency measurements + feasibility verdict.'
+  status: queued
+  queued_at: 1797917424
+ref: OPS-2940
+comms:
+- at: 2026-12-22 12:30
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 12:30
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 12:30
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 12:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-boot-did-not-restore-9494a6'' (backlog/idle
+    shares 5555, 8022, adb, app, honor, installed)'
+- at: 2026-12-22 12:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (backlog/idle shares app, endpoint, honor,
+    native)'
+- at: 2026-12-22 12:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares endpoint, mode, qwen3)'
+- at: 2026-12-22 12:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''immich-public-edge-photos'' (backlog/idle shares auth, endpoint,
+    expose)'
+- at: 2026-12-22 12:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-music-public-edge'' (backlog/idle shares auth, endpoint, expose)'
+- at: 2026-12-22 12:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares authorized,
+    mode, termux)'
+- at: 2026-12-22 12:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares number, result)'
+- at: 2026-12-22 12:30
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares document)'
+- at: 2026-12-22 12:30
+  from: devin
+  text: 'card stamped: ref OPS-0075 -> OPS-2940 by devin: dedupe ref collision with parent card honor-phone-native-app
+    (OPS-0075)'
+- at: 2026-12-22 12:30
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
