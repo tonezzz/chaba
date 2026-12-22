@@ -11252,6 +11252,28 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     skips the unit until the script lands on the served checkout
     post-merge. Install after merge:
     scripts/render-jobs.py --host idc03 --ids spec-refs-sweep --install.'
+- id: ada-memory-bank-digest
+  name: Nightly Ada bank digest compile (digest-<target>-Www + abstract backfill)
+  host: tony_omen
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 04:15:00'
+  persistent: true
+  timeout: 30m
+  env_file: '%h/.config/secrets/ada-pi-pwa.env'
+  exec: '%h/CascadeProjects/ada-voice/.venv/bin/python %h/CascadeProjects/chaba/scripts/ada/bank-digest.py'
+  note: 'MEM-3002 digest tier (card ada-memory-read-path-payload-budget-dist-08438c).
+    Compiles rolling digest-<target>-<ISOweek> docs into every
+    ada-ha-recall-summary-<instance> collection (digest_of=sessions)
+    and ada-ha-bank-general (digest_of=general); regenerates only when
+    the source-key set changes, LLM compile via gemini_rest with an
+    extractive fallback. Also backfills meta.abstract (~200 chars,
+    capped 300 docs/collection/run) on docs written before
+    memory_meta() started stamping it. Runs after ada-memory-rollup so
+    session digests see that night''s fresh dailies. First seed run
+    2026-12-22 (con01, extractive — no Gemini key): digest-general-
+    2026W52 (124 sources) + digest-sessions-2026W52 on tony (150
+    sources) verified via /v1/get.'
 related_files:
 - scripts/render-jobs.py
 - scripts/job-dispatcher.py

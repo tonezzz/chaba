@@ -228,9 +228,14 @@ class Mddb:
                 break
         return out
 
-    def add(self, collection: str, key: str, content: str, meta: dict) -> None:
+    def add(self, collection: str, key: str, content: str, meta: dict,
+            lang: str = "en") -> None:
+        # lang must match the doc's stored lang — /add upserts on
+        # (collection,key,lang), so a mismatched lang forks a twin doc
+        # instead of updating in place (bank-digest abstract backfill).
         self._post("/add", {"collection": collection, "key": key,
-                            "lang": "en", "contentMd": content, "meta": meta})
+                            "lang": lang, "contentMd": content,
+                            "meta": meta})
 
     def delete(self, collection: str, key: str) -> None:
         try:
