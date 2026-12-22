@@ -5,8 +5,10 @@
 #   bench_mode=prepare, bench_lanes=["clawbot"], bench_reps=1,
 #   bench_no_judge=true, bench_agent_topics=false.
 #
-# This playbook does NOT deploy LiteLLM. Use deploy-litellm-gateway.yml
-# + verify-litellm-gateway.yml separately, with approval.
+# This playbook does NOT deploy LiteLLM. The gateway lives on idc02
+# post-MEM-1879 — converge via litellm-idc02-migration.yml and gate via
+# verify-litellm-gateway.yml (--limit idc02), with approval.
+# deploy-litellm-gateway.yml is FROZEN-ROLLBACK-DO-NOT-CONVERGE (idc03).
 #
 # Secrets: NEVER in chat/committed YAML. Use Ansible Vault vars
 # (vault_*) or host secret files; bench-edu-manage.py also reads

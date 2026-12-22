@@ -1,13 +1,50 @@
 ---
-# deploy-litellm-gateway.yml — idempotent convergence of the idc03 LiteLLM
-# gateway from stacks/idc03/litellm/.
+# deploy-litellm-gateway.yml — FROZEN-ROLLBACK-DO-NOT-CONVERGE.
 #
-# Replaces the scp loop in stacks/idc03/litellm/deploy.sh with hash-based copy,
-# timestamped backups, an explicit restart gate and a real health probe.
-# Content (not mtime) decides whether a file changes.
+# RETIRED as a converge path 2026-12-22 (card
+# litellm-idc03-stack-frozen-rollback-marker / MEM-1879): the LiteLLM
+# gateway has served fleet-wide from idc02 since 2026-12-06. Canonical
+# stack is stacks/idc02/litellm/ — its config.yaml is the route truth.
+# Converge the live gateway via
+# ansible/playbooks/litellm-idc02-migration.yml and gate it via
+# ansible/playbooks/verify-litellm-gateway.yml (--limit idc02).
+#
+# TRAP THIS PLAYBOOK USED TO BE: it is idc03-only and would push the
+# STALE pre-migration stacks/idc03/litellm/config.yaml (687 lines —
+# kept only as the disabled rollback snapshot) to
+# idc03:~/.config/litellm/, then optionally restart the retired
+# litellm/litellm-db units. The same stale-copy confusion caused the
+# opencode-models-sync chronic failures (card
+# fix-models-sync-route-truth-idc02). It now refuses to run unless
+# -e litellm_frozen_ack=true is passed deliberately.
+#
+# VALID USES (deliberate, ack-gated):
+#   - Rollback: re-enable the idc03 gateway. FIRST decide the config —
+#     the snapshot predates post-migration route changes (OpenRouter
+#     consult-* repoint 2026-12-18, new free-key legs, response-cache
+#     plumbing). Sync from stacks/idc02/litellm/config.yaml and
+#     re-localize upstreams, or accept the snapshot knowingly. Disable
+#     litellm-fwd.socket on idc03 so :4000 is served locally again —
+#     the health probe below hits 100.102.134.91:4000, which is the
+#     forwarder to idc02 until then.
+#   - kkmac units stay on idc03 but are NO LONGER managed here:
+#     kkmac-admission-shim.service (ACTIVE — the Ada Nest gate fronting
+#     kk-mac ollama; the idc02 gateway reaches it via
+#     upstream-fwd-11447) and kkmac-ollama-tunnel.service (disabled
+#     fallback) are idc03-local kk-mac infrastructure. Their canonical
+#     unit files moved to ansible/files/idc03/user-units/ and converge
+#     via litellm-idc02-migration.yml (2026-12-22).
+#   - litellm-ledger/-restart/-budget-watch MOVED to idc02
+#     (ssot.jobs.yml host: idc02; retired on idc03 by
+#     litellm-idc02-migration.yml). The stacks/ copies of
+#     litellm-ledger.service/.timer are rollback artifacts only.
+#
+# Hash-based copy, timestamped backups, an explicit restart gate and a
+# real health probe. Content (not mtime) decides whether a file changes.
 #
 # SAFETY:
 #   - idc03-only; refuses to run against any other inventory host.
+#   - FROZEN gate: refuses to run at all without -e litellm_frozen_ack=true.
 #   - defaults to no restart: pass -e litellm_restart_ok=true to allow it.
 #   - --check --diff is a genuine simulation: every mutating shell step is
 #     guarded by `not ansible_check_mode` (the systemd module cannot reach
@@ -18,14 +55,13 @@
 #     units). -e litellm_drift_ack=true acknowledges all of them at once and
 #     prints the exact overwrite list; reconcile repo-side instead where possible.
 #
-# Usage:
+# Usage (deliberate rollback / kkmac-units redeploy ONLY):
 #   ansible-playbook -i ansible/inventory/hosts.yml \
-#     ansible/playbooks/deploy-litellm-gateway.yml --check --diff --limit idc03
+#     ansible/playbooks/deploy-litellm-gateway.yml --check --diff --limit idc03 \
+#     -e litellm_frozen_ack=true
 #   ansible-playbook -i ansible/inventory/hosts.yml \
 #     ansible/playbooks/deploy-litellm-gateway.yml --limit idc03 \
-#     -e litellm_restart_ok=true
-#   ansible-playbook -i ansible/inventory/hosts.yml \
-#     ansible/playbooks/verify-litellm-gateway.yml --limit idc03   # post-gate
+#     -e litellm_frozen_ack=true -e litellm_restart_ok=true
 
 - name: Converge LiteLLM gateway on idc03
   hosts: idc03
@@ -43,8 +79,6 @@
     litellm_user_units:
       - litellm-ledger.service
       - litellm-ledger.timer
-      - kkmac-admission-shim.service
-      - kkmac-ollama-tunnel.service
     # Every artifact the play overwrites must also be covered by the drift
     # guard — otherwise an ack for config.yaml alone can silently drop a
     # live-only line from a container unit (e.g. the cloudflare.env
@@ -55,16 +89,30 @@
       - {name: litellm.container, dest: "{{ litellm_quadlet_dir }}/litellm.container"}
       - {name: litellm-ledger.service, dest: "{{ litellm_user_unit_dir }}/litellm-ledger.service"}
       - {name: litellm-ledger.timer, dest: "{{ litellm_user_unit_dir }}/litellm-ledger.timer"}
-      - {name: kkmac-admission-shim.service, dest: "{{ litellm_user_unit_dir }}/kkmac-admission-shim.service"}
-      - {name: kkmac-ollama-tunnel.service, dest: "{{ litellm_user_unit_dir }}/kkmac-ollama-tunnel.service"}
     litellm_health_url: "http://100.102.134.91:4000/health/liveliness"
     litellm_restart_ok: false
     # Repo is the source of truth, but a live-only edit may be somebody else's
     # in-flight fix. Refuse to overwrite it until it is reconciled repo-side,
     # or the operator explicitly acknowledges the drift.
     litellm_drift_ack: false
+    # FROZEN-ROLLBACK-DO-NOT-CONVERGE gate (2026-12-22, card
+    # litellm-idc03-stack-frozen-rollback-marker): the gateway serves from
+    # idc02; this playbook only exists for a deliberate rollback. Every
+    # run — even --check — requires this explicit acknowledgement.
+    litellm_frozen_ack: false
 
   tasks:
+    - name: FROZEN-ROLLBACK gate — refuse unless deliberately acknowledged
+      ansible.builtin.assert:
+        that: litellm_frozen_ack | bool
+        fail_msg: >-
+          FROZEN-ROLLBACK-DO-NOT-CONVERGE: LiteLLM serves fleet-wide from
+          idc02 since 2026-12-06 (MEM-1879); stacks/idc02/litellm/config.yaml
+          is canonical and this playbook would push the STALE idc03
+          snapshot to idc03:~/.config/litellm/. Converge via
+          litellm-idc02-migration.yml instead. For a deliberate rollback,
+          re-run with -e litellm_frozen_ack=true (see the header).
+
     - name: Refuse to run outside idc03
       ansible.builtin.assert:
         that: inventory_hostname == 'idc03'

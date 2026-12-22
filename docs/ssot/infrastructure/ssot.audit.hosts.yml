@@ -2174,7 +2174,9 @@ hosts:
           kkmac-ollama-durable-bind): kk-mac ollama now binds the tailnet
           directly (100.108.217.17:11434) and the admission shim
           upstreams it — nothing consumes :11445. Unit kept installed
-          (declared in stacks/idc03/litellm/) for a loopback-bind
+          (declared in ansible/files/idc03/user-units/ since 2026-12-22,
+          converged by litellm-idc02-migration.yml; was
+          stacks/idc03/litellm/) for a loopback-bind
           rollback only; it flapped ~19k restarts while enabled.
           ssh -N -L 127.0.0.1:11445:127.0.0.1:11434 kkkakk@kk-mac"
       - name: kkmac-admission-shim.service
@@ -2557,7 +2559,7 @@ hosts:
       - {name: ada-tg-relay-kk.service, type: service, scope: user}
       - {name: kk-ha.service, type: service, scope: user}
       - {name: litellm.service, type: service, scope: user, expected_state: inactive,
-         note: "RETIRED to warm standby 2026-12-06 (MEM-1879): gateway moved to idc02 — idc03 memory overcommit OOM-killed the proxy. Quadlet+config kept intact as rollback (stacks/idc03/litellm/); consumer traffic reaches idc02 via litellm-fwd.socket. Rollback = disable litellm-fwd.socket + enable+start this stack. Codified ansible/playbooks/litellm-idc02-migration.yml (OPS-1931)."}
+         note: "RETIRED to warm standby 2026-12-06 (MEM-1879): gateway moved to idc02 — idc03 memory overcommit OOM-killed the proxy. Quadlet+config kept intact as FROZEN-ROLLBACK-DO-NOT-CONVERGE snapshot (stacks/idc03/litellm/ — config.yaml is stale, canonical is stacks/idc02/litellm/); consumer traffic reaches idc02 via litellm-fwd.socket. Rollback = disable litellm-fwd.socket + deploy via ack-gated deploy-litellm-gateway.yml (-e litellm_frozen_ack=true) + enable+start this stack. Codified ansible/playbooks/litellm-idc02-migration.yml (OPS-1931)."}
       - {name: litellm-db.service, type: service, scope: user, expected_state: inactive,
          note: "RETIRED with litellm.service 2026-12-06 (MEM-1879) — spend DB migrated to idc02 litellm-db (105,332 LiteLLM_SpendLogs rows verified). Postgres data volume litellm-pgdata kept on-host as rollback."}
       - {name: mn-ha-dev.service, type: service, scope: user, critical: true,

@@ -4,7 +4,9 @@ import yaml
 
 
 ROOT = Path(__file__).resolve().parents[1]
-CONFIG = ROOT / "stacks/idc03/litellm/config.yaml"
+# Canonical route truth post-MEM-1879: the gateway serves from idc02;
+# stacks/idc03/litellm/config.yaml is a frozen stale rollback snapshot.
+CONFIG = ROOT / "stacks/idc02/litellm/config.yaml"
 
 
 def test_consult_aliases_have_single_explicit_routes_without_fallbacks():
@@ -25,14 +27,18 @@ def test_consult_aliases_have_single_explicit_routes_without_fallbacks():
         for target in targets
     }
 
+    # consult-flash/pro repointed gemini/* -> openrouter/* on 2026-12-18
+    # (native Gemini legs 429'd on the paid project's monthly spend cap —
+    # ssot.llm-gateway.yml budgets.keys.LITELLM_KEY_CONSULT). Revert to
+    # gemini/* upstreams is a carded decision that updates this table.
     expected = {
         "consult-flash": (
-            "gemini/gemini-3.5-flash",
-            "os.environ/GEMINI_API_KEY_PAID",
+            "openrouter/google/gemini-3.5-flash",
+            "os.environ/OPENROUTER_API_KEY",
         ),
         "consult-pro": (
-            "gemini/gemini-3.1-pro-preview",
-            "os.environ/GEMINI_API_KEY_PAID",
+            "openrouter/google/gemini-3.1-pro-preview",
+            "os.environ/OPENROUTER_API_KEY",
         ),
         "consult-claude": (
             "openrouter/anthropic/claude-fable-5.1",

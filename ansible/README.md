@@ -54,8 +54,15 @@ playbooks/env-key-set.yml      # gated surgical set/unset of one KEY= line in a
                                    # ssot.host-software.yml header, DEV-1567)
 playbooks/tasks/ada-ocb-{probe,edge-probe,assert}.yml  # shared probes + shared gate
 playbooks/templates/ada-ocb-audit.j2       # audit report renderer
-playbooks/deploy-litellm-gateway.yml  # idempotent idc03 gateway config/unit convergence
-playbooks/verify-litellm-gateway.yml  # read-only OPS-1363 invariant gate
+playbooks/litellm-idc02-migration.yml  # MEM-1879/OPS-1931 converge: idc02 gateway
+                                    # stack + idc03 edge/upstream forwarders +
+                                    # kk-mac leg units; retires idc03 litellm units
+playbooks/deploy-litellm-gateway.yml  # FROZEN-ROLLBACK-DO-NOT-CONVERGE: idc03
+                                    # rollback deploy only, ack-gated
+                                    # (-e litellm_frozen_ack=true); pushes the
+                                    # STALE stacks/idc03 config if run — never
+                                    # a converge path (MEM-1879)
+playbooks/verify-litellm-gateway.yml  # read-only OPS-1363 invariant gate (idc02)
 playbooks/cloudflare-dns-converge.yml # CF zone DNS desired-state converge (surf-thailand.com;
                                     # report-only default, cf_dns_apply+card_id to mutate,
                                     # never deletes — see inventory/cloudflare/)
@@ -107,22 +114,25 @@ playbooks/windows_setup.yml    # Windows/Chocolatey provisioning — opt-in
 roles/                        # provisioning roles ported from ans-fleet (OPS-1573)
 ```
 
-## LiteLLM gateway (idc03 only)
+## LiteLLM gateway (idc02 primary; idc03 frozen rollback)
 
-Replaces the scp loop in `stacks/idc03/litellm/deploy.sh`. Both playbooks
-refuse to run outside `idc03`; the deploy defaults to no restart and the
-drift guard refuses to overwrite a live-only edit until it is reconciled
-repo-side.
-
-Paths below are from the repo root (not `cd ansible`).
+Post-MEM-1879 (2026-12-06) the gateway serves fleet-wide from **idc02**;
+consumers still hit `100.102.134.91:4000` via the idc03 `litellm-fwd`
+forwarder. Canonical route truth is `stacks/idc02/litellm/config.yaml`.
 
 ```bash
-ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/verify-litellm-gateway.yml --limit idc03
-ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/deploy-litellm-gateway.yml --check --diff --limit idc03
-# explicit approval for restart, and explicit acknowledgement of live-only drift:
-ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/deploy-litellm-gateway.yml --limit idc03 \
-  -e litellm_restart_ok=true -e litellm_drift_ack=true
+# converge the live gateway + idc03 forwarders (file convergence, no restarts)
+ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/litellm-idc02-migration.yml --check --diff
+ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/litellm-idc02-migration.yml --limit idc02
+# read-only invariant gate (config drift, cache set, key budget contract)
+ansible-playbook -i ansible/inventory/hosts.yml ansible/playbooks/verify-litellm-gateway.yml --limit idc02
 ```
+
+`deploy-litellm-gateway.yml` is **FROZEN-ROLLBACK-DO-NOT-CONVERGE**: it is
+idc03-only, pushes the *stale* pre-migration `stacks/idc03/litellm/`
+snapshot, and refuses to run without `-e litellm_frozen_ack=true`. Its
+only valid use is a deliberate gateway rollback — see the playbook header
+and `stacks/idc03/litellm/stack.yml` `status_note` for the contract.
 
 ## ada-ocb pane audit + verify (read-only)
 
