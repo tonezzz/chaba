@@ -1,7 +1,7 @@
 id: ada-memory-context-loop
 title: 'ada-memory-context-loop: prime index + digest + search ledger + weekly rollup'
 column: backlog
-updated: 2026-12-22 20:12
+updated: 2026-12-22 20:32
 brief: 'Close the memory recall loop: richer session prime (per-bank key index + precomputed digest doc), durable
   per-search telemetry ledger on ops plane, weekly CMS rollup feeding bench golden-set growth. Live API has no prompt
   caching — optimize signal-per-token. Design from 2026-12-22 session.'
@@ -154,6 +154,13 @@ comms:
     unit: exit_code=0; retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms w; likely provider/session
     error, needs investigation — auto-retry stopped; fleet vitals @2026-12-22T07:38: 7 host(s) reported, stressed:
     con01, tony-dell'
+- at: 2026-12-22 20:32
+  from: devin
+  text: 'Arm 5 (durable search ledger) LANDED overnight: ada_memory_search buffers per-call records (session, query,
+    scope/bank, mode arm, per-scope ms, degraded, top-3 hits, router verdict) and flushes batches to ops-plane ada-ha-memory-search-<instance>
+    every 60s/20 records. Live-verified on idc03 (ada-voice 19e2df26+8e450f10). New ops prefix ada-ha-memory-search-
+    in mddb_planes; mddb-ops-split.md synced on served checkout. Env kill: ADA_SEARCH_LEDGER=0. Found+fixed: ToolRunner
+    built without instance_i'
 action:
   type: dispatch
   status: failed
