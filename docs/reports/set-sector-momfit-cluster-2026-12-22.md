@@ -115,3 +115,34 @@ sector-mom12 ledger already marks daily.
   recurrence signal may include smaller pops not captured here.
 - Panel ends 2026-12-18 (data-tier mirror); the 12-22 cluster itself is
   out-of-sample-by-one-day and unverifiable until the next mirror.
+
+## TRANS addendum — card `set-anomaly-sector-trans` (2026-12-22)
+
+The same R1 rule fired for TRANS (5 mom6>0 gainers across 2 runs since
+2026-12-15; sibling of the BANK trigger this report was written for).
+Per-sector cut of `cluster_days` (sector EW fwd21, n=151 TRANS
+cluster-days all-time, 59 repeat):
+
+| event | regime | n | sec fwd21 mean | hit>0 |
+|---|---|---|---|---|
+| cluster | up | 77 | **−0.50%** | 0.47 |
+| cluster | dn | 15 | −1.19% | 0.33 |
+| repeat | up | 55 | **+1.79%** | 0.60 |
+| repeat | dn | 4 | −1.41% | 0.25 |
+
+TRANS is **mid-pack, not a standout**: repeat-up +1.79% sits below the
+all-sector repeat-up mean (+2.26%) and far below BANK (+5.49%),
+CONMAT (+5.20%), CONS (+4.10%); non-repeat cluster days in up regimes
+are outright negative (−0.50%). First-time TRANS clusters carry no
+sector-level edge even before costs.
+
+Today's members sharpen the picture: RCL (+3.0%, mom6 +28.5) and PRM
+(+2.5%, mom6 +3.4) are both `sector_laggard` with TRANS sec_rank
+16/17 — the sector sits near the bottom of the sector-mom ranking, so
+the names fail the OPS-2601 continuation cell (which requires a
+top-tercile sector) regardless of stock-level momentum. Regime is
+FLAT (SET mom6 −8.4%), so every gated variant holds zero positions.
+
+**Verdict: close — already adjudicated.** The parent eval's "no new
+tradeable edge" verdict applies; TRANS adds no independent signal.
+No registry change.
