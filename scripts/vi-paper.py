@@ -43,7 +43,9 @@ Lot value = thb * adj_now / adj_at(lot_date), both from the same fetch.
 State: docs/reports/vi-paper-ledger.json (committed — data/ is
 gitignored). Per-refresh report: docs/reports/vi-paper-<date>.{json,md}.
 Shadow books (OPS-2304): each refresh also runs SHADOW_VARIANTS —
-alternative scorers/selectors (scorer v2, sector caps) — and tracks a
+alternative scorers/selectors (scorer v2, sector caps, top-N caps —
+cap6 / cap6+sector added 2026-12-13 pre-Feb-15-refresh per replay
+ablation OPS-2327 + sector-decay evidence) — and tracks a
 mark-only hypothetical NAV per variant under ledger['shadow'][id].
 No cash, no costs: pure comparative evidence for rule-change
 decisions; the live track is never touched by variant logic.
@@ -122,9 +124,17 @@ WORKERS = 6
 # evidence every refresh; a variant beating live for 3-4 refreshes is
 # an evidence-based promotion, not a guess.
 #   scorer  : vi-score.py scorer version feeding score/gate/IV
-#   sector_cap : max names per sector (None = uncapped); sectors come
-#             from a cached Yahoo quoteType fetch (sector is static
-#             enough for a ~1y TTL)
+#   top_n   : after the gate/quintile rule fires, keep only the top-N
+#             by score (replay --cap-n semantics; ties -> sym order
+#             for determinism). EW weights unchanged.
+#   sector_cap : max names per sector bucket (None = uncapped); with
+#             top_n set, a shortfall is backfilled by score
+#             regardless of sector so the book never starves
+#   sector_src : sector map for sector_cap — "yahoo" (quoteType
+#             cache, ~1y TTL) or "decay" (vi-sector-decay.py's
+#             SECTOR_SUPPLEMENT + run-2 scorecard — the map behind
+#             the sector-decay evidence; yahoo fills names it
+#             doesn't cover). Unknown sector = per-symbol bucket.
 SHADOW_VARIANTS = [
     {"id": "scorer-v2", "scorer": "v2", "sector_cap": None,
      "desc": "scorer v2 — cyclical penalty + moat fix + mid-cycle "
@@ -669,15 +679,23 @@ def shadow_select(variant: dict, rows: list[dict], bars_map: dict,
                      today=today, rank_panels=rank_panels),
         bars_map)
     cap = variant.get("sector_cap")
-    if cap:
+    if top_n and cap:
+        sel, xnotes = _cap_top_n_sector(sel, top_n, cap, sectors)
+        rule = f"{rule}+top{top_n}+sector-cap{cap}"
+        notes += xnotes
+    elif top_n:
+        before = len(sel)
+        sel = _cap_top_n(sel, top_n)
+        rule = f"{rule}+top{top_n}"
+        if before > top_n:
+            notes.append(
+                f"top-{top_n}: kept top {top_n} of {before} "
+                f"gate/quintile picks by score")
+    elif cap:
         counts: dict[str, int] = {}
         kept, dropped = [], []
         for r in sel:                      # already score-descending
-            sec = sectors.get(r["sym"])
-            if sec is None:
-                # unknown sector -> unique bucket so the cap never
-                # blocks on missing data
-                sec = f"?{r['sym']}"
+            sec = _sector_bucket(r["sym"], sectors)
             if counts.get(sec, 0) < cap:
                 kept.append(r)
                 counts[sec] = counts.get(sec, 0) + 1
@@ -2013,6 +2031,9 @@ def write_report(path_md: Path, path_json: Path, payload: dict,
             wtxt = ("—" if sv.get("weight") is None
                     else f"{sv['weight'] * 100:.1f}%")
             n_pick = sv.get("n", 0)
+            sec = sv.get("sector_dist") or {}
+            sec_txt = (", ".join(f"{k} ({v})" for k, v in sec.items())
+                       if sec else "—")
             lines += [
                 f"### {vid} — {sv.get('desc', '')}",
                 "",
@@ -2021,6 +2042,7 @@ def write_report(path_md: Path, path_json: Path, payload: dict,
                    if sv.get("notes") else ""),
                 f"- picks (n={n_pick}, equal weight {wtxt}): "
                 + (", ".join(sv.get("names") or ["—"])),
+                f"- sector mix: {sec_txt}",
                 f"- shadow NAV {_f(sv.get('nav'))} THB — period "
                 f"{_pct(sv.get('period_ret'))} vs live "
                 f"{_pct(p.get('port_ret'))}; cumulative "
@@ -2319,6 +2341,8 @@ def main() -> int:
             "notes": s_notes, "n": len(s_syms),
             "names": s_syms,
             "weight": (1.0 / len(s_syms)) if s_syms else None,
+            "sector_dist": _sector_dist(s_syms,
+                                        vsectors or merged_sectors),
             "nav": mk["nav"], "period_ret": mk["period_ret"],
             "cum_ret": mk["cum_ret"],
             "vs_live": {"same": not only_sh and not only_lv,
