@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-22 22:23
+updated: 2026-12-22 23:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,29 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-20 06:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: jev-lane-probe (Jev lane-classify probe — hourly jevos accuracy/drift
-    vs labeled corpus (runs on idc03, targets idc03:8017)) — timer-no-next-elapse — journal: 45 attempt(s), 45 success(es),
-    consec-fail=0'
-  req: jhs-idc03-jev-lane-probe-new-e17
-- at: 2026-12-20 06:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: job-run-distill (Job-run regression distill -> auto-cards on slowdown/rc-streak)
-    — timer-no-next-elapse — journal: 1 attempt(s), 1 success(es), consec-fail=0'
-  req: jhs-idc03-job-run-distill-new-e8
-- at: 2026-12-20 06:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: media-inbox-update-tony (Media inbox page family (tony lane))
-    — consecutive-failures:4 — journal: 183 attempt(s), 128 success(es), consec-fail=4 — last error: ''{"ok": true,
-    "job": "media-inbox-update-tony", "service_result": "timeout", "rc": null, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl",
-    "mddb": null, "m'''
-  req: jhs-idc03-media-inbox-update-tony-new-e6
-- at: 2026-12-20 06:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: chaba-host-ready-check — was failing (zero-successes:1 attempt(s),
-    0 success(es) in journal window), now green.'
-  req: jhs-idc03-chaba-host-ready-check-rec-e3
 - at: 2026-12-20 06:24
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: yomi-update-all — was failing (timer-no-next-elapse), now green.'
@@ -1053,5 +1030,26 @@ comms:
   text: '[job-health-sweep] NEW failure on idc03: kanban-sync (Kanban <-> CMS sync (xmatch)) — timer-no-next-elapse
     — journal: 216 attempt(s), 116 success(es), consec-fail=0'
   req: jhs-idc03-kanban-sync-new-e28
+- at: 2026-12-22 23:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: board-janitor (Board Janitor Tick (runs all kanban sweeps)) —
+    consecutive-failures:3 — journal: 220 attempt(s), 41 success(es), consec-fail=3 — last error: ''board-janitor
+    tick complete: merge-sweep=timeout, answer-sweep=ok, request-sweep=ok, lab-review-sweep=ok, backlog-audit=ok,
+    review-digest=ok, kanban-stats=ok'''
+  req: jhs-idc03-board-janitor-new-e9
+- at: 2026-12-22 23:24
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: opencode-models-sync (OpenCode models sync — provider map + profile
+    allowlist drift check) — consecutive-failures:3 — journal: 55 attempt(s), 52 success(es), consec-fail=3 — last
+    error: ''  "profile_route_missing: storage-dryrun allows litellm/or-claude-haiku-5.5 \u2014 no such route"'''
+  req: jhs-idc03-opencode-models-sync-new-e1
+- at: 2026-12-22 23:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: deploy-preflight — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-deploy-preflight-rec-e25
+- at: 2026-12-22 23:24
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: kanban-sync — was failing (timer-no-next-elapse), now green.'
+  req: jhs-idc03-kanban-sync-rec-e29
 action:
   status: done
