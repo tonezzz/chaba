@@ -1,7 +1,7 @@
 id: chaba-phone-supervisor-reconcile
 title: 'chaba-phone: reconcile nest-agent.py + svc.sh into asymmetric supervisor hierarchy'
 column: backlog
-updated: 2026-12-22 13:13
+updated: 2026-12-22 20:05
 spec: 'Two supervisors now coexist on the Honor X5d (chaba-phone): nest-agent.py (watchdog+heartbeat+phone-cmd,
   built 2026-12-18) and ~/svc.sh (service manager added by a parallel session 2026-12-22). Reconcile into ONE hierarchy
   to avoid restart storms and split-brain.
@@ -69,3 +69,13 @@ comms:
 - at: 2026-12-22 13:13
   from: chaba
   text: 'possible duplicate/overlap: live card ''board2-needs-you-parity'' (backlog/queued shares unchanged)'
+- at: 2026-12-22 20:05
+  from: devin
+  text: 'SPEC CORRECTION (2026-12-22 ~20:05, verified live via ssh): the hierarchy ALREADY exists — built by a parallel
+    session, differs from original card spec. svc.sh is NOT a daemon supervisor; it is a per-service respawn wrapper
+    (crash -> backoff 5s x6 -> 30s cap). start-all.sh is the real launcher: pgrep-guarded sup() calls spawn one
+    svc.sh wrapper per service.
+
+
+    LIVE STATE: services under svc.sh = telemetry.py, phoneapp.py, board-watch.py (NEW — polls idc03 /board/attention
+    -> termux-notification), '
