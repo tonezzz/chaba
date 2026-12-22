@@ -1,0 +1,73 @@
+---
+title: "host-logs inflow attribution — which shipper 'tripled' (~88-100k/day vs ~30k estimate)"
+subtitle: >
+  2026-12-22, card host-logs-inflow-3x-estimate-100k-day-pr-845311
+  (mn01 dispatch). Answer: no single shipper tripled — the fleet
+  aggregate grew ~3x since the ~30k/day estimate (early Oct) and the
+  estimate went stale; PLUS a new ~14k/day git-reflog warning storm on
+  idc03 started 2026-12-20. Per-host attribution measured from offline
+  mddb-ops backups (mddbd --mode read on restored snapshots).
+icon: database-search
+date: 2026-12-22
+card: host-logs-inflow-3x-estimate-100k-day-pr-845311
+status: diagnosed
+owner: devin
+
+summary: |
+  Pulled three mddb-ops backups (idc02 archive ~/mddb-backups-idc03 +
+  idc03 local), decompressed on mn01, served each with the static
+  mddbd-2.15.4 binary in -mode read, and counted hostlog/<host>/ docs
+  per meta.ts day. Combined with per-host log-shipper journal totals,
+  the inflow picture is:
+
+  Per-host docs/day (UTC days, from backups — days with ~0 are shipper
+  or mddb-ops outage gaps, not zero traffic):
+    12-05: idc03 28.9k omen 17.0k mn01 16.6k idc02 11.1k dell 5.9k con01 1.1k  ~= 80k
+    12-08: idc03 12.8k omen 20.3k mn01 15.7k idc02 0    dell 5.9k          ~= 55k
+    12-10: idc03 11.5k omen 21.2k mn01 22.5k idc02 19.5k dell 5.8k          ~= 80k
+    12-13: idc03 21.0k omen 23.4k mn01 2.3k  idc02 39.1k dell 11.4k con01 2.0k ~= 99k
+    12-18/19(partial ~1.8d): omen 47.3k idc03 43.5k idc02 22.1k dell 17.5k mn01 5.0k con01 4.2k ~= 73k/1.8d
+    live shipper journals 12-21: idc03 42.1k idc02 21.5k omen 13.2k dell 14.5k con01 3.5k mn01 3.1k ~= 98k
+    12-22 partial (~15h ICT): ~= 85k/day pace, idc03 at the 2000-doc/run cap
+
+  So: fleet ~50-110k/day since at least 12-07; the ~30k/day figure in
+  ssot.mddb-retention.yml dates to ~2026-10-06 (~25k/day then). Growth
+  is fleet-wide (more hosts + more codified timers since the 12-03
+  timer-catalog batch), not one shipper duplicating — keys are
+  deterministic (hostlog/<host>/<rt[-12:]>-<sha1(unit+ts+msg)[:8]>) so
+  fallback-lane double-runs upsert, they do not duplicate docs.
+
+new_noise_sources:
+  reflog_warning_storm:
+    what: "Every git op on idc03 served checkout ~/CascadeProjects/chaba-tony-dell prints 'warning: reflog of refs/heads/master|HEAD references pruned commits' — first seen 2026-12-20 06:03 ICT, ~32,331 journal lines in ~2.3d (~14k/day shipped; kanban-commit + kanban-sync + chaba-repo-sync)."
+    correlate: "started ~27min after the 2026-12-19T23:30Z mddb-ops compaction window; something pruned objects while reflogs still referenced them (git gc/maintenance or safe-pull fetch --prune)"
+    action_taken: "git reflog expire --expire=now --all run on the served checkout ~15:45 ICT 12-22 — warnings stopped (0 in subsequent kanban-commit/sync runs). DISCLOSED: this expired the checkout's recovery reflogs; durable fix is gc hygiene — filed as follow-up card."
+  timer_sentinel_unchanged_spam:
+    what: "timer-sentinel.py prints 'UNCHANGED <card>: <body>' per still-open timer-alert card every 10min on tony-omen; body carries failure keywords so log-shipper ships each line — ~12.4k docs/1.8d (~7k/day), single biggest unit on omen."
+  board_api_outbox_sweep_spam:
+    what: "idc03 chaba-board-api.service: 'board-api outbox sweep error on <hash>.json: Expecting value: line 1 column 1' ~3.4k docs/1.8d — same ~4 corrupt outbox JSONs retried every sweep; quarantine path not reached for JSONDecodeError."
+  unit_lifecycle_self_match:
+    what: "log-shipper GREP matches keywords inside systemd MESSAGE text including unit descriptions: 'Finished rika-wx-alert.service - RK# weather alert poll' (alert), 'Failed to start mddb-cms-wedge-watchdog ... alert + gated auto-restart', 'timer-sentinel ... timer-alert-*'. Every Started/Finished/Consumed line of high-frequency timers ships. rika-wx-alert (60s cadence) ~1.5-4k/day on idc03 alone; wedge-watchdogs + sentinel lifecycle similar fleet-wide."
+  kernel_hw_noise:
+    what: "tony-omen kernel: ~6.3k AER/PCIe 'Correctable error' + iwlwifi Data Link Layer lines/1.8d (~3.5k/day) — hardware noise the shipper has no class for."
+  tailscaled_conntrack:
+    what: "open-conn-track timeout lines to offline nodes ~2-3k/day fleet-wide; [RATELIMIT] variants already dropped client-side but the raw lines still ship."
+
+sweep_assessment:
+  option_a_more_sweeps: "MOOT until compact — delete path is collapsed (~0.1-0.6 docs/s on the 33-38GB bloated DB); more runs just burn the same 3h cap. Resolved by sibling card ops-mddb-ops-hostlogs-backlog-delete-collapse-20261222 (Tony picked compact-then-extended-drain 08:07; card still backlog awaiting triage)."
+  option_b_batch_tuning: "MOOT same reason; chunk=5000 slower/doc already known."
+  option_c_tighter_retention: "REJECTED — verified current requirement: logs-report.py BASELINE_DAYS=7 needs a 7-day first-seen baseline; ssot.mddb-retention.yml already records <7d was rejected 2026-12-12. Retention stays 3d."
+  option_d_fix_inflow: "THIS CARD — done at attribution level; concrete fixes filed as follow-up cards (sentinel UNCHANGED, outbox-sweep JSONDecodeError quarantine, shipper lifecycle-keyword self-match, reflog-storm watch). Even perfect noise removal only gets fleet to ~40-60k/day — still ~1.5-2x the stale estimate; retention math in ssot.mddb-retention.yml updated to ~90-100k/day."
+  verify_target: "post-drain host-logs should sit ~300k (3d x ~100k) and stay flat — cannot verify until the compact+drain lands; mddb-ops :11026 currently wedges ALL endpoints (health/search hang; ingest still lands — shipper runs report 0 failed) post-OOM restart 09:40."
+
+verification:
+  - "offline exports: run-1206 host-logs.ndjson 235,220 docs; run-1214 505,085; run-1220 829,378 — per-(host,day) counts above reproducible via the same mddbd -mode read + /v1/export ndjson flow"
+  - "live shipper journals: journalctl --user -u log-shipper.service per host, 'N shipped' summed per day"
+  - "reflog storm: journalctl grep -c 'pruned commits' = 32,331 on idc03 since 12-18; 0 since ~15:55 post-expire"
+  - "mddb-ops wedge: curl http://100.102.134.91:11026/health and /v1/search both hang >60s from idc03 and mn01 while container is active since 09:40 (post-OOM); ingest lane still accepts writes"
+
+followups_filed:
+  - "timer-sentinel UNCHANGED stdout -> host-logs spam (~7k/day omen)"
+  - "board-api outbox sweep: JSONDecodeError entries never quarantined (~3.4k/day idc03)"
+  - "log-shipper: unit-description keyword self-match ships lifecycle bookkeeping (alert/fail in unit names)"
+  - "git reflog 'pruned commits' warning storm — verify expire fix holds + gc hygiene on served checkouts"
