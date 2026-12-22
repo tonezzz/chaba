@@ -1027,6 +1027,40 @@ sessions:
     consumers (grep the signal name across live/) before declaring data unused'
   - 'set.or.th investor-type-chart serves only trailing ~5 trading days daily — any collector gap >5 trading
     days is a permanent hole; persistent=true on the timer is load-bearing, not cosmetic'
+- date: '2026-12-22'
+  session: devin-ada-voice-memory-audit
+  focus: Ada voice memory-path remediation + chaba-phone native-app readiness (user request)
+  source: user request ("why did my last ada voice session take so long" -> session audits -> kanban-link failure -> dispatch/close)
+  plan:
+  - Diagnose slow Ada voice sessions, fix embed/search path, assess chaba-phone app readiness
+  done:
+  - 'Root-caused 3 voice sessions (6cd899932c, d31924678c, 2284d9bf35): embed-pool-shim disabled post-reboot;
+    bank=all fan-out vs MDDB_SEARCH_MAX_CONCURRENT=4; chat_send phantom-sent during Gemini Live flaps'
+  - 'Shipped+deployed: chaba 66f259ba (embed-pool converge enable+probe carding); ada-voice a72fde94 (degraded
+    plane detail), d1688d8d (MEM-3022 per-plane semaphore), 2757cb51 (MEM-3002 aggregate result budget 8000),
+    503b3a48 (KNB-3054 kanban URL-safe clip + chat_send notify 45s/retry + tg /send logging) — 2 deploys, 2161 tests green'
+  - 'Carded ADA-3057 (Gemini Live 1008 flaps), KNB-3054 (fixed inline same session); dispatched
+    fix-models-sync-route-truth-idc02 (verified already-fixed -> done); queued honor-phone-native-app M1 scope;
+    MEM-3002 digest-tier remainder auto-dispatched (running)'
+  follow_up:
+  - ADA-3057 investigation (1008 inactivity mis-detection vs real silence, resumed=False context loss)
+  - MEM-3002 remainder: per-doc abstract meta + digest-<bank>-Wnn tier (dispatch in flight)
+  - honor-phone-native-app M1 dispatch queued — APK build on tony-omen + adb install + latency benchmark
+  - chaba-phone PWA keepalive cards (phone-watchdog-v39-*) still open; embed capacity thin (omen saturation)
+  next_action: verify honor-phone M1 dispatch outcome + MEM-3002 digest-tier dispatch result; consider ADA-3057
+    investigation session
+  decisions:
+  - id: mem-3002-scope-split
+    title: MEM-3002 processed partially inline — aggregate byte budget shipped; digest tier deferred to dispatch
+      (needs scheduled-job design, not a same-session fix)
+  kb_items:
+  - 'chat_send completion notify uses urllib timeout=10 against /api/notify whose notify_or_defer retries ~15x
+    during provider reconnect — background-job notifies need >=45s + retry or results silently drop (phantom-sent bug)'
+  - 'kanban tool ask/answer fields clipped at 100 chars cut URLs mid-string -> model hallucinates links; clip must
+    be URL-aware (_clip_keep_urls extends to finish URL, marks with ellipsis)'
+  - 'Gemini Live 1008 policy-violation closes correlate with client-inactivity on chaba-phone/Termux; reconnects
+    arrive resumed=False (context loss) — ADA-3057 tracks the server-side half'
+
 related_files:
 - docs/ssot/ssot.focus.current.yml
 - docs/ssot/ssot.focus.yml
