@@ -701,6 +701,24 @@ jobs:
     restart. Script skips while mddb-backup runs and health-gates on :11026.
     Sunday overlap is harmless — ops restart at 04:30, full-bank restart at
     05:00. Long-term fix is host-logs retention (MEM-1730 follow-up).
+- id: mddb-memory-sampler
+  name: MDDB service memory sampler -> restart-cadence time series
+  host: idc03
+  dispatch: systemd
+  emit_run: false
+  every: 5min
+  timeout: 1m
+  exec: /usr/bin/python3 %h/CascadeProjects/chaba/scripts/mddb/memory-sampler.py
+  note: >-
+    Card restart-cadence-evidence-2026-12 (OPS-3039): mddb-ops sat above
+    its MemoryHigh ~12h after the 04:30 restart and wedged on 2026-12-22
+    (guarded restart fixed it <60s); memory.peak is since-boot only, so
+    there was no leak curve to base a cadence on. Appends
+    memory.current/peak/high/max for mddb, mddb-cms, mddb-ops and
+    mddb-panel to ~/var/chaba/reports/mddb-memory-series.jsonl; the
+    series gives slope r and headroom H -> max safe age H/r_p95 and
+    T* = argmin_T (c_r/T + E[incident cost | T]). Prunes >30d lines once
+    a day.
 - id: mddb-restart
   name: MDDB weekly restart — all banks, bbolt freelist/RSS hygiene
   host: idc03
