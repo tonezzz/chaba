@@ -1,0 +1,81 @@
+id: embed-pool-shim-dead-upstream-marks-neve-ba5d78
+title: 'embed-pool-shim: dead-upstream marks never recover — pool wedged 10h on saturated primary'
+column: backlog
+updated: 2026-12-23 06:16
+brief: '2026-12-23 ~06:00-06:15: ada_memory_search degraded 11x/3h (vector_leg timeout, ~5s, 0 hits). Root cause:
+  embed-pool-shim on idc03 (:11436) marked upstreams dead in-memory; sole active upstream tony-omen ollama saturated
+  (load 9.3, LLM-bound) -> every /api/embed raced to 16s timeout -> 504 ''no upstream answered in time'' even though
+  idc02 answered embeds in <1s when called directly. systemctl --user restart embed-pool-shim cleared it; embeds
+  then answered in ~5s via idc02. Fix directions: dead-upstream marks should auto-recover (probe/retry), saturated
+  primary should yield to healthy deferred u'
+priority: high
+tags:
+- mddb
+- embed
+- ops
+- ada-memory
+spec: 'Evidence: journalctl -u mddb shows ''ollama API error (status 504): no upstream answered in time'' x478/3h;
+  curl POST :11436/api/embed returned 504 after exactly timeout_s=16 while direct POST to idc02:11434/api/embed
+  succeeded. Pool config: EMBED_POOL_UPSTREAMS=tony-omen only; defer list idc02/con01/kk-mac-shim/locals all deferred-tier.
+  After restart, race resolved via idc02 in 5.1s.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797981411
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+comms:
+- at: 2026-12-23 06:16
+  from: chaba
+  text: classified as free_lane (kw:probe* conf 1.00)
+- at: 2026-12-23 06:16
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-23 06:16
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-23 06:16
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-23 06:16
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 06:16
+  from: chaba
+  text: 'spec-refs: 5 refs — 5 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 06:16
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''news_pool'' (harvested/n/a owned by lab-news-event-feeds-review,
+    lab-gdelt-news-backfill)'
+- at: 2026-12-23 06:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares cause, cleared,
+    load, ollama, vector, wedged)'
+- at: 2026-12-23 06:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''news-feed-health-complement-pipeline-pro-926e0c'' (backlog/idle
+    shares deferred, healthy, pool)'
+- at: 2026-12-23 06:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares degraded,
+    directly)'
+- at: 2026-12-23 06:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''embed-path-boot-persistence-ada-memory-s-e962c1'' (backlog/idle
+    shares 11436, pool)'
+- at: 2026-12-23 06:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-fork-stats-walk-scheduling'' (backlog/idle shares defer, vector)'
+- at: 2026-12-23 06:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares
+    direction, race)'
+- at: 2026-12-23 06:16
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/failed
+    shares even)'
+ref: MEM-3093
