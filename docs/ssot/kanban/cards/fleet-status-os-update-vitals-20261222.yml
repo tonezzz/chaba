@@ -1,7 +1,7 @@
 id: fleet-status-os-update-vitals-20261222
 title: 'fleet-status: surface OS update state (upgradable count, reboot-required, last run) in host vitals'
-column: backlog
-updated: 2026-12-22 09:03
+column: done
+updated: 2026-12-22 10:06
 brief: 'Tony ask 2026-12-22: ''when I ask about host statuses, I''d expect to know the overall recent update status
   added along with resources usage and any warning.'' Extend scripts/chaba/fleet-status.py host-vitals probe (one
   ssh per host already) to also collect: apt upgradable count, /var/run/reboot-required presence + age, last os-update.yml
@@ -45,3 +45,15 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
     shares memory, result)'
+- at: 2026-12-22 10:06
+  from: devin
+  text: 'DONE — merged to master e638cb7a07d. fleet-status.py @@OS@@ probe now carries upgradable count + reboot-required(+age/pkgs)
+    + last_update (os-update.yml stamps /var/lib/chaba/os-update-last post-verify); renders as ''upd'' column +
+    warn reasons (>=50 upgradable or reboot pending). Verified live: all hosts upd=0 post-reboot, tony-macbook=1
+    phased holdback, michael-ha ''-'' (no apt). State files backfilled with the 2026-12-22 run.'
+- at: 2026-12-22 10:06
+  from: devin
+  text: moved backlog -> done
+action:
+  status: done
+claim: {}
