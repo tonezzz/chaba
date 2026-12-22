@@ -140,6 +140,13 @@ def advisors_section() -> dict:
     for p in rep.get("open") or []:
         tid = p.get("theory_id") or "?"
         open_by[tid] = open_by.get(tid, 0) + 1
+    # theories with open predictions but zero resolved cells yet
+    # (e.g. set-buy-zone-ladder before its first 5d resolution lands)
+    # still belong in the section — otherwise live advisors are
+    # invisible until they score.
+    for tid in open_by:
+        if tid != "?":
+            theories.setdefault(tid, {"cells": {}})
     trail = _jload(GOLD_EVAL / "forecast" / "trail_state.json") or {}
     set_trail = _jload(GOLD_EVAL / "forecast"
                        / "set_trail_state.json") or {}
