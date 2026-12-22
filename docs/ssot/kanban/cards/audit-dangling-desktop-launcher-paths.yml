@@ -1,7 +1,7 @@
 id: audit-dangling-desktop-launcher-paths
 title: 'Guard against dangling launcher paths: ~/.local/bin symlinks + desktop Exec= into retired repo dirs'
-column: doing
-updated: 2026-12-22 15:02
+column: review
+updated: 2026-12-22 15:07
 tags:
 - tony-dell
 - hygiene
@@ -24,7 +24,7 @@ spec: '2026-12-22 incident: Chrome icon on tony-dell silently did nothing for ~3
   — those are the fragile ones. Report-only first; wire into staleness-sentinel or fleet audit if cheap.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797926109
   lane: free_lane
   lane_source: kw
@@ -33,6 +33,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261222-145857-2026-12-22-incident-chrome-ico
+  result: 'exit=0 /share/devin-dispatch/tasks/20261222-145857-2026-12-22-incident-chrome-ico/transcript.json | devin-task-20261222-145857-2026-12-22-incident-chrome-ico.service:
+    Consumed 38.527s CPU time over 3min 29.092s wall clock time, 466.3M memory peak.'
+  verified: true
 comms:
 - at: 2026-12-22 14:55
   from: chaba
@@ -129,8 +132,35 @@ comms:
     ~) incl. env-wrapper/quoted paths, flags Exec paths into ~/CascadeProjects. Deltas flow through existing audit-hosts
     -> fleet report -> audit-auto-card pipeline (report-only). Verified: py_compile, synthetic HOME fixture (dangling/missing/env/quoted
     all correct), full mn01 audit run cle'
+- at: 2026-12-22 15:07
+  from: mn01
+  text: 'finished (ok): exit=0 /share/devin-dispatch/tasks/20261222-145857-2026-12-22-incident-chrome-ico/transcript.json
+    | devin-task-20261222-'
+- at: 2026-12-22 15:07
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-22 15:07
+  from: chaba
+  text: pushed dispatch/20261222-145857-2026-12-22-incident-chrome-ico to origin
+- at: 2026-12-22 15:07
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 15:07
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 15:07
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 15:07
+  from: chaba
+  text: auto-merged 8c2370e0 (dispatch/20261222-145857-2026-12-22-incident-chrome-ico) → origin/master
+- at: 2026-12-22 15:07
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-145857-2026-12-22-incident-chrome-ico,
+    branch dispatch/20261222-145857-2026-12-22-incident-chrome-ico'
 ref: AUD-3025
 spec_verified: '2026-12-22'
 claim:
   since: 2026-12-22 14:58
-  session: 20261222-145857-2026-12-22-incident-chrome-ico
+review_kind: verify
