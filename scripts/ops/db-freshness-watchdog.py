@@ -12,8 +12,9 @@ As of PR #373 (2026-12-18) the snapshot calls check_health — a full
 ~132-service sweep — on every 15-min tick, so health_checks rows are
 written continuously; the bound below is ~3 missed ticks.
 
-Runs on tony-dell against the chaba-postgres-16 podman container
-(localhost:5432, db chaba). Two alert paths on violation:
+Runs on tony-dell; queries the chaba-postgres-16 podman container —
+locally by default, or on DBFW_PG_SSH (health_checks lives on idc03
+after the 2026-10 migration; db chaba). Two alert paths on violation:
 
   1. exit 1 -> failed oneshot -> tony-dell job-health-sweep (hourly :23)
      -> job-auto-health-tony-dell board card. Survives board-api loss —
@@ -24,6 +25,8 @@ Runs on tony-dell against the chaba-postgres-16 podman container
 
 Env:
   DBFW_PG_CONTAINER  podman container with psql (default chaba-postgres-16)
+  DBFW_PG_SSH        when set, run the podman exec over ssh on this host
+                     (health_checks lives on idc03's container)
   DBFW_DB / DBFW_DB_USER  database/user (defaults chaba/chaba)
   DBFW_MAX_AGE_MIN   override every check's max_age_min (testing/ops)
   DBFW_NO_ALERT=1    skip the /inbox post (unit still fails)
@@ -34,6 +37,7 @@ Env:
 import json
 import os
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -65,14 +69,27 @@ def env(name, default):
 
 
 def pg_query(sql):
-    """Run a read-only query inside the postgres container; return stdout."""
+    """Run a read-only query inside the postgres container; return stdout.
+
+    DBFW_PG_SSH=<host> runs the podman exec over ssh — needed when the
+    watched tables live on a remote host's container (health_checks moved
+    to idc03's chaba-postgres-16; the tony-dell-local table froze
+    2026-12-19 and this watchdog false-FAILed for days)."""
     container = env("DBFW_PG_CONTAINER", "chaba-postgres-16")
     db = env("DBFW_DB", "chaba")
     user = env("DBFW_DB_USER", "chaba")
-    cmd = [
+    inner = [
         "podman", "exec", container,
         "psql", "-U", user, "-d", db, "-tA", "-c", sql,
     ]
+    ssh_host = env("DBFW_PG_SSH", "")
+    if ssh_host:
+        # ssh rejoins argv with spaces — quote each arg so the SQL's
+        # double-quoted identifiers survive the remote shell parse.
+        cmd = ["ssh", "-o", "BatchMode=yes", "-o", "ConnectTimeout=8",
+               ssh_host, shlex.join(inner)]
+    else:
+        cmd = inner
     p = subprocess.run(cmd, capture_output=True, text=True, timeout=30)
     if p.returncode != 0:
         raise RuntimeError(
