@@ -1,6 +1,6 @@
 id: ada-voice-deploy-sec3081-idc03-20261222
 title: 'ops: deploy ada-voice main to idc03 — activate device_id log hashing + ws subprotocol auth (SEC-3081)'
-column: doing
+column: review
 updated: 2026-12-22 23:43
 brief: SEC-3081 (device_id hashing + ada-key.* WS subprotocol auth) merged to ada-voice origin/main at 23:00 but
   the deploy step never ran — idc03 still serves a12ce31. Deploy-only card; no code changes.
@@ -69,11 +69,11 @@ action:
   type: dispatch
   repo: ada-voice
   executor: devin
-  status: running
+  status: done
   queued_at: 1797955793
   attempts: 2
-  result: 'start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s session holds the
-    slot'
+  result: 'exit=0 /tasks/25691222-232913-deploy-only-no-code-changes-ca/transcript.json | devin-task-25691222-232913-deploy-only-no-code-changes-ca.service:
+    Consumed 33.814s CPU time over 9min 40.058s wall clock time, 1G memory peak, 459.2M memory swap peak.'
   last_failure: 'start failed: devin-lane gate: fleet devin concurrency cap reached — another host''s session holds
     the slot'
   runner: tony-dell
@@ -81,6 +81,7 @@ action:
   sweep:
     stale_running: 2026-12-22 23:43
     merge_err: 2026-12-22 23:43
+  verified: true
 ref: OPS-3085
 comms:
 - at: 2026-12-22 23:06
@@ -222,6 +223,26 @@ comms:
   text: 'merge-sweep: landing devin-task-25691222-232913-deploy-only-no-code-changes-ca failed: push: fatal: could
     not read Username for ''https://github.com'': No such device or address — 1 commit(s) not in origin/main: work
     stranded, not merged'
+- at: 2026-12-22 23:43
+  from: tony-dell
+  text: 'finished (ok): exit=0 /tasks/25691222-232913-deploy-only-no-code-changes-ca/transcript.json | devin-task-25691222-232913-deploy-only-no'
+- at: 2026-12-22 23:43
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 23:43
+  from: chaba
+  text: pushed dispatch/25691222-232913-deploy-only-no-code-changes-ca to origin
+- at: 2026-12-22 23:43
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests -k 'not slow' -x
+    -q, 246.3s)
+- at: 2026-12-22 23:43
+  from: chaba
+  text: auto-merged fa24fc22 (dispatch/25691222-232913-deploy-only-no-code-changes-ca) → origin/main
+- at: 2026-12-22 23:43
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691222-232913-deploy-only-no-code-changes-ca,
+    branch dispatch/25691222-232913-deploy-only-no-code-changes-ca'
 claim:
   since: 2026-12-22 23:28
-  session: 25691222-232913-deploy-only-no-code-changes-ca
+review_kind: verify
