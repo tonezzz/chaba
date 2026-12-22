@@ -1,7 +1,7 @@
 id: speaker-profiles-live-write-race
 title: speaker_profiles.json out-of-band edits are overwritten by live service _save_enrolled
 column: doing
-updated: 2026-12-23 06:54
+updated: 2026-12-23 06:57
 brief: '2026-12-23: kk+พรศิริ profiles were deleted via a separate SpeakerIdentifier process while ada-ha-tony held
   its own in-memory copy. File stayed clean only because no auto-learn fired before a manual service restart; the
   next _save_enrolled from the live process would have resurrected kk and dropped the โทนี่->tony merge. All profile
@@ -125,6 +125,13 @@ comms:
   from: devin
   text: 'investigating: option (a) — SIGHUP + POST /api/speakers/reload -> SpeakerIdentifier.reload() in ada-voice;
     shipping as integrations/ada-voice patch drops'
+- at: 2026-12-23 06:57
+  from: devin
+  text: 'done (option a): ada-voice Drop 32 staged in integrations/ada-voice — speaker_id.live-reload.patch (reload()
+    + SIGHUP->reload armed by get(), atomic os.replace save, drift warning, bool _load_enrolled), pwa_server.speaker-reload.patch
+    (POST /api/speakers/reload), test_speaker_id.live-reload.patch (6 new tests). Verified: patches apply clean
+    vs ada-voice origin/main @375d17f; unittest tests.test_speaker_id 40/40. Ops contract + job trail: integrations/ada-voice/README.md
+    Drop 32 + docs/ssot/jobs/'
 ref: OPS-3094
 claim:
   since: 2026-12-23 06:50
