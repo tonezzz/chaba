@@ -2,7 +2,7 @@ id: lab-set-foreign-flow-signal
 title: 'SET foreign-flow signal: does daily/monthly foreign trading predict basket returns? (flow-based successor
   to event-study lane)'
 column: done
-updated: 2026-12-18 18:25
+updated: 2026-12-22 10:25
 brief: 'Shift from event/news signals (4 NULLs) to positioning data: SET foreign buy/sell flow is published with
   zero lag and is a smart-money proxy. Test whether flow surprises predict forward basket returns — plugs into existing
   backtest.py.'
@@ -118,6 +118,13 @@ comms:
     after primary-source-boi.timer; ~20 lines, becomes our own daily history in ~3 months regardless of study outcome.
     Declare unit per host-hygiene, render-jobs --install. (3) Before finalizing monthly fallback, timebox ~30min
     probing SET''s OTHER historical daily stats: NVDR statistic'
+- at: 2026-12-22 10:25
+  from: devin
+  text: 'Follow-up addendum now armed (2026-12-22): fetch_set_investor_type.py was committed with the study but
+    never wired into a unit — the trailing-~5d API window means every unarmed day was permanently lost history.
+    New job set-flow-daily (daily 08:45 ICT, tony-dell, persistent, xvfb+playwright) — first manual run green: 40
+    daily keys (5d x 4 types x SET/MAI) + 104 monthly keys -> experiments/fdi-sector-impact/data/set_flow_{daily,monthly_api}.csv.
+    Daily accrual starts now; ~3 months to a usable dail'
 ref: OPS-0128
 claim:
   since: 2026-12-18 17:32
