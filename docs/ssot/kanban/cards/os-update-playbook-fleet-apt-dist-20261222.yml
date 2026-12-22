@@ -1,0 +1,55 @@
+id: os-update-playbook-fleet-apt-dist-20261222
+title: 'Fleet OS update: dedicated ansible os-update.yml playbook + apply run'
+column: doing
+updated: 2026-12-22 08:52
+brief: No dedicated playbook exists for fleet apt dist-upgrade (site.yml excludes it by design; roles/common upgrade:dist
+  only reachable via provisioning playbooks, ubuntu_servers group empty). Write playbooks/os-update.yml (apt update_cache
+  + upgrade:dist + autoremove, --limit support), run --check then apply on all 7 Linux hosts, verify upgradable~0,
+  file job SSOT evidence.
+priority: medium
+spec: 'Tony request 2026-12-22: check and run systemwide update procedure using ansible. Pending at check time:
+  mn01 233, tony-omen 127, tony-dell 102, tony-macbook 81, con01 25, idc02 21, idc03 18 upgradable pkgs. kk-mac
+  out of scope (macOS). unattended-upgrades already covers security; this is the non-security backlog. Procedure:
+  docs/ssot/infrastructure/ssot.ansible-change-procedure.yml prep->plan->apply->verify.'
+ref: OPS-2973
+comms:
+- at: 2026-12-22 08:52
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 08:52
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 08:52
+  from: chaba
+  text: 'spec-refs: 8 refs — 8 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 08:52
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 08:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares group, linux, mac,
+    maco, pending)'
+- at: 2026-12-22 08:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''home-assistant-2026-11-1-flagged-insecur-1ee8a7'' (backlog/idle
+    shares security, upgrade)'
+- at: 2026-12-22 08:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-model-data-retention'' (backlog/idle shares mac, maco)'
+- at: 2026-12-22 08:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares dedicated)'
+- at: 2026-12-22 08:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-audit-ansible-mcp-verify-log-shipper-20261206'' (backlog/idle
+    shares maco)'
+- at: 2026-12-22 08:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''lab-flip-live-thb-sentiment-scorer-to-ll-ced026'' (backlog/idle
+    shares upgrade)'
+- at: 2026-12-22 08:52
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-market-sentiment-doc-is-rolling-1-d-c5888d'' (review/done
+    shares server)'
