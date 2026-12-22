@@ -1,0 +1,78 @@
+id: idc03-socket-units-tailscale-boot-race
+title: idc03 user socket units race tailscaled at boot — tailnet-IP binds fail permanently
+column: backlog
+updated: 2026-12-22 09:48
+brief: '2026-12-22 fleet reboot: 5 user .socket units on idc03 binding tailnet IP 100.102.134.91 failed at boot
+  (~19s post-boot) with Result=resources Cannot assign requested address — tailscaled had not yet assigned the tailnet
+  IP. Socket units do not retry; they stayed failed until manual `systemctl --user restart`, leaving :4000/:8912/:1144x
+  dark and litellm-liveliness-watchdog false-failing every 5min. Will recur on EVERY idc03 reboot.'
+priority: medium
+tags:
+- idc03
+- systemd
+- tailscale
+- boot-race
+spec: 'Fix the boot-order race for idc03 user socket-activation units that bind tailnet IPs (litellm-fwd.socket
+  :4000, ada-relay-fwd.socket :8912, upstream-fwd-11446/11447/11448.socket). Units are rendered from ssot.jobs.yml
+  (do not edit generated units directly — fix the job definitions or add a systemd drop-in/template change). Options:
+  (a) After=tailscaled.service + ExecStartPre retry-loop waiting for the tailnet IP to appear before bind; (b) move
+  binds to a .path/timer re-assert pattern like the tailscale-serve ExecStartPre precedent in docs/kb/host-reboot-verification.md;
+  (c) bind 0.0.0.0 with firewall scoped to tailnet. Verify: restart tailscaled or reboot idc03 in a maintenance
+  window and confirm all 5 sockets reach active without manual intervention; litellm-liveliness-watchdog stays green.
+  Evidence: dispatch-outcome + docs/ssot/jobs/infrastructure/2026-12-22-fleet-reboot-rollout.yml.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797907697
+  lane: devin
+  lane_source: kw
+comms:
+- at: 2026-12-22 09:48
+  from: chaba
+  text: classified as devin (kw:failing conf 1.00)
+- at: 2026-12-22 09:48
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 09:48
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-22 09:48
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 09:48
+  from: chaba
+  text: 'spec-refs: 5 refs — 4 ok, 0 stale, 1 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 09:48
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 09:48
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''fx_intervention'' (verdict/MONITOR owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-22 09:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-models-sync-route-truth-idc02'' (backlog/idle shares 4000,
+    fwd, litellm, serve, socket)'
+- at: 2026-12-22 09:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''litellm-liveliness-alert'' (review/idle shares 4000, litellm, liveliness,
+    result)'
+- at: 2026-12-22 09:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-os-update-vitals-20261222'' (backlog/idle shares reboot,
+    resource, result)'
+- at: 2026-12-22 09:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/idle shares maintenance,
+    reboot, systemd)'
+- at: 2026-12-22 09:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-reboot-window-os-update-20261222'' (doing/running shares
+    102, reboot)'
+- at: 2026-12-22 09:48
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares cannot, edit,
+    order)'
+ref: SYS-2981
