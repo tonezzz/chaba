@@ -1,7 +1,7 @@
 id: devin-sandbox-partial-containment-acp-review-blocked
 title: 'Devin lane: --sandbox is partial containment (/tmp shared) + ACP review agent blocked'
-column: backlog
-updated: 2026-12-22 19:21
+column: doing
+updated: 2026-12-22 19:36
 brief: 'Probes 2026-12-18 (see /home/tony/tony-projects/infra/devin-feature-probe-results-2026-12-18.md): (1) devin
   --sandbox --permission-mode autonomous on tony-dell blocks writes outside the workspace in $HOME (EROFS) but /tmp
   stays writable even with a non-/tmp workspace -> do not treat /tmp as private inside sandboxed dispatches. (2)
@@ -770,15 +770,18 @@ comms:
 - at: 2026-12-22 19:21
   from: chaba
   text: 'tony-omen defers: host overloaded (5m load/core 0.91 > 0.8)'
+- at: 2026-12-22 19:36
+  from: tony-omen
+  text: claimed
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797940329
   task_class: report_triage
   executor: claude
   executor_source: queue
   repo: chaba
-  attempts: 1
+  attempts: 2
   sweep:
     stale_running: 2026-12-19 17:34
     zero_commit: 2026-12-22 13:27
@@ -789,6 +792,7 @@ action:
   result: 'exit=1 evin-task-20261222-185025-follow-ups-a-decide-if-sandbox.service: Failed with result ''exit-code''.
     | devin-task-20261222-185025-follow-ups-a-decide-if-sandbox.service: Consumed 3.922s CPU time over 4.801s wall
     clock time, 207.1M memory peak.'
+  runner: tony-omen
 claim:
-  since: 2026-12-22 18:49
+  since: 2026-12-22 19:36
 spec_verified: '2026-12-19'
