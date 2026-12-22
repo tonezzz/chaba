@@ -1,7 +1,7 @@
 id: board-api-ref-allocator-collision
 title: board-api ref allocator hands out duplicate refs (MEM-1732 x2, KNB-1749 x2 on 2026-12-19)
-column: review
-updated: 2026-12-19 10:38
+column: done
+updated: 2026-12-22 07:22
 brief: 'Ref display handles collide: two card pairs created within minutes share refs (cms-to-wiki + wiki-kb-namespace
   both MEM-1732; kanban-cms-attention-rollup + card-schema-program-registry both KNB-1749). Likely cause: alloc_ref
   scans committed card files / .ref-seq but card writes sit uncommitted in the served checkout between kanban-commit
@@ -24,6 +24,7 @@ action:
   type: dispatch
   executor: devin
   lane: free_lane
+  status: done
 ref: KNB-1750
 comms:
 - at: 2026-12-19 10:28
@@ -39,4 +40,13 @@ comms:
 - at: 2026-12-19 10:38
   from: devin
   text: moved backlog -> review
+- at: 2026-12-22 07:22
+  from: devin
+  text: 'verified closeout sweep: PR #381 / 67d166a is merged. I also exercised the allocator against a simulated
+    upstream-wins .ref-seq revert: rapid same-process allocations returned OPS-0001/OPS-0002, and a restart simulation
+    using the durable state file returned OPS-0003 rather than reusing a ref. Existing duplicates are documented
+    in the commit/card evidence. Closing.'
+- at: 2026-12-22 07:22
+  from: devin
+  text: closed by devin
 review_kind: verify
