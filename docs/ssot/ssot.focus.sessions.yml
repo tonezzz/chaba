@@ -945,6 +945,49 @@ sessions:
     set -euo pipefail a zero-match glob is fatal 128; guard with nullglob + ${#arr[@]} -eq 0'
   - 'board-api /comment schema is {id, from, text} (from: devin|ada|chaba|tony) — not {id, body};
     /action do=move needs {id, do:"move", column:<col>}; review moves auto-set review_kind=verify'
+- date: '2026-12-22'
+  session: devin-branch-audit
+  focus: Stranded dispatch/* branch audit — merge ~76 unmerged branches to master (dispatch-closeout-outcome-landing-gap evidence)
+  source: user request ("go" on stranded-branch audit proposal)
+  plan:
+  - Inventory dispatch branches, classify merge-worthy vs superseded, merge in phases, normalize, push, converge units
+  done:
+  - 'ALL 76 genuinely-unmerged dispatch/*+wip/dispatch/* branches merged to master (172 commits pushed via
+    git-safe-push attempt 2): 6 doc-only phase-1, 3 manual job branches (news-feed-health, llm-usage-digest,
+    devin-vacuum-idle — ssot.jobs.yml union + render-jobs + stale-unit cleanup, 62298822ce6), ~65 batch -X ours'
+  - 'Post-merge normalization caught real franken-merges: scripts/vi-paper.py (duplicate cmd_selector,
+    args.promo_test AttributeError) REVERTED — promotion/shadow already on master evolved; scripts/mcp-health-snapshot.mjs
+    (duplicate lastAlertAt/markAlerted SyntaxError) REVERTED — AUD-0130 on master via PR #373, kept additive
+    server.js critical_only + TZ-parser; tony-omen vault.yml stale ciphertext restored; 4 orphaned generated
+    units removed; 2 job-doc YAMLs syntax-fixed (folded-scalar indent, colon-space in plain scalar, alias-leading ''*'')'
+  - 'Kept legit rescued work: mcp-health TZ fix, log-shipper TTL backstop, mddb-ops 900s write timeout,
+    kk_mac_admission heartbeat_ts, prune-old-docs 1000s timeout, backlog-spec-enrich repo-domain map, 5 playbook
+    fixes, TEI containers, agy-readonly MCP, secrets-drift-audit.py, ~15 job outcome docs'
+  - 'Verified: render-jobs --check OK (563 jobs/8 hosts); jobs-render-drift 0 fail after jobs-units-converge
+    --limit tony-omen,tony-macbook,idc03 (devin-vacuum-idle x2 + llm-usage-digest timers installed, 0 problems);
+    py_compile/node --check/YAML parse clean'
+  - dispatch-closeout-outcome-landing-gap card commented with full audit evidence (via board-cli --ssh idc03)
+  follow_up:
+  - ada-voice repo has ~23 unmerged dispatch branches — same audit pattern, not yet done
+  - dispatch/omen-182818-line-group (942 commits) classified superseded/abandoned — verify before any future merge
+  - tony_dell + idc01 ssh timeouts seen in drift host-probe (tolerated warns) — check tailnet if persistent
+  next_action: ada-voice dispatch-branch audit (same procedure) when prioritized
+  decisions:
+  - id: franken-merge-policy
+    title: -X ours batch merge is NOT safe for live scripts — union kept both sides' parallel implementations
+      (vi-paper, mcp-health-snapshot). Rule going forward — after any bulk merge, run duplicate-def scan +
+      py_compile/node --check/YAML parse on all touched files before push; revert files where the feature
+      already landed on master in evolved form
+  kb_items:
+  - '-X ours resolves CONFLICTS toward master but still UNION-merges non-conflicting additions — parallel
+    implementations of the same feature on both sides produce franken-files (duplicate defs, undefined refs);
+    always post-merge syntax-scan every touched executable'
+  - 'YAML gotcha in docs/ssot/jobs/*.yml: "- key: >-" folded content must indent > key column (repo convention
+    6); plain-scalar continuation lines need indent > key col too; ": " inside a plain scalar and values
+    starting with "*" are illegal — use block scalars or quotes'
+  - 'jobs-units-converge is the post-merge activation step for newly declared jobs: ansible-run.sh
+    playbooks/jobs-units-converge.yml --limit <hosts> -e jobs_units_apply=true; jobs-render-drift host-units
+    FAILs mean declared-but-not-installed, resolved by converge not by re-render'
 related_files:
 - docs/ssot/ssot.focus.current.yml
 - docs/ssot/ssot.focus.yml
