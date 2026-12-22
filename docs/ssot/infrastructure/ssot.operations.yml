@@ -479,6 +479,18 @@ host_notes:
         expect_status: 200
         timeout: 15
         severity: must
+      - id: caddy-8080-bind-owner
+        label: :8080 binds disjoint — caddy loopback-only, tailscaled owns tailnet IP (no EADDRINUSE race)
+        type: command
+        shell: >-
+          addrs=$(ss -tlnH 'sport = :8080' | awk '{print $4}' | sed -E 's/%[^:]*//' | sort -u);
+          printf 'listening :8080 -> %s\n' "$(printf '%s\n' "$addrs" | tr '\n' ' ')";
+          bad=$(printf '%s\n' "$addrs" | grep -vE '^(127\.0\.0\.1:8080|\[?::1\]?:8080|100\.68\.142\.13:8080|\[?fd7a:[0-9a-fA-F:]+\]?:8080)$' || true);
+          [ -z "$bad" ] || { echo "unexpected :8080 bind(s): $bad" >&2; exit 1; };
+          printf '%s\n' "$addrs" | grep -qx '100\.68\.142\.13:8080' || { echo 'tailnet-IPv4:8080 missing — tailscale-serve-8080 not bound' >&2; exit 1; };
+          printf '%s\n' "$addrs" | grep -qx '127\.0\.0\.1:8080' || { echo 'loopback:8080 missing — web caddy not bound' >&2; exit 1; }
+        timeout: 15
+        severity: must
       - id: ha-live
         label: ha-live via Tailscale Serve :8444
         type: http
