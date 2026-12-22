@@ -1,7 +1,7 @@
 id: embed-pool-shim-dead-upstream-marks-neve-ba5d78
 title: 'embed-pool-shim: dead-upstream marks never recover — pool wedged 10h on saturated primary'
 column: doing
-updated: 2026-12-23 06:17
+updated: 2026-12-23 06:18
 brief: '2026-12-23 ~06:00-06:15: ada_memory_search degraded 11x/3h (vector_leg timeout, ~5s, 0 hits). Root cause:
   embed-pool-shim on idc03 (:11436) marked upstreams dead in-memory; sole active upstream tony-omen ollama saturated
   (load 9.3, LLM-bound) -> every /api/embed raced to 16s timeout -> 504 ''no upstream answered in time'' even though
@@ -28,6 +28,7 @@ action:
   runner: mn01
   repo: chaba
   attempts: 1
+  task_id: 20261223-061757-evidence-journalctl-u-mddb-sho
 comms:
 - at: 2026-12-23 06:16
   from: chaba
@@ -87,6 +88,17 @@ comms:
 - at: 2026-12-23 06:17
   from: chaba
   text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 06:18
+  from: chaba
+  text: started devin-task-20261223-061757-evidence-journalctl-u-mddb-sho on mn01 (dispatch executor=devin)
+- at: 2026-12-23 06:18
+  from: chaba
+  text: 'primer injected 8 lesson(s): idc03 load ~12 on 4 cores makes even single embeds take ~10s; embed-pool-shim
+    ra; "systemctl --user cat merges base unit + drop-ins — embed-pool-shim''s effective ; embed-pool-shim /health
+    `upstreams`/`defer_upstreams` membership changes over ti; embed-pool-shim /health `consec`/`dead` stats are
+    RACE stats — defer legs only r; [ops-embed-pool-degraded-to-single-upstre-ba85be] primer injected 8 lesson(s):
+    i; "embed-pool-shim dead-marks flapping upstreams but embed-upst'
 ref: MEM-3093
 claim:
   since: 2026-12-23 06:17
+  session: 20261223-061757-evidence-journalctl-u-mddb-sho
