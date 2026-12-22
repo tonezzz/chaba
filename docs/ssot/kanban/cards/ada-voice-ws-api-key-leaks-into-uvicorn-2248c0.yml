@@ -1,7 +1,7 @@
 id: ada-voice-ws-api-key-leaks-into-uvicorn-2248c0
 title: 'ada-voice: WS api_key leaks into uvicorn access logs'
 column: doing
-updated: 2026-12-22 21:01
+updated: 2026-12-22 21:04
 priority: high
 tags:
 - ada-voice
@@ -174,6 +174,13 @@ comms:
     on any HTTP req incl. /redeem->/?api_key= landing); (2) WS auth now takes x-api-key header or ada-key.* subprotocol
     (echoed on accept), query+cookie fallback kept; all in-repo clients migrated (PWA/chat/webchat/guest JS, line+tg
     relays, scenario-live, ws-load). Ve'
+- at: 2026-12-22 21:04
+  from: devin
+  text: 'Landed on dispatch/20261222-204833-found-2026-12-22-during-chaba- (1a2280e + outcome doc): (a)+(b)+(c)
+    — new backend/log_redact.py SecretScrubFilter on uvicorn.access+uvicorn.error scrubs api_key/token/key/secret/session
+    query params AND /i|/redeem|/api/invite|/api/chaba/ha-bridge path tokens to <redacted>; auth.websocket_caller/authorized
+    now take x-api-key+x-device-id headers (header→query→cookie); new auth.ws_connect() for Python clients. Migrated
+    pwa/app.js, guest.js, ada-chat-card.js (sessi'
 claim:
   since: 2026-12-22 20:47
   session: 20261222-204833-found-2026-12-22-during-chaba-
