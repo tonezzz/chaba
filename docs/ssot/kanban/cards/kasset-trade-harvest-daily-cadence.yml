@@ -1,7 +1,7 @@
 id: kasset-trade-harvest-daily-cadence
 title: 'kasset-trade-harvest: weekly->daily so settlement-watch sees order acks before they settle'
-column: doing
-updated: 2026-12-22 13:49
+column: review
+updated: 2026-12-22 13:54
 brief: 'Found during kasset-portfolio-settlement-watch: kasset-trade-harvest.timer runs Sun 05:30 only. The new
   settlement tracker (kasset_summary.json pending_settlements) can only show an order pending if its ack email is
   harvested BEFORE settlement — fast-settling orders (K-TREASURY T+0, fixed-income T+2) or unlucky weekday timing
@@ -21,7 +21,7 @@ spec: 'Change kasset-trade-harvest cadence in docs/ssot/infrastructure/ssot.jobs
   Verify: after install, systemctl list-timers shows next elapse <24h and a manual systemctl start exits 0.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797920358
   lane: free_lane
   lane_source: jevos
@@ -30,6 +30,9 @@ action:
   repo: chaba
   attempts: 1
   task_id: 25691222-134153-change-kasset-trade-harvest-ca
+  result: 'exit=0 licenses=MIT, org.opencontainers.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1) | devin-task-25691222-134153-change-kasset-trade-harvest-ca.service:
+    Consumed 3min 28.294s CPU time over 7min 41.061s wall clock time, 1G memory peak.'
+  verified: true
 comms:
 - at: 2026-12-22 13:19
   from: chaba
@@ -129,7 +132,31 @@ comms:
     watermark state file, auto >7d search-cache refresh). Units re-rendered + installed on tony-dell; timer active,
     next elapse Wed 05:32 +07. Manual systemctl start verified rc=0 via temp drop-in (exec checkout still has old
     script until merge+repo-sync — first scheduled run Wed 05:33 will use new code). Outcome doc in worktree.'
+- at: 2026-12-22 13:54
+  from: tony-dell
+  text: 'finished (ok): exit=0 licenses=MIT, org.opencontainers.image.revision=822c87761f8587395b3e1a04b5386b2611252cd1)
+    | devin-task-25691222-1'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: ran under executor=devin provider=devin model=swe-2-flash-medium
+- at: 2026-12-22 13:54
+  from: chaba
+  text: pushed dispatch/25691222-134153-change-kasset-trade-harvest-ca to origin
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 13:54
+  from: chaba
+  text: auto-merged aca0da4f (dispatch/25691222-134153-change-kasset-trade-harvest-ca) → origin/master
+- at: 2026-12-22 13:54
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-25691222-134153-change-kasset-trade-harvest-ca,
+    branch dispatch/25691222-134153-change-kasset-trade-harvest-ca'
 ref: OPS-3011
 claim:
   since: 2026-12-22 13:40
-  session: 25691222-134153-change-kasset-trade-harvest-ca
+review_kind: verify
