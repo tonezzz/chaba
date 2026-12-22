@@ -1,0 +1,76 @@
+id: log-shipper-app-output-keyword-selfmatch
+title: log-shipper still ships app-level keyword self-match — job JSON receipts + card-id listings
+column: backlog
+updated: 2026-12-22 19:57
+priority: medium
+tags:
+- log-shipper
+- host-logs
+- noise
+- filters
+spec: 'Follow-up from log-shipper-unit-description-keyword-selfmatch verification (2026-12-22, dispatch 20261222-192934).
+  The lifecycle fix (classify() stripped signal body + GREP_DROP bookkeeping shapes) removed systemd Starting/Finished/Consumed
+  self-match, but the SAME noise family survives in app-level MESSAGE bodies where the keyword is content, not unit
+  metadata:
+
+
+  Measured on idc03 post-deploy journal (~17:15-20:00 +07, installed copy):
+
+  - emit_run JSON receipts ship every run: {"ok": true, "job": "rika-wx-alert", "service_result": "success", ...}
+  classifies error via "alert" in the job name — ~153 in 2.7h ~= 1.4k/day for rika-wx-alert alone (60s timer). The
+  receipt duplicates job-runs.jsonl; only service_result!=success receipts carry signal.
+
+  - board-janitor.service prints open-card id listings (timer-alert-*, *-alert, *-fail*) — every line matches alert/fail
+  -> ~589 in 2.7h ~= 5k/day on idc03.
+
+  - Smaller: kanban-sync "N alerting" summaries, chaba-board-api write logs containing alert card ids.
+
+
+  Fix direction: DROP success-shape emit_run receipts (keep exit-code/failure receipts — they ARE the failure signal),
+  and/or DROP board-janitor card-listing lines; alternatively a per-unit app-chatter allowlist. Verify with the
+  same shipper journal delta + dry-run export method as the parent card.'
+note: filed by devin dispatch 20261222-192934-remainder-of-log-shipper-unit-
+ref: SEC-3062
+comms:
+- at: 2026-12-22 19:57
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 19:57
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 19:57
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 19:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-unit-description-keyword-selfmatch'' (review/done shares
+    bookkeeping, description, filter, grep, keyword, lifecycle)'
+- at: 2026-12-22 19:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-unit-description-keyword-selfmatch-spec-gap'' (doing/running
+    shares description, keyword, selfmatch)'
+- at: 2026-12-22 19:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-data-consolidation-eval'' (backlog/idle shares alone, content,
+    measured)'
+- at: 2026-12-22 19:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares
+    direction, they, true)'
+- at: 2026-12-22 19:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (doing/running
+    shares containing, result)'
+- at: 2026-12-22 19:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares filter, method)'
+- at: 2026-12-22 19:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares 60s, measured)'
+- at: 2026-12-22 19:57
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-sentinel-unchanged-log-spam-host-logs'' (review/done shares
+    noise, ship)'
