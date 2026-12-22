@@ -1,7 +1,7 @@
 id: phone-watchdog-prolonged-outage-alert
 title: 'phone-watchdog: alert when tailnet-up but all Termux services dead >30min (FBE locked-reboot blind spot)'
 column: review
-updated: 2026-12-22 20:02
+updated: 2026-12-22 20:10
 priority: medium
 program: chaba-phone
 tags:
@@ -98,5 +98,11 @@ comms:
     Review pass; validate remains red only for the same 24 pre-existing prose-smell values reproduced on clean origin/master.
     Chaba App prep is included: watchdog writes ~/.local/state/phone-watchdog-status.json with fresh tailnet state
     and board-api exposes read-only GET /phone-status. PR remains draft pending Tony decision.'
+- at: 2026-12-22 20:10
+  from: devin
+  text: 'Deploying PR #406 now per Tony approval. Plan: refresh idc03 served checkout through existing kanban-commit/git-safe-pull
+    path so board-api restarts, then install merged phone-watchdog v3.10 with timestamped ~/.local/bin backup and
+    restart only phone-watchdog.service. Rollback: restore timestamped backup and restart; board-api rollback is
+    previous checkout/service restart.'
 review_kind: verify
 spec_verified: '2026-12-22'
