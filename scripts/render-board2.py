@@ -781,6 +781,22 @@ function nyItems() {
     if (c.awaiting_action && (c.column || 'backlog') !== 'done'
         && !inflight && !covered.has(c.id))
       items.push({c, wait: true});
+    // classic-parity rows (render-board.py needsYou()): stale review /
+    // stale claim / failed dispatch surface here too, independent of
+    // the covered set — they are different signals, not duplicate asks
+    const col = c.column || 'backlog';
+    if (col === 'review') {
+      const t = reviewSince(c);
+      if (!isVerified(c).ok && !isNaN(t) && Date.now() - t > 24 * 3600e3)
+        items.push({c, staleReview: Math.round((Date.now() - t) / 3600e3)});
+    }
+    if (col === 'doing') {
+      const cs = tsOf((c.claim || {}).since);
+      if (!isNaN(cs) && Date.now() - cs > 72 * 3600e3)
+        items.push({c, staleClaim: Math.round((Date.now() - cs) / 3600e3)});
+    }
+    const st = a.status;
+    if (st === 'failed' || st === 'error') items.push({c, failed: true});
   }
   return items;
 }
@@ -808,21 +824,112 @@ function waitInfoAct(a) {
 
 function waitInfo(c) { return waitInfoAct(c.action); }
 
+// ---- classic-parity helpers (ported from render-board.py classic.html) ----
+// 'verified' signals incl. the auto-merge comm — bare /merged/ would match
+// "unmerged commits remain", so require 'merged into'|'auto-merged'; the
+// pushed-SHA arm requires >=1 hex letter so timestamps don't count.
+// NOTE: the slim poll caps comms at a 3-entry tail, so the comms
+// heuristic only sees recent entries — action.verified (merge-guard)
+// stays authoritative; a stale tail can false-positive a stale-review
+// row, which the ✔ verify button clears on the next poll.
+const TRUST_RE = /verif|auto-merged|merged into|confirm|works|lgtm|tested|checks out|(?<!not )(?<!n't )pushed\b[^.\n]{0,60}\b(?=[0-9a-f]*[a-f])[0-9a-f]{7,40}\b/i;
+function isVerified(c) {
+  const v = (c.action || {}).verified;
+  if (v !== undefined && v !== null)
+    return {ok: v === true || v === 'true',
+             how: 'action.verified=' + v + ' (merge-guard)'};
+  const hit = (c.comms || []).find(m => TRUST_RE.test(m.text || ''));
+  return {ok: !!hit,
+          how: hit ? 'comms heuristic: ' + String(hit.text).slice(0, 80)
+                   : 'no verification entry in comms'};
+}
+const REVIEW_RE = /(?:->|→|—|–)\s*review\b/i;
+function tsOf(s) {
+  const m = String(s || '').match(/^(\d{4}-\d{2}-\d{2})(?:[ T](\d{2}:\d{2}))?/);
+  return m ? Date.parse(m[1] + 'T' + (m[2] || '00:00') + ':00+07:00') : NaN;
+}
+function reviewSince(c) {
+  let t = tsOf(c.updated);
+  for (const m of c.comms || [])
+    if (REVIEW_RE.test(m.text || '')) { const d = tsOf(m.at); if (!isNaN(d)) t = d; }
+  if (isNaN(t))
+    for (const m of c.comms || []) { const d = tsOf(m.at); if (!isNaN(d) && (isNaN(t) || d > t)) t = d; }
+  return t;
+}
+
+// action-state buttons per needs-you row — port of classic actBtns().
+// .abtn is handled by the delegated document click listener (same
+// /action POST as drag-move/detail-panel buttons).
+function actBtnsHtml(c) {
+  const a = c.action || {};
+  const st = a.status || 'idle';
+  const id = esc(c.id);
+  const B = 'abtn text-xs rounded px-2 py-0.5';
+  let h = '';
+  if (st === 'queued')
+    h += `<button class="${B} bg-amber-700 hover:bg-amber-600" data-id="${id}" data-do="hold">⏳ queued — cancel</button> `;
+  else if (['running', 'claimed', 'starting', 'verifying'].includes(st))
+    h += `<span class="text-xs bg-sky-800/70 text-sky-200 rounded px-1.5 py-0.5">⚙ ${esc(st)}${a.task_id ? ' ' + esc(String(a.task_id).slice(0, 20)) : ''}</span> `;
+  else if (st === 'done')
+    h += `<button class="${B} bg-emerald-800 hover:bg-emerald-700 text-white" data-id="${id}" data-do="close">✔ Close</button> ` +
+         `<button class="${B} bg-slate-700 hover:bg-slate-600" data-id="${id}" data-do="retry">↺ retry</button> `;
+  else if (st === 'failed' || st === 'error' || st === 'stalled')
+    h += `<button class="${B} bg-red-800 hover:bg-red-700 text-white" data-id="${id}" data-do="retry">↺ Retry</button> `;
+  else if (a.type)
+    h += `<button class="${B} bg-sky-700 hover:bg-sky-600 text-white" data-id="${id}" data-do="queue" title="queue for dispatch — repo defaults to chaba unless action.repo is set">${esc(a.button || '▶ Start')}</button> `;
+  else if (!['doing', 'done', 'verified', 'review'].includes(c.column || 'backlog'))
+    h += `<button class="${B} bg-sky-700 hover:bg-sky-600 text-white" data-id="${id}" data-do="queue" title="queue for dispatch — repo defaults to chaba unless action.repo is set">▶ Queue</button> `;
+  return h;
+}
+
 function nyItemKey(it) {
-  return it.c.id + '|' + (it.wait ? 'wait' : it.ask ? 'ask' : it.r.id);
+  const k = it.wait ? 'wait' : it.ask ? 'ask' : it.r ? it.r.id
+    : it.staleReview != null ? 'stale-review'
+    : it.staleClaim != null ? 'stale-claim' : 'failed';
+  return it.c.id + '|' + k;
 }
 
 function nyItemHtml(it) {
   const c = it.c;
   const head = `<button class="ny-card text-xs font-medium text-sky-300 hover:text-sky-200 underline underline-offset-2" data-id="${esc(c.id)}">${esc(c.title || c.id)}</button>` +
     `<span class="text-[10px] text-slate-500">${esc(c.id)} · ${esc(c.column || 'backlog')}</span>`;
+  const btns = actBtnsHtml(c);
   if (it.wait) {
     const w = waitInfo(c);
+    const a = c.action || {};
+    // classic queueBtn logic: only a dispatchable armed action gets
+    // "▶ queue it" — human-owned/unserved waits get the note instead
+    const dispatchable = w.kind === 'triage' && a.type
+      && !['queued', 'running'].includes(a.status || '');
+    const act = dispatchable
+      ? `<button class="abtn text-xs bg-sky-700 hover:bg-sky-600 text-white rounded px-2 py-0.5" data-id="${esc(c.id)}" data-do="queue">▶ queue it</button>`
+      : `<span class="text-[10px] text-slate-500">${w.kind === 'triage' ? 'no action armed — spec one or triage manually' : 'not runner-dispatchable'}</span>`;
     return `<div class="border border-sky-700/40 rounded p-2 bg-sky-950/20">` +
       `<div class="flex items-baseline gap-2 flex-wrap">${head}` +
-      `<span class="text-[10px] text-slate-400">owner: ${esc(w.owner)}</span></div>` +
+      `<span class="text-[10px] text-slate-400">owner: ${esc(w.owner)}</span>${act}</div>` +
       `<div class="text-xs text-sky-200 mt-1">⏸ ${esc(w.reason)}</div>` +
       `<div class="text-[11px] text-slate-400 mt-0.5">next: ${esc(w.next)}</div></div>`;
+  }
+  if (it.staleReview != null)
+    return `<div class="border border-violet-700/40 rounded p-2 bg-violet-950/20">` +
+      `<div class="flex items-center gap-2 flex-wrap">${head}` +
+      `<span class="text-xs text-violet-200">in review ${it.staleReview}h — no verification entry</span>` +
+      `<button class="ny-verify text-xs bg-emerald-800 hover:bg-emerald-700 text-white rounded px-2 py-0.5" data-id="${esc(c.id)}" title="post a 'verified' comment — the merge-guard/heuristic then clears this row">✔ verify</button>` +
+      `${btns}</div></div>`;
+  if (it.staleClaim != null)
+    return `<div class="border border-slate-600/60 rounded p-2 bg-slate-800/40">` +
+      `<div class="flex items-center gap-2 flex-wrap">${head}` +
+      `<span class="text-xs text-slate-300">claim ${it.staleClaim}h old — reclaimable per doing SLA</span>` +
+      `${btns}</div></div>`;
+  if (it.failed) {
+    const res = (c.action || {}).result;
+    const st = (c.action || {}).status || 'failed';
+    return `<div class="border border-red-700/40 rounded p-2 bg-red-950/20">` +
+      `<div class="flex items-center gap-2 flex-wrap">${head}` +
+      `<span class="text-xs text-red-300">dispatch ${esc(st)}</span>` +
+      `${btns}</div>` +
+      (res ? `<div class="text-xs text-slate-400 mt-1">${esc(String(res).slice(0, 160))}</div>` : '') +
+      `</div>`;
   }
   const key = nyItemKey(it);
   if (nyFlash[key])
@@ -832,25 +939,20 @@ function nyItemHtml(it) {
   const askLine = `<div class="text-xs text-amber-200 mt-1">❓ ${esc(it.ask ? askOf(c).question : it.r.ask)}</div>`;
   const ctrl = it.ask ? askAnswerHtml(c) : reqAnswerHtml(c, it.r);
   return `<div class="border border-amber-700/40 rounded p-2 bg-amber-950/30">` +
-    `<div class="flex items-baseline gap-2 flex-wrap">${head}</div>${askLine}${ctrl}</div>`;
+    `<div class="flex items-baseline gap-2 flex-wrap">${head}</div>${askLine}${ctrl}` +
+    (btns ? `<div class="flex flex-wrap gap-1.5 mt-1.5 ml-4">${btns}</div>` : '') +
+    `</div>`;
 }
 
 function renderNeedsYou() {
   const el = document.getElementById('needs-you');
   if (!el) return;
-  // preserve in-progress free-text answers + focus across the poll tick
-  const vals = {};
-  let focus = null;
-  el.querySelectorAll('.rq-in,.ask-in').forEach(i => {
-    const k = i.dataset.id + '|' + (i.dataset.rq || 'ask');
-    vals[k] = i.value;
-    if (document.activeElement === i) focus = k;
-  });
   const items = nyItems();
   const n = items.filter(it => !nyFlash[nyItemKey(it)]).length;
   const collapsed = panelCollapsed.ny;
-  el.className = 'dock' + (collapsed ? ' collapsed' : '');
-  el.innerHTML =
+  const cls = 'dock' + (collapsed ? ' collapsed' : '');
+  if (el.className !== cls) el.className = cls;
+  const html =
     dockHeadHtml('Needs Tony', n, collapsed,
       'click to ' + (collapsed ? 'expand' : 'collapse') +
       ' — every open request/ask across all cards') +
@@ -859,6 +961,27 @@ function renderNeedsYou() {
       ? items.map(nyItemHtml).join('')
       : '<div class="text-[11px] text-slate-600 italic px-1 py-2">✓ no pending decisions</div>') +
     `</div>`;
+  // flash fix (2026-12-22): rebuilding innerHTML on every 10s poll made
+  // the whole band blink. The rendered markup IS the signature — ids,
+  // statuses, answers and open-request counts all feed into it — so an
+  // identical string means nothing Tony can see changed; skip the DOM
+  // rewrite entirely (same trick as renderTicker's dataset.sig).
+  if (el.dataset.nysig === html) return;
+  el.dataset.nysig = html;
+  // preserve scroll + in-progress free-text answers + focus across the
+  // rewrite (the 10s poll must not eat a half-typed answer)
+  const oldBody = document.getElementById('ny-body');
+  const st = oldBody ? oldBody.scrollTop : 0;
+  const vals = {};
+  let focus = null;
+  el.querySelectorAll('.rq-in,.ask-in').forEach(i => {
+    const k = i.dataset.id + '|' + (i.dataset.rq || 'ask');
+    vals[k] = i.value;
+    if (document.activeElement === i) focus = k;
+  });
+  el.innerHTML = html;
+  const nb = document.getElementById('ny-body');
+  if (nb) nb.scrollTop = st;
   // head clicks handled by the delegated document listener
   el.querySelectorAll('.rq-in,.ask-in').forEach(i => {
     const k = i.dataset.id + '|' + (i.dataset.rq || 'ask');
@@ -1252,10 +1375,20 @@ document.addEventListener('click', async (e) => {
   if (el) { toggleDock(el.closest('.dock')); return; }
   el = e.target.closest('.tk-head');
   if (el) { toggleTicker(); return; }
-  el = e.target.closest('.act');
+  el = e.target.closest('.act,.abtn');
   if (el && el.dataset.do && el.dataset.id) {
     const r = await api('/action', {id: el.dataset.id, do: el.dataset.do});
     toast(r && r.ok === false ? (r.error || 'refused') : el.dataset.do + ' ok');
+    await load();
+    return;
+  }
+  el = e.target.closest('.ny-verify');
+  if (el && el.dataset.id) {
+    // classic parity: a 'verified' comm clears the stale-review row via
+    // the TRUST_RE heuristic on the next poll
+    const r = await api('/comment', {id: el.dataset.id, from: 'tony', text: 'verified'});
+    if (r && r.ok === false) { toast(r.error || 'refused'); return; }
+    toast('marked verified');
     await load();
     return;
   }
