@@ -1,7 +1,7 @@
 id: ada-voice-ws-log-hygiene-hardening-20261222
 title: 'ada-voice: hash device_id in ws logs + subprotocol auth for ada-webchat-card'
 column: doing
-updated: 2026-12-22 22:54
+updated: 2026-12-22 22:57
 priority: medium
 tags:
 - ada-voice
@@ -48,6 +48,8 @@ action:
   runner: idc02
   attempts: 1
   task_id: 20261222-224307-finish-ws-credential-hygiene-i
+  sweep:
+    stale_running: 2026-12-22 22:57
 ref: SEC-3081
 comms:
 - at: 2026-12-22 21:52
@@ -158,6 +160,10 @@ comms:
     WS subprotocol auth: auth.websocket_caller precedence header→subprotocol→query→cookie, /ws echoes ada-auth,
     ada-webchat-card offers subprotocols keyless-URL with one-shot ?api_key= fallback + re-probe. pytest 2174 pass,
     tool-lint clean, live uvicorn smoke verified: negotiated ada-au'
+- at: 2026-12-22 22:57
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-224307-finish-ws-credential-hygiene-i no longer active on idc02 but card
+    still says running — sweeping its branch'
 claim:
   since: 2026-12-22 22:41
   session: 20261222-224307-finish-ws-credential-hygiene-i
