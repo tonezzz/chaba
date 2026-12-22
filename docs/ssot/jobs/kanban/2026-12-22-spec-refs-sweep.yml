@@ -95,12 +95,24 @@ verification:
     Full live run (58 evidence comments + digest summary) executed
     from the dispatch worktree against board-api — see card comms /
     dispatch outcome for posted counts.
-  install_pending: >
-    Dispatch worktrees cannot install units — the timer activates via
-    the standard post-merge lane (deploy-window/jobs-units-converge
-    or scripts/render-jobs.py --host idc03 --ids spec-refs-sweep
-    --install on idc03). condition_path keeps the unit inert until
-    chaba-tony-dell pulls the script, so an early install is safe.
+  install: >
+    Installed 2026-12-22 ~13:53 +07 on idc03 by dispatch
+    kanban-spec-freshness-scheduled-sweep-spec-gap via
+    `python3 scripts/render-jobs.py --host idc03 --ids spec-refs-sweep
+    --install` on the served checkout (~/CascadeProjects/chaba-tony-
+    dell). Units at ~/.config/systemd/user/spec-refs-sweep.{service,
+    timer}; timer enabled+active — `systemctl --user list-timers`
+    shows NEXT Mon 2026-12-28 06:31:06 +07 (OnCalendar Mon 06:30 +
+    RandomizedDelaySec=5min, Persistent). jobs-render-drift reports
+    no spec-refs-sweep drift on idc03.
+  first_run: >
+    `systemctl --user start spec-refs-sweep.service` 2026-12-22 13:54
+    +07: rc=0, Result=success, ExecMainStatus=0 (15.9s CPU). Journal:
+    'spec-refs-sweep 2026-12-22 13:54: 61 flagged, 61 evidence
+    comments, 0 failed, summary -> spec-refs-sweep' + emit_run
+    telemetry ok (job-runs.jsonl, mddb 200). Flagged count rose 58->61
+    since the 12:32 manual run — new infra-citing cards keep arriving,
+    which is exactly the burn-down this job feeds.
 notes:
   - >
     Owner-shape decision (spec item 1): option (a) — a declared
