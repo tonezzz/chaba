@@ -1,0 +1,132 @@
+---
+# os-update.yml — fleet-wide apt dist-upgrade (the "systemwide update").
+#
+# Fills the gap site.yml deliberately leaves: security updates land via
+# unattended-upgrades; this playbook is the declared maintenance-window
+# path for the full non-security backlog (kernels, toolchains, libs).
+#
+# Targets every Linux host in inventory: all:!macos:!disabled
+# (kk-mac is macOS/brew; idc01 is retired). Portable laptops are
+# included — pass --limit when they are asleep/off-net; an unreachable
+# host fails the recap (rc=4), re-run --limit for the stragglers.
+#
+# What it does per host:
+#   1. apt update_cache (forced fresh)
+#   2. apt upgrade: dist — full-upgrade; conffile prompts answered
+#      keep-old (module default Dpkg::Options::=--force-confdef/
+#      --force-confold — do NOT pass dpkg_options, it is comma-separated
+#      and already gets '--' prepended; a leading '--' yields '----'
+#      and dpkg error 2 before anything unpacks, seen 2026-12-22),
+#      noninteractive frontend
+#   3. apt autoremove --purge
+#   4. report-only: /var/run/reboot-required — NEVER auto-reboots;
+#      rebooting is a separate gated decision (kernel/libc changes).
+#
+# Preflight: read-only gate (generic profile). Skip with
+# --skip-tags preflight. Report-only: -e preflight_fail_fast=false
+#
+# Dry-run:
+#   cd ansible
+#   ansible-playbook playbooks/os-update.yml --check --diff
+#   ansible-playbook playbooks/os-update.yml --check --diff --limit idc03
+#
+# Apply (mutating — always via the canonical entrypoint):
+#   scripts/ansible-run.sh playbooks/os-update.yml                 # whole fleet
+#   scripts/ansible-run.sh playbooks/os-update.yml --limit tony-dell
+#
+# Rollback: apt has no downgrade path. fleet-restic covers /etc +
+# dpkg status; package payloads are not restorable. Kernel rollback =
+# boot the previous kernel from the GRUB menu. Snapshot first on any
+# host where a bad upgrade would hurt.
+
+- import_playbook: preflight.yml
+  vars:
+    preflight_hosts: "all:!macos:!disabled"
+    preflight_profile: generic
+    preflight_commands_must_exist: ["apt-get"]
+    preflight_min_mem_available_mb_override: 256
+  tags: [preflight]
+
+- name: Fleet apt dist-upgrade (os-update)
+  hosts: all:!macos:!disabled
+  gather_facts: true
+  become: true
+
+  vars:
+    apt_env:
+      DEBIAN_FRONTEND: noninteractive
+    # dpkg_options intentionally unset: the apt module default is already
+    # force-confdef,force-confold (comma-separated, '--' prepended per
+    # option). Passing a space-separated '--force-*' string breaks dpkg.
+
+  tasks:
+    - name: Refresh apt cache
+      ansible.builtin.apt:
+        update_cache: true
+        cache_valid_time: 0
+      tags: [update]
+
+    - name: Full dist-upgrade
+      ansible.builtin.apt:
+        upgrade: dist
+      environment: "{{ apt_env }}"
+      register: os_update_result
+      tags: [update]
+
+    - name: Autoremove orphaned packages
+      ansible.builtin.apt:
+        autoremove: true
+        purge: true
+      environment: "{{ apt_env }}"
+      tags: [cleanup]
+
+    - name: Check reboot requirement
+      ansible.builtin.stat:
+        path: /var/run/reboot-required
+      register: os_update_reboot
+      tags: [verify]
+
+    - name: Report pending reboot
+      ansible.builtin.debug:
+        msg: >-
+          REBOOT REQUIRED on {{ inventory_hostname }} — reboot is a
+          separate gated decision, not part of this playbook.
+      when: os_update_reboot.stat.exists
+      tags: [verify]
+
+    # Post-apply integrity gate (added after the 2026-12-22 dpkg_options
+    # miss): check_mode never exercises dpkg option parsing, so a broken
+    # run only surfaces here — on the NEXT run, or never. These read-only
+    # probes make every apply self-verifying: dpkg --audit must be empty,
+    # apt-get check must pass, and the remaining upgradable count is
+    # reported (phased updates can legitimately leave a few).
+    - name: dpkg integrity audit
+      ansible.builtin.command: dpkg --audit
+      become: true
+      register: os_update_dpkg_audit
+      changed_when: false
+      failed_when: os_update_dpkg_audit.stdout | length > 0
+      tags: [verify]
+
+    - name: apt dependency check
+      ansible.builtin.command: apt-get check
+      become: true
+      register: os_update_apt_check
+      changed_when: false
+      tags: [verify]
+
+    - name: Count remaining upgradable packages
+      ansible.builtin.shell: >-
+        apt list --upgradable 2>/dev/null | tail -n +2 | wc -l
+      become: true
+      register: os_update_remaining
+      changed_when: false
+      tags: [verify]
+
+    - name: Report post-update state
+      ansible.builtin.debug:
+        msg: >-
+          {{ inventory_hostname }}: upgradable_remaining={{
+          os_update_remaining.stdout | trim }} reboot_required={{
+          os_update_reboot.stat.exists }}
+      tags: [verify]

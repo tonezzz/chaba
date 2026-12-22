@@ -19,6 +19,7 @@ inventory/group_vars/all.yml   # common_packages, unattended-upgrades policy
 inventory/host_vars/<host>.yml  # per-host opt-ins (e.g. docker_enabled)
 inventory/group_vars/ocb_pane.yml   # declared ada-ocb pane contract (pins, units, edge)
 playbooks/site.yml        # baseline: packages, security updates, docker check
+playbooks/os-update.yml   # fleet apt dist-upgrade (maintenance window; all:!macos:!disabled)
 playbooks/fleet-repo-sync.yml    # orchestrate git-safe-pull.sh + tool self-heal fleet-wide
 playbooks/host-load-guard.yml    # CPU-job wrapper, slice, thermal gate, alarms, HA telemetry
 playbooks/netdata-alarm-tuning.yml  # hysteresis/duration override for flapping stock netdata alarms (OPS-2224)

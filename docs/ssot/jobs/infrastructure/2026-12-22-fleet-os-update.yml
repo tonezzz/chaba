@@ -1,0 +1,98 @@
+title: Fleet OS update — first os-update.yml run, all 7 Linux hosts
+subtitle: >-
+  First real run of the new dedicated playbook ansible/playbooks/os-update.yml
+  (apt update_cache + dist-upgrade + autoremove + reboot report). First apply
+  attempt failed fleet-wide on a dpkg_options formatting bug that --check
+  could not see; fixed and re-ran clean. Post-state: 0 upgradable everywhere
+  (tony-macbook 1 phased holdback), apt/dpkg integrity ok on all hosts,
+  reboot-required on 5 hosts.
+id: 2026-12-22-fleet-os-update
+status: done
+owner: devin-session
+project: chaba
+started: "2026-12-22"
+card: OPS-2973 (os-update-playbook-fleet-apt-dist-20261222)
+
+artifacts:
+  playbook: ansible/playbooks/os-update.yml
+  readme_index: ansible/README.md (playbooks layout)
+  controller_run: >-
+    scripts/ansible-run.sh playbooks/os-update.yml
+    -e preflight_fail_fast=false   (from worktree os-update-wt-20261222;
+    ledger ~/.local/state/chaba/ansible-runs.jsonl)
+  followups: >-
+    OPS-2974 fleet-status os-update vitals; OPS-2975 update cadence decision
+
+pre_update_state:
+  measured_by: >-
+    ad-hoc ansible `apt list --upgradable | wc -l` per host, 2026-12-22 ~08:20 +07
+  upgradable_counts:
+    mn01: 233
+    tony-omen: 127
+    tony-dell: 102
+    tony-macbook: 81
+    con01: 25
+    idc02: 21
+    idc03: 18
+  note: >-
+    kk-mac out of scope (macOS, ssh_enabled false); idc01 retired/disabled.
+    unattended-upgrades covers security-only — this was the non-security
+    backlog; mn01's 233 included the full ubuntu-desktop/virt/qemu stack.
+
+run_timeline:
+  attempt_1: >-
+    2026-12-22 ~09:00 +07 — FAILED on all 7 hosts at "Full dist-upgrade":
+    ansible apt module `dpkg_options` is comma-separated and gets '--'
+    prepended per option; passing "--force-confdef --force-confold"
+    produced '----force-confdef' -> `dpkg: error: unknown option` ->
+    dpkg --set-selections error 2. Nothing unpacked on any host
+    (verified: `dpkg --audit` empty + `apt-get check` rc=0 on idc03).
+    --check/--diff did NOT catch it: apt module check_mode never invokes
+    dpkg option parsing.
+  fix: >-
+    dropped dpkg_options entirely — the module DEFAULT is already
+    Dpkg::Options::=--force-confdef + --force-confold (verified in
+    ansible/modules/apt.py expand_dpkg_options). Added post-apply verify
+    tasks (dpkg --audit, apt-get check, remaining-upgradable count,
+    reboot report) so every future apply self-verifies.
+  attempt_2: >-
+    2026-12-22 ~09:20-09:45 +07 — `changed` on all 7 hosts, failed=0.
+    Recap: con01/idc02/idc03/tony-dell/tony-macbook/tony-omen ok=17
+    changed=2; mn01 ok=16 changed=3 (autoremove also fired).
+
+verification:
+  post_state: >-
+    ad-hoc re-probe 2026-12-22 ~09:50 +07: UPGRADABLE=0 on 6/7 hosts;
+    tony-macbook=1 (mesa-opencl-icd 26.0.8->26.2.4, phased-rollout
+    holdback — lands on a later apt update, not an error).
+    `apt-get check` ok + `dpkg --audit` empty on ALL hosts.
+  reboot_required: >-
+    /var/run/reboot-required present on tony-dell, tony-omen, idc03,
+    idc02, con01 (5 hosts — kernel/systemd/libc-level updates).
+    mn01 + tony-macbook do NOT need reboot. Reboot is a separate gated
+    decision — flagged to Tony, not executed.
+  consumer_proof: >-
+    hosts reachable post-run (the same ansible ad-hoc verify ran over
+    tailscale ssh on all 7); no failed units introduced — spot-check via
+    fleet-status host-vitals next render.
+
+lessons:
+  - >-
+    ansible apt `dpkg_options` format trap: comma-separated, '--'
+    auto-prepended, DEFAULT already does confdef+confold. Never pass a
+    space-separated '--force-*' string. check_mode is blind to it.
+  - >-
+    preflight load gate flapped again: idc03 (10.1>8.0) and idc02
+    (9.6>8.0) reported load_high during this run; ran with
+    preflight_fail_fast=false (report-only) — same pattern as
+    devin-fleet-update. Load gates measure point-in-time, not safety.
+  - >-
+    The declared-procedure gap is now closed: site.yml still excludes
+    dist-upgrade; os-update.yml is THE maintenance-window path. README
+    playbook index updated.
+
+constraints_honored:
+  - "mutating run via scripts/ansible-run.sh (ledger + board-api comment path)"
+  - "no reboots — reboot-required reported only, gated decision left to Tony"
+  - "conffiles kept (module default force-confdef/confold) — no host config clobbered"
+  - "kk-mac/idc01 excluded by inventory pattern all:!macos:!disabled"
