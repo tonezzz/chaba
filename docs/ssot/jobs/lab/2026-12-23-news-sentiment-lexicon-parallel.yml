@@ -1,0 +1,90 @@
+title: 'Lab: news_sentiment parallel lexicon series — llm-vs-lexicon comparison survives the scorer flip'
+subtitle: Spec-gap remainder of lab-flip-live-thb-sentiment-scorer-to-ll-ced026 (OPS-2827) — lexicon CSV keeps writing next to the LLM series
+icon: flask
+
+decision:
+  summary: >
+    The 2026-12-22 flip (NEWS_SENTIMENT_SCORER=llm on gold-thb-usd-lab)
+    made the main per-asset CSVs carry whichever scorer ran — post-flip
+    rows are llm, and before this change NO parallel lexicon score was
+    persisted on llm-success days, so same-day construct comparison
+    relied on pre-flip history + the OPS-2742 corpus re-score. This
+    change makes news_sentiment.py always compute the lexicon pass and
+    persist it alongside: a parallel news_sentiment_<asset>_lexicon.csv
+    per asset, a scorer column on every sentiment CSV, and
+    scorer/lexicon_score fields per headline in the JSONL. The lexicon
+    construct now accumulates daily on the same headline pools, which
+    is what the ~2027-01 sentiment eval needs to score llm vs lexicon
+    head-to-head.
+  changes: >
+    experiments/gold-thb-usd-causality/news_sentiment.py only:
+      - score_headlines() (new) — always runs lexicon_scores() first,
+        then the llm path when NEWS_SENTIMENT_SCORER=llm; returns
+        (scores, used, lex_scores). LLM failure still falls back to
+        lexicon per asset — chain-never-stalls contract unchanged.
+      - write_csv() — CSV schema gains a `scorer` column
+        (date,score,n_headlines,scorer); new rows tagged llm|lexicon,
+        pre-column rows read back with scorer="" (all lexicon-era).
+        xau legacy mirror news_sentiment.csv mirrors the main series
+        only, same as before.
+      - write_lex_csv() (new) — news_sentiment_<asset>_lexicon.csv,
+        identical schema, scorer always "lexicon". SELF-SEEDS ONLY:
+        deliberately never reads the main CSV, because post-flip main
+        rows may be llm and would fabricate lexicon history. Its
+        history therefore starts at the first run of this code
+        (~2026-12-23, same day the first scheduled llm run lands);
+        pre-flip lexicon rows remain in the main CSVs.
+      - append_jsonl() — records gain "scorer" (construct behind
+        score) and "lexicon_score" (parallel lexicon pass, same
+        headline) — per-headline comparison + scorer-seam forensics.
+      - main() — writes both CSVs, prints score=… scorer=…
+        lexicon=… plus per-headline used/lexicon pairs; MDDB
+        market-sentiment publish shape UNCHANGED ({score,n,scorer}).
+    tests/test_news_sentiment_dual_write.py (new, 9 tests).
+  design_notes: >
+    - Scorer column is backward compatible: every CSV consumer reads
+      by key (pandas read_csv / csv.DictReader — score_window,
+      tech_snapshot, sentiment_eval, macro_ctx, jump_hazard); the
+      _hist.csv GDELT series is a different construct, untouched.
+    - lexicon_scores is pure substring matching over <=30 headlines —
+      microseconds; computing it on llm days costs nothing and needs
+      no extra gateway spend.
+    - The lexicon series self-seed choice trades a little history
+      (pre-flip rows stay reachable via the main CSV's empty/lexicon
+      scorer rows + JSONL lexicon_score) for zero fabrication risk in
+      the flip->merge window.
+    - OPS-3066 (score_with_llm timeout/break + summary-default trap)
+      touches score_with_llm/_chat_once — disjoint from this diff;
+      merge order irrelevant.
+
+verification:
+  - >-
+    python3 -m pytest tests/test_news_sentiment_dual_write.py — 9/9
+    pass (scorer column roundtrip incl. legacy 3-col files, parallel
+    lex write + self-seed isolation from llm main rows, JSONL
+    scorer/lexicon_score + dedup, llm fallback path).
+  - >-
+    Regression: tests/ada/test_market_news_sentiment.py +
+    test_news_feed_health.py — 31/31 pass (MDDB publish shape
+    unchanged).
+  - >-
+    Live smoke: `news_sentiment.py --dry-run xau` on the dispatch host
+    — real Google News RSS fetch, 30 headlines scored, journal line
+    "score=-0.433 n=30 scorer=lexicon lexicon=-0.433" with per-headline
+    used/lex pairs; nothing written (dry-run).
+  - >-
+    First scheduled proof: 2026-12-23 06:30 +07 gold-thb-usd-lab run
+    (code reaches tony-dell via chaba-repo-sync after merge) should
+    log "scorer=llm lexicon=<score>" per asset and create
+    data/news_sentiment_{xau,thb,set}_lexicon.csv on tony-dell.
+
+followups:
+  - >-
+    sentiment_eval.py / usdthb_sentiment_legs.py still read only the
+    main CSVs — pointing an eval leg at the _lexicon files (or the
+    JSONL lexicon_score) is the comparison consumer work, likely part
+    of the ~2027-01 eval card.
+  - >-
+    If a same-day manual re-run flips a row's scorer (env changed
+    between runs), the scorer column records the LAST writer only —
+    same semantics as before, no regression.

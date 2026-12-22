@@ -5,11 +5,13 @@ Per asset (Google News RSS, no key), fetches recent headlines and
 scores their directional tone, appending a daily row to
 data/news_sentiment_<asset>.csv:
 
-    date,score,n_headlines
-    2026-12-14,0.21,27
+    date,score,n_headlines,scorer
+    2026-12-14,0.21,27,lexicon
 
 score in [-1,+1]: +1 = bullish for the asset, -1 = bearish,
-0 = neutral/none.
+0 = neutral/none. `scorer` tags which construct produced the row
+(llm|lexicon; empty on rows written before the column existed —
+all of those are lexicon-era).
 
   xau  gold price (XAU)   en feed: gold price OR XAU OR bullion
                           th feed: ราคาทอง OR ทองคำ OR สมาคมทองคำ
@@ -43,12 +45,14 @@ sentgate/sentaug/sentsolo variants are unaffected. The first run
 seeds news_sentiment_xau.csv from the legacy file's history.
 
 Raw scored headlines persist to data/news_headlines_YYYY-MM.jsonl
-({"date","asset","title","source","score","pub","lang"}; date =
-scoring date, same as the CSV row; pub = ISO-8601 UTC article publish
-time; lang = feed language en|th) before being discarded — the
-experiment record for LLM re-scoring, lexicon audits, and
-scorer-seam forensics. data/ is gitignored; the JSONL accumulates on
-the job host (tony-dell).
+({"date","asset","title","source","score","pub","lang","scorer",
+"lexicon_score"}; date = scoring date, same as the CSV row; pub =
+ISO-8601 UTC article publish time; lang = feed language en|th;
+scorer = construct behind `score`; lexicon_score = the always-
+computed lexicon pass for the same headline) before being
+discarded — the experiment record for LLM re-scoring, lexicon
+audits, and scorer-seam forensics. data/ is gitignored; the JSONL
+accumulates on the job host (tony-dell).
 
 Scorer: NEWS_SENTIMENT_SCORER=lexicon (default — deterministic
 per-asset finance lexicon, always works) or =llm (OpenAI-compatible
@@ -64,6 +68,21 @@ GEMINI_API_KEY still wins when set. Model via
 NEWS_SENTIMENT_LLM_MODEL (default `summary`; `chat-local` is $0-only
 but too small for batch prompts per ssot.llm-gateway notes). Any LLM
 failure falls back to lexicon so the daily chain never stalls.
+
+Parallel lexicon series (spec-gap remainder of the 2026-12-22 LLM
+flip, card lab-flip-live-thb-sentiment-scorer-to-ll-ced026): every
+non-dry run ALSO writes data/news_sentiment_<asset>_lexicon.csv —
+same date,score,n_headlines,scorer schema, scorer always "lexicon" —
+so the lexicon construct keeps accumulating on the same headline
+pools for direct llm-vs-lexicon comparison (the ~0-corr verdict was
+on lexicon; the eval needs both constructs post-flip, not just
+pre-flip lexicon history). The lexicon file self-seeds (never reads
+the main CSV — post-flip main rows may be llm and must not leak in),
+so its history starts at the first run of this code; pre-flip
+lexicon rows remain in the main per-asset CSVs (scorer empty/lexicon)
+and the JSONL's lexicon_score field backfills per-headline detail.
+xau's legacy mirror news_sentiment.csv mirrors only the MAIN series —
+no lexicon mirror (no legacy consumer needs one).
 
 Thai coverage (OPS-2291, landed 2026-12-13): thb/set pools now mix
 en+th titles. Chosen design: compact Thai finance lexicons
@@ -546,6 +565,7 @@ ASSETS = {
                  r"ขึ้นทะเบียน|ลงทะเบียน|จดทะเบียน"]},
         ],
         "csv": DATA / "news_sentiment_xau.csv",
+        "lex_csv": DATA / "news_sentiment_xau_lexicon.csv",
         "legacy": DATA / "news_sentiment.csv",
         "mirror": DATA / "news_sentiment.csv",
         "bull": BULL_XAU, "bear": BEAR_XAU,
@@ -589,6 +609,7 @@ ASSETS = {
                              "ธนาคารแห่งประเทศไทย", "กนง"]},
         ],
         "csv": DATA / "news_sentiment_thb.csv",
+        "lex_csv": DATA / "news_sentiment_thb_lexicon.csv",
         "bull": BULL_THB, "bear": BEAR_THB,
         "bull_th": BULL_THB_TH, "bear_th": BEAR_THB_TH,
         # BOT rate phrases gated on the title naming the central bank —
@@ -672,6 +693,7 @@ ASSETS = {
                             r"นโยบายการเงิน"]},
         ],
         "csv": DATA / "news_sentiment_set.csv",
+        "lex_csv": DATA / "news_sentiment_set_lexicon.csv",
         "bull": BULL_SET, "bear": BEAR_SET,
         "bull_th": BULL_SET_TH, "bear_th": BEAR_SET_TH,
         "llm_desc": "the SET index (Thai stock market)",
@@ -967,31 +989,77 @@ def score_with_llm(cfg, headlines):
     raise RuntimeError(f"llm scorer failed: {last_err}")
 
 
+def score_headlines(asset, cfg, headlines, scorer):
+    """Score one asset's headline pool for today's run.
+
+    Returns (scores, used, lex_scores): `scores` feeds the main
+    CSV/MDDB series under scorer tag `used`; `lex_scores` is the
+    always-computed lexicon pass over the same pool, persisted in
+    parallel (news_sentiment_<asset>_lexicon.csv + JSONL
+    lexicon_score) so the lexicon construct keeps accumulating for
+    llm-vs-lexicon comparison after the scorer flip. LLM failure
+    falls back to lexicon so the daily chain never stalls."""
+    lex_scores = lexicon_scores(cfg, headlines)
+    if scorer != "llm":
+        return lex_scores, "lexicon", lex_scores
+    try:
+        return score_with_llm(cfg, headlines), "llm", lex_scores
+    except Exception as e:
+        print(f"[{asset}] llm scorer failed ({e}) — lexicon fallback",
+              file=sys.stderr)
+        return lex_scores, "lexicon", lex_scores
+
+
 def _render_csv(rows):
     import io
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["date", "score", "n_headlines"])
+    w.writerow(["date", "score", "n_headlines", "scorer"])
     for d in sorted(rows):
         w.writerow([d] + rows[d])
     return buf.getvalue()
 
 
-def write_csv(cfg, today, avg, n):
-    DATA.mkdir(exist_ok=True)
+def _read_csv_rows(path):
+    """{date: [score, n_headlines, scorer]} from a sentiment CSV.
+    Tolerates the pre-scorer-column 3-col format (scorer -> "")."""
     rows = {}
+    if path and path.exists():
+        for r in csv.DictReader(open(path)):
+            rows[r["date"]] = [r["score"], r["n_headlines"],
+                               r.get("scorer") or ""]
+    return rows
+
+
+def write_csv(cfg, today, avg, n, scorer="lexicon"):
+    DATA.mkdir(exist_ok=True)
     # seed from the legacy mirror when the per-asset file is absent so
     # gold history (news_sentiment.csv, collecting since 2026-12-05)
     # carries into news_sentiment_xau.csv instead of restarting at zero.
     seed = cfg["csv"] if cfg["csv"].exists() else cfg.get("legacy")
-    if seed and seed.exists():
-        for r in csv.DictReader(open(seed)):
-            rows[r["date"]] = [r["score"], r["n_headlines"]]
-    rows[today] = [f"{avg:.4f}", str(n)]
+    rows = _read_csv_rows(seed)
+    rows[today] = [f"{avg:.4f}", str(n), scorer]
     content = _render_csv(rows)
     cfg["csv"].write_text(content)
     if cfg.get("mirror"):
         cfg["mirror"].write_text(content)
+    return len(rows)
+
+
+def write_lex_csv(cfg, today, avg, n):
+    """Parallel lexicon-comparison series (news_sentiment_<asset>_
+    lexicon.csv) — same schema as the main CSV, scorer always
+    "lexicon". Self-seeds ONLY: the main per-asset CSV mixes constructs
+    after the llm flip, so reading it here would fabricate lexicon
+    history over llm rows. Its history therefore starts at the first
+    run of this code; pre-flip lexicon rows stay in the main CSV
+    (scorer empty/lexicon) for the eval's seam split."""
+    if not cfg.get("lex_csv"):
+        return 0
+    DATA.mkdir(exist_ok=True)
+    rows = _read_csv_rows(cfg["lex_csv"])
+    rows[today] = [f"{avg:.4f}", str(n), "lexicon"]
+    cfg["lex_csv"].write_text(_render_csv(rows))
     return len(rows)
 
 
@@ -1144,9 +1212,13 @@ def publish_sentiment_history(results, today):
                        "meta": meta}, timeout=30)
 
 
-def append_jsonl(path, today, asset, scores, headlines):
+def append_jsonl(path, today, asset, scores, headlines,
+                 scorer="lexicon", lex_scores=None):
     """Append scored headlines, deduped on (date, asset, title) so a
-    same-day re-run refreshes nothing twice."""
+    same-day re-run refreshes nothing twice. `scorer` tags which
+    construct produced `score`; `lexicon_score` carries the parallel
+    lexicon pass for the same headline (field omitted when
+    lex_scores is None)."""
     seen = set()
     if path.exists():
         for ln in path.read_text().splitlines():
@@ -1157,16 +1229,18 @@ def append_jsonl(path, today, asset, scores, headlines):
             seen.add((r.get("date"), r.get("asset"),
                       norm_title(r.get("title") or "")))
     with open(path, "a") as f:
-        for s, h in zip(scores, headlines):
+        for i, (s, h) in enumerate(zip(scores, headlines)):
             key = (today, asset, norm_title(h["title"]))
             if key in seen:
                 continue
             seen.add(key)
-            f.write(json.dumps(
-                {"date": today, "asset": asset, "title": h["title"],
-                 "source": h["source"], "score": int(s),
-                 "pub": h.get("pub"), "lang": h.get("lang", "en")},
-                ensure_ascii=False) + "\n")
+            rec = {"date": today, "asset": asset, "title": h["title"],
+                   "source": h["source"], "score": int(s),
+                   "pub": h.get("pub"), "lang": h.get("lang", "en"),
+                   "scorer": scorer}
+            if lex_scores is not None and i < len(lex_scores):
+                rec["lexicon_score"] = int(lex_scores[i])
+            f.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
 
 def main():
@@ -1193,31 +1267,27 @@ def main():
         if not headlines:
             print(f"[{asset}] no recent headlines — skipped")
             continue
-        used = "lexicon"
-        if scorer == "llm":
-            try:
-                scores = score_with_llm(cfg, headlines)
-                used = "llm"
-            except Exception as e:
-                print(f"[{asset}] llm scorer failed ({e}) — "
-                      "lexicon fallback", file=sys.stderr)
-                scores = lexicon_scores(cfg, headlines)
-        else:
-            scores = lexicon_scores(cfg, headlines)
+        scores, used, lex_scores = score_headlines(
+            asset, cfg, headlines, scorer)
         n = min(len(scores), len(headlines))
         scores, headlines = scores[:n], headlines[:n]
+        lex_scores = lex_scores[:n]
         avg = sum(scores) / n if n else 0.0
+        lex_avg = sum(lex_scores) / n if n else 0.0
         print(f"[{asset}] date={today} score={avg:+.3f} n={n} "
-              f"scorer={used}")
-        for s, h in list(zip(scores, headlines))[:10]:
-            print(f"  {s:+d}  {h['title'][:90]}")
+              f"scorer={used} lexicon={lex_avg:+.3f}")
+        for s, ls, h in list(zip(scores, lex_scores, headlines))[:10]:
+            print(f"  {s:+d}/{ls:+d}  {h['title'][:90]}")
         if dry:
             continue
-        ndays = write_csv(cfg, today, avg, n)
-        append_jsonl(jsonl_path, today, asset, scores, headlines)
+        ndays = write_csv(cfg, today, avg, n, scorer=used)
+        lex_ndays = write_lex_csv(cfg, today, lex_avg, n)
+        append_jsonl(jsonl_path, today, asset, scores, headlines,
+                     scorer=used, lex_scores=lex_scores)
         results[asset] = {"score": avg, "n": n, "scorer": used}
         ok += 1
         print(f"[{asset}] wrote {cfg['csv'].name} ({ndays} days) + "
+              f"{cfg['lex_csv'].name} ({lex_ndays} days) + "
               f"{jsonl_path.name}")
     if dry:
         print("[dry-run] not written")
