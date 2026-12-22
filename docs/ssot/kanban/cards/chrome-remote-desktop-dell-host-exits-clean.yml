@@ -1,7 +1,7 @@
 id: chrome-remote-desktop-dell-host-exits-clean
 title: chrome-remote-desktop@tony on tony-dell exits ~1min after start, Restart=no — remote access drops
 column: doing
-updated: 2026-12-22 15:23
+updated: 2026-12-22 15:44
 tags:
 - tony-dell
 - chrome-remote-desktop
@@ -129,6 +129,13 @@ comms:
     (whole CRD tree). Fix: drop-in session-type.conf sets XDG_SESSION_TYPE=unspecified (logind session survives,
     leaves GDM kill list; CRD re-forces x11 for desktop children). Applied via ansible playbook chrome-remote-desktop-session-type.yml,
     service restarted 15:19:53, session '
+- at: 2026-12-22 15:44
+  from: devin
+  text: 'DONE — root cause: every local GDM login (gdm-password) triggers GDM on_stop_conflicting_session -> TerminateSession
+    on ALL other same-user x11/wayland/mir sessions; CRD logind session was type=x11 via vendor unit env -> whole
+    CRD tree SIGTERMed ~25-70s after any activation, exited 0, Restart=no => stayed dead. Fix: drop-in XDG_SESSION_TYPE=unspecified
+    on chrome-remote-desktop@tony.service (logind session leaves GDM kill list; CRD re-forces x11 for desktop children
+    itself). Restart=always reject'
 ref: SYS-3023
 spec_verified: '2026-12-22'
 claim:
