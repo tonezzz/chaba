@@ -134,7 +134,15 @@ def effective_config(page, seed, reg, overrides):
     feeds = cfg.get("feeds")
     if not feeds or not isinstance(feeds, list):
         return cfg, False
-    cfg["feeds"] = [tuple(f) for f in feeds]
+    # Registry docs are shared across automation families (ada-cms-automation)
+    # — e.g. market-report:news stores bare feed-name strings, which are not
+    # [name, url] pairs. Keep only pair-shaped entries so foreign-schema docs
+    # resolve to zero feeds (ok=False) instead of crashing collect().
+    pairs = [f for f in feeds
+             if isinstance(f, (list, tuple)) and len(f) == 2]
+    if not pairs:
+        return cfg, False
+    cfg["feeds"] = [tuple(f) for f in pairs]
     return cfg, True
 
 
