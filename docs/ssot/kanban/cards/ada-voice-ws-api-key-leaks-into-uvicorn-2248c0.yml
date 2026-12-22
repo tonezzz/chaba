@@ -1,7 +1,7 @@
 id: ada-voice-ws-api-key-leaks-into-uvicorn-2248c0
 title: 'ada-voice: WS api_key leaks into uvicorn access logs'
 column: doing
-updated: 2026-12-22 20:59
+updated: 2026-12-22 21:01
 priority: high
 tags:
 - ada-voice
@@ -167,6 +167,13 @@ comms:
   text: 'fix in progress in worktree: log_redact.py scrubs uvicorn.access+uvicorn.error (WS handshake + invite/redeem
     token paths + ?api_key=), auth.py accepts x-api-key header + ada-key.* subprotocol, all in-repo WS clients moved
     off ?api_key=; 144 targeted tests + live uvicorn probe green; full suite running'
+- at: 2026-12-22 21:01
+  from: devin
+  text: 'done — commit 9d9c878 on dispatch branch. Option (c) both: (1) backend/log_redact.py filters uvicorn.access+uvicorn.error,
+    redacting api_key/token params and /i/ /redeem/ /api/invite/ /api/chaba/ha-bridge/ path tokens (covers ?api_key=
+    on any HTTP req incl. /redeem->/?api_key= landing); (2) WS auth now takes x-api-key header or ada-key.* subprotocol
+    (echoed on accept), query+cookie fallback kept; all in-repo clients migrated (PWA/chat/webchat/guest JS, line+tg
+    relays, scenario-live, ws-load). Ve'
 claim:
   since: 2026-12-22 20:47
   session: 20261222-204833-found-2026-12-22-during-chaba-
