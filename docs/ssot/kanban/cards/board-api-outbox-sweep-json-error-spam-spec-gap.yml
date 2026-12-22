@@ -1,0 +1,95 @@
+id: board-api-outbox-sweep-json-error-spam-spec-gap
+title: 'board-api-outbox-sweep-json-error-spam: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-22 16:42
+brief: 'Auto-carded by merge-sweep: dispatch 25691222-161011-found-2026-12-22-during-host-l covered only part of
+  board-api-outbox-sweep-json-error-spam''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of board-api-outbox-sweep-json-error-spam — spec_coverage gap declared by dispatch 25691222-161011-found-2026-12-22-during-host-l
+  (outcome doc dispatch-outcome-25691222-161011-found-2026-12-22-during-host-l.md).
+
+  Parent card: docs/ssot/kanban/cards/board-api-outbox-sweep-json-error-spam.yml — read its spec and comms for full
+  context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - Done-when: corrupt outbox .json produces at most one sweep error line ever (then quarantined), verified by journald
+  count on idc03 chaba-board-api.service
+
+
+  --- parent spec (context) ---
+
+  Found 2026-12-22 during host-logs inflow attribution (docs/ssot/jobs/mddb/2026-12-22-hostlogs-inflow-attribution.yml).
+
+
+  scripts/board/board-api.py _outbox_sweep() logs "board-api outbox sweep error on <file>.json: <err>" to stderr
+  every sweep for entries that raise. On idc03 the same ~4 outbox files fail with "Expecting value: line 1 column
+  1 (char 0)" (JSONDecodeError — corrupt/truncated snapshot) and the error repeats every OUTBOX_SWEEP_S cycle: ~3,400
+  shipped host-logs docs over 2026-12-18/19 UTC. The OUTBOX_FAIL_LIMIT quarantine path exists but either the count
+  resets (_outbox_fail_counts is in-memory — a board-api restart zeroes it, and idc03 restarts frequently) or the
+  exception happens before fail-count bookkeeping matters.
+
+
+  Fix direction: treat JSONDecodeError (and other permanent parse errors) as immediately quarantinable — move the
+  file to dead/ on first sight with a loud log once, instead of N sweeps of identical stderr spam. Also consider
+  rate-limiting identical (file, error) log lines.
+
+
+  Done-when: a corrupt outbox .json produces at most one sweep error line ever (then quarantined), verified by journald
+  count on idc03 chaba-board-api.service.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1797932567
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-22 16:43
+  from: chaba
+  text: classified as devin (fallback conf 0.00)
+- at: 2026-12-22 16:43
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 16:43
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 16:43
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 16:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-outbox-sweep-json-error-spam'' (review/done shares corrupt,
+    entry, outbox, spam)'
+- at: 2026-12-22 16:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''trading-meta-policy-chess-layer'' (backlog/idle shares move, treat)'
+- at: 2026-12-22 16:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''restart-cadence-evidence-2026-12'' (backlog/idle shares instead,
+    raise)'
+- at: 2026-12-22 16:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares 400)'
+- at: 2026-12-22 16:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares either)'
+- at: 2026-12-22 16:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/failed
+    shares treat)'
+- at: 2026-12-22 16:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-status-data-quality'' (backlog/idle shares move)'
+- at: 2026-12-22 16:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''forecast-report-cms-timeout'' (backlog/idle shares utc)'
+ref: OPS-3042
