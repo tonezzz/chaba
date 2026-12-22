@@ -2,7 +2,7 @@ id: idc03-zram-swap-dead-kernel-6-8-0-155
 title: 'idc03: zram-swap.service crash-looping since 09:40 reboot — kernel 6.8.0-155 lacks zram module, swap down
   ~12GB->4GB'
 column: doing
-updated: 2026-12-22 14:07
+updated: 2026-12-22 14:08
 brief: 'idc03 rebooted 2026-12-22 09:40 onto kernel 6.8.0-155. Since then zram-swap.service fails every ~5s (restart
   counter >2900): zram-swap-setup.sh exits 1 with zramctl: no free zram device found because modinfo zram -> Module
   zram not found (kernel extras for 6.8.0-155 not installed). /proc/swaps now shows only /swapfile 4GB; earlyoom
@@ -34,6 +34,7 @@ action:
   runner: idc02
   repo: chaba
   attempts: 1
+  task_id: 20261222-140754-goal-restore-zram-swap-on-idc0
 comms:
 - at: 2026-12-22 13:54
   from: chaba
@@ -123,6 +124,17 @@ comms:
 - at: 2026-12-22 14:07
   from: idc02
   text: claimed
+- at: 2026-12-22 14:08
+  from: chaba
+  text: started devin-task-20261222-140754-goal-restore-zram-swap-on-idc0 on idc02 (dispatch executor=devin)
+- at: 2026-12-22 14:08
+  from: chaba
+  text: 'primer injected 8 lesson(s): systemd oneshot services don''t re-run ExecStart on a playbook converge when
+    alre; idc02''s kanban-dispatch.service was a linked unit running a stale scripts/-only ; Ubuntu generic kernels
+    ship zram.ko in linux-modules-extra-<kver>, NOT linux-mod; [runner-auto-con01] ANSIBLE SYSTEMWIDE VERIFY 2026-11-27
+    16:50 +07 (read-only, c; "Spec-gap ''scheduled or executed'' items verify cheaply: check the follow-up card;
+    A quadlet fix can be DOA on a second missing file: envfile-dr'
 ref: OPS-3018
 claim:
   since: 2026-12-22 14:07
+  session: 20261222-140754-goal-restore-zram-swap-on-idc0
