@@ -1,7 +1,7 @@
 id: caddy-converge-file-bind-mount-inode-stale
 title: 'caddy-converge reload silently no-ops: bind-mounted Caddyfile pins old inode'
 column: backlog
-updated: 2026-12-22 19:58
+updated: 2026-12-22 19:59
 brief: 'ansible/playbooks/caddy-converge.yml copies the canonical Caddyfile over ~/.config/caddy/Caddyfile then
   runs `caddy reload` — but caddy-edge bind-mounts the FILE, so an atomic replace leaves the container reading the
   old inode and reload reports ''config is unchanged''. Observed 2026-12-22 deploying musics/photos blocks: converge
@@ -72,6 +72,10 @@ comms:
 - at: 2026-12-22 19:58
   from: chaba
   text: 'idc02 defers: host overloaded (5m load/core 1.58 > 1.5)'
+- at: 2026-12-22 19:59
+  from: chaba
+  text: 'kk-mac defers: executor=devin declared but this runner is launchd — devin-dispatch drives systemd-run internally;
+    the card stays queued for a Linux runner (executor=opencode/script serve here)'
 action:
   type: dispatch
   status: queued
