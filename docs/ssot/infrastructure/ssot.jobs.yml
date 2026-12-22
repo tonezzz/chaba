@@ -6532,21 +6532,28 @@ jobs:
   host: tony_dell
   dispatch: systemd
   emit_run: true
-  on_calendar: 'Sun *-*-* 05:30:00'
+  on_calendar: '*-*-* 05:30:00'
   persistent: true
   timeout: 30m
   exec:
-  - /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/kasset-fund-recon && python3 harvest/kasset-harvest.py --search >> %h/bank-harvest/kasset-harvest.log 2>&1'
+  - /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/kasset-fund-recon && python3 harvest/kasset-harvest.py --delta >> %h/bank-harvest/kasset-harvest.log 2>&1'
   - /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/kasset-fund-recon && python3 harvest/kasset-gmail-harvest.py >> %h/bank-harvest/kasset-harvest.log 2>&1'
   - /usr/bin/bash -c 'cd %h/CascadeProjects/chaba/experiments/kasset-fund-recon && python3 kasset-recon.py >> %h/bank-harvest/kasset-harvest.log 2>&1'
-  note: 'Weekly KAsset/KBank fund trade-email sweep (experiments/
-    kasset-fund-recon). kasset-harvest.py pulls ka.cyberinvest/wealthplus/
-    KPLUS mail via Graph (hotmail-graph.py + hotmail-graph.env; --search
-    refreshes persistent caches in ~/bank-harvest/kasset-search/ — the
-    ad-hoc /tmp caches are gone); gmail variant pulls the 2011-12
+  note: 'Daily KAsset/KBank fund trade-email sweep (experiments/
+    kasset-fund-recon; was weekly Sun 05:30 until 2026-12-22 —
+    kasset-trade-harvest-daily-cadence: settlement-watch needs order
+    acks harvested before they settle). kasset-harvest.py --delta pulls
+    ka.cyberinvest/wealthplus/KPLUS mail received since the last run
+    via Graph $filter=receivedDateTime (hotmail-graph.py +
+    hotmail-graph.env; watermark ~/bank-harvest/kasset-delta-state.json,
+    30min overlap, 14d fallback on first run) — cheap enough for daily.
+    It auto-refreshes the persistent $search caches in
+    ~/bank-harvest/kasset-search/ when >7d old; manual --search remains
+    the full-cache refresh path. gmail variant pulls the 2011-12
     aorandtuk archive via gmail-index.py. Both write
     ~/bank-harvest/kasset_trades{,_gmail}.jsonl and MERGE with existing
-    records (empty-candidate runs abort rather than overwrite).
+    records (empty-candidate cache runs abort rather than overwrite;
+    delta runs legitimately see 0 new candidates).
     BANK_HARVEST_DIR override; outputs never land in the repo. Chain
     ends with
     kasset-recon.py -> kasset_ledger.jsonl + kasset_recon_report.txt +
@@ -7399,8 +7406,8 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     my_portfolio.log / ylg_email_sync.log mtimes; DAILY 26h —
     cash_summary.json + cash_positions.log (portfolio-cash-harvest
     06:45); WEEKLY 8d — newest ~/bank-harvest/kasset-search/kasset_*.json
-    (kasset-trade-harvest Sun 05:30 --search refreshes caches even with
-    no new mail; kasset_trades.jsonl is merge-gated so NOT a cadence
+    (kasset-trade-harvest daily 05:30 --delta refreshes mail since last
+    run; kasset_trades.jsonl is merge-gated so NOT a cadence
     signal); STATE 120h — my_funds_state.json / my_portfolio_state.json
     .at (sha1-gated, only advances on a successful board-api /lesson
     post — proves the page updated, not just that the timer fired).
