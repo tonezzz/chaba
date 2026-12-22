@@ -310,7 +310,13 @@ STAGES = {
         "classes": ["read_only", "report"],
         "mcp_tools": LANE_MCP_TOOLS,
         "concurrency": 2,
-        "quota": 20,
+        # 2026-12-22 (card opencode-lane-idc02-s3-quota-exhausted-2):
+        # quota was the promotion-SAMPLE bound (gate needs 10-20 jobs);
+        # decision C (OPS-2610) made S3 the terminal operational stage,
+        # so a lifetime cap permanently zeroed fleet claim capacity.
+        # Steady state is uncapped like S4/S5; provider-side free-tier
+        # quotas still apply downstream.
+        "quota": None,
         "env_required": {"OPENCODE_LANES": "1"},
         "independent_verifier": False,
         "supervised": False,
