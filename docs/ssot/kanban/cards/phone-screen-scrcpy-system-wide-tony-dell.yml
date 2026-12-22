@@ -1,0 +1,69 @@
+id: phone-screen-scrcpy-system-wide-tony-dell
+title: Install scrcpy system-wide on tony-dell
+column: backlog
+updated: 2026-12-22 12:55
+brief: Tony approved making the working Phone Screen scrcpy install system-wide on tony-dell.
+priority: high
+program: chaba-phone
+tags:
+- phone
+- remote-access
+- tony-dell
+spec: 'Tony selected system-wide scrcpy on 2026-12-22 after the Phone Screen icon was consumer-proven. Current state:
+  Phone Screen launcher works using user-level extracted Ubuntu scrcpy 3.3.4-1 bits under ~/.local/opt/scrcpy because
+  direct sudo was unavailable unattended. Goal: install the same Ubuntu/apt scrcpy package system-wide on tony-dell,
+  narrowly and reversibly. First probe read-only whether Ansible become works unattended on tony-dell using vault/inventory
+  configuration (never print secrets); if yes use ansible-first/idempotent apt install for exactly package scrcpy,
+  no dist-upgrade, no other packages/services/firewall/edge/xrdp/phone mutations. Verify `dpkg -l scrcpy`, `/usr/bin/scrcpy`
+  or PATH resolution, version, wrapper resolution order, `bash -n ~/.local/bin/phone-screen`, desktop launcher unchanged,
+  and no-phone failure path or live adb path as available. After system install verifies, remove only the temporary
+  user-level duplicate files created by the prior workaround under ~/.local/opt/scrcpy if safe; keep ~/.local/bin/phone-screen
+  and ~/Desktop/Phone Screen.desktop. If unattended become is unavailable, stop and report exactly what credential/interactive
+  step is needed rather than asking in card comms or exposing secrets. Record rollback: apt remove scrcpy would
+  remove the system package but is not required automatically; user-level temporary copy can be restored only if
+  needed. Use card_id phone-screen-scrcpy-system-wide-tony-dell for any governed apply.'
+ref: OPS-3006
+comms:
+- at: 2026-12-22 12:55
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 12:55
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 12:55
+  from: chaba
+  text: 'spec-refs: 1 refs — 1 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 12:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/idle shares apt,
+    dist, unattended, upgrade)'
+- at: 2026-12-22 12:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    become, copy, secret, sudo, vault)'
+- at: 2026-12-22 12:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''xrdp-consumer-failure-readonly-diagnosis'' (review/done shares
+    access, consumer, desktop, remote, rollback, xrdp)'
+- at: 2026-12-22 12:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''declare-emergency-watchdog-user-units-in-a3363d'' (backlog/idle
+    shares user, wide)'
+- at: 2026-12-22 12:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares mutation,
+    safe)'
+- at: 2026-12-22 12:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-models-sync-route-truth-idc02'' (backlog/idle shares copy,
+    wide)'
+- at: 2026-12-22 12:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares print,
+    secret)'
+- at: 2026-12-22 12:55
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''timer-alert-idc02-local-bin-census'' (backlog/idle shares bin,
+    local)'
