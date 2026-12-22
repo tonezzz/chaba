@@ -1,7 +1,7 @@
 id: chrome-remote-desktop-dell-host-exits-clean
 title: chrome-remote-desktop@tony on tony-dell exits ~1min after start, Restart=no — remote access drops
-column: doing
-updated: 2026-12-22 15:44
+column: review
+updated: 2026-12-22 15:54
 tags:
 - tony-dell
 - chrome-remote-desktop
@@ -21,7 +21,7 @@ spec: 'Observed 2026-12-22 on tony-dell: chrome-remote-desktop@tony.service (sys
   chrome-cdp-headless.service now owns :9222.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797926093
   lane: devin
   lane_source: fallback
@@ -29,6 +29,10 @@ action:
   repo: chaba
   attempts: 1
   task_id: 20261222-150551-observed-2026-12-22-on-tony-de
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261222-150551-observed-2026-12-22-on-tony-de/transcript.json
+    | devin-task-20261222-150551-observed-2026-12-22-on-tony-de.service: Consumed 8min 36.065s CPU time, 419.1M
+    memory peak, 0B memory swap peak.'
+  verified: true
 comms:
 - at: 2026-12-22 14:54
   from: chaba
@@ -136,8 +140,35 @@ comms:
     CRD tree SIGTERMed ~25-70s after any activation, exited 0, Restart=no => stayed dead. Fix: drop-in XDG_SESSION_TYPE=unspecified
     on chrome-remote-desktop@tony.service (logind session leaves GDM kill list; CRD re-forces x11 for desktop children
     itself). Restart=always reject'
+- at: 2026-12-22 15:54
+  from: idc02
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261222-150551-observed-2026-12-22-on-tony-de/transcript.json
+    | devin-task-2'
+- at: 2026-12-22 15:54
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 15:54
+  from: chaba
+  text: pushed dispatch/20261222-150551-observed-2026-12-22-on-tony-de to origin
+- at: 2026-12-22 15:54
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 15:54
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 15:54
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 15:54
+  from: chaba
+  text: auto-merged caa14b6d (dispatch/20261222-150551-observed-2026-12-22-on-tony-de) → origin/master
+- at: 2026-12-22 15:54
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-150551-observed-2026-12-22-on-tony-de,
+    branch dispatch/20261222-150551-observed-2026-12-22-on-tony-de'
 ref: SYS-3023
 spec_verified: '2026-12-22'
 claim:
   since: 2026-12-22 15:04
-  session: 20261222-150551-observed-2026-12-22-on-tony-de
+review_kind: verify
