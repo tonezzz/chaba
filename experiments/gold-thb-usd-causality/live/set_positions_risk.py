@@ -29,7 +29,11 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-import yaml
+
+try:
+    import yaml
+except ImportError:  # gold-lab venv has no pyyaml — sector_map.yml is
+    yaml = None        # regular "key: [\"A\",\"B\"]" lines; parse directly
 
 ROOT = Path(__file__).resolve().parents[1]          # gold-thb-usd-causality/
 DATA = ROOT / "data"
@@ -139,13 +143,38 @@ def _flow_z():
     return z(12), z(24), rows[-1][0]
 
 
-def _ticker_baskets():
+def _load_smap():
+    """sector_map.yml -> {'th': {basket: [tickers]}}. Prefers yaml;
+    falls back to a line parser for the file's regular
+    `name: ["A", "B"]` flow style (only the `th:` section is used)."""
     try:
-        smap = yaml.safe_load(open(SMAP_YML))["th"]
-    except (OSError, ValueError, KeyError):
-        smap = {}
+        text = SMAP_YML.read_text()
+    except OSError:
+        return {}
+    if yaml is not None:
+        try:
+            doc = yaml.safe_load(text)
+            th = (doc or {}).get("th") or {}
+            return {k: list(v or []) for k, v in th.items()}
+        except ValueError:
+            pass
+    import re
+    out, in_th = {}, False
+    for ln in text.splitlines():
+        if ln.startswith("th:"):
+            in_th = True
+            continue
+        if in_th and ln and not ln.startswith((" ", "#")):
+            break
+        m = re.match(r'^\s{2}([A-Za-z_]+):\s*\[(.*)\]', ln)
+        if in_th and m:
+            out[m.group(1)] = re.findall(r'"([A-Z0-9]+)"', m.group(2))
+    return out
+
+
+def _ticker_baskets():
     out = {}
-    for name, members in smap.items():
+    for name, members in _load_smap().items():
         for t in members or []:
             out.setdefault(t, []).append(name)
     for name, members in EXTRA_BASKETS.items():
