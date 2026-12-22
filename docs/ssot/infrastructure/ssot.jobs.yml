@@ -2288,10 +2288,13 @@ jobs:
     (additive only; stale entries reported, --prune stays manual) and
     fails + files a deduped board-api /inbox alert when a profile
     allowlist names a route LiteLLM doesn''t serve. Route truth =
-    repo config.yaml, NOT live /v1/models: virtual keys return a
-    per-key-filtered model list (OPS-1020 KNOWN_PITFALLS) which would
-    false-flag routes other keys can call; config.yaml is what
-    deploy.sh pushes live. --write refuses when the provider block
+    stacks/idc02/litellm/config.yaml — litellm serves fleet-wide
+    from idc02 post MEM-1879; idc03 only TCP-forwards :4000 and its
+    stacks/idc03 copy is a disabled rollback leftover — NOT live
+    /v1/models: virtual keys return a per-key-filtered model list
+    (OPS-1020 KNOWN_PITFALLS) which would false-flag routes other
+    keys can call; the repo config is what the ansible converge
+    playbooks push live. --write refuses when the provider block
     lacks options.baseURL (map would be dead config). First seen
     needed 2026-11-23 (or-deepseek-v4-flash, tony-dell).
     2026-12-01 (OPS-1565): --serve-config also reconciles
@@ -2320,7 +2323,10 @@ jobs:
     the OPS-1815 --config-seed ensure.
     tony-dell carries a litellm provider map in
     ~/.config/opencode/opencode.json (apiKey via {file:...} — the sync
-    only touches provider.litellm.models, never options).'
+    only touches provider.litellm.models, never options). Route truth
+    = stacks/idc02/litellm/config.yaml — litellm serves fleet-wide
+    from idc02 post MEM-1879; the stacks/idc03 copy is a stale
+    rollback leftover.'
 - id: opencode-models-sync
   name: OpenCode models sync — provider map + profile allowlist drift check
   host: idc03
@@ -2335,7 +2341,10 @@ jobs:
     no opencode-models-sync job; like con01 it has no
     ~/.config/opencode/opencode.json runner map, so --opencode notes
     opencode_map_absent (non-breaking) while --serve-config covers
-    the picker. Same job shape as idc02, staggered :43.'
+    the picker. Same job shape as idc02, staggered :43. Route truth
+    = stacks/idc02/litellm/config.yaml — litellm serves fleet-wide
+    from idc02 post MEM-1879; the stacks/idc03 copy is a stale
+    rollback leftover.'
 - id: opencode-models-sync
   name: OpenCode models sync — provider map + profile allowlist drift check
   host: con01
@@ -2350,7 +2359,9 @@ jobs:
     no opencode-models-sync job and no ~/.config/opencode/opencode.json;
     the --opencode pass will note opencode_map_absent (non-breaking)
     until a runner map exists, while --serve-config covers the picker.
-    Staggered :47.'
+    Staggered :47. Route truth = stacks/idc02/litellm/config.yaml —
+    litellm serves fleet-wide from idc02 post MEM-1879; the
+    stacks/idc03 copy is a stale rollback leftover.'
 - id: opencode-models-sync
   name: OpenCode models sync — provider map + profile allowlist drift check
   host: tony_omen
@@ -2368,7 +2379,10 @@ jobs:
     unlike idc03/con01), --serve-config covers the picker. Staggered :49.
     2026-12-05 (OPS-1815): --config-seed covers the litellm provider
     block this host lost in the Dec-2 rebuild — next loss self-heals
-    on the hourly tick instead of needing a hand restore.'
+    on the hourly tick instead of needing a hand restore. Route truth
+    = stacks/idc02/litellm/config.yaml — litellm serves fleet-wide
+    from idc02 post MEM-1879; the stacks/idc03 copy is a stale
+    rollback leftover.'
 - id: opencode-models-sync
   name: OpenCode models sync — provider map + profile allowlist drift check
   host: mn01
@@ -2386,7 +2400,9 @@ jobs:
     ~/.config/opencode/opencode.json from --config-seed with all 56
     routes enabled; curated to the idc02 enabled-7 set afterwards —
     sync --write never re-enables {"disabled": true} entries. Staggered
-    :53.'
+    :53. Route truth = stacks/idc02/litellm/config.yaml — litellm
+    serves fleet-wide from idc02 post MEM-1879; the stacks/idc03 copy
+    is a stale rollback leftover.'
 - id: opencode-models-verify
   name: OpenCode models live-verify - probe picker maps, auto-toggle dead models
   host: idc02
