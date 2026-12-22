@@ -140,7 +140,8 @@ GREP_DROP = ("Started session-[0-9]+\\.scope|Stopped session-[0-9]+\\.scope|"
              "Finished server process|"
              "Scheduled restart job, restart counter is at|"
              "scdaemon|"
-             "Main process exited, code=exited")
+             "Main process exited, code=exited|"
+             "UNCHANGED timer-alert")
 # client-side classifier — ordered, first match wins
 KINDS = [
     ("oom",    re.compile(r"oom[-_ ]?kill|Out of memory|Killed process",
@@ -184,6 +185,17 @@ DROP += [
 DROP += [
     "scdaemon",                          # gpg-agent smartcard spam
     "Main process exited, code=exited",  # redundant exit-status line
+]
+# card timer-sentinel-unchanged-log-spam-host-logs (2026-12-22):
+# timer-sentinel prints "UNCHANGED timer-alert-<id>: <body>" every tick
+# for each still-open alert card, and the body carries failure keywords
+# (result=exit-code, failed, ...) so GREP matched ~7k docs/day on
+# tony-omen — ~12% of that host's ship volume. UNCHANGED is the sentinel
+# saying "nothing new"; the [still suspicious] COMMENT and CARD/REOPEN
+# fire lines still ship. Covers every timer-alert-* id the sentinel
+# prints (all start with timer-alert-).
+DROP += [
+    "UNCHANGED timer-alert",
 ]
 # repeat-cap: normalize a line the same way logs-report's RX_VOLATILE
 # does so a crash loop shipping the same error N times only sends the
