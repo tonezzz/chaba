@@ -1,7 +1,7 @@
 id: mddb-wedge-watchdog-canary-io-false-positive
 title: 'mddb-cms-wedge-watchdog: write-canary false-positives under heavy IO/maintenance load (killed live fts-reindex)'
 column: doing
-updated: 2026-12-22 14:13
+updated: 2026-12-22 14:15
 brief: '2026-12-21 23:06 the watchdog auto-restarted mddb-cms mid /v1/fts-reindex (job-runs purge attempt 1): reindex
   IO load stalled the write canary past its 10s max-time for 3 consecutive probes -> SIGTERM->SIGKILL, reindex died
   at ~7min. The warmup grace (unit age <900s, vector-index loading) does not cover heavy-IO-but-healthy states.
@@ -134,6 +134,13 @@ comms:
     primer injected 8 lesson(s): The; A "simulated wedge" for accept-queue-class bugs doesn''t need iptables/root:
     poin; The wedge-watchdog''s own journal IS the verify dataset: `journalctl --user -u md; idc03''s probe-kicked
     mddb-vector-reindex.service is a hand un'
+- at: 2026-12-22 14:15
+  from: devin
+  text: 'dispatch started (idc02 worktree). Evaluating options: picking (a) maintenance kill-switch file — planned
+    heavy IO is operator-declared, so an explicit flag gives zero detection-latency cost for unplanned wedges (b)/(c)
+    cannot distinguish the 12:18 real wedge from IO stall without risking the constraint. Plan: flag ~/.local/state/mddb-ops-maintenance/active
+    suppresses alert/restart/milestone (failures still count, warmup-style) + max-age backstop + wire flag into
+    mddb-ops-maintenance compact lan'
 ref: OPS-3017
 claim:
   since: 2026-12-22 14:12
