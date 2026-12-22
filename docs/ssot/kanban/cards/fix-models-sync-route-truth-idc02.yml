@@ -1,7 +1,7 @@
 id: fix-models-sync-route-truth-idc02
 title: opencode-models-sync reads stale litellm config — route truth moved idc03->idc02 (MEM-1879)
 column: doing
-updated: 2026-12-22 18:49
+updated: 2026-12-22 18:50
 spec_verified: '2026-12-19'
 brief: 'DIAGNOSED 2026-12-19: all 5 opencode-models-sync jobs pass --from-config stacks/idc03/litellm/config.yaml
   as route truth, but litellm now serves fleet-wide FROM idc02 (idc03 runs litellm-fwd.socket TCP-forward -> idc02:4000,
@@ -86,6 +86,16 @@ comms:
 - at: 2026-12-22 18:49
   from: idc02
   text: claimed
+- at: 2026-12-22 18:50
+  from: chaba
+  text: started devin-task-20261222-185010-fix-in-docs-ssot-infrastructur on idc02 (dispatch)
+- at: 2026-12-22 18:50
+  from: chaba
+  text: 'primer injected 8 lesson(s): ssot.jobs.yml exec changes do NOT reach live units by repo-sync alone — units
+    em; `docs/ssot/infrastructure/ssot.home-assistant.tony.yml` is stale (still says hos; job timeout bumps in ssot.jobs.yml
+    only take effect on the live host after jobs-; verify-litellm-gateway.yml is stale post-litellm-migration: it
+    asserts idc03 + s; [fix-models-sync-route-truth-idc02] RESOLVED end-to-end 2026-12-19 19:39+07: fir; Duplicate
+    systemd units survive job migrations: ssot.jobs.yml'
 action:
   type: dispatch
   status: running
@@ -96,5 +106,7 @@ action:
   runner: idc02
   repo: chaba
   attempts: 1
+  task_id: 20261222-185010-fix-in-docs-ssot-infrastructur
 claim:
   since: 2026-12-22 18:49
+  session: 20261222-185010-fix-in-docs-ssot-infrastructur
