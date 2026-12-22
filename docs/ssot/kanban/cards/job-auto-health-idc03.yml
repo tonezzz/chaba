@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-23 03:28
+updated: 2026-12-23 04:26
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,20 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-20 07:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: job-run-distill — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-job-run-distill-rec-e9
-- at: 2026-12-20 08:24
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: news-flood (Hourly flood-news refresh) — consecutive-failures:3
-    — journal: 48 attempt(s), 32 success(es), consec-fail=3 — last error: ''{"ok": true, "job": "news-flood", "service_result":
-    "exit-code", "rc": 1, "jsonl": "/home/tony/var/chaba/reports/job-runs.jsonl", "mddb": null, "mddb_error": "U'''
-  req: jhs-idc03-news-flood-new-e7
-- at: 2026-12-20 08:24
-  from: chaba
-  text: '[job-health-sweep] RECOVERED on idc03: cam-wall-pull-vps — was failing (timer-no-next-elapse), now green.'
-  req: jhs-idc03-cam-wall-pull-vps-rec-e31
 - at: 2026-12-20 08:24
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: fix-guard — was failing (units-missing:fix-guard.service,fix-guard.timer),
@@ -1054,5 +1040,19 @@ comms:
   text: '[job-health-sweep] RECOVERED on idc03: or-key-watch — was failing (zero-successes:1 attempt(s), 0 success(es)
     in journal window), now green.'
   req: jhs-idc03-or-key-watch-rec-e2
+- at: 2026-12-23 04:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: device-telemetry-prune (Device telemetry retention prune (7d))
+    — timer-no-next-elapse — journal: 1 attempt(s), 1 success(es), consec-fail=0'
+  req: jhs-idc03-device-telemetry-prune-new-e11
+- at: 2026-12-23 04:26
+  from: chaba
+  text: '[job-health-sweep] NEW failure on idc03: report-distill (Report distill (L1 bank -> L2 domain digests))
+    — timer-no-next-elapse — journal: 1 attempt(s), 1 success(es), consec-fail=0'
+  req: jhs-idc03-report-distill-new-e1
+- at: 2026-12-23 04:26
+  from: chaba
+  text: '[job-health-sweep] RECOVERED on idc03: board-janitor — was failing (consecutive-failures:3), now green.'
+  req: jhs-idc03-board-janitor-rec-e11
 action:
   status: done
