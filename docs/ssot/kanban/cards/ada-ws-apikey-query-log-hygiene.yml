@@ -1,7 +1,7 @@
 id: ada-ws-apikey-query-log-hygiene
 title: Stop api_key appearing in uvicorn access logs on /ws connects
 column: doing
-updated: 2026-12-22 20:57
+updated: 2026-12-22 21:07
 priority: medium
 tags:
 - ada-voice
@@ -136,6 +136,13 @@ comms:
     chaba repo carrying api_key in ws URL: apps/ada/voice.js (hub), tony-dell/ada-ha/www ada-voice+chat cards (x3
     copies), roster probeLane, webui-timing.py, chaba-phone ada-ws-spike.py. Plan: same-origin ws + session cookie
     where edge proxies /apps/ha, api_key fallback preserved.'
+- at: 2026-12-22 21:07
+  from: devin
+  text: 'DONE option (a): all chaba-side ws clients now mint ada_session (POST /api/auth/session) and dial same-origin
+    ws WITHOUT api_key; api_key kept only as fallback for cross-origin/proxy-less edges. Files: apps/ada/voice.js,
+    ada-voice+chat cards (x3/x2 copies), roster probeLane, webui-timing.py, ada_result_review.py, ada-ws-spike.py.
+    Verified LIVE on idc03: cookie-only ws handshake = 101 through idc03 tailscale + idc02/tony-dell edges; journalctl
+    -u ada-ha-tony shows WebSocket /ws?device_id=... with'
 action:
   type: dispatch
   status: running
