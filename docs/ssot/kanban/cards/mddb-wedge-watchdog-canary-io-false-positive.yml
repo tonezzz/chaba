@@ -1,7 +1,7 @@
 id: mddb-wedge-watchdog-canary-io-false-positive
 title: 'mddb-cms-wedge-watchdog: write-canary false-positives under heavy IO/maintenance load (killed live fts-reindex)'
-column: backlog
-updated: 2026-12-22 14:04
+column: doing
+updated: 2026-12-22 14:12
 brief: '2026-12-21 23:06 the watchdog auto-restarted mddb-cms mid /v1/fts-reindex (job-runs purge attempt 1): reindex
   IO load stalled the write canary past its 10s max-time for 3 consecutive probes -> SIGTERM->SIGKILL, reindex died
   at ~7min. The warmup grace (unit age <900s, vector-index loading) does not cover heavy-IO-but-healthy states.
@@ -28,11 +28,14 @@ spec: 'Goal: stop cms-wedge-watchdog.py from restarting mddb-cms when probes fai
   (no unit change needed).'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797922489
   lane: free_lane
   lane_source: kw
   executor: devin
+  runner: idc02
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-22 13:54
   from: chaba
@@ -117,4 +120,9 @@ comms:
 - at: 2026-12-22 14:04
   from: chaba
   text: 'mn01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 14:12
+  from: idc02
+  text: claimed
 ref: OPS-3017
+claim:
+  since: 2026-12-22 14:12
