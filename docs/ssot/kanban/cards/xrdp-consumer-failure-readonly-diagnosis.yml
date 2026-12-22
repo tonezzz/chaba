@@ -1,7 +1,7 @@
 id: xrdp-consumer-failure-readonly-diagnosis
 title: 'xrdp consumer failure after tailnet hardening: read-only diagnosis on tony-dell'
 column: backlog
-updated: 2026-12-22 07:12
+updated: 2026-12-22 07:13
 brief: Tony reports post-hardening RDP connects but the desktop/session is broken; collect read-only evidence only
   before any repair or rollback decision.
 priority: high
@@ -88,6 +88,13 @@ comms:
 - at: 2026-12-22 07:12
   from: chaba
   text: 'con01 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-22 07:13
+  from: devin
+  text: 'Tony exact symptom: black/blank screen after login AND error popup or returned to login (both selected).
+    Strengthens session-startup/duplicate graphical-session hypothesis. Specifically check xrdp-sesman rejection/error
+    lines, .xsession-errors, LXQt startup failure, whether reconnect spawned a second xrdp session/display versus
+    reattaching to prior c5/:10, and systemd-user graphical-session/dbus collisions. Still strictly read-only: no
+    mutation/restart/rollback.'
 action:
   type: dispatch
   status: queued
