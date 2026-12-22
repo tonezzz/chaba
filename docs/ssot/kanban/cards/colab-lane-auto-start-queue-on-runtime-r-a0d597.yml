@@ -1,7 +1,7 @@
 id: colab-lane-auto-start-queue-on-runtime-r-a0d597
 title: 'colab lane: auto-start queue on runtime registration + set monthly GPU budget'
 column: backlog
-updated: 2026-12-20 08:51
+updated: 2026-12-22 20:15
 priority: low
 tags:
 - colab
@@ -27,3 +27,10 @@ comms:
     at ~08:5x. So the connect script''s auto-queue arm didn''t fire this run — either the arm flag wasn''t set or
     the condition missed. This card''s scope should include: verify/fix the auto-queue arm in colab-t4-connect.mjs
     so queue start is the default on successful registr'
+- at: 2026-12-22 20:15
+  from: devin
+  text: 'Additional weakpoint evidence 2026-12-22: not just auto-start — the lane dies SILENTLY. Both managed runtimes
+    STALE (620min/59min), queue liveness last flush ~11.6h ago, kk-video-c9f99fee6146-preview-v2 sat queued ~2 days
+    with zero alert. Nobody knew until manual check. Scope addition: stale-runtime/stale-queue detection + alert
+    (e.g. liveness >30min on a declared-live lane -> chaba-admin warn, same channel as feed-health). Auto-start
+    alone does not cover runtime death mid-queue.'
