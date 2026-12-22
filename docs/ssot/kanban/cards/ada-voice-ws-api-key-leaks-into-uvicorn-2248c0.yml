@@ -1,7 +1,7 @@
 id: ada-voice-ws-api-key-leaks-into-uvicorn-2248c0
 title: 'ada-voice: WS api_key leaks into uvicorn access logs'
-column: doing
-updated: 2026-12-22 21:04
+column: review
+updated: 2026-12-22 21:08
 priority: high
 tags:
 - ada-voice
@@ -19,19 +19,22 @@ action:
   type: dispatch
   repo: ada-voice
   executor: devin
-  status: running
+  status: done
   queued_at: 1797947019
   attempts: 2
   sweep:
     stale_running: 2026-12-22 20:43
     zero_commit: 2026-12-22 20:43
     zero_commit_streak: 1
-  verified: false
+  verified: true
   last_failure: 'no delivered work — branch head == base tip — nothing committed; unit: unit ExecMainStatus=0 Result=success;
     retry hint: land a deliverable, or post ''no-op: <reason>'' to card comms when the session legitimately produced
     nothing'
   runner: idc02
   task_id: 20261222-204833-found-2026-12-22-during-chaba-
+  result: 'exit=0 ~/.local/share/devin-dispatch/tasks/20261222-204833-found-2026-12-22-during-chaba-/transcript.json
+    | devin-task-20261222-204833-found-2026-12-22-during-chaba-.service: Consumed 2min 45.690s CPU time, 350.7M
+    memory peak, 0B memory swap peak.'
 ref: SEC-3013
 comms:
 - at: 2026-12-22 13:33
@@ -181,6 +184,27 @@ comms:
     query params AND /i|/redeem|/api/invite|/api/chaba/ha-bridge path tokens to <redacted>; auth.websocket_caller/authorized
     now take x-api-key+x-device-id headers (header→query→cookie); new auth.ws_connect() for Python clients. Migrated
     pwa/app.js, guest.js, ada-chat-card.js (sessi'
+- at: 2026-12-22 21:08
+  from: idc02
+  text: 'finished (ok): exit=0 ~/.local/share/devin-dispatch/tasks/20261222-204833-found-2026-12-22-during-chaba-/transcript.json
+    | devin-task-2'
+- at: 2026-12-22 21:08
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 21:08
+  from: chaba
+  text: pushed dispatch/20261222-204833-found-2026-12-22-during-chaba- to origin
+- at: 2026-12-22 21:08
+  from: chaba
+  text: test gate passed (/home/tony/CascadeProjects/ada-voice/.venv/bin/python -m pytest tests -k 'not slow' -x
+    -q, 236.7s)
+- at: 2026-12-22 21:08
+  from: chaba
+  text: auto-merged 01c543a9 (dispatch/20261222-204833-found-2026-12-22-during-chaba-) → origin/main
+- at: 2026-12-22 21:08
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-204833-found-2026-12-22-during-chaba-,
+    branch dispatch/20261222-204833-found-2026-12-22-during-chaba-'
 claim:
   since: 2026-12-22 20:47
-  session: 20261222-204833-found-2026-12-22-during-chaba-
+review_kind: verify
