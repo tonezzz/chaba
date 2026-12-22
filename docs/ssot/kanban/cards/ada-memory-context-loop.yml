@@ -1,0 +1,66 @@
+id: ada-memory-context-loop
+title: 'ada-memory-context-loop: prime index + digest + search ledger + weekly rollup'
+column: backlog
+updated: 2026-12-22 17:42
+brief: 'Close the memory recall loop: richer session prime (per-bank key index + precomputed digest doc), durable
+  per-search telemetry ledger on ops plane, weekly CMS rollup feeding bench golden-set growth. Live API has no prompt
+  caching — optimize signal-per-token. Design from 2026-12-22 session.'
+priority: medium
+tags:
+- ada-memory
+- telemetry
+spec: 'Design 2026-12-22 (Tony: ''gemini live has big context — improve prompt/tools/memory pre-injections for search/respond
+  time; collect metadata to analyze and close the loop''). CORRECTION: Live API has NO prompt caching — every injected
+  token re-bills per turn (ADA_PRIME_AS_CONTEXT note, pwa_server.py ~L1103). Goal is signal-per-token, not bulk.
+  ARMS: (1) memory key index in session prime — compact per-bank key directory like fetch_cms_catalog for CMS pages;
+  (2) precomputed per-instance digest doc (one MDDB doc refreshed by timer, sibling of memory-staleness-sweep):
+  per-bank counts, top use_count facts, recent changes, key index — prime fetches ONE doc instead of 4 listings
+  + 3 prime-flag queries; NOTE today''s ''Known facts'' are insertion-ordered = oldest docs (memory_ops.session_prime_text
+  ~L1774); (3) auto-promote high use_count/prime:true/recently last_verified docs into prime set via job; (4) per-bank
+  one-liner in ada_memory_search tool description (extends _memory_bank_names) -> better routing, feeds nest-bank-router;
+  (5) durable search ledger — per ada_memory_search call: session_id, query, scope/bank, mode arm, per-bank ms,
+  degraded, top hit keys+scores, router verdict vs actual, refined-cache hit; sink ops-plane collection ada-ha-memory-search-log
+  (durable, FTS-queryable, dogfoods FTS leg); join key = extend tool_call session_event for ada_memory_search with
+  top-3 hit keys; (6) weekly rollup job -> CMS report: per-bank hit rate, ZERO-HIT queries (gold: missing-memory
+  candidates -> ada_remember or new bench cases), rank distribution, arm A/B live, p50/p95; real misses grow tests/bench/memory_recall_cases.yml;
+  (7) outcome attribution — use_count today means ''surfaced'' not ''used in answer''; ledger+transcript audit distinguishes;
+  record_outcome exists but model-dependent. DEPENDENCIES: land with/after ada-memory-search-fts-leg (MEM-3016)
+  — ledger arm field presumes mode exists; fts-first also makes steady-state search ~60ms p50. CAVEAT for fts-leg:
+  bm25f/RRF scores are NOT cosine-scale — _recall_gate_score=0.6 (realtime_provider ~L4114) and ADA_DRAFT_MIN_SCORE=0.55
+  assume 0-1; normalize or gates break silently. DONE WHEN: digest doc live + primed; ledger writing to ops collection;
+  weekly rollup page exists; one prod zero-hit query flowed into a bench case or memory write.'
+ref: ADA-3052
+comms:
+- at: 2026-12-22 17:42
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 17:42
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 17:42
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''gold_politics'' (verdict/NULL owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-22 17:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-memory-search-fts-leg'' (backlog/idle shares bm25f, call, fts,
+    leg, p50, recall)'
+- at: 2026-12-22 17:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''memory-recall-bench-v1'' (backlog/idle shares case, goal, golden,
+    improve, recall, routing)'
+- at: 2026-12-22 17:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''retrieval-bench-mddb-semantic-vs-weaviat-896911'' (backlog/queued
+    shares gemini, p50, p95, query, recall)'
+- at: 2026-12-22 17:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares cache, grow)'
+- at: 2026-12-22 17:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''vi-us-edgar-fox-shares-0-421-unit-scale-b178e5'' (backlog/idle
+    shares fact, scale)'
+- at: 2026-12-22 17:42
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares break,
+    degraded, instead, mode, respond)'
