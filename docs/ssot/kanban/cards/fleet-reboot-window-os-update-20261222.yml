@@ -1,7 +1,7 @@
 id: fleet-reboot-window-os-update-20261222
 title: Fleet reboot window — 5 hosts pending kernel/lib updates from os-update run
-column: doing
-updated: 2026-12-22 10:02
+column: review
+updated: 2026-12-22 10:08
 brief: 'OPS-2973 applied 233+127+102+81+25+21+18 package updates across 7 hosts cleanly, but 5 require reboot to
   activate: tony-dell, tony-omen, idc03, idc02, con01. Verified live: idc03 reboot-required (7 pkgs), tony-dell
   (3 pkgs). idc03 hosts board-api + the kanban writer — reboot timing matters.'
@@ -18,7 +18,7 @@ spec: 'Decision needed from Tony: when to reboot the 5 pending hosts. Constraint
   clears + critical units active (board-api, mddb, tailscale) before moving to next host.'
 action:
   type: dispatch
-  status: running
+  status: done
   queued_at: 1797907035
   lane: devin
   lane_source: fallback
@@ -29,6 +29,10 @@ action:
     session_gone: 2026-12-22 09:35
   runner: idc02
   task_id: 20261222-093852-decision-needed-from-tony-when
+  result: 'exit=0 /.local/share/devin-dispatch/tasks/20261222-093852-decision-needed-from-tony-when/transcript.json
+    | devin-task-20261222-093852-decision-needed-from-tony-when.service: Consumed 10min 43.796s CPU time, 456.1M
+    memory peak, 0B memory swap peak.'
+  verified: true
 comms:
 - at: 2026-12-22 09:21
   from: chaba
@@ -163,8 +167,35 @@ comms:
     200, kanban timers armed. Defects found+fixed live: (1) idc03 5 socket units raced tailscaled at boot -> restarted,
     :4000 verified 200, watchdog green — recurrence carded SYS-2981; (2) tony-dell ollama-tailnet-fwd.socket same
     race -> fixed, :11446 verified end-to-end; (3) tony-dell '
+- at: 2026-12-22 10:08
+  from: idc02
+  text: 'finished (ok): exit=0 /.local/share/devin-dispatch/tasks/20261222-093852-decision-needed-from-tony-when/transcript.json
+    | devin-task-20'
+- at: 2026-12-22 10:08
+  from: chaba
+  text: ran under executor=devin provider=devin
+- at: 2026-12-22 10:08
+  from: chaba
+  text: pushed dispatch/20261222-093852-decision-needed-from-tony-when to origin
+- at: 2026-12-22 10:08
+  from: chaba
+  text: 'test gate skipped: pre-existing baseline test failure'
+- at: 2026-12-22 10:08
+  from: chaba
+  text: merge push needed 2 attempts — origin/<base> moved during the gate (fetch+rebase retry)
+- at: 2026-12-22 10:08
+  from: chaba
+  text: 'test gate: failure(s) identical to base (pre-existing) — not blocking: tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_meta_json_also_recovers,
+    tests/board/test_claim_cycle_races.py::StartPendingCrashTest::test_timeout_with_taskdir_recovers_task_id'
+- at: 2026-12-22 10:08
+  from: chaba
+  text: auto-merged e665607a (dispatch/20261222-093852-decision-needed-from-tony-when) → origin/master
+- at: 2026-12-22 10:08
+  from: chaba
+  text: 'worktree GC: removed worktree /home/tony/CascadeProjects/dispatch-wt-20261222-093852-decision-needed-from-tony-when,
+    branch dispatch/20261222-093852-decision-needed-from-tony-when'
 ref: OPS-2977
 claim:
   since: 2026-12-22 09:37
-  session: 20261222-093852-decision-needed-from-tony-when
 spec_verified: '2026-12-22'
+review_kind: verify
