@@ -1,0 +1,71 @@
+id: chaba-phone-supervisor-reconcile
+title: 'chaba-phone: reconcile nest-agent.py + svc.sh into asymmetric supervisor hierarchy'
+column: backlog
+updated: 2026-12-22 13:13
+spec: 'Two supervisors now coexist on the Honor X5d (chaba-phone): nest-agent.py (watchdog+heartbeat+phone-cmd,
+  built 2026-12-18) and ~/svc.sh (service manager added by a parallel session 2026-12-22). Reconcile into ONE hierarchy
+  to avoid restart storms and split-brain.
+
+
+  TARGET DESIGN (agreed with Tony 2026-12-22):
+
+  - svc.sh = process supervisor, owns ALL leaf services: sshd, telemetry.py, phoneapp.py, dcim-sync-loop.sh AND
+  nest-agent.py. Exponential backoff on restart (e.g. 3 fails -> 5min cooldown) so a crashing service can''t hot-loop
+  the MT6768.
+
+  - nest-agent.py = phone-home logic only (heartbeat -> /job honor-x5d, phone-cmd channel) + LAST-RESORT check that
+  svc.sh is alive; if dead it runs start-all.sh. REMOVE its heal() checks for leaf services — svc.sh owns those.
+
+  - All restart paths serialize through start-all.sh under flock (no double-spawn). nest-agent keeps its pidfile
+  single-instance guard.
+
+  - Boot chain unchanged: ~/.termux/boot/00-start.sh -> start-all.sh -> svc.sh -> leaves.
+
+
+  RULES: one owner per service; pgrep patterns must be verified live (pgrep -f ''sshd.*8022'' never matches — check
+  actual cmdline first); document the terminal case honestly (both dead -> only Termux reopen/boot revives; native
+  foreground service is OPS-0075).
+
+
+  VERIFY: kill each service in turn, confirm exactly one restart by the correct owner; kill svc.sh, confirm nest-agent
+  revives it; kill nest-agent, confirm svc.sh revives it; check no duplicate processes after 24h. Update MDDB chaba-phone/device-state
+  when done.
+
+
+  COORDINATION: multiple sessions are active on this device — read card OPS-0061 comms + MDDB chaba-phone/device-state
+  first; claim this card before hands-on work.'
+ref: OPS-3008
+comms:
+- at: 2026-12-22 13:13
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 13:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-termux-boot-did-not-restore-9494a6'' (backlog/idle
+    shares 8022, boot, honor, kill, phoneapp, sshd)'
+- at: 2026-12-22 13:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''honor-phone-native-app'' (backlog/idle shares honor, native, x5d)'
+- at: 2026-12-22 13:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares
+    boot, coexist, foreground)'
+- at: 2026-12-22 13:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-pilot-candidates-strategy-registry-dsr-7c05e3'' (backlog/idle
+    shares actual, multiple)'
+- at: 2026-12-22 13:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''converge-tony-macbook-devin-mcp-config-j-d1a652'' (backlog/idle
+    shares document, hand)'
+- at: 2026-12-22 13:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares 5min,
+    boot)'
+- at: 2026-12-22 13:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''merge-sweep-spec-gap-chain-budget'' (backlog/idle shares chain,
+    unchanged)'
+- at: 2026-12-22 13:13
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board2-needs-you-parity'' (backlog/queued shares unchanged)'
