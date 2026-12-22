@@ -24,7 +24,7 @@ if [ ! -f "$HOME/.config/oauth2-proxy/emails.txt" ]; then
 fi
 
 systemctl --user daemon-reload
-for u in oauth2-proxy-music oauth2-proxy-viz oauth2-proxy-photos; do
+for u in oauth2-proxy oauth2-proxy-viz oauth2-proxy-photos; do
   systemctl --user try-restart "$u.service" 2>/dev/null || \
     systemctl --user start "$u.service" 2>/dev/null || true
 done
