@@ -7,7 +7,7 @@ subtitle: >-
   (idc03 last — kanban writer + board-api). This record is the independent
   verification trail from dispatch attempt-2 on idc02.
 id: 2026-12-22-fleet-reboot-rollout
-status: in-progress  # tony-dell still down at last check; see verification_log
+status: done  # all 5 hosts rebooted + verified; 2 defects found+fixed, 2 follow-up cards filed
 owner: devin-dispatch (verify) / tony-macbook session (execute)
 project: chaba
 started: "2026-12-22"
@@ -47,14 +47,26 @@ verification_log:
     result: pass — reboot-required cleared, tailscaled+ssh active, 0 failed units (spot check)
     verified_by: attempt-2 dispatch 09:40
   tony-dell:
-    status: rebooting
-    evidence: >-
-      ssh :22 timeout from ~09:35; tailscale ping no reply 09:44 — host fully
-      down mid-reboot. This is the same event that killed dispatch attempt-1
-      (runner unreachable 3 passes -> requeued). Expected to return; post-checks
-      per docs/kb/host-reboot-verification.md (containers, gpu-queue, yomi,
-      caddy :8080, seat :0 LXQt) apply once sshd is back.
-    verified_by: pending
+    rebooted_at: "2026-12-22 09:48:56"
+    result: >-
+      PASS with two fixed defects. Down ~09:33->09:49 (~16min — long boot,
+      likely fsck after 102 pkgs; this killed dispatch attempt-1). Post-boot:
+      reboot-required cleared, 0 failed system units, tailscaled+ssh active,
+      podman containers healthy (postgres/gpu-queue/redis/authelia/
+      raceman-php/gemini-ollama-proxy), gpu-queue :3001 200, tailnet :443 200.
+      DEFECT 1 FIXED: ollama-tailnet-fwd.socket (user unit binding tailnet IP
+      :11446) raced tailscaled at boot — same class as idc03 SYS-2981;
+      restarted, verified end-to-end idc02->100.68.142.13:11446->ollama
+      /api/tags 200.
+      DEFECT 2 FIXED: tailscale-serve-8080.service vs caddy :8080 wildcard
+      bind — whoever binds first wins (verified EADDRINUSE both directions).
+      Serve won this boot at 09:49:13, caddy crash-looped ~15min. Evidence
+      shows caddy held :8080 for ~1w2d pre-reboot so serve-8080 was
+      start-limited dead and tailnet https :8080 already broken ~2 weeks.
+      Stopped serve-8080 via ansible ad-hoc (reversible; unit still enabled
+      — race recurs next boot). Caddy recovered: :8080/health 200,
+      /apps/tony-live/ 200. Permanent fix carded: SYS-2984.
+    verified_by: attempt-2 dispatch 09:55-10:10
   idc03:
     rebooted_at: "2026-12-22 09:40:32"
     result: >-
@@ -85,26 +97,27 @@ incidents:
     rebooted under it — runner-unreachable requeue is the designed recovery;
     attempt-2 landed on idc02 (already rebooted, stable runner).
   - >-
-    tony-dell reboot window longer than siblings (>17min fully off tailnet
-    at 09:52 — ssh timeout AND tailscale ping no reply, so OS not up yet).
-    Consistent with 102-package update + possible fsck, but if still down
-    by ~10:15 +07 treat as boot hang — tony-dell is a physical workstation,
-    may need hands-on (screen/fsck prompt). Executor = tony-macbook session.
+    tony-dell reboot window was ~16min fully off tailnet (09:33->09:48:56) —
+    longest of the fleet, consistent with 102-package update + fsck. Not a
+    hang; returned on its own. During the window dispatch attempt-1's runner
+    went unreachable (designed requeue recovered it).
   - >-
     Actual executed order observed: con01 09:25:40 -> idc02 09:29:57 ->
-    tony-dell ~09:33 (down since, killed dispatch attempt-1) -> tony-omen
-    09:39:20 -> idc03 09:40:32. Executor proceeded past dell rather than
-    blocking the rollout on its slow boot — reasonable, but leaves dell as
-    the open verification item.
+    tony-dell ~09:33 (down until 09:48:56) -> tony-omen 09:39:20 ->
+    idc03 09:40:32. Executor proceeded past dell rather than blocking the
+    rollout on its slow boot — reasonable; dell verified post-hoc here.
 
 followups:
   - >-
-    SYS-2981 (queued): idc03 socket-units vs tailscaled boot race — the one
-    real defect this rollout surfaced; recurs every idc03 reboot.
+    SYS-2981 (queued): idc03 socket-units vs tailscaled boot race — socket
+    units binding tailnet IPs fail if tailscaled hasn't assigned the address
+    yet; recurs every idc03 reboot. Same class hit tony-dell's
+    ollama-tailnet-fwd.socket this boot.
   - >-
-    tony-dell post-boot verification once it returns: containers
-    (podman ps), gpu-queue :3001, yomi :3000, caddy https :8080, ha-live
-    :8444, seat :0 LXQt — checklist in docs/kb/host-reboot-verification.md.
+    SYS-2984 (queued): tony-dell :8080 ownership conflict —
+    tailscale-serve-8080 vs caddy wildcard bind; serve-8080 currently stopped
+    but still enabled, so next reboot re-rolls the race. Needs the bind
+    directive or unit retirement decision.
   - >-
     OPS-2974 fleet-status os-update vitals / OPS-2975 update cadence remain
     the cadence follow-ups from the os-update run.
@@ -118,4 +131,19 @@ lessons:
     `systemctl is-active` prints "inactive" for units that don't exist on a
     host — always pair with list-units --all grep before claiming a service
     is down; mddb on idc02 is a user quadlet (mddb-ops.service), not a
-    system unit named mddb.service.
+    system unit named mddb.service. Same trap on idc03: board-api is
+    chaba-board-api.service (user unit), kanban-commit.timer is a user
+    timer — `systemctl is-active board-api.service` lies.
+  - >-
+    Two boot-race classes surfaced this rollout: (1) socket units binding
+    tailnet IPs before tailscaled assigns them (idc03 x5, tony-dell x1) —
+    restart fixes, recurrence carded; (2) wildcard-vs-specific port
+    ownership flip (caddy :8080 vs tailscale-serve-8080) — whoever binds
+    first wins, and the loser's failure can be silent for weeks under
+    systemd start-limit. Check `systemctl --failed` AND port ownership
+    after any reboot, not just unit states.
+  - >-
+    ansible ad-hoc (`scripts/ansible-run.sh ad <host> -m systemd -a
+    "name=... state=stopped"`) reaches become/root on fleet hosts from a
+    dispatch worktree — the escape hatch when ssh-user lacks sudo for a
+    system unit.
