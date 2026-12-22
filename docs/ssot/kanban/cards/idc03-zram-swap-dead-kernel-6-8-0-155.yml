@@ -2,7 +2,7 @@ id: idc03-zram-swap-dead-kernel-6-8-0-155
 title: 'idc03: zram-swap.service crash-looping since 09:40 reboot — kernel 6.8.0-155 lacks zram module, swap down
   ~12GB->4GB'
 column: doing
-updated: 2026-12-22 14:08
+updated: 2026-12-22 14:17
 brief: 'idc03 rebooted 2026-12-22 09:40 onto kernel 6.8.0-155. Since then zram-swap.service fails every ~5s (restart
   counter >2900): zram-swap-setup.sh exits 1 with zramctl: no free zram device found because modinfo zram -> Module
   zram not found (kernel extras for 6.8.0-155 not installed). /proc/swaps now shows only /swapfile 4GB; earlyoom
@@ -137,6 +137,13 @@ comms:
 - at: 2026-12-22 14:08
   from: devin
   text: dispatch picked up on idc02 — verifying live state then running playbooks/zram-swap-deploy.yml --limit idc03
+- at: 2026-12-22 14:17
+  from: devin
+  text: 'DONE+verified live: re-converged playbooks/zram-swap-deploy.yml --limit idc03 — installed linux-modules-extra-6.8.0-155-generic
+    (only missing piece; unit/scripts already matched). zram-swap.service active ExecMainStatus=0, zramctl /dev/zram0
+    zstd 8G prio 100, /proc/swaps lists it, NRestarts flat at 3124, swap total 12287MiB (~12GB). Other kernel modules:
+    0 lsmod entries unresolved under 155, systemctl --failed=0. audit-hosts --host idc03 run — zram-swap enabled,
+    no delta (remaining deltas pre-ex'
 ref: OPS-3018
 claim:
   since: 2026-12-22 14:07
