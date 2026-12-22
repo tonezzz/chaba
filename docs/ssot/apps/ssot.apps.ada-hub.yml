@@ -7,13 +7,15 @@ sections:
     layout: list
     items:
       - label: Top tabs
-        text: "🎙 Voice | 💬 Chat | 🎵 Music | 📷 Photos | 👥 Personas — single-page app at /apps/ada/ on tony-dell. PWA manifest + icon for Add-to-Home-Screen install. Voice/Chat iframes lazy-load on first tab activation."
+        text: "🎙 Voice | 💬 Chat | 🎵 Music | 📷 Photos | 👥 Personas — single-page app at /apps/ada/ on tony-dell. PWA manifest + icon for Add-to-Home-Screen install. Chat iframe lazy-loads on first tab activation; Voice is hub-native (voice.js, no iframe)."
       - label: Personas tab
         text: "Cards for the three live ada-voice backends — Chaba (tony, idc03:8002 /apps/ha/ada-tony/), Ada-Michael (idc03:8003 /apps/ha/ada-michael/), Kaewta (idc03:8007 /apps/ha/ada-kk/). Live-status dot per persona via fetch-then-no-cors ping of <base>api/health (persona APIs send no CORS headers, so the ping only proves reachability, not payload). Select sets the active persona (localStorage ada_hub_persona) used by Voice/Chat tabs; per-instance memory/HA/tools stay isolated — the hub routes, never merges. ada-dev excluded (lab lane)."
-      - label: Voice + Chat tabs (v1)
-        text: "iframe-embed the selected persona's existing PWA — zero new voice/chat code. Voice frame loads persona base URL; Chat frame loads <base>chat.html (ada-chat-card). Iframes are created lazily on first activation of their tab (frameLoaded flag) so the hub shell stays light. Native hub ws client is P4."
+      - label: Voice tab — hub-native ws client (P4)
+        text: "voice.js speaks the ada-voice /ws protocol directly (same as pwa/app.js): PCM16 16kHz mic frames up, PCM16 24kHz playback via AudioWorklet, JSON control events (ready/transcripts/response_*/speaker/bark), local VAD speech_started|stopped, text turns via {type:text}. Socket dials the persona backend DIRECTLY — wss://idc03.../apps/ha/<lane>/ws?device_id=<id>&api_key=<key> — so it works on any edge — ws has no CORS. Auth = per-persona Ada API key entered once (localStorage ada_hub_voice_keys, device id ada_hub_device_id); REST preflight GET /api/auth/status + POST /api/auth/session run same-origin through the edge persona routes when available (edges proxy /apps/ha/ada-{tony,michael,kk} since 2026-12-22 — ada-kk route added for this). Handshake rejection (HTTP 403) surfaces the unlock card; issued keys bound to another device need a re-pair in the persona PWA. Cross-persona handoff: switching the active persona while live drops the socket and reconnects to the new backend (each keeps its own session/memory — no context transfer)."
+      - label: Chat tab
+        text: "iframe-embed the selected persona's chat surface — <base>chat.html (ada-chat-card), lazy-loaded on first activation."
       - label: Music tab
-        text: "Navidrome Subsonic client against /apps/navidrome/rest/* (same-origin Caddy proxy -> tony-dell :4533 -> rclone gdrive:KK-Music). Search bar (search3 across song+album), album grid with cover art -> tracklist -> bottom player bar with queue, prev/next, per-track 🎆 visualize (opens /apps/viz/?src=<stream-url>&theme=spectrum&auto=1). Load-more pagination via getAlbumList2 offsets. Auth = Subsonic token t=md5(pw+salt) computed client-side; password entered once, only the token is stored (localStorage ada_hub_navauth) — raw password never persisted."
+        text: "Navidrome Subsonic client against https://tony-dell.taila0626a.ts.net/apps/navidrome/rest/* (absolute edge URL — navidrome is tony-dell-web only; ACAO:* makes cross-origin work from any edge). Search bar (search3 across song+album), album grid with cover art -> tracklist -> bottom player bar with queue, prev/next, per-track 🎆 visualize (opens /apps/viz/?src=<absolute-stream-url>&theme=spectrum&auto=1), and 📺 cast-to-screens toggle (POST /api/input-bridge/viz {src,theme} — vcast displays polling /viz-now follow the now-playing track; auto-casts on every track change while on, viz:false on off). Load-more pagination via getAlbumList2 offsets. Auth = Subsonic token t=md5(pw+salt) computed client-side; password entered once, only the token is stored (localStorage ada_hub_navauth) — raw password never persisted."
       - label: Photos tab
         text: "Immich REST client — server URL (default /apps/immich, the same-origin edge proxy added 2026-12-22: ssot.routes.yml kind=proxy -> con01 tailnet :2283; legacy stored absolute URLs still work) + API key entered once (localStorage ada_hub_immich). Recents via POST /api/search/metadata {size,page,albumIds[]} (NOTE: GET /api/assets does not exist on Immich v3.x — 404), album list via GET /api/albums, thumbnails GET /api/assets/{id}/thumbnail?size=preview|thumbnail fetched as blobs with x-api-key (img tags can't send headers; Immich sends no CORS headers so same-origin proxy is required). Public edge pending card immich-public-edge-photos."
   - title: Auth model (v1 -> later)
@@ -21,22 +23,30 @@ sections:
     layout: list
     items:
       - label: v1 — device-entered creds
-        text: "Navidrome password and Immich API key are typed once per device and kept in localStorage. Tailnet-only surface, acceptable for v1 per Tony 2026-12-22."
+        text: "Navidrome password, Immich API key, and per-persona Ada voice keys are typed once per device and kept in localStorage. Tailnet-only surface, acceptable for v1 per Tony 2026-12-22. No secrets in page source — tokens/keys live only in device storage."
+      - label: caveat — cast token at rest
+        text: "The 📺 screens-cast posts the navidrome stream URL (which embeds the Subsonic s+t token) to input-bridge; it persists in viz-now.json on idc03 until the next assignment. Tailnet-only file, same trust domain as the bridge — flagged for the server-side cred proxy follow-up."
       - label: later — server-side proxy
-        text: "board-api or input-bridge injects navidrome/immich credentials server-side so no secret touches the client — planned follow-up, not in P0-P3."
+        text: "board-api or input-bridge injects navidrome/immich/ada credentials server-side so no secret touches the client — planned follow-up, not in P0-P4."
   - title: Phases
     icon: "🧭"
     layout: list
     items:
-      - label: P0-P2 shipped in first cut
-        text: "Hub shell + persona cards + iframe voice/chat + full Music tab + Photos tab all landed together 2026-12-22 (smaller than phased plan — music/photos were already verified live)."
-      - label: P3-P4 remaining
-        text: "P3 native hub voice client (replace iframe), cross-persona handoff, now-playing -> viz/screens cast via /api/input-bridge/viz, server-side cred proxy, TWA/APK wrap if wanted."
+      - label: P0-P3 shipped 2026-12-22
+        text: "Hub shell + persona cards + music + photos + iframe voice/chat landed in dispatches 25691222-1253xx and 25691222-130512 (commits 6e9f2e1f50e, 5705778b5bd)."
+      - label: P4 shipped 2026-12-22
+        text: "Hub-native ws voice client (voice.js), cross-persona handoff, now-playing -> viz/screens cast, ada-kk edge route, viz crossorigin for cross-origin streams — this dispatch."
+      - label: Remaining (not this card)
+        text: "server-side cred proxy, public edges (kk-music-public-edge / immich-public-edge-photos), TWA/APK wrap."
   - title: Files
     icon: "📁"
     layout: list
     items:
       - label: stacks/web/public/apps/ada/
-        text: "index.html + app.js + manifest.json + icon.svg — static app, served by web container /srv/public catch-all. Registered in apps.yml (id ada-hub) + ssot.routes.yml (kind static)."
+        text: "index.html + app.js + voice.js + manifest.json + icon.svg — static app, served by web container /srv/public catch-all. Registered in apps.yml (id ada-hub) + ssot.routes.yml (kind static)."
       - label: Immich edge proxy
-        text: "ssot.routes.yml route id=immich (kind proxy, /apps/immich/* -> 100.72.146.39:2283, edges tony-dell-web + idc02-web-srv) + matching handle blocks in stacks/web/Caddyfile and generated idc02 web-srv Caddyfile. Live on tony-dell edge 2026-12-22; idc02 web-srv Caddyfile updated on host but the web container's single-file bind mount is stale (see card caddy-converge-stale-bind-mount) — needs container recreate to pick up."
+        text: "ssot.routes.yml route id=immich (kind proxy, /apps/immich/* -> 100.72.146.39:2283, edges tony-dell-web + idc02-web-srv) + matching handle blocks in stacks/web/Caddyfile and generated idc02 web-srv Caddyfile. Live on tony-dell edge 2026-12-22; idc02 web-srv Caddyfile updated on host but the web container's single-file bind mount is stale (see card caddy-converge-stale-bind-mount / OPS-3014) — needs container recreate to pick up."
+      - label: Persona edge routes
+        text: "ssot.routes.yml routes ada-tony / ada-michael / ada-kk (kind proxy -> https://idc03.taila0626a.ts.net, ws /ws) + handle blocks in stacks/web/Caddyfile, ansible/files/idc02/web-srv/Caddyfile, ansible/files/tony-omen/web/Caddyfile. ada-kk added 2026-12-22 — live on tony-dell after caddy reload; idc02 picks it up after the OPS-3014 container recreate."
+      - label: viz cross-origin audio
+        text: "stacks/web/public/apps/viz/app.js sets crossorigin=anonymous on its media elements so director-cast absolute stream URLs (navidrome ACAO:*) analyse correctly from any edge origin."

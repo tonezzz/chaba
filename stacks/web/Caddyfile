@@ -213,6 +213,17 @@ http://127.0.0.1:8080 {
 		}
 	}
 
+	# Kaewta persona lane (ada-kk :8007) — same-origin for ada-hub native
+	# voice REST+ws; added 2026-12-22 (route ada-kk in ssot.routes.yml).
+	handle /apps/ha/ada-kk {
+		redir * /apps/ha/ada-kk/ 308
+	}
+	handle /apps/ha/ada-kk/* {
+		reverse_proxy https://idc03.taila0626a.ts.net {
+			header_up Host idc03.taila0626a.ts.net
+		}
+	}
+
 	handle /apps/ada_ha_tony {
 		redir * /apps/ha/ada-tony 308
 	}
