@@ -157,6 +157,20 @@ pull the 5 MB `/cards` dump for one fact; `/card/<id>` and
   fail-open on any error. Expect ~1-2 advisory refs on a typical
   create; treat them as "look before you dispatch", not proof of a
   duplicate.
+- **`/card` field caps — `note` overflow folds into `spec`** (card
+  `ops-mddb-cms-vector-search-latency-recall-20261222-spec-gap`,
+  2026-12-22): `note` is stored capped at 500 chars (it is the board's
+  status line AND the title+note dispatch-prompt fallback for
+  spec-less cards). Before this fix the tail was dropped silently —
+  three cards filed 2026-12-22 ~06:58 all lost their done-conditions
+  mid-sentence, producing spec-gap remainder cards (and, on older
+  cards, spec-gap-spec-gap chains). Now a `note` longer than 500 chars
+  keeps `note[:500]` and folds the remainder into `spec` (full
+  `title+note` when no spec was given, else appended under a
+  `[note overflow]` marker; both bounded by the 12000-char spec cap)
+  plus a `note exceeded 500 chars` comms audit line. Long specs
+  belong in `spec:` directly — the fold is the safety net, not the
+  contract.
 - **`action.verify_*` — the held-out verifier contract** (card
   `doc-draft-verifier-semantic-gap`, 2026-11-24): `/card` admits
   `verify_contains`, `verify_sections`, `verify_regex`, and

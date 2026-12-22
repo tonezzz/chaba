@@ -4586,6 +4586,22 @@ def do_create(body: dict, frm: str) -> dict:
         {"at": now(), "from": frm,      # classification notes land
          "text": str(body.get("text") or  # before the first comms entry
                     "card captured via board-api")[:500]})
+    if len(note) > 500:
+        # note doubles as the dispatch prompt fallback (title+note)
+        # for spec-less cards — a silent cut drops authored
+        # done-conditions (ops-mddb-cms-vector-search-latency-
+        # recall-20261222 spec-gap chain, 2026-12-22). Preserve the
+        # overflow in spec, the field dispatch actually reads.
+        spec_now = str(card.get("spec") or "")
+        if spec_now.strip():
+            card["spec"] = (spec_now + "\n\n[note overflow]\n"
+                            + note[500:])[:12000]
+        else:
+            card["spec"] = (title + "\n\n" + note)[:12000]
+        card["comms"].append(
+            {"at": now(), "from": "chaba",
+             "text": f"note exceeded 500 chars — tail folded into spec "
+                     f"({len(note)} chars)"})
     if auto_armed and str(_act(card).get("status") or "") == "queued":
         # a manual classification inside _apply_classify_at_queue parks
         # the card idle again — only claim the arm when it survived
@@ -11815,6 +11831,23 @@ def _selftest() -> None:
     assert c5["brief"] == "short brief" and c5["priority"] == "high"
     assert c5["tags"] == ["report-session-loop", "x"]
     assert c5["program"] == "ada-tools" and c5["blocked_by"] == "other-card"
+    # note >500 folds the tail into spec instead of silently dropping it
+    # (note is the title+note dispatch fallback for spec-less cards)
+    do_create({"title": "note fold", "id": "spawn-note1",
+               "note": "Context: " + "x" * 600 + " TAIL-MARKER"}, "devin")
+    cn1 = mkfile("spawn-note1")
+    assert len(cn1["note"]) == 500
+    assert cn1["spec"].startswith("note fold\n\nContext: ")
+    assert cn1["spec"].endswith("TAIL-MARKER")
+    assert any("tail folded into spec" in m["text"] for m in cn1["comms"])
+    do_create({"title": "t", "id": "spawn-note2", "spec": "real spec",
+               "note": "y" * 600 + " NOTE-TAIL"}, "devin")
+    cn2 = mkfile("spawn-note2")
+    assert cn2["spec"].startswith("real spec\n\n[note overflow]\n")
+    assert cn2["spec"].endswith("NOTE-TAIL")
+    do_create({"title": "t", "id": "spawn-note3",
+               "note": "short note"}, "devin")
+    assert "spec" not in mkfile("spawn-note3")
     # column=review create stamps the close-out contract default
     # (ssot-card-schema-producer-fields) — explicit review_kind wins,
     # non-review columns stay untouched

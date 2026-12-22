@@ -1,0 +1,77 @@
+title: board-api /card note>500 silent truncation — root cause + spec-fold fix
+subtitle: spec-gap remainder of ops-mddb-cms-vector-search-latency-recall-20261222 — recover unseen done-conditions, fix recurrence
+icon: wrench
+version: 1
+
+card: ops-mddb-cms-vector-search-latency-recall-20261222-spec-gap
+parent_card: ops-mddb-cms-vector-search-latency-recall-20261222
+date: 2026-12-22
+dispatch: 20261222-073504-remainder-of-ops-mddb-cms-vect
+
+summary: |
+  The parent card's spec_coverage gap was "(possible unseen
+  done-conditions — card note truncated at capture)". Investigation
+  found the truncation is a board-api bug, not a capture accident:
+  POST /card stores `note` as `note[:500]` (scripts/board/board-api.py
+  do_create) with no warning. The card's note is exactly 500 chars and
+  ends mid-word ("...rescore/disk I/O ac"). Because `spec:` was absent,
+  the dispatch prompt fell back to title+note — so the unseen
+  done-conditions were genuinely lost from the prompt.
+
+root_cause: |
+  - `note` is dual-purpose: board status line AND the dispatch prompt
+    fallback (`dispatch_task.build_task_text`: `spec or title+\n+note`).
+  - do_create capped it at 500 chars silently; `spec` allows 12000,
+    `help` 4000 — note was the only spec-relevant field with a tight
+    silent cap.
+  - board-api does not log request bodies, so the original note text
+    is unrecoverable (checked: card YAML at creation commit
+    7e76287907f already truncated; no MDDB/session artifact carries
+    the full text).
+
+blast_radius: |
+  Scan of docs/ssot/kanban/cards/*.yml for notes at the 500-char cap:
+  ~14 live cards carry truncated notes, including three filed in the
+  same minute on 2026-12-22 ~06:58-06:59 by one session
+  (ops-mddb-cms-vector-search-latency-recall-20261222 MEM-2962,
+  ops-mddb-cms-jobruns-prune-bbolt-compact-20261222 MEM-2964,
+  ada-memory-stale-draft-backlog-triage-20261222 ADA-2963) — all cut
+  mid-sentence. Older spec-gap chains in git history show the
+  recursion this produces (mddb-embed-throughput-idc03-spec-gap x4+,
+  now archived). Cards written directly to files (runner-auto-*,
+  review-digest) exceed 500 — the cap only applies to the API door.
+
+fix: |
+  scripts/board/board-api.py do_create: a `note` longer than 500 chars
+  still stores `note[:500]` but now folds the remainder into `spec` —
+  the full `title+\n\n+note` when no spec was given (exactly what the
+  dispatch fallback would have built), else appended under a
+  `[note overflow]` marker; both bounded by the 12000-char spec cap.
+  A `note exceeded 500 chars — tail folded into spec` comms audit line
+  lands on the card. Selftest coverage added (spawn-note1/2/3).
+
+verification: |
+  - `python3 scripts/board/board-api.py --selftest` → selftest ok
+  - `python3 -m pytest tests/board/test_board_api_mutations.py` → 37 passed
+  - `python3 -m pytest tests/board/test_ref_allocation.py` → 3 passed
+    (was failing: process-global `_ref_hi_mem`/`_ref_seed_hi` leaked a
+    prior test's ADA-9000 high-water into fresh-CARD_DIR tests,
+    suppressing `.ref-seq` writes — pre-existing isolation bug,
+    fixed by resetting both caches in setUp)
+  - Full tests/board run: 1619 passed; remaining failures are
+    environmental, unrelated to this change — control_pane tests need
+    gitignored generated files absent from worktrees, and ~15
+    runner_agent tests fail on the live `devin-lane gate: fleet devin
+    rate-limit hold` state active on this host at run time.
+  - Live behavior unchanged for notes <=500 chars; >500 now preserves
+    the tail in the field dispatch reads.
+
+followups: |
+  - ~14 already-truncated live cards keep their lost tails (text
+    unrecoverable); cards still in-flight with truncated specs
+    (ada-memory-stale-draft-backlog-triage-20261222, dispatch
+    20261222-072213 on idc02) may declare their own spec-gap remainders
+    — that is the loop working as designed now that the cause is fixed.
+  - Card creators should still prefer `spec:` for done-conditions;
+    the fold is the safety net. Documented in
+    docs/kb/board-api-write-door.md.

@@ -35,6 +35,11 @@ class RefAllocationTest(unittest.TestCase):
         self.cards.mkdir()
         self._old_card_dir = self.mod.CARD_DIR
         self.mod.CARD_DIR = self.cards
+        # module-level ref caches are process-global — each test gets a
+        # fresh CARD_DIR, so reset them or a prior test's high-water
+        # (e.g. ADA-9000) suppresses .ref-seq writes in this one
+        self.mod._ref_hi_mem["n"] = 0
+        self.mod._ref_seed_hi["n"] = None
         self.commit_patch = patch.dict("os.environ", {"BOARD_API_COMMIT": "0"})
         self.commit_patch.start()
         self.addCleanup(self.commit_patch.stop)
