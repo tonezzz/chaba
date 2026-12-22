@@ -255,6 +255,19 @@ CUSTOM_BLOCKS = {
 		file_server browse
 	}
 """,
+    "guac": """
+	handle /apps/guac {
+		redir * /apps/guac/ 308
+	}
+	# Guacamole webapp lives at the upstream /guacamole context. handle_path
+	# strips /apps/guac, then rewrite re-prefixes /guacamole so all app
+	# assets and the websocket-tunnel endpoint stay same-origin. Caddy
+	# reverse_proxy upgrades the guacd websocket automatically.
+	handle_path /apps/guac/* {
+		rewrite * /guacamole{uri}
+		reverse_proxy 127.0.0.1:8090
+	}
+""",
     "api-status-data": """
 	handle /api {
 		redir * /api/ 308

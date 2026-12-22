@@ -366,6 +366,20 @@ http://127.0.0.1:8080 {
 		reverse_proxy 100.92.65.6:8000
 	}
 
+	# Apache Guacamole pilot (browser RDP/SSH) — quadlets guacd+guacamole
+	# on tony-dell, JDBC auth in chaba-postgres-16. The webapp lives at the
+	# upstream /guacamole context: handle_path strips /apps/guac, rewrite
+	# re-prefixes /guacamole so assets + websocket-tunnel stay same-origin.
+	# reverse_proxy upgrades the guacd websocket automatically. Auth is
+	# guacamole's own login; tailnet/LAN edge only (no public route).
+	handle /apps/guac {
+		redir * /apps/guac/ 308
+	}
+	handle_path /apps/guac/* {
+		rewrite * /guacamole{uri}
+		reverse_proxy 127.0.0.1:8090
+	}
+
 	handle /apps/vms-snap {
 		redir * /apps/vms-snap/ 308
 	}
