@@ -23,6 +23,7 @@ import os
 import re
 import subprocess
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
 
@@ -97,9 +98,20 @@ def _search(url: str) -> list[dict]:
         headers={"content-type": "application/json"},
         method="POST",
     )
-    with urllib.request.urlopen(req, timeout=15) as response:
-        value = json.load(response)
-    return value if isinstance(value, list) else []
+    # idc03's mddb (:11026) spikes past the 15s socket timeout under load —
+    # one retry absorbs transient slowness; a still-down MDDB fails fast
+    # enough for the broker's 5min cadence either way.
+    last_err = None
+    for attempt in range(2):
+        try:
+            with urllib.request.urlopen(req, timeout=15) as response:
+                value = json.load(response)
+            return value if isinstance(value, list) else []
+        except (TimeoutError, urllib.error.URLError) as e:
+            last_err = e
+            if attempt == 0:
+                time.sleep(2)
+    raise last_err
 
 
 def _parse(doc: dict) -> dict | None:
