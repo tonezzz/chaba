@@ -6836,6 +6836,40 @@ data/news_sentiment.csv — signal evaluation needs ~30d of history.
     Install: render-jobs.py --host tony_dell --ids
     set50-review-watch --install after merge + repo-sync on
     tony-dell.'
+- id: set-flow-daily
+  name: SET investor-type flow collector — daily trailing-5d accrual (foreign/institution/proprietary/individual net THB)
+  host: tony_dell
+  dispatch: systemd
+  emit_run: true
+  on_calendar: '*-*-* 08:45:00'
+  persistent: true
+  timeout: 5m
+  exec: /usr/bin/xvfb-run -a %h/CascadeProjects/chaba/experiments/gold-thb-usd-causality/.venv/bin/python %h/CascadeProjects/chaba/experiments/fdi-sector-impact/research/fetch_set_investor_type.py
+  condition_path: '%h/CascadeProjects/chaba/experiments/fdi-sector-impact/research/fetch_set_investor_type.py'
+  note: 'Card lab-set-foreign-flow-signal addendum (Tony 2026-12-18):
+    "arm a daily snapshot job on the set.or.th investor-type endpoint
+    (trailing ~5d rolling) — becomes our own daily history in ~3
+    months regardless of study outcome." The collector
+    research/fetch_set_investor_type.py was committed with the flow
+    study but NEVER armed — no unit, no set_flow_daily.csv; every day
+    unarmed is a day of trailing-5d history lost permanently (the API
+    serves only ~5 trading days back, date params ignored). Daily
+    08:45 ICT: warmed-Chrome playwright fetch of
+    /api/set/market/{SET,MAI}/investor-type-chart (no period -> ~5d
+    daily net buy/sell per type in THB; ?period=1Y -> 13 monthly
+    points) -> upsert experiments/fdi-sector-impact/data/
+    set_flow_{daily,monthly_api}.csv (gitignored data dir). Idempotent
+    by (date,market,type) key; re-runs safe. Composition caveat:
+    investor-type buckets changed 2025-11-16 (TRS foreign->
+    proprietary) — pre/post not strictly comparable (flow_study
+    2026-12-18). Study verdict context: cross-sectional sector signal
+    exists (tourism/estates/operations +3.6-7.2% 3m excess after
+    foreign-buy z>1.5; petrochem_utilities -4.7% after sell z<-1.5)
+    but NO standalone timing rule survives costs — this job accrues
+    the daily series that makes 5d/20d flow z-scores testable going
+    forward. persistent=true critical: gap >5 trading days =
+    permanent hole. Install: render-jobs.py --host tony_dell --ids
+    set-flow-daily --install after merge + repo-sync on tony-dell.'
 - id: set-sector-paper
   name: SET sector-momentum paper ledger — monthly mark-only refresh (LO gated + LS v3 borrow-aware + flat-gold OOS)
   host: tony_dell
