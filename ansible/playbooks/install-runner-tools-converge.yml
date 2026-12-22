@@ -13,6 +13,11 @@
   serial: 1
   any_errors_fatal: false
 
+  vars:
+    converge_units:
+      - runner-tools-converge.service
+      - runner-tools-converge.timer
+
   tasks:
     - name: Ensure user systemd directory exists
       ansible.builtin.file:
@@ -32,10 +37,52 @@
         src: "{{ playbook_dir }}/../systemd/{{ item }}"
         dest: "{{ ansible_facts.user_dir }}/.config/systemd/user/{{ item }}"
         mode: "0644"
-      loop:
-        - runner-tools-converge.service
-        - runner-tools-converge.timer
+      loop: "{{ converge_units }}"
       register: units
+
+    # Prove the code landed: the copy tasks are checksum-gated, but a
+    # silent no-op (wrong dest, read-only mount) would still report no
+    # change. Read back installed bytes and compare to canonical sources.
+    - name: Hash canonical converge script and units on the controller
+      ansible.builtin.stat:
+        path: "{{ item.path }}"
+        get_checksum: true
+        checksum_algorithm: sha256
+      loop:
+        - path: "{{ playbook_dir }}/../../scripts/devin/runner-tools-converge.sh"
+        - path: "{{ playbook_dir }}/../systemd/{{ converge_units[0] }}"
+        - path: "{{ playbook_dir }}/../systemd/{{ converge_units[1] }}"
+      loop_control:
+        label: "{{ item.path }}"
+      register: canonical_stat
+      delegate_to: localhost
+      run_once: true
+
+    - name: Hash installed converge script and units
+      ansible.builtin.stat:
+        path: "{{ item.path }}"
+        get_checksum: true
+        checksum_algorithm: sha256
+      loop:
+        - path: "{{ ansible_facts.user_dir }}/CascadeProjects/chaba/scripts/devin/runner-tools-converge.sh"
+        - path: "{{ ansible_facts.user_dir }}/.config/systemd/user/{{ converge_units[0] }}"
+        - path: "{{ ansible_facts.user_dir }}/.config/systemd/user/{{ converge_units[1] }}"
+      loop_control:
+        label: "{{ item.path }}"
+      register: installed_stat
+      when: not ansible_check_mode
+
+    - name: Fail if installed converge code differs from canonical source
+      ansible.builtin.assert:
+        that:
+          - installed_stat.results[item].stat.checksum == canonical_stat.results[item].stat.checksum
+        fail_msg: >-
+          {{ inventory_hostname }}: installed file #{{ item }} hash
+          {{ installed_stat.results[item].stat.checksum }} != canonical
+          {{ canonical_stat.results[item].stat.checksum }} — install did
+          not land
+      loop: [0, 1, 2]
+      when: not ansible_check_mode
 
     - name: Reload user systemd
       ansible.builtin.systemd_service:

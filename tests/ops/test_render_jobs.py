@@ -378,6 +378,57 @@ class InstallPath(unittest.TestCase):
         self.assertEqual(cmds, [])
         self.assertEqual(written, [])
 
+    def _install_out(self, root, *argv):
+        """Like _install but also returns stdout (identity/no-op evidence)."""
+        home = root / "home"
+        buf = io.StringIO()
+        with mock.patch.object(mod.subprocess, "run") as run, \
+                mock.patch.object(Path, "home", return_value=home), \
+                mock.patch.object(sys, "argv", ["render-jobs.py", *argv]), \
+                contextlib.redirect_stdout(buf):
+            run.return_value.returncode = 0
+            rc = mod.main()
+        return rc, buf.getvalue()
+
+    def test_install_readback_identity_verified(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            man = self._manifest(root)
+            rc, out = self._install_out(
+                root, "--manifest", str(man), "--host", "h1", "--install")
+        self.assertEqual(rc, 0)
+        self.assertIn('"identity": "verified"', out)
+        self.assertIn('"wrote": [', out)
+
+    def test_install_fails_when_readback_differs_from_render(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            man = self._manifest(root)
+            original = Path.write_text
+
+            def tampered(self, data, *a, **k):
+                # simulate a write that silently lands different bytes
+                return original(self, data + "\n# TAMPERED", *a, **k)
+
+            with mock.patch.object(Path, "write_text", tampered):
+                rc, out = self._install_out(
+                    root, "--manifest", str(man), "--host", "h1", "--install")
+        self.assertEqual(rc, 1)
+        self.assertIn('"identity": "MISMATCH"', out)
+        self.assertIn("does not match render", out)
+
+    def test_fail_on_noop_is_loud_for_idempotent_rerun(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            man = self._manifest(root)
+            argv = ("--manifest", str(man), "--host", "h1", "--install")
+            rc1, _ = self._install_out(root, *argv)
+            self.assertEqual(rc1, 0)
+            rc2, out = self._install_out(root, *argv, "--fail-on-noop")
+        self.assertEqual(rc2, 1)
+        self.assertIn("no-op install", out)
+        self.assertIn('"wrote": []', out)
+
 
 class ExpectedServices(unittest.TestCase):
     """AUD-1673 — job-derived expected_services: the audit census must
