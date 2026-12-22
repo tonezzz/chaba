@@ -1,0 +1,49 @@
+title: tony-dell xrdp UFW posture — independent live re-verification (read-only)
+date: 2026-12-22
+dispatch: 20261222-074555-remainder-of-xrdp-consumer-fai
+card: xrdp-consumer-failure-readonly-diagnosis-spec-gap
+parent_card: xrdp-consumer-failure-readonly-diagnosis
+ref: OPS-2966
+scope: |
+  Spec-coverage remainder of the read-only xrdp diagnosis: confirm UFW
+  posture is tailscale0-only for 3389 and the broad LAN rule is absent.
+  Prior dispatch (20261222-071612, merged 92fd6b5f) could not run
+  ufw/nft/iptables as user tony (no NOPASSWD sudo; /etc/ufw/* root-only)
+  and declared this item partial. This run re-verified LIVE, read-only,
+  via ansible ad-hoc become from idc02.
+
+method: |
+  scripts/ansible-run.sh ad tony-dell -m command -a "ufw status verbose"
+  scripts/ansible-run.sh ad tony-dell -m shell -a \
+    "nft list ruleset | grep 3389; iptables-save | grep 3389; ufw status numbered | grep 3389"
+  Ansible become (sudo.ws + vault) — same privilege path the OPS-2947
+  apply used. No mutations; ufw/nft/iptables-save are read-only verbs.
+
+ufw_status_verbose_2026-12-22: |
+  Status: active
+  Logging: on (medium)
+  Default: deny (incoming), allow (outgoing), deny (routed)
+  3389/tcp on tailscale0     ALLOW IN    Anywhere          # rule [23] v4
+  3389/tcp (v6) on tailscale0 ALLOW IN   Anywhere (v6)     # rule [45] v6
+  -> these are the ONLY two 3389 entries; no '3389/tcp ALLOW IN Anywhere'
+     broad rule, no LAN-scoped 3389 allow. Only LAN rule present is
+     80/tcp -> 192.168.2.0/24 (chaba-web cast media, unrelated).
+  Pre-existing iface-wide 'Anywhere on tailscale0 ALLOW IN Anywhere'
+  (all ports, tailnet only) remains — documented as intentionally kept
+  in the OPS-2947 job trail.
+
+kernel_ruleset_2026-12-22: |
+  nft list ruleset: only 3389 matches are
+    iifname "tailscale0" tcp dport 3389 counter packets 0 bytes 0 accept   (v4)
+    iifname "tailscale0" tcp dport 3389 counter packets 0 bytes 0 accept   (v6)
+  iptables-save: single line
+    -A ufw-user-input -i tailscale0 -p tcp -m tcp --dport 3389 -j ACCEPT
+  3389 rule counters read 0 because tailnet 3389 traffic matches the
+  earlier iface-wide tailscale0 accept rule first (rule order) —
+  consistent with the documented pre-existing mesh rule, not drift.
+
+conclusion: |
+  UFW posture CONFIRMED live at both ufw and kernel level: 3389 reachable
+  only on tailscale0; broad LAN 3389 rule absent. Combined with the prior
+  dispatch's causal evidence (xrdp child SIGSEGV predates the 21:43 apply),
+  the firewall delta remains exonerated. No rollback indicated.
