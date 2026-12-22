@@ -1,7 +1,7 @@
 id: ada-grounding-gap-degraded-web-search-invented-gold-price
 title: 'Ada grounding gap: degraded web_search fallback let Ada speak invented gold price'
 column: doing
-updated: 2026-12-22 19:45
+updated: 2026-12-22 20:09
 brief: '2026-12-20 session b3c1d4258b: ada_market_quote kind=gold failed (error ''None'', ADA-2907), Ada fell back
   to web_search which returned degraded duckduckgo answer containing ZERO price digits; Ada then spoke GTA buy 43,400
   / sell 43,500 THB — numbers present in no tool result (actual GTA gold_bar ~59,100/59,300 on 2026-12-21). Model
@@ -137,6 +137,13 @@ comms:
     degr; "Degraded web_search (duckduckgo fallback) can return ok:true with a numberless ; [ada-grounding-gap-degraded-web-search-invented-gold-price]
     possible duplicate/o; [ada-grounding-gap-degraded-web-search-invented-gold-price] [mail-ci-cardify] CI; [ada-ocb-eval-boardapi-timeout-flake]
     primer injected 8 lesson(s): idc02 under l; [audit-fail-ada-market-quote-spec-gap] primer injected 8 less'
+- at: 2026-12-22 20:09
+  from: devin
+  text: 'ADA-2912 done — staged as ada-voice Drop 31 under integrations/ada-voice/ (commits 981f5d13 + 5fdbe3b8
+    on dispatch branch, not pushed). Fix is 3-layer: (1) degraded/duckduckgo web_search results now carry grounding=unverified_fallback
+    + speech_rule inside the payload (no invented figures, every lane); (2) tool_guide.yml + DEFAULT_ADA_INSTRUCTIONS
+    LIVE-FIGURE CLAIMS rule; (3) realtime_provider turn-close guard _figure_grounding_problems armed only on degraded/failed
+    live-data results — figure tok'
 action:
   type: dispatch
   status: running
