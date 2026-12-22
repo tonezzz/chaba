@@ -426,6 +426,34 @@ class AdaVoiceCard extends HTMLElement {
     return null;
   }
 
+  // Same-origin lanes can trade the device key for the HttpOnly
+  // ada_session cookie (POST /api/auth/session) so the ws handshake
+  // carries no api_key — uvicorn access logs print the query string
+  // (SEC-2888). Cross-origin candidates never receive the cookie
+  // (SameSite=Lax, no CORS) — they keep api_key. `path` becomes the
+  // cookie Path, so scope it to this lane's base.
+  async _sessionCookieOk(wsBase) {
+    const proto = location.protocol === "https:" ? "wss:" : "ws:";
+    if (!String(wsBase).startsWith(`${proto}//${location.host}/`)) return false;
+    const apiBase = wsBase.replace(/^ws(s?):/, "http$1:").replace(/\/ws\/?$/, "");
+    try {
+      const r = await fetch(`${apiBase}/api/auth/session`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "X-Device-Id": this._deviceId(),
+        },
+        body: JSON.stringify({
+          api_key: this._apiKey(),
+          device_id: this._deviceId(),
+          path: new URL(apiBase).pathname,
+        }),
+        signal: AbortSignal.timeout(6000),
+      });
+      return r.ok;
+    } catch { return false; }
+  }
+
   // Mint a per-device issued key through HA: script.ada_voice_key creates
   // (or re-pairs) ha-<device8> on the backend and redeems it server-side,
   // returning the raw key. The admin credential never leaves HA.
@@ -476,6 +504,7 @@ class AdaVoiceCard extends HTMLElement {
   }
 
   async _createPlayback() {
+    if (this._playbackContext) return;  // candidate failover retries reuse it
     this._playbackContext = new AudioContext({ sampleRate: AVC_OUTPUT_RATE, latencyHint: "interactive" });
     const workletSource = `
       class PCMPlayer extends AudioWorkletProcessor {
@@ -765,9 +794,14 @@ class AdaVoiceCard extends HTMLElement {
       }
       this._wsBase = this._wsCandidates[this._wsCandIdx];
       this._wsReady = false;
+      // Cookie-first on same-origin lanes (SEC-2888): a successful
+      // session POST means the ws can authenticate via the ada_session
+      // cookie and drop api_key from the URL entirely. Failure keeps the
+      // key — unchanged behavior on proxy-less edges.
+      const cookieOk = await this._sessionCookieOk(this._wsBase);
       const wsUrl = `${this._wsBase}`
         + `?device_id=${encodeURIComponent(this._deviceId())}`
-        + `&api_key=${encodeURIComponent(this._apiKey())}`;
+        + (cookieOk ? "" : `&api_key=${encodeURIComponent(this._apiKey())}`);
       this._socket = new WebSocket(wsUrl);
       this._socket.binaryType = "arraybuffer";
       this._socket.onopen = () => this._setStatus("Connecting to Ada…");
