@@ -1,7 +1,7 @@
 id: ada-ws-apikey-query-log-hygiene
 title: Stop api_key appearing in uvicorn access logs on /ws connects
 column: doing
-updated: 2026-12-22 20:47
+updated: 2026-12-22 20:57
 priority: medium
 tags:
 - ada-voice
@@ -129,6 +129,13 @@ comms:
     as shadowed duplicate lines in another env file (mn01 ada-; Self-removing @reboot verifiers leave dead cron
     lines: check whether the script ; The endpoint needs session auth: POST /auth/session {password:$OPENCHAMBER_UI_PA;
     The wedge-watchdog''s own journal IS the verify dataset: `jour'
+- at: 2026-12-22 20:57
+  from: devin
+  text: 'investigating: option (a) session-cookie ws auth. Backend verified (ada-voice auth.py): websocket_caller
+    falls back to ada_session cookie, enforce_device reads device_id from ws query only (must stay). Clients in
+    chaba repo carrying api_key in ws URL: apps/ada/voice.js (hub), tony-dell/ada-ha/www ada-voice+chat cards (x3
+    copies), roster probeLane, webui-timing.py, chaba-phone ada-ws-spike.py. Plan: same-origin ws + session cookie
+    where edge proxies /apps/ha, api_key fallback preserved.'
 action:
   type: dispatch
   status: running
