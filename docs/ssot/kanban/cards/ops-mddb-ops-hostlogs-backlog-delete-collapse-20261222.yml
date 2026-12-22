@@ -68,3 +68,27 @@ comms:
   from: chaba
   text: 'possible duplicate/overlap: live card ''board-api-ref-allocator-collision'' (review/idle shares cause,
     committed)'
+- at: 2026-12-22 07:14
+  from: devin
+  text: 'raised request mddb-ops-host-logs-delete-path-is-collap-efac3c: mddb-ops host-logs delete path is collapsed
+    (~0.5 docs/s on the 33GB bloated DB; 626k expired backlog; prune-old-docs ke'
+requests:
+- id: mddb-ops-host-logs-delete-path-is-collap-efac3c
+  ask: mddb-ops host-logs delete path is collapsed (~0.5 docs/s on the 33GB bloated DB; 626k expired backlog; prune-old-docs
+    keeps timing out). Which approach should the follow-up take?
+  status: open
+  at: 2026-12-22 07:14
+  from: devin
+  options:
+  - ★ Compact ops bank off-cycle, then extended drain — free ~65G by removing the soaked cms precompact rollback
+    (verified ~30h), run mddb-ops-compact lane, then one long manual prune-old-docs run; restores delete speed AND
+    drains backlog
+  - Wait for Sunday 06:30 ops compact, let nightly sweeps grind the backlog over coming days — zero action now but
+    ~88k/day inflow keeps growing it and delete speed may stay poor even post-compact
+  - Drop & recreate host-logs collection — instant backlog clear, shipper recreates; loses ~290k live (<3d) docs,
+    degrades logs-report.py 7-day baseline for days
+  - Fork/script fix first — smaller delete-batch chunks or a faster expiry path in mddbd, then drain; slowest to
+    land but addresses root cause
+  suggested: ★ Compact ops bank off-cycle, then extended drain — free ~65G by removing the soaked cms precompact
+    rollback (verified ~30h), run mddb-ops-compact lane, then one long manual prune-old-docs run; restores delete
+    speed AND drains backlog
