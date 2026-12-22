@@ -1,0 +1,123 @@
+job: digest-engine-multi-source-20261222
+title: Digest engine — one envelope, N sources (fleet-health first non-mail tenant)
+card: digest-engine-multi-source
+ref: OPS-2746
+date: 2026-12-22
+domain: ops
+host: idc03
+summary: >-
+  Generalizes the proven mail-digest pattern (OPS-1733 netdata lane,
+  OPS-2680 tier-C triage) into a source-agnostic digest engine:
+  scripts/ops/digest-engine.py loads per-source modules from
+  scripts/ops/digest_sources/ and owns the shared envelope — per-source
+  off switch (~/.config/digest-engine/<name>.off plus legacy paths),
+  flock (/tmp/digest-engine-<name>.lock), state
+  (~/.local/state/digest-engine/<name>/state.json, legacy state files
+  auto-migrated), calendar cadence gates with catch-up fuses
+  (day/week/month/year), per-window per-channel delivery tracking
+  (a failed channel retries without duplicating the landed one),
+  deterministic templates only (no LLM), storm-dedup by class counts.
+
+  Delivery is uniform: email via scripts/gmail.py mail-send (gmail.send
+  scope, recipient = DIGEST_ENGINE_TO or the token profile address)
+  plus Telegram via board_notify channel=tg (ada-tg-relay
+  127.0.0.1:8911 — loopback on idc03, which is why all four timers
+  live there).
+
+  Source contract: NAME/TITLE/CADENCES/CHANNELS plus optional
+  OFF_FILES, LEGACY_STATE, prepare(), due(), collect() ->
+  {subject,body,count,send_empty}|{empty:true}|None, and
+  after_run(now,state,completed,dry_run). Sources that wrap a legacy
+  script load it as a module and reuse its proven functions — no
+  digest logic was re-implemented.
+
+sources:
+  fleet-health:
+    file: scripts/ops/digest_sources/fleet_health.py
+    timer: digest-engine-fleet-health.timer (daily 07:10 ICT)
+    feeds: >-
+      MDDB job-runs collection (fleet mirror of per-host
+      ~/var/chaba/reports/job-runs.jsonl via job-emit ExecStopPost) —
+      24h digest window, 48h fetch for recovery context; timer-timeline
+      CMS rollup diff (NEW/still/recovered timers); local
+      systemctl --user failed units on idc03. Day always sends
+      (all-clear included); week/month/year rollups read persisted
+      per-day buckets, never re-scan MDDB.
+    notes: >-
+      job-runs fetch retries 503 SEARCH_BUSY with bounded backoff
+      (mddb_http keeps HTTPError loud by design); a total fetch failure
+      degrades to a DATA GAP digest rather than silence.
+  netdata-mail:
+    file: scripts/ops/digest_sources/netdata_mail.py
+    timer: gmail-netdata-digest.timer (daily 06:45 — unchanged slot)
+    feeds: >-
+      adapter over scripts/ops/gmail-netdata-digest.py — same ingest,
+      daily buckets, render, Netdata/Digested-* markers and Trash
+      lifecycle. Legacy state ~/.local/state/gmail-netdata-digest/
+      state.json auto-migrates to the engine dir on first run; legacy
+      off switch still honored; manual runs of the old script execv
+      into the engine.
+  tierc-mail:
+    file: scripts/ops/digest_sources/tierc_mail.py
+    timer: digest-engine-tierc-mail.timer (daily 07:30 ICT)
+    feeds: >-
+      OPS-2680 Phase B steady state: scans Gmail in:anywhere
+      newer_than:9d across from: tokens built from tier-C rules in
+      docs/ssot/apps/ssot.apps.mail-triage.yml, keeps
+      classify()==C, digests by group/sender. After the day digest
+      lands, pending ids get the Digest/TierC marker label. TRASH IS
+      OFF by default (TIERC_TRASH=1 env) — the rules file is
+      proposed-v1, so new-arrival trash waits for Tony's call.
+  mail-finance:
+    file: scripts/ops/digest_sources/mail_finance.py
+    timer: mail-finance-digest.timer (Mon 07:30 — unchanged slot)
+    feeds: >-
+      adapter over scripts/ops/mail-finance-digest.py — weekly
+      gmail+hotmail finance-sender scan, bucket grouping, mark-read.
+      Legacy TG-only delivery now rides the engine's email+TG envelope
+      (self-email added — noted on the card). Undelivered rows persist
+      in state and retry next run.
+
+decisions:
+  - 'Keep legacy job ids (gmail-netdata-digest, mail-finance-digest) with
+    exec repointed to digest-engine.py --source <name> — preserves
+    job-health-sweep/emit_run/timer-alert continuity; unit files keep
+    their names so --install just updates ExecStart.'
+  - 'Per-source timers rather than one all-sources tick — different
+    cadences (daily vs Mon-only), different Gmail quota profiles, and
+    per-source failure isolation via job-runs.'
+  - 'CMS infra-digest pages (personal-rollup.py -> ada-cms-pages
+    infra-digest.md) are not email/TG senders — nothing to fold there;
+    the parallel senders were the mail digest jobs, now on the engine.
+    report-delivery-digest.py stays on the /publish publication door
+    deliberately (noise policy + private-first sinks) — not a digest-
+    engine tenant.'
+  - 'tier-C trash gated OFF (TIERC_TRASH env) pending Tony''s approval —
+    mark-only v1; enabling trash is a one-env change after review.'
+
+state_and_ops:
+  state_root: ~/.local/state/digest-engine/<source>/state.json
+  off_switches:
+    - ~/.config/digest-engine/<source>.off
+    - legacy per-job .off files (honored via OFF_FILES)
+  locks: /tmp/digest-engine-<source>.lock
+  install: >-
+    post-merge on idc03: repo-sync pulls the exec checkout, then
+    scripts/render-jobs.py --host idc03 --install (or the jobs-units
+    converge) writes+enables the four units. condition_path keeps
+    units inert until digest-engine.py exists on the checkout.
+  verify: >-
+    journalctl --user -u digest-engine-fleet-health.service;
+    ls ~/.local/state/digest-engine/; first digests land
+    email+TG next morning after install.
+
+related_files:
+- scripts/ops/digest-engine.py
+- scripts/ops/digest_sources/
+- scripts/ops/gmail-netdata-digest.py
+- scripts/ops/mail-finance-digest.py
+- scripts/ops/gmail-mail-triage.py
+- scripts/lib/jobruns.py
+- docs/ssot/apps/ssot.apps.mail-triage.yml
+- docs/ssot/infrastructure/ssot.jobs.yml
+- systemd/generated/idc03/
