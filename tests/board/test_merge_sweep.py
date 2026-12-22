@@ -22,6 +22,7 @@ exit_code=0 — the evidence tier the verified gate prefers.
 
 from __future__ import annotations
 
+import io
 import json
 import os
 import shutil
@@ -30,6 +31,7 @@ import sys
 import tempfile
 import time
 import unittest
+import urllib.error
 from unittest import mock
 from pathlib import Path
 
@@ -2036,6 +2038,194 @@ class TaskIdReTest(unittest.TestCase):
         for s in ("devin-task-short-123", "devin-task-abc",
                   "no unit here", "devin-task-123"):
             self.assertIsNone(self._hit(s))
+
+
+class SpecGapAutoCardTest(unittest.TestCase):
+    """_maybe_card_spec_gap (merge-sweep-spec-gap-60char-selfcollision-
+    400-loop): a >=60-char parent id used to produce child == cid, the
+    /card POST 400'd 'already exists', and api_post's bare HTTPError
+    string never matched the dedupe check — spec_cov_carded never
+    stamped and every sweep pass re-POSTed + re-noted (the 2026-12-22
+    -spe spam). No git fixture needed: the function only touches
+    CARD_DIR (locked_edit), api_post, and by_id."""
+
+    SPE = ("opencode-lane-enable-opencode-lanes-1-on-16be2f"
+           "-spec-gap-spe")
+    GAP = {"kind": "uncovered", "tid": "20261222-000000-x",
+           "doc": "dispatch-outcome-20261222-000000-x.md",
+           "uncovered": ["item one", "item two"]}
+
+    def setUp(self) -> None:
+        self._td = tempfile.TemporaryDirectory()
+        self.tmp = Path(self._td.name)
+        self.cards = self.tmp / "cards"
+        self.cards.mkdir()
+        self._mod = {"CARD_DIR": ms.CARD_DIR, "API": ms.API}
+        ms.CARD_DIR = self.cards
+        ms.API = "http://127.0.0.1:9"
+        ms._commit_ctx_cache.clear()
+
+    def tearDown(self) -> None:
+        for k, v in self._mod.items():
+            setattr(ms, k, v)
+        self._td.cleanup()
+
+    def _write(self, card: dict) -> None:
+        (self.cards / f"{card['id']}.yml").write_text(
+            yaml.safe_dump(card, allow_unicode=True, sort_keys=False))
+
+    def _read(self, cid: str) -> dict:
+        return yaml.safe_load(
+            (self.cards / f"{cid}.yml").read_text())
+
+    def _parent(self, cid: str) -> dict:
+        return {"id": cid, "column": "review",
+                "action": {"type": "dispatch", "status": "done",
+                           "task_id": "20261222-000000-x",
+                           "repo": "chaba"},
+                "spec": "multi\nphase spec", "comms": []}
+
+    # ---------------------------------------------------- child id
+    def test_child_id_plain_suffix_when_it_fits(self):
+        self.assertEqual(ms._spec_gap_child_id("short-card"),
+                         "short-card-spec-gap")
+        cid = "c" * 51
+        self.assertEqual(ms._spec_gap_child_id(cid), cid + "-spec-gap")
+        self.assertEqual(len(ms._spec_gap_child_id(cid)), 60)
+
+    def test_child_id_hashed_when_suffix_overflows(self):
+        for n in (52, 55, 59, 60, 80):
+            cid = "c" * n
+            child = ms._spec_gap_child_id(cid)
+            self.assertLessEqual(len(child), 60)
+            self.assertNotEqual(child, cid)
+            self.assertIn("-spec-gap-", child)
+            # deterministic — the dedupe contract depends on it
+            self.assertEqual(child, ms._spec_gap_child_id(cid))
+            self.assertNotEqual(child,
+                                ms._spec_gap_child_id("d" * n))
+
+    # ---------------------------------------------------- api_post
+    def test_api_post_surfaces_http_error_body(self):
+        # board-api's 400 carries {"error": "card <id> already exists"}
+        # — the dedupe check can only fire if api_post surfaces it
+        fp = io.BytesIO(b'{"error": "card abc already exists"}')
+        err = urllib.error.HTTPError("http://x/card", 400,
+                                     "Bad Request", {}, fp)
+        with mock.patch("urllib.request.urlopen", side_effect=err):
+            r = ms.api_post("/card", {"id": "abc"})
+        self.assertIn("already exists", str(r.get("error")))
+
+    def test_api_post_non_json_error_body_falls_back(self):
+        fp = io.BytesIO(b"<html>oops</html>")
+        err = urllib.error.HTTPError("http://x/card", 502,
+                                     "Bad Gateway", {}, fp)
+        with mock.patch("urllib.request.urlopen", side_effect=err):
+            r = ms.api_post("/card", {"id": "abc"})
+        self.assertIn("HTTPError", str(r.get("error")))
+
+    # ------------------------------------------------- auto-carding
+    def test_60char_parent_never_self_collides_and_stamps(self):
+        self.assertEqual(len(self.SPE), 60)
+        card = self._parent(self.SPE)
+        self._write(card)
+        posts = []
+
+        def fake_post(path, body):
+            posts.append((path, dict(body)))
+            if path == "/card":
+                return {"error": "HTTP 400: card "
+                        f"{body.get('id')} already exists"}
+            return {"message": "ok"}
+
+        with mock.patch.object(ms, "api_post", fake_post):
+            ms._maybe_card_spec_gap(card, self.GAP, dry=False,
+                                    by_id={self.SPE: card})
+            # a real second pass reloads the card — the stamp must
+            # stop the retry
+            card = self._read(self.SPE)
+            ms._maybe_card_spec_gap(card, self.GAP, dry=False,
+                                    by_id={self.SPE: card})
+        card_posts = [b for p, b in posts if p == "/card"]
+        self.assertEqual(len(card_posts), 1)
+        child = card_posts[0]["id"]
+        self.assertNotEqual(child, self.SPE)
+        self.assertLessEqual(len(child), 60)
+        self.assertIn("-spec-gap-", child)
+        saved = self._read(self.SPE)
+        self.assertEqual(
+            saved["action"]["sweep"]["spec_cov_carded"], child)
+
+    def test_identical_live_spec_gap_dedupes_by_signature(self):
+        # the -spe card's two items are identical to the live
+        # -spec-gap parent's — a second auto-card is a duplicate
+        # vehicle; stamp the existing card instead of POSTing
+        card = self._parent(self.SPE)
+        self._write(card)
+        dup = {"id": "opencode-lane-enable-opencode-lanes-1-on-"
+                     "16be2f-spec-gap",
+               "column": "doing", "tags": ["process", "spec-gap"],
+               "spec": ("REMAINDER of parent — context\n\n"
+                        "UNCOVERED SPEC ITEMS:\n"
+                        "- item one\n- item two\n\n"
+                        "--- parent spec (context) ---\nparent spec")}
+        by_id = {self.SPE: card, dup["id"]: dup}
+        posts = []
+
+        def fake_post(path, body):
+            posts.append(path)
+            return {"message": "ok"}
+
+        gap = dict(self.GAP, uncovered=["item two", "item one"])
+        with mock.patch.object(ms, "api_post", fake_post):
+            ms._maybe_card_spec_gap(card, gap, dry=False, by_id=by_id)
+        self.assertNotIn("/card", posts)
+        saved = self._read(self.SPE)
+        self.assertEqual(
+            saved["action"]["sweep"]["spec_cov_carded"], dup["id"])
+
+    def test_done_spec_gap_does_not_dedupe(self):
+        # a terminal spec-gap card is not a live vehicle — its
+        # identical items don't block a fresh remainder card
+        card = self._parent("m" * 60)
+        self._write(card)
+        dup = {"id": "old-spec-gap-card", "column": "done",
+               "spec": ("UNCOVERED SPEC ITEMS:\n"
+                        "- item one\n- item two\n\n"
+                        "--- parent spec (context) ---\nparent spec")}
+        posts = []
+
+        def fake_post(path, body):
+            posts.append(path)
+            return {"error": "HTTP 500: boom"} if path == "/card" \
+                else {"message": "ok"}
+
+        with mock.patch.object(ms, "api_post", fake_post):
+            ms._maybe_card_spec_gap(card, self.GAP, dry=False,
+                                    by_id={"m" * 60: card,
+                                           dup["id"]: dup})
+        self.assertIn("/card", posts)
+
+    def test_api_error_without_already_exists_retries(self):
+        # a genuine API failure must NOT stamp — the next pass retries
+        cid = "a" * 60
+        card = self._parent(cid)
+        self._write(card)
+        posts = []
+
+        def fake_post(path, body):
+            posts.append(path)
+            return {"error": "HTTP 500: backend exploded"} \
+                if path == "/card" else {"message": "ok"}
+
+        with mock.patch.object(ms, "api_post", fake_post):
+            ms._maybe_card_spec_gap(card, self.GAP, dry=False)
+            card = self._read(cid)
+            ms._maybe_card_spec_gap(card, self.GAP, dry=False)
+        self.assertEqual(posts.count("/card"), 2)
+        saved = self._read(cid)
+        self.assertNotIn("spec_cov_carded",
+                         (saved.get("action") or {}).get("sweep") or {})
 
 
 if __name__ == "__main__":

@@ -191,6 +191,7 @@ def _ensure_claim(card: dict) -> dict:
     return c
 
 import atexit
+import hashlib
 import os
 import re
 import shutil
@@ -199,6 +200,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -748,6 +750,21 @@ def api_post(path: str, body: dict) -> dict:
             headers={"Content-Type": "application/json"})
         with urllib.request.urlopen(req, timeout=20) as r:
             return json.loads(r.read())
+    except urllib.error.HTTPError as e:
+        # board-api answers 4xx/5xx with {"error": "<why>"} — surface the
+        # body's message: callers dedupe on it ('card <id> already
+        # exists'), and the bare 'HTTP Error 400' string hid exactly
+        # that, so merge-sweep's spec-gap auto-card retried a
+        # self-colliding POST every pass (2026-12-22 -spe spam loop)
+        try:
+            payload = json.loads(e.read() or b"{}")
+            msg = payload.get("error") if isinstance(payload, dict) \
+                else None
+            if msg:
+                return {"error": f"HTTP {e.code}: {msg}"}
+        except Exception:
+            pass
+        return {"error": f"{type(e).__name__}: {e}"}
     except Exception as e:
         return {"error": f"{type(e).__name__}: {e}"}
 
@@ -2309,24 +2326,119 @@ def spec_coverage_hold_reason(card: dict) -> str:
             f"{names}")
 
 
+def _spec_gap_child_id(cid: str) -> str:
+    """Deterministic '<cid>-spec-gap' child id, always <=60 chars.
+
+    The old f"{cid}-spec-gap"[:60] returned cid itself once cid reached
+    60 chars — the /card POST then 400'd 'already exists' on the
+    parent's own id every sweep (the 2026-12-22 -spe spam loop), and
+    mid-length cids got a silently truncated '-spec'/'-spec-g' suffix.
+    When the plain suffix doesn't fit whole, a stable sha1 tail keeps
+    the child unique, deterministic (dedupe-safe), and self-describing.
+    """
+    child = f"{cid}-spec-gap"
+    if len(child) <= 60:
+        return child
+    digest = hashlib.sha1(cid.encode("utf-8")).hexdigest()[:6]
+    return f"{cid[:44]}-spec-gap-{digest}"
+
+
+_SPEC_GAP_ITEMS_RE = re.compile(
+    r"UNCOVERED SPEC ITEMS:\n(.*?)\n?--- parent spec", re.S)
+
+
+def _spec_gap_sig(items) -> str:
+    """Stable signature of an uncovered-items set — sorted +
+    whitespace-normalized so a reworded-but-identical remainder still
+    dedupes against the card that already carries it."""
+    norm = sorted(" ".join(str(u or "").split()) for u in items)
+    return hashlib.sha1("\n".join(norm).encode("utf-8")).hexdigest()[:16]
+
+
+def _embedded_gap_sig(card: dict) -> str:
+    """Signature of the UNCOVERED SPEC ITEMS block an auto-carded
+    spec-gap child carries in its spec — '' when absent (hand-carded
+    remainders without the block can't be signature-matched)."""
+    m = _SPEC_GAP_ITEMS_RE.search(str(card.get("spec") or ""))
+    if not m:
+        return ""
+    items = [ln.lstrip()[1:].strip()
+             for ln in m.group(1).splitlines()
+             if ln.lstrip().startswith("-")]
+    items = [i for i in items if i]
+    return _spec_gap_sig(items) if items else ""
+
+
+def _live_gap_dup(cid: str, sig: str,
+                  by_id: dict | None) -> str:
+    """Id of a live (non-terminal) spec-gap card already carrying an
+    identical uncovered-items set — '' when none or the board isn't in
+    scope. A second auto-card for the same remainder is a duplicate
+    dispatch vehicle (2026-12-22: the -spe card re-carded its parent's
+    two items)."""
+    if not sig or not by_id:
+        return ""
+    for c in by_id.values():
+        if not isinstance(c, dict):
+            continue
+        other = str(c.get("id") or "")
+        if not other or other == cid or terminal(c):
+            continue
+        tags = {str(t).lower() for t in (c.get("tags") or [])}
+        if "spec-gap" not in other.lower() and "spec-gap" not in tags:
+            continue
+        if _embedded_gap_sig(c) == sig:
+            return other
+    return ""
+
+
 def _maybe_card_spec_gap(card: dict, gap: dict | None,
-                         dry: bool) -> None:
+                         dry: bool,
+                         by_id: dict | None = None) -> None:
     """Auto-card the uncovered remainder (the done-when's 'gap is
     carded automatically' branch): one '<cid>-spec-gap' card carrying
     the parent's spec + the declared-uncovered items, deduped by
     action.sweep.spec_cov_carded. API-down leaves the hold + comms —
-    never blocks the drain."""
+    never blocks the drain. `by_id` (all board cards) enables the
+    live spec-gap signature dedupe; None skips it."""
     if not gap or gap.get("kind") != "uncovered" or dry:
         return
     cid = str(card.get("id") or "")
     if not cid:
         return
     sw = (_act(card)).get("sweep") or {}
-    if sw.get("spec_cov_carded"):
+    if sw.get("spec_cov_carded") or sw.get("spec_cov_uncardable"):
         return
-    child = f"{cid}-spec-gap"[:60]
-    repo_name = dr.canon_repo(str(_act(card).get("repo") or "chaba"))
     uncovered = [str(u) for u in (gap.get("uncovered") or [])][:12]
+    # a live spec-gap card already carrying the identical remainder is
+    # the vehicle — stamp it instead of dispatching a duplicate
+    dup = _live_gap_dup(cid, _spec_gap_sig(uncovered), by_id)
+    if dup:
+        def mark_dup(c):
+            if terminal(c):
+                return False
+            _ensure_act(c).setdefault("sweep", {})[
+                "spec_cov_carded"] = dup
+        locked_edit(cid, mark_dup, touch=False)
+        card_note(cid, f"merge-sweep: spec coverage incomplete — held in "
+                       f"review; identical remainder already carded as "
+                       f"{dup} ({len(uncovered)} item(s)) — not "
+                       "re-carded", dry)
+        card_note(dup, f"merge-sweep: {cid}'s spec_coverage gap deduped "
+                       "here — identical uncovered items; see the "
+                       "parent card's comms for context", dry)
+        return
+    child = _spec_gap_child_id(cid)
+    if child == cid:
+        # defensive — _spec_gap_child_id always appends a suffix, but a
+        # child equal to its parent could only 400 'already exists'
+        # forever; stamp once so the hold comms stands instead
+        flag_once(card, "spec_cov_uncardable",
+                  f"merge-sweep: spec coverage gap on {cid} — remainder "
+                  "uncardable (child id collides with the parent id); "
+                  "card the remainder by hand", dry)
+        return
+    repo_name = dr.canon_repo(str(_act(card).get("repo") or "chaba"))
     child_spec = (
         f"REMAINDER of {cid} — spec_coverage gap declared by dispatch "
         f"{gap.get('tid') or '?'} (outcome doc "
@@ -2418,7 +2530,8 @@ def close_hold_reason(card: dict) -> str:
     return ""
 
 
-def drain_verified(card: dict, dry: bool) -> bool:
+def drain_verified(card: dict, dry: bool,
+                   by_id: dict | None = None) -> bool:
     """The close decision for a card already stamped verified — the
     work is merged, so only the column remains. review_kind verify
     (or absent) closes itself: status->done, column->done, an
@@ -2499,7 +2612,7 @@ def drain_verified(card: dict, dry: bool) -> bool:
         # declared-uncovered spec items get their own follow-up card —
         # once per parent (action.sweep.spec_cov_carded), independent of
         # which hold reason surfaced first
-        _maybe_card_spec_gap(card, cov_gap, dry)
+        _maybe_card_spec_gap(card, cov_gap, dry, by_id)
         return bool(changed or flagged)
     if not changed:
         return False
@@ -2541,13 +2654,13 @@ def sweep_card(card: dict, active: dict, dry: bool,
         # already landed — drain the column decision without git work
         # (verified implies merged; covers close_out-stamped cards and
         # stragglers from before the drain existed)
-        return drain_verified(card, dry)
+        return drain_verified(card, dry, by_id)
     tid = task_id_for(card, str(a.get("runner") or ""))
     if not tid:
         # a verified card needs no session — 'gone' is the EXPECTED
         # post-delivery state. Run the close decision instead of ever
         # flagging session_gone on a delivered card.
-        return drain_verified(card, dry) if verified else False
+        return drain_verified(card, dry, by_id) if verified else False
     runner = runner_for(card, tid)
     if st == "running" and tid in active:
         return False  # in-flight — zombie lane watches it, not merge
@@ -2570,7 +2683,7 @@ def sweep_card(card: dict, active: dict, dry: bool,
     repo_name, repo, synth = resolve_repo(card, probe, tid, dry)
     if repo is None:
         if verified:
-            return drain_verified(card, dry)
+            return drain_verified(card, dry, by_id)
         flag_once(card, "no_repo",
                   f"merge-sweep: no served checkout for repo "
                   f"'{repo_name or '?'}' — can't land devin-task-{tid}",
@@ -2591,7 +2704,7 @@ def sweep_card(card: dict, active: dict, dry: bool,
                 # gone'. Run the close decision; a deliberate reopen
                 # (human move / lifecycle bounce) is honoured inside
                 # drain_verified.
-                return drain_verified(card, dry)
+                return drain_verified(card, dry, by_id)
             flag_once(card, "session_gone",
                       f"merge-sweep: no session/worktree found for "
                       f"devin-task-{tid} on {runner or HOST} — if the "
@@ -2678,7 +2791,7 @@ def _merge_head(card: dict, probe: dict, repo_name: str, repo: Path,
                 "check by hand", dry)
         return bool(gc_runner_worktree(card, runner, probe, head,
                                        tid, dry)
-                    | drain_verified(card, dry))
+                    | drain_verified(card, dry, by_id))
 
     # verified gate — verified means "the dispatch delivered", not "the
     # branch merged" (2026-10-09 nest-mgr false-verify). A provable
