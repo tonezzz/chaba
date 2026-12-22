@@ -1311,8 +1311,13 @@ jobs:
     probe of embed-pool-shim /health: wins==0 over the sample window
     (traffic-floored), last_ms > 3x primary median, dead==true while the
     host still accepts TCP (ollama up but embeds failing = GPU/driver
-    regression signature, OPS-1882 class). Deferred overflow legs are
-    excluded by design. Findings -> deduped board-api /inbox 12h per
+    regression signature, OPS-1882 class). Deferred overflow legs skip
+    those legs (opportunistic by design) but get an availability leg
+    since 2026-12-22 (card ops-embed-pool-degraded-to-single-upstre):
+    each defer upstream gets a direct tiny /api/embed probe (parallel,
+    16s timeout — race stats cannot judge legs that only run when
+    primaries stall); 0 able -> high inbox, 1 able of >1 -> medium.
+    Findings -> deduped board-api /inbox 12h per
     condition, never Telegram; exit 0 on completed check (OPS-0581).
     State ~/.local/state/embed-upstream-watch.json. All thresholds env-
     tunable (EMBED_WATCH_*) for MEM-1881 capacity work. Trail doc

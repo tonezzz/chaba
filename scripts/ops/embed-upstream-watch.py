@@ -12,8 +12,9 @@ Each tick (systemd job on idc03, ~15min):
 
   1. GET the shim /health (EMBED_SHIM_HEALTH_URL).
   2. For every PRIMARY upstream (the `upstreams` race list — deferred
-     overflow legs are excluded: they are opportunistic by design and
-     legitimately win ~nothing, e.g. kk-mac's admission shim):
+     overflow legs are excluded from the wins/slow/dead-reachable legs:
+     they are opportunistic by design and legitimately win ~nothing,
+     e.g. kk-mac's admission shim):
        a. wins==0 over the sample window — the upstream won none of the
           pool's served requests while total wins >= MIN_WINS. Needs
           >=2 ring samples; counter resets (shim restart) skip the leg.
@@ -25,6 +26,19 @@ Each tick (systemd job on idc03, ~15min):
           cooldown: the box is up, ollama is failing (the GPU/driver
           regression signature). dead + unreachable host = host-down,
           a different class (netdata-nodes-watch territory), not flagged.
+     DEFER legs get their own availability leg instead (added
+     2026-12-22, card ops-embed-pool-degraded-to-single-upstre-ba85be):
+     wins==0 is normal for them, but the whole overflow tier can die
+     silently — idc02 ollama stopped, the tony-dell ssh -L tunnel
+     half-dead, kk-mac offline — while primary-only watches stay
+     green. Race stats can't judge them: defer legs only run when
+     primaries stall >defer_after_ms, so a recovered leg's consec
+     streak stays stale for hours. Each defer upstream gets a direct
+     tiny /api/embed probe (parallel, EMBED_WATCH_PROBE_TIMEOUT_S —
+     same ollama-shaped door the pool races, so admission shims and
+     the nest bridge answer honestly). able==0 -> high finding;
+     able==1 with >1 defer leg declared -> medium (tier down to a
+     single relief valve).
   3. Findings -> deduped board-api /inbox entries (never Telegram),
      at most once per ALERT_REPEAT_H per condition. Recovery is silent
      + journaled, matching inbox semantics.
@@ -44,6 +58,10 @@ Env (thresholds kept env-tunable for MEM-1881 capacity work):
   EMBED_WATCH_TCP_TIMEOUT_S host-reachability connect timeout (default 3)
   EMBED_WATCH_HTTP_TIMEOUT_S /api/version probe timeout (default 5)
   EMBED_WATCH_ALERT_REPEAT_H  inbox dedup window per condition (default 12)
+  EMBED_WATCH_DEFER_PROBE_TIMEOUT_S  per-leg /api/embed probe timeout
+                            (default 16 — matches the shim's
+                            EMBED_POOL_TIMEOUT_S; slower legs can't
+                            serve pool calls anyway)
   EMBED_WATCH_STATE         state file (default
                             ~/.local/state/embed-upstream-watch.json)
   BOARD_API                 board-api base (default
@@ -60,6 +78,7 @@ import sys
 import time
 import urllib.parse
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -77,6 +96,9 @@ SLOW_MULTIPLIER = float(os.environ.get("EMBED_WATCH_SLOW_MULTIPLIER", "3"))
 TCP_TIMEOUT_S = float(os.environ.get("EMBED_WATCH_TCP_TIMEOUT_S", "3"))
 HTTP_TIMEOUT_S = float(os.environ.get("EMBED_WATCH_HTTP_TIMEOUT_S", "5"))
 ALERT_REPEAT_H = float(os.environ.get("EMBED_WATCH_ALERT_REPEAT_H", "12"))
+DEFER_PROBE_TIMEOUT_S = float(
+    os.environ.get("EMBED_WATCH_DEFER_PROBE_TIMEOUT_S", "16"))
+EMBED_MODEL = os.environ.get("EMBED_WATCH_EMBED_MODEL", "bge-m3")
 LABEL = "Embed pool upstream flatline/slow/dead"
 TAGS = ["ops", "monitor", "embed-pool", "embed-upstream-watch"]
 
@@ -139,6 +161,25 @@ def ollama_version(url: str) -> str:
         return f"ollama {data.get('version', '?')}"
     except Exception:
         return "no /api/version"
+
+
+def probe_embed(url: str) -> "tuple[bool, str]":
+    """Direct tiny /api/embed against a defer upstream — ground truth for
+    'can this leg serve a pool call'. Returns (ok, detail)."""
+    t0 = time.time()
+    try:
+        body = json.dumps({"model": EMBED_MODEL,
+                           "input": "embed-watch probe"}).encode()
+        req = urllib.request.Request(
+            url.rstrip("/") + "/api/embed", data=body,
+            headers={"Content-Type": "application/json"})
+        with urllib.request.urlopen(
+                req, timeout=DEFER_PROBE_TIMEOUT_S) as r:
+            data = json.loads(r.read())
+        ok = bool(data.get("embeddings"))
+        return ok, f"{int((time.time() - t0) * 1000)}ms"
+    except Exception as e:
+        return False, f"{type(e).__name__}: {e}"[:100]
 
 
 def snapshot_stats(health: dict) -> dict:
@@ -279,6 +320,45 @@ def check(health: dict, st: dict) -> list:
     if reset:
         print("shim stats counters reset inside the window (restart?) — "
               "wins==0 leg skipped this tick")
+
+    # Defer-tier availability leg — see module docstring. Direct embed
+    # probes in parallel; race stats can't judge legs that only run
+    # when primaries stall.
+    defers = [u for u in (health.get("defer_upstreams") or []) if u]
+    if defers:
+        with ThreadPoolExecutor(max_workers=len(defers)) as ex:
+            probe = dict(zip(defers, ex.map(probe_embed, defers)))
+        able = []
+        for u in defers:
+            ok, why = probe.get(u, (False, "no probe result"))
+            if ok:
+                able.append(u)
+            else:
+                print(f"defer {u}: probe failed — {why}")
+
+        def leg_label(u):
+            try:
+                return urllib.parse.urlsplit(u).netloc or u
+            except Exception:
+                return u
+        detail = "; ".join(
+            f"{leg_label(u)}={'up' if u in able else 'DOWN'}"
+            f"({probe.get(u, (False, ''))[1]})"
+            for u in defers)
+        if not able:
+            findings.append((
+                "overflow-tier-down", "high",
+                f"embed-pool overflow tier fully degraded — 0/{len(defers)} "
+                f"defer upstreams able ({detail}). Primaries still serve, "
+                "but there is no relief valve when they stall; this is "
+                "the 2026-12-22 single-upstream incident signature."))
+        elif len(able) == 1 and len(defers) > 1:
+            findings.append((
+                "overflow-tier-thin", "medium",
+                f"embed-pool overflow tier down to 1 able upstream "
+                f"({detail}) — redundancy thinner than declared."))
+        else:
+            print(f"defer tier: {len(able)}/{len(defers)} able ({detail})")
     return findings
 
 
