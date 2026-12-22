@@ -988,6 +988,45 @@ sessions:
   - 'jobs-units-converge is the post-merge activation step for newly declared jobs: ansible-run.sh
     playbooks/jobs-units-converge.yml --limit <hosts> -e jobs_units_apply=true; jobs-render-drift host-units
     FAILs mean declared-but-not-installed, resolved by converge not by re-render'
+- date: '2026-12-22'
+  session: devin-market-standing-review
+  focus: Market-standing assessment -> BANPU overlay + foreign-flow wiring (user request)
+  source: user request ("let's start on the banpu overlay / foreign-flow wiring directly")
+  plan:
+  - Assess live cohort P&L vs market, decompose missed opportunities, wire highest-value gaps
+  done:
+  - 'Market-standing audit: real book = BANPU 93.6% weight at -71.4% vs cost (~156k THB, set_positions_live.json);
+    paper OOS Nov30-Dec21 near52w +1.08% vs SET -1.29% (+2.37pp), caught CBG/ICHI/TU top-15 gainers, avoided all
+    top-10 losers; missed-opportunity decomposition showed misses were illiquid (<10M THB/day floor working)
+    or counter-trend rebounds (mean-reversion eval already -32~-77% dead)'
+  - 'CORRECTION to own earlier claim: SET foreign-flow monthly signal was ALREADY wired — advisory.py
+    flow_line() renders fz12/fz24 -> Education:My-Portfolio Advisory block, refreshed by thai-assets-lab;
+    verified live output "SET foreign flow 2026-11: fz12 -0.45 - fz24 -0.06 -> neutral"'
+  - 'Genuine gap found + fixed: fetch_set_investor_type.py (daily trailing-5d collector, Tony addendum on
+    lab-set-foreign-flow-signal) was committed 2026-12-18 but NEVER armed — no unit, no set_flow_daily.csv;
+    trailing-5d API window means every unarmed day is permanently lost history. Armed as job set-flow-daily
+    (daily 08:45 ICT tony-dell, persistent, xvfb+playwright) — first run green: 40 daily + 104 monthly keys'
+  - 'BANPU overlay shipped as descriptive monitoring (advisory.py contract — no orders/sizing):
+    live/set_positions_risk.py renders per-position weight/PnL/SMA200/52w-dd/trail-stop-distance/flow-label
+    risk table; DUST class for sub-1%/<1kTHB; wired into portfolio-morning-advice exec (--insert into
+    portfolio_brief.wikitext before footer, 07:00 daily after settrade-email-sync). Verified render:
+    BANPU HIGH CONCENTRATED+deep-underwater+NEAR-STOP (+4.2% above ZT12 stop 11.66), BLISS HIGH, WIN DUST'
+  follow_up:
+  - Tomorrow 07:00 scheduled portfolio-morning-advice run is e2e confirmation of the insert path
+  - set-flow-daily accrues daily history — in ~3 months enough for 5d/20d flow z-score studies (the study
+    verdict was cross-sectional sector signal only, no standalone timer)
+  - BANPU overlay is descriptive; any actual reduction decision remains Tony's call (no auto-trading added)
+  next_action: monitor first scheduled runs; consider widening near52w band (MINT-type miss) as paper variant
+  decisions:
+  - id: positions-risk-surface
+    title: Real-book risk belongs on the existing morning brief, not a new surface — set_positions_risk.py
+      reuses portfolio_brief.wikitext pipeline; descriptive-only contract matches advisory.py precedent
+  kb_items:
+  - 'Verify-before-build pays: the "unused foreign-flow data" claim was wrong — advisory.py already rendered
+    fz12/fz24 to My-Portfolio; the real gap was only the never-armed daily collector. Check existing
+    consumers (grep the signal name across live/) before declaring data unused'
+  - 'set.or.th investor-type-chart serves only trailing ~5 trading days daily — any collector gap >5 trading
+    days is a permanent hole; persistent=true on the timer is load-bearing, not cosmetic'
 related_files:
 - docs/ssot/ssot.focus.current.yml
 - docs/ssot/ssot.focus.yml
