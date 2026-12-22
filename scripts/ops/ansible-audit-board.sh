@@ -7,7 +7,7 @@
 # drift gate (scripts/ops/jobs-render-drift.py, card
 # jobs-render-drift-gate-wiring), an expected_services->owning-artifact
 # coverage gate (scripts/ops/managed-coverage.py, card
-# audit-managed-coverage-verify), and then the eight board-notified
+# audit-managed-coverage-verify), and then the board-notified
 # audit playbooks independently so one playbook's failure cannot skip
 # the rest. 2026-12-04: a transient
 # board-api 503 (write-lock saturation) inside verify-host-software
@@ -58,6 +58,7 @@ PLAYBOOKS=(
   audit-log-shipper
   audit-worktrees
   memory-verify
+  tool-versions-probe
   audit-aihub-bridge
 )
 

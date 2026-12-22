@@ -1,0 +1,59 @@
+---
+# software-update.yml — umbrella actuator for policy:auto tools in
+# docs/ssot/infrastructure/ssot.software-versions.yml (card OPS-3049).
+#
+# Resolves latest versions controller-side (npm view, 6h cache via
+# scripts/chaba/sw_versions.py), then imports the per-tool playbooks with
+# the resolved version vars. policy:manual/report tools are NOT imported —
+# run their playbooks on demand (openchamber-update, devin-desktop-update).
+#
+#   cd ansible
+#   ansible-playbook playbooks/software-update.yml --check --diff
+#   ansible-playbook playbooks/software-update.yml                 # all auto tools
+#   ansible-playbook playbooks/software-update.yml --tags opencode # one tool
+#   ansible-playbook playbooks/software-update.yml --limit idc03   # one host
+#   ansible-playbook playbooks/software-update.yml -e preflight_fail_fast=false
+#
+# After an apply run, tool-versions-probe.yml (daily via ansible-audit-board)
+# refreshes the MDDB software-versions-latest digest on its next pass.
+
+- name: Resolve latest software versions (controller)
+  hosts: localhost
+  gather_facts: false
+  vars:
+    ansible_connection: local
+
+  tasks:
+    - name: Compute latest versions + soak state
+      ansible.builtin.command: >-
+        /usr/bin/python3 {{ playbook_dir }}/../../scripts/chaba/sw_versions.py
+        --resolve
+      register: sw_resolve
+      changed_when: false
+      failed_when: sw_resolve.rc != 0
+
+    - name: Show resolved versions
+      ansible.builtin.debug:
+        msg: "latest: {{ sw_resolve.stdout | from_json }}"
+
+    - name: Record resolved map for imported plays
+      ansible.builtin.set_fact:
+        sw_latest: "{{ sw_resolve.stdout | from_json }}"
+
+- import_playbook: preflight.yml
+  vars:
+    preflight_profile: generic
+    preflight_fail_fast: false
+    preflight_min_mem_available_mb_override: 256
+  tags: [preflight, gate]
+
+- import_playbook: opencode-upgrade.yml
+  vars:
+    opencode_target_version: "{{ hostvars['localhost']['sw_latest']['opencode_standalone'] | default('latest') }}"
+    preflight_fail_fast: false
+  tags: [opencode, opencode_standalone]
+
+- import_playbook: devin-cli-update.yml
+  vars:
+    preflight_fail_fast: false
+  tags: [devin, devin_cli]

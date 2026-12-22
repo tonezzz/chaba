@@ -18,6 +18,11 @@
 #
 # Override target:
 #   ansible-playbook playbooks/opencode-upgrade.yml -e opencode_target_version=2.4.3
+#
+# Default target is "latest" (bare `opencode upgrade --method curl`) —
+# software-update.yml passes a controller-resolved pinned version instead.
+# Check mode: the post-upgrade assert is skipped (version can't change
+# in --check); the planned transition still shows in the debug task.
 
 - import_playbook: preflight.yml
   vars:
@@ -33,7 +38,7 @@
   become: false
 
   vars:
-    opencode_target_version: "2.4.2"
+    opencode_target_version: "latest"
     opencode_bin: "{{ ansible_facts.env.HOME }}/.opencode/bin/opencode"
     opencode_backup: "{{ ansible_facts.env.HOME }}/.opencode/bin/opencode.bak-{{ opencode_target_version }}"
 
@@ -79,7 +84,10 @@
       tags: [backup]
 
     - name: Upgrade opencode via official installer method
-      ansible.builtin.command: "{{ opencode_bin }} upgrade {{ opencode_target_version }} --method curl"
+      ansible.builtin.command: >-
+        {{ opencode_bin }} upgrade
+        {%- if opencode_target_version != 'latest' %} {{ opencode_target_version }}{% endif %}
+        --method curl
       when:
         - oc_current_version != opencode_target_version
       register: oc_upgrade
@@ -95,8 +103,10 @@
     - name: Assert target version is installed
       ansible.builtin.assert:
         that:
-          - "opencode_target_version in oc_verify.stdout"
+          - "oc_verify.stdout is search('[0-9]+\\.[0-9]+\\.[0-9]+')"
+          - "opencode_target_version == 'latest' or opencode_target_version in oc_verify.stdout"
         fail_msg: "Expected {{ opencode_target_version }} on {{ inventory_hostname }}, got {{ oc_verify.stdout }}"
+      when: not ansible_check_mode
       tags: [verify, post_verify]
 
 - import_playbook: preflight.yml

@@ -1,0 +1,108 @@
+---
+# tool-versions-probe.yml — read-only fleet software-version probe.
+#
+# Reads docs/ssot/infrastructure/ssot.software-versions.yml, runs each
+# tool's remote_probe over ssh (one round-trip per host, fail-soft), then
+# on the controller resolves latest versions (npm view, 6h cache),
+# evaluates policy/soak, writes reports/tool-versions/{snapshot-*,latest}.json
+# and the MDDB digest `software-versions-latest` (infrastructure-ssot,
+# :11027 content plane) via scripts/chaba/tool-versions-report.py.
+#
+# Read-only: probes are check_mode:no; report writes are localhost-only.
+# Scheduled daily inside the ansible-audit-board lane (idc02) — see
+# PLAYBOOKS in scripts/ops/ansible-audit-board.sh. Card OPS-3049.
+#
+# Usage (from ansible/):
+#   ansible-playbook playbooks/tool-versions-probe.yml
+#   ansible-playbook playbooks/tool-versions-probe.yml --check --diff
+#   ansible-playbook playbooks/tool-versions-probe.yml --limit tony-dell
+#   ansible-playbook playbooks/tool-versions-probe.yml -e sw_no_mddb=true
+#
+# Each manifest remote_probe is wrapped in a subshell so its `exit 0`
+# guards only skip that tool, never the rest of the probe batch.
+
+- name: Fleet software-version probe (read-only)
+  hosts: all:!macos:!disabled
+  gather_facts: false
+  become: false
+
+  vars:
+    sw_manifest_path: "{{ playbook_dir }}/../../docs/ssot/infrastructure/ssot.software-versions.yml"
+    sw_probe_timeout: 25
+    sw_report_script: "{{ playbook_dir }}/../../scripts/chaba/tool-versions-report.py"
+    sw_no_mddb: false
+    benchmark_out: "{{ playbook_dir }}/../../reports/tool-versions"
+
+  tasks:
+    - name: Load software-versions manifest (controller file, per host)
+      ansible.builtin.set_fact:
+        sw_manifest: "{{ lookup('ansible.builtin.file', sw_manifest_path) | from_yaml }}"
+      changed_when: false
+
+    - name: Build combined remote probe script
+      ansible.builtin.set_fact:
+        sw_probe_cmd: |
+          {% for k, s in (sw_manifest.tools | default({})).items() -%}
+          echo '## {{ k }}'
+          (
+          {{ s.remote_probe | default('') | trim }}
+          ) 2>/dev/null
+          {% endfor %}
+      changed_when: false
+
+    - name: Probe declared software versions (one round-trip, fail-soft)
+      ansible.builtin.shell: "{{ sw_probe_cmd }}"
+      args:
+        executable: /bin/bash
+      register: sw_probe_raw
+      changed_when: false
+      failed_when: false
+      ignore_unreachable: true
+      check_mode: no
+      timeout: "{{ sw_probe_timeout }}"
+
+    - name: Record raw probe output
+      ansible.builtin.set_fact:
+        sw_probe_stdout: "{{ sw_probe_raw.stdout | default('') }}"
+      changed_when: false
+      ignore_unreachable: true
+
+  post_tasks:
+    - name: Assemble fleet snapshot from hostvars (localhost)
+      ansible.builtin.set_fact:
+        sw_snapshot: >-
+          {%- set ns = namespace(d={}) -%}
+          {%- for h in groups['all']
+                | difference(groups['macos'] | default([]))
+                | difference(groups['disabled'] | default([])) -%}
+            {%- set _ = ns.d.update({h: hostvars[h].sw_probe_stdout | default('')}) -%}
+          {%- endfor -%}
+          {{ ns.d }}
+      delegate_to: localhost
+      run_once: true
+      changed_when: false
+
+    - name: Write snapshot JSON for the report script
+      ansible.builtin.copy:
+        content: "{{ sw_snapshot | to_nice_json }}"
+        dest: /tmp/tool-versions-snapshot.json
+        mode: "0600"
+      delegate_to: localhost
+      run_once: true
+
+    - name: Assemble + report software versions (latest resolve, MDDB digest)
+      ansible.builtin.command: >-
+        /usr/bin/python3 {{ sw_report_script }}
+        --snapshot /tmp/tool-versions-snapshot.json
+        {{ '--no-mddb' if sw_no_mddb | bool else '' }}
+      delegate_to: localhost
+      run_once: true
+      register: sw_report
+      changed_when: false
+      failed_when: false
+
+    - name: Show report summary
+      ansible.builtin.debug:
+        var: sw_report.stdout_lines
+      delegate_to: localhost
+      run_once: true
