@@ -1,0 +1,197 @@
+title: Speaker auto-learn quarantine — design for the polluted-centroid flywheel
+subtitle: Options (a) probation prints / (b) margin gate / (c) contamination flag
+  evaluated against speaker_id.py; recommends a layered hybrid
+icon: shield-check
+id: 2026-12-23-speaker-auto-learn-quarantine-design
+status: done
+owner: devin-dispatch
+project: chaba
+started: "2026-12-23"
+completed: "2026-12-23"
+card: speaker-auto-learn-quarantine
+
+context: >
+  2026-12-22/23 incidents (card brief): Ada TTS bleed identified as
+  kk@0.90 and auto-learned; after the kk profile was cleaned, Tony's
+  voice scored kk@0.66 at 06:05 and auto-learned AGAIN (third event).
+  Mechanism: a polluted centroid matches borderline audio more easily,
+  each accepted print pollutes further — self-reinforcing flywheel. The
+  drain-window fix (ada-voice 1203954d) covers TTS bleed reaching
+  feed(); it does not cover genuine-voice misIDs against an already
+  polluted profile. kk profile was deleted 2026-12-23 pending clean
+  re-enroll. Card spec offers three options and names the touch points:
+  speaker_id.py _identify_scored_core + enroll() own-voice guards.
+
+code_verified:
+  - "_identify_scored_core (backend/speaker_id.py:969-1020): person/media pools scored via _speaker_score (default mode=centroid → cosine vs _enrolled[name] = centroid of ALL prints). Verdict needs best>=0.45 (ADA_SPEAKER_THRESHOLD) AND best-second>=0.05 (MIN_MARGIN) within the person pool, plus the media-pool margin rule. Ambiguous → (None, best_score, ...)."
+  - "SpeakerSession._identify (1108-1231): hysteresis FIRST_AFTER=2 / SWITCH_AFTER=2 consecutive chunks to commit a label; on commit AND on every stable hit, confidence>=AUTO_LEARN_MIN_CONF (0.60) calls identifier.auto_learn(name, chunk) — two call sites (new-label ~1198, stable-hit ~1210)."
+  - "auto_learn (848-879): refuses only when name un enrolled/media or own=max-cosine-vs-OWN-prints <0.60. Then appends the print, recomputes the centroid over ALL prints, prunes outliers past ADA_SPEAKER_MAX_PRINTS (12), _save_enrolled(). NO check against other profiles — the asymmetry that caused the incident."
+  - "enroll() (727-846) already has the guard auto_learn lacks: contamination scan = max cosine vs EVERY print of EVERY other enrolled profile, refuse (EnrollConflict) at >=DEFAULT_THRESHOLD; own-voice merge check own>=MERGE_MIN(0.30) AND own>best_other. force=True replaces prints outright (recovery path)."
+  - "Persistence: _prints[name] list + _enrolled[name] centroid + _metadata[name] dict → JSON at ADA_SPEAKER_PROFILES. meta already round-trips ha_person/display_name/samples/audio/media/aliases — a new flag key slots into the same path."
+  - "speaker_profiles tool (backend/tools.d/speaker_profiles.py): actions list/match/match_file/enroll_file/remove/re-enroll/alias; mutations gated by _may_mutate (full-access identity or self-service on own bound person.*). enrolled_info() feeds 'list'."
+  - "Adjacent signals that already exist: pwa_server._drift_track emits voiceprint_drift ops event on sagging identify scores; shadow backend (ADA_SPEAKER_SHADOW_MODEL) emits speaker_shadow ops events on disagreement; SpeakerSession owner-reclaim promotes sub-threshold owner streaks."
+  - "auto_learn has exactly two production call sites, both inside SpeakerSession._identify; bench voice-bench.py calls ident.auto_learn directly (tests unaffected by session-level gates)."
+
+analysis:
+  option_a_probation_prints: >
+    Literal reading — 'first N prints per profile don't merge into the
+    identification centroid' — is self-defeating: the first prints ARE
+    the enrollment prints; excluding them leaves nothing to identify
+    with. The workable reading is per-print provenance (enrolled vs
+    auto-learned vs contested-session) with a graduation rule, which is
+    a schema v3 change: prints are stored as bare base64 vectors, so
+    provenance needs {vec, src, state} objects plus migration, plus
+    _speaker_score/_rank_scores/enroll-guards all consume _prints.
+    High complexity for marginal gain once layers 1-2 exist. The cheap,
+    correct slice of (a) is session-granularity: prints accrued while a
+    session can't hold a stable label (flip churn, ambiguous verdicts)
+    are the least trustworthy — suppress auto_learn for the session.
+    RECOMMENDED: adopt the session slice only; defer per-print
+    probation unless contamination recurs through gated prints.
+  option_b_margin_gate: >
+    As literally stated it is ~80% redundant: _identify_scored_core
+    ALREADY requires best-second>=MIN_MARGIN(0.05) before any label
+    commits, and auto_learn only fires on committed/stable hits. The
+    real gap is different: the margin is computed on score-mode
+    (centroid) scores at identify time, while the mutation happens
+    later without re-checking foreign proximity. The corrected form —
+    port enroll()'s max-over-prints foreign scan into auto_learn — is
+    the highest-value fix: in the incident, Tony's chunk scored
+    kk@0.66 but would score ~0.8+ vs Tony's own prints, so a
+    'closer-to-a-foreign-print' or 'foreign print >= bar' check refuses
+    the merge. RECOMMENDED: adopt in corrected form.
+  option_c_contamination_flag: >
+    Per-profile flag disabling auto_learn until manual re-enroll is the
+    circuit breaker for when prevention fails — and the exact soft
+    version of what operators did by hand on 2026-12-23 (kk profile
+    deleted pending clean re-enroll). Cheap: one meta key, one early
+    return, one tool action pair. Auto-set on a streak of foreign-gate
+    refusals turns layer 1's denials into a quarantine signal instead
+    of silent friction. Identification itself stays ON — a flagged
+    profile can still be right; only mutation stops. RECOMMENDED: adopt.
+
+recommended_design: >
+  Three layers, all inside backend/speaker_id.py (+ small
+  speaker_profiles.py tool actions + one pwa_server ops-event wire):
+
+  LAYER 1 — foreign-print gate in auto_learn (option b corrected).
+  After the existing own-check, scan max cosine vs every print of every
+  OTHER enrolled profile (same loop shape as enroll()'s contamination
+  guard, media profiles included for consistency). Refuse the learn
+  when EITHER: (i) best_other >= own — the chunk is at least as close
+  to a foreign print as to the target's own prints (disputed identity);
+  or (ii) best_other >= ADA_SPEAKER_AUTO_LEARN_FOREIGN_MIN (default
+  AUTO_LEARN_MIN_CONF = 0.60 — a foreign print this close means the
+  audio is genuinely ambiguous; don't permanently mutate). Refusals
+  log at info and feed the layer-2 counter. Signature unchanged —
+  auto_learn(name, pcm16) keeps returning bool; bench/tests unaffected.
+
+  LAYER 2 — per-profile quarantine flag (option c).
+  meta['quarantined'] persisted via _save_enrolled/_load_enrolled,
+  exposed in enrolled_info(). auto_learn early-returns False when set —
+  identification/scoring unchanged. speaker_profiles gains
+  action='quarantine' (set) and action='release' (clear), both behind
+  _may_mutate on the profile's ha_person. Auto-set: N consecutive
+  layer-1 refusals for one profile (ADA_SPEAKER_QUARANTINE_REFUSALS,
+  default 3) → quarantined + log_event('speaker-profile-quarantined')
+  + on_quarantine callback wired in pwa_server to
+  _emit_ops_event('speaker_quarantine') so it reaches the ops digest.
+  Refusal counter resets on any successful learn/enroll touch of that
+  profile. Clear paths: release action, enroll(force=True) (fresh
+  prints = fresh start), remove() (implicit). Plain enroll() merge does
+  NOT auto-clear — the flag stays until a human looks.
+
+  LAYER 3 — contested-session learn suppression (option a, session slice).
+  SpeakerSession counts contested events: pending-switch churn (a
+  _switch_pending displaced by a different name or a miss — the
+  กุ้ง↔NewSpeaker flip pattern) and ambiguous verdicts (name=None with
+  confidence>=threshold — a near-miss the margin rule rejected).
+  At ADA_SPEAKER_SESSION_CONTESTED (default 3) the session sets
+  _learn_suspended and both auto_learn call sites skip for the rest of
+  the session; logged once. Prints accrued while identity can't hold a
+  stable label never reach the centroid.
+
+  _identify_scored_core needs NO change — the spec's pointer is answered
+  by noting the margin gate already protects the label; the mutation
+  path was the unguarded one. enroll() needs only the force=True
+  quarantine-clear hook.
+
+  Env knobs (all defaulted, no redeploy needed to tune):
+  ADA_SPEAKER_AUTO_LEARN_FOREIGN_MIN=0.60, ADA_SPEAKER_QUARANTINE_REFUSALS=3,
+  ADA_SPEAKER_SESSION_CONTESTED=3. Kill-switch for the whole feature:
+  ADA_SPEAKER_AUTO_LEARN_MIN=2.0 disables auto_learn entirely (existing knob).
+
+test_plan: >
+  tests/test_speaker_id.py vector-stub style (no model needed):
+  - auto_learn refuses when a foreign print scores >= own.
+  - auto_learn refuses when foreign print >= FOREIGN_MIN despite own higher.
+  - auto_learn still accepts a clean same-speaker chunk with distant
+    foreign profiles (no over-blocking).
+  - quarantine flag blocks auto_learn; set_quarantine/release roundtrip;
+    force enroll clears; enrolled_info exposes the flag; JSON
+    save/load roundtrip preserves it.
+  - auto-quarantine fires after N consecutive refusals and resets on a
+    subsequent successful learn.
+  - session suppression: contested events >= threshold suspend auto_learn
+    for the session; clean session unaffected.
+  - speaker_profiles quarantine/release actions respect _may_mutate
+    (extend test_speaker_profiles_tool.py).
+
+rollout: >
+  ada-voice repo only — tony-dell edit point, commit+push, deploy gates
+  (tool-lint + pytest -x -q) then deploy-ada.sh on idc03 (drains live
+  /ws sessions). Complementary to 1203954d: that fix stops bleed audio
+  reaching feed(); this stops misidentified genuine voice mutating
+  profiles. Re-enroll kk cleanly AFTER deploy so the fresh profile is
+  built under the new gates. Rollback: revert commit or set
+  ADA_SPEAKER_AUTO_LEARN_MIN=2.0 to disable learning without redeploy.
+
+alternatives_considered:
+  - "Full per-print probation (schema v3): deferred — see option_a analysis; revisit if gated prints still pollute."
+  - "Raise AUTO_LEARN_MIN_CONF globally: rejected — doesn't distinguish whose voice the chunk is; a polluted profile still wins its own chunks."
+  - "Widen MIN_MARGIN in _identify_scored_core: rejected — makes the LABEL more conservative but does nothing once a label commits; auto_learn would still fire on stable hits."
+  - "Score-mode 'max' for identification: rejected — more sensitive scoring increases misID surface; orthogonal tuning, not a quarantine mechanism."
+
+followup:
+  verification:
+    - "pytest tests/test_speaker_id.py + test_speaker_profiles_tool.py green on tony-dell edit point"
+    - "deploy-ada.sh on idc03: gates pass, services active, /api/health ok"
+    - "Live: speaker_profiles list shows quarantined flag after a forced refusal streak (or manual quarantine)"
+    - "journal shows 'auto-learn refused: closer to foreign print' on a synthetic borderline clip (bench replay)"
+  rollback_plan:
+    - "git revert the ada-voice commit; or ADA_SPEAKER_AUTO_LEARN_MIN=2.0 env disables auto_learn without code change"
+  handoff:
+    - "Implementation card filed on the board (queue:false) pending Tony's option pick on speaker-auto-learn-quarantine"
+
+report:
+  status: completed
+  completed_at: "2026-12-23"
+  summary: |
+    Design delivered for card speaker-auto-learn-quarantine. Verified
+    against ada-voice backend/speaker_id.py @ tony-dell edit point:
+    the flywheel exists because auto_learn() checks only the target's
+    own prints while enroll() already refuses foreign-matching audio —
+    the mutation path never got the contamination guard. Recommended
+    design is a 3-layer hybrid: (1) foreign-print gate inside
+    auto_learn (option b corrected — max-over-prints vs all other
+    profiles, refuse when closer-to-foreign or foreign>=0.60),
+    (2) per-profile quarantine flag auto-set on refusal streaks with
+    speaker_profiles quarantine/release actions (option c),
+    (3) contested-session auto_learn suppression (option a's usable
+    slice — no schema change). Full per-print probation deferred as
+    disproportionate. Decision surfaced to Tony as a board request;
+    implementation card filed queue:false pending the pick.
+  metrics:
+    - "touch points: speaker_id.py auto_learn/_save_enrolled/_load_enrolled/enrolled_info/set_quarantine; speaker_profiles.py +2 actions; pwa_server.py 1 ops-event wire"
+    - "new env knobs: 3 (all defaulted); new persisted meta key: quarantined"
+    - "tests planned: ~10 new cases in existing vector-stub style"
+  links:
+    - title: kanban card
+      url: docs/ssot/kanban/cards/speaker-auto-learn-quarantine.yml
+    - title: ada-voice speaker_id.py (edit point, not in this repo)
+      url: /home/tony/CascadeProjects/ada-voice/backend/speaker_id.py
+  kb_review:
+    - "auto_learn and enroll() are asymmetric by accident, not design — any future print-append path must reuse the foreign-scan guard"
+    - "identify-time margin (MIN_MARGIN) protects the label only; mutation paths need their own evidence standard"
+  lessons_learned:
+    - "A 'needs design' card on repo:chaba whose touch points live in ada-voice resolves to a chaba-side design doc + board request + queue:false impl card — dispatch rails forbid editing/pushing the foreign checkout"
