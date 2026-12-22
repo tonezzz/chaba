@@ -1,0 +1,88 @@
+id: tony-dell-caddy-8080-vs-tailscale-serve-race
+title: tony-dell :8080 port conflict — tailscale-serve-8080 vs caddy wildcard bind, boot-order race
+column: backlog
+updated: 2026-12-22 09:58
+brief: 'Found during 2026-12-22 fleet reboot verify: tailscale-serve-8080.service (foreground tailscale serve proxy
+  -> 127.0.0.1:8080) binds 100.68.142.13:8080; caddy :8080 site block binds wildcard :8080. They cannot coexist
+  (verified EADDRINUSE both directions). Whoever binds first wins — this boot serve won at 09:49:13 before web.service
+  containers came up, caddy crash-looped ~15min until serve-8080 was stopped via ansible. Pre-reboot the reverse
+  was true: caddy held :8080 for ~1w2d while serve-8080 hit systemd start-limit — tailnet https :8080 has likely
+  been dead since ~2026-12-05. Unit is still '
+priority: high
+tags:
+- tony-dell
+- caddy
+- tailscale
+- boot-race
+- web-edge
+spec: 'Resolve the :8080 ownership conflict on tony-dell permanently. Options: (a) add `bind 127.0.0.1 <LAN-IP>`
+  (or interface-scoped equivalent) to the :8080 site block in stacks/web/Caddyfile so caddy never claims the tailnet
+  IP, then re-enable tailscale-serve-8080 — restores tailnet https :8080; LAN IP is DHCP-assigned (192.168.2.67
+  currently, noprefixroute) so prefer a durable bind strategy; (b) retire tailscale-serve-8080.service (systemctl
+  disable) if tailnet https :8080 has no consumers — it has been dead ~2 weeks anyway; verify consumer refs first
+  (dashboard JSONs, www/*.js, caddy configs per host-migration runbook); (c) leave as-is = recurring coin-flip outage
+  of the primary web edge every reboot — NOT recommended. Current live state: serve-8080 stopped (inactive, still
+  enabled), caddy active on *:8080, all endpoints 200. Done-when: one owner of tailnet-IP:8080 declared in SSOT,
+  unit state matches, post-reboot verify shows no EADDRINUSE crash-loop.'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797908320
+  lane: free_lane
+  lane_source: jevos
+  executor: devin
+comms:
+- at: 2026-12-22 09:58
+  from: chaba
+  text: classified as free_lane (jevos conf 0.72)
+- at: 2026-12-22 09:58
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-22 09:58
+  from: devin
+  text: card captured via board-api
+- at: 2026-12-22 09:58
+  from: chaba
+  text: auto-armed at create — agent-filed specced backlog card defaults to queued (OPS-2688 loop closure); pass
+    queue:false to file unarmed
+- at: 2026-12-22 09:58
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 09:58
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 09:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (doing/running shares
+    assigned, bind, boot, permanently, race, reboot)'
+- at: 2026-12-22 09:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''uv-cache-un-collectable-on-tony-omen-uv-969d4b'' (backlog/idle
+    shares during, held, hit, port, serve)'
+- at: 2026-12-22 09:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-phone-termux-proxy-durable'' (backlog/idle shares 127,
+    200, currently, durable, proxy, reboot)'
+- at: 2026-12-22 09:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-v39-overnight-outage-check'' (review/done shares
+    endpoint, outage, port, tailnet)'
+- at: 2026-12-22 09:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-models-sync-route-truth-idc02'' (backlog/idle shares migration,
+    serve, stack)'
+- at: 2026-12-22 09:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares endpoint, restore)'
+- at: 2026-12-22 09:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares enable, inactive)'
+- at: 2026-12-22 09:58
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-reboot-window-os-update-20261222'' (doing/running shares
+    127, reboot)'
+ref: SYS-2984
