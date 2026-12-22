@@ -1,7 +1,7 @@
 id: ada-memory-stale-draft-backlog-triage-20261222
 title: Triage & clear 71-83d stale Ada memory draft backlog across 10+ banks
 column: doing
-updated: 2026-12-22 07:34
+updated: 2026-12-22 07:35
 priority: medium
 spec_verified: '2026-12-22'
 action:
@@ -14,6 +14,8 @@ action:
   attempts: 1
   runner: idc02
   task_id: 20261222-072213-triage-clear-71-83d-stale-ada-
+  sweep:
+    stale_running: 2026-12-22 07:35
 note: 'Context: ops-memory-standard (2026-12-21 12:38 ICT) flagged severe stale draft pile-up across 10+ Ada banks
   (71-83d old vs 7-14d policy): developer-tony 2 active / 37 draft (18.5x), devin-handoff 26 active / 78 draft (3.0x),
   personal-nhong 1 active / 10 draft (10x). ADA-2847 (ada-memory-staleness) and ADA-2855 (ada-memory-merge-proposals)
@@ -94,6 +96,10 @@ comms:
     --apply (daily 08:30 on tony_omen) now runs a draft TTL pass retracting drafts >14d; --expire-drafts standalone,
     --no-draft-expiry opts out. Root cause: drafts had NO expiry actuator — staleness-sweep only touches active,
     merge-proposals only scans <=14d, vault-inbox r'
+- at: 2026-12-22 07:35
+  from: chaba
+  text: 'merge-sweep: devin-task-20261222-072213-triage-clear-71-83d-stale-ada- no longer active on idc02 but card
+    still says running — sweeping its branch'
 claim:
   since: 2026-12-22 07:21
   session: 20261222-072213-triage-clear-71-83d-stale-ada-
