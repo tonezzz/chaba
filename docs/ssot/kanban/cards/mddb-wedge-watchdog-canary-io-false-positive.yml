@@ -1,7 +1,7 @@
 id: mddb-wedge-watchdog-canary-io-false-positive
 title: 'mddb-cms-wedge-watchdog: write-canary false-positives under heavy IO/maintenance load (killed live fts-reindex)'
 column: doing
-updated: 2026-12-22 14:12
+updated: 2026-12-22 14:13
 brief: '2026-12-21 23:06 the watchdog auto-restarted mddb-cms mid /v1/fts-reindex (job-runs purge attempt 1): reindex
   IO load stalled the write canary past its 10s max-time for 3 consecutive probes -> SIGTERM->SIGKILL, reindex died
   at ~7min. The warmup grace (unit age <900s, vector-index loading) does not cover heavy-IO-but-healthy states.
@@ -36,6 +36,7 @@ action:
   runner: idc02
   repo: chaba
   attempts: 1
+  task_id: 20261222-141332-goal-stop-cms-wedge-watchdog-p
 comms:
 - at: 2026-12-22 13:54
   from: chaba
@@ -123,6 +124,17 @@ comms:
 - at: 2026-12-22 14:12
   from: idc02
   text: claimed
+- at: 2026-12-22 14:13
+  from: chaba
+  text: started devin-task-20261222-141332-goal-stop-cms-wedge-watchdog-p on idc02 (dispatch executor=devin)
+- at: 2026-12-22 14:13
+  from: chaba
+  text: 'primer injected 8 lesson(s): "mddb-cms-wedge-watchdog write-canary (10s) false-positives under heavy-but-heal;
+    [ops-mddb-watchdog-write-probe] primer injected 8 lesson(s): mddb-vector-reindex; [jobrun-regress-ada-tg-webhook-watch-tony-omen]
+    primer injected 8 lesson(s): The; A "simulated wedge" for accept-queue-class bugs doesn''t need iptables/root:
+    poin; The wedge-watchdog''s own journal IS the verify dataset: `journalctl --user -u md; idc03''s probe-kicked
+    mddb-vector-reindex.service is a hand un'
 ref: OPS-3017
 claim:
   since: 2026-12-22 14:12
+  session: 20261222-141332-goal-stop-cms-wedge-watchdog-p
