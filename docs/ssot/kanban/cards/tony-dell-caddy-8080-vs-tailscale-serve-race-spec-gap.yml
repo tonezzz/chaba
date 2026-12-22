@@ -1,0 +1,93 @@
+id: tony-dell-caddy-8080-vs-tailscale-serve-race-spec-gap
+title: 'tony-dell-caddy-8080-vs-tailscale-serve-race: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-22 10:43
+brief: 'Auto-carded by merge-sweep: dispatch 20261222-100831-resolve-the-8080-ownership-con covered only part of
+  tony-dell-caddy-8080-vs-tailscale-serve-race''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of tony-dell-caddy-8080-vs-tailscale-serve-race — spec_coverage gap declared by dispatch 20261222-100831-resolve-the-8080-ownership-con
+  (outcome doc dispatch-outcome-20261222-100831-resolve-the-8080-ownership-con.md).
+
+  Parent card: docs/ssot/kanban/cards/tony-dell-caddy-8080-vs-tailscale-serve-race.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - post-reboot verify shows no EADDRINUSE crash-loop
+
+
+  --- parent spec (context) ---
+
+  Resolve the :8080 ownership conflict on tony-dell permanently. Options: (a) add `bind 127.0.0.1 <LAN-IP>` (or
+  interface-scoped equivalent) to the :8080 site block in stacks/web/Caddyfile so caddy never claims the tailnet
+  IP, then re-enable tailscale-serve-8080 — restores tailnet https :8080; LAN IP is DHCP-assigned (192.168.2.67
+  currently, noprefixroute) so prefer a durable bind strategy; (b) retire tailscale-serve-8080.service (systemctl
+  disable) if tailnet https :8080 has no consumers — it has been dead ~2 weeks anyway; verify consumer refs first
+  (dashboard JSONs, www/*.js, caddy configs per host-migration runbook); (c) leave as-is = recurring coin-flip outage
+  of the primary web edge every reboot — NOT recommended. Current live state: serve-8080 stopped (inactive, still
+  enabled), caddy active on *:8080, all endpoints 200. Done-when: one owner of tailnet-IP:8080 declared in SSOT,
+  unit state matches, post-reboot verify shows no EADDRINUSE crash-loop.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1797910996
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-22 10:43
+  from: chaba
+  text: classified as devin (fallback conf 0.27)
+- at: 2026-12-22 10:43
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 10:43
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 10:43
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 10:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares
+    127, 8080, bind, block, caddy, conflict)'
+- at: 2026-12-22 10:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares assigned,
+    bind, permanently, race, reboot, systemctl)'
+- at: 2026-12-22 10:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-models-sync-route-truth-idc02'' (backlog/idle shares migration,
+    serve, stack)'
+- at: 2026-12-22 10:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''colab-qwen3-tunnel-down-litellm-403-mode-557914'' (backlog/idle
+    shares endpoint, restore)'
+- at: 2026-12-22 10:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc02-jev-services-jevos-enable-drift'' (backlog/idle
+    shares enable, inactive)'
+- at: 2026-12-22 10:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc02-reclaim-plan-86-248g-290g-42g-free-14bd39'' (backlog/idle
+    shares consumer, owner)'
+- at: 2026-12-22 10:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''kk-mac-census-coverage'' (backlog/idle shares enabled, flip)'
+- at: 2026-12-22 10:43
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''postboot-verify-stale-expectations-tony-dell'' (doing/running shares
+    match, reboot)'
+- at: 2026-12-22 10:43
+  from: chaba
+  text: auto-carded from tony-dell-caddy-8080-vs-tailscale-serve-race's spec_coverage gap — dispatch 20261222-100831-resolve-the-8080-ownership-con
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261222-100831-resolve-the-8080-ownership-con.md)
+    carry the context
+ref: OPS-2990
