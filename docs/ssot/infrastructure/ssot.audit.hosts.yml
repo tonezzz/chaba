@@ -181,12 +181,16 @@ hosts:
       - name: mddb.service
         type: service
         scope: user
-        expected_state: inactive
+        expected_state: absent
         critical: false
-        note: Currently disabled — stopped standby since 2026-10-05; follower migrated to idc02
-          (100.123.163.11:11023). Verify-timeout loop on contended HDD could
-          never converge; quadlet + seeded data kept for manual fallback —
-          reseed before any restart, its LSN is stale
+        note: masked 2026-12-22 (card postboot-verify-stale-expectations-tony-dell) —
+          the quadlet generator recurses into containers/systemd/migrated-off/,
+          so the retired follower quadlet kept emitting a live generated unit;
+          mask matches the mn-ha-dev/kk-ha convention. Dormant seeded standby —
+          follower migrated to idc02 (100.123.163.11:11023), leader idc03;
+          stopped 2026-10-05 (verify-timeout loop on contended HDD); quadlet +
+          seeded data kept for manual fallback — reseed before any restart,
+          its LSN is stale
       - name: chaba-services-regen.timer
         type: timer
         scope: user
@@ -2591,7 +2595,8 @@ hosts:
          note: "migrated from tony-dell 2026-10-16/19 (OPS-0725 ph2/ph4b); moved idc03 -> idc02 2026-10-26 with mn-ha-dev (follows the dev instance it feeds); disabled on idc03"}
       - {name: overnight-assessment.timer, type: timer, scope: user, note: "migrated from tony-dell 2026-10-16/19 (OPS-0725 ph2/ph4b)"}
       - {name: qc-scoreboard.timer, type: timer, scope: user, note: "migrated from tony-dell 2026-10-16/19 (OPS-0725 ph2/ph4b)"}
-      - {name: trade-api.service, type: service, scope: user, note: "migrated from tony-dell 2026-10-16/19 (OPS-0725 ph2/ph4b)"}
+      - {name: trade-api.service, type: service, scope: user, expected_state: absent,
+         note: "RETIRED 2026-12-12 (OPS-2197, card trade-api-on-idc03-unhealthy-data-feeds-223dcf) — Dollar Price DB superseded by gold-thb-usd lab; quadlet moved to containers/systemd/migrated-off/ but the generator recurses there, so the unit kept crash-looping (NRestarts=480, image trade-trade-api:latest denied on docker.io). Masked 2026-12-22 (card postboot-verify-stale-expectations-tony-dell)."}
       - {name: yomi-api.service, type: service, scope: user, note: "migrated from tony-dell 2026-10-16/19 (OPS-0725 ph2/ph4b)"}
       - {name: yomi-backup.timer, type: timer, scope: user, note: "migrated from tony-dell 2026-10-16/19 (OPS-0725 ph2/ph4b)"}
       - {name: yomi-mddb-digest.timer, type: timer, scope: user, note: "migrated from tony-dell 2026-10-16/19 (OPS-0725 ph2/ph4b)"}
