@@ -1,7 +1,7 @@
 id: job-auto-health-idc03
 title: Job health sweep — declared-job failures on idc03
 column: review
-updated: 2026-12-22 14:27
+updated: 2026-12-22 16:24
 brief: Automated per-host sweep (scripts/ops/job-health-sweep.py, ssot.jobs.yml job-health-sweep) found declared
   jobs that are failing, never firing, or running stale units. Each comment names the job, the journal/systemd evidence,
   and the consecutive-fail count. Fix on the host; the card auto-closes when green.
@@ -20,11 +20,6 @@ help: 'Investigate on the host: `journalctl --user -u <job>.service -n 100` for 
   drift. Declared set: docs/ssot/infrastructure/ssot.jobs.yml host: idc03.'
 ref: OPS-1529
 comms:
-- at: 2026-12-20 04:27
-  from: chaba
-  text: '[job-health-sweep] NEW failure on idc03: yomi-update-all (Yomi Update All) — timer-no-next-elapse — journal:
-    43 attempt(s), 43 success(es), consec-fail=0'
-  req: jhs-idc03-yomi-update-all-new-e6
 - at: 2026-12-20 04:27
   from: chaba
   text: '[job-health-sweep] RECOVERED on idc03: board-janitor — was failing (consecutive-failures:5), now green.'
@@ -1042,5 +1037,20 @@ comms:
   text: '[job-health-sweep] RECOVERED on idc03: spec-refs-sweep — was failing (units-missing:spec-refs-sweep.service,spec-refs-sweep.timer),
     now green.'
   req: jhs-idc03-spec-refs-sweep-rec-e1
+- at: 2026-12-22 16:24
+  from: chaba
+  text: '[job-health-sweep] still-failing summary on idc03 (9 job(s)):
+
+    - chaba-bge-education-shadow: consecutive-failures:5 (consec=5, failing since 2026-12-19)
+
+    - chaba-kanban-brief: consecutive-failures:122 (consec=122, failing since 2026-12-19)
+
+    - devin-session-mining: zero-successes:1 attempt(s), 0 success(es) in journal window (consec=1, failing since
+    2026-12-20)
+
+    - god-benchmark-wiki-refresh: consecutive-failures:3 (consec=3, failing since 2026-12-19)
+
+    - mddb-backup: zero-successes:2 attempt(s), 0 succ'
+  req: jhs-idc03-summary-2026-12-22
 action:
   status: done
