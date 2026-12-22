@@ -1,6 +1,6 @@
 id: kasset-portfolio-settlement-watch
 title: 'KAsset portfolio report: ''where''s my money'' map + settlement/in-transit tracker'
-column: backlog
+column: doing
 updated: 2026-12-22 13:03
 brief: 'Tony moved K-WPBALANCED (~฿395k) into K-FIXED-A on 2026-12-22 and wants continuous visibility: where every
   baht sits AND what''s in-flight during settlement (''moving wait time''). Existing pieces: bank-harvest/kasset-recon.py
@@ -155,20 +155,34 @@ comms:
 - at: 2026-12-22 13:03
   from: tony
   text: retry requested
+- at: 2026-12-22 13:03
+  from: con01
+  text: claimed
+- at: 2026-12-22 13:03
+  from: devin
+  text: 'Correction to my earlier comment + two smooth-flow gaps found. (1) Hotmail IS already harvested: kasset-trade-harvest
+    (weekly, Sun) runs harvest/kasset-harvest.py which pulls KPLUS mail via hotmail-graph.py Graph API into ~/bank-harvest/kasset_trades.jsonl
+    — the gmail jsonl is only the 2011-12 archive. So the ack WILL be ingested, just up to 7 days late. (2) Gap
+    A — cadence: bump kasset-trade-harvest weekly->daily (or add incremental ''since last order'' poll in the tracker)
+    so a switch ack is see'
+- at: 2026-12-22 13:03
+  from: chaba
+  text: 'idc03 defers: fleet devin concurrency cap reached — another host''s session holds the slot'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797919385
   lane: devin
   lane_source: kw
   repo: chaba
-  attempts: 0
+  attempts: 1
   last_failure: 'exit=1 a-settlement-watch-layer-t.service: Failed with result ''exit-code''. | devin-task-20261222-123641-add-a-settlement-watch-layer-t.service:
     Consumed 46.486s CPU time over 4min 34.938s wall clock time, 1.2G memory peak, 680.1M memory swap peak.'
   sweep:
     stale_running: 2026-12-22 12:42
     zero_commit: 2026-12-22 12:42
     zero_commit_streak: 1
+  runner: con01
 claim:
-  since: 2026-12-22 12:42
+  since: 2026-12-22 13:03
 spec_verified: '2026-12-22'
