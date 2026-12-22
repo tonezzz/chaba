@@ -1,7 +1,7 @@
 id: honor-phone-native-app
 title: Chaba Phone — native Android app for Honor X5d (voice endpoint + background services + biometric ID)
 column: backlog
-updated: 2026-12-22 19:34
+updated: 2026-12-22 19:53
 spec: 'Parent eval: OPS-0061 (honor-phone-devnest-edge-eval). Build a native Kotlin Android app (''Chaba Phone'')
   for the Honor NAA-LX2 pilot. Goal: beat the PWA on the metrics that matter for a grab-and-ask comms device, and
   unlock what Termux/PWA cannot do.
@@ -145,4 +145,28 @@ comms:
     plain http so direct iframe was mixed-content-blocked). phoneapp.py detects the prefix and uses API=/apps/phoneapp/api.
     Verified live: /apps/phoneapp/kanban 200 + /api/viznow proxy OK. Commit 3ebcf5bed7b. This makes the overlap
     concrete: hub now HAS board read/comment/capture/voice/vision/viz — "
+- at: 2026-12-22 19:53
+  from: devin
+  text: 'Dispatch scope for first run (2026-12-22): M1 only — build debug APK on tony-omen (JDK17+Android SDK per
+    repo README), adb-install to chaba-phone (HONOR NAA-LX2), provision own api_key/device_id (chaba-phone-pilot),
+    run voice-loop latency benchmark vs PWA baseline. Phase-0 protocol already verified live (commit 80782309c notes:
+    TTFB ~2.8-8.5s, ready ~6.5-9s, WS drops ~40-50s need reconnect proof). Scaffold: VoiceSession.kt mirrors verified
+    wire protocol; ChabaService FGS + BootReceiver + minimal'
+- at: 2026-12-22 19:53
+  from: chaba
+  text: classified as free_lane (kw:launch* conf 1.00)
+- at: 2026-12-22 19:53
+  from: chaba
+  text: lane_envelope not staged (mutating-intent) — fell back to executor=devin
+- at: 2026-12-22 19:53
+  from: devin
+  text: queued for processing
 spec_verified: '2026-12-19'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1797944035
+  lane: free_lane
+  lane_source: kw
+  executor: devin
+claim: {}
