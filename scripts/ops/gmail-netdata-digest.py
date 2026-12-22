@@ -625,6 +625,16 @@ def markers_for(p, sent_cads, now):
 
 
 def main():
+    # MIGRATED (card digest-engine-multi-source, tenant 3): this job now
+    # runs as digest-engine source `netdata-mail`
+    # (scripts/ops/digest_sources/netdata_mail.py) which reuses the
+    # functions above. Delegate so manual runs share the engine's
+    # flock, ~/.local/state/digest-engine/ state and dual-channel
+    # delivery — the code below is kept as the inert reference impl.
+    os.execv(sys.executable, [
+        sys.executable,
+        str(Path(__file__).resolve().parent / "digest-engine.py"),
+        "--source", "netdata-mail", *sys.argv[1:]])
     ap = argparse.ArgumentParser()
     ap.add_argument("--dry-run", action="store_true")
     ap.add_argument("--cadence", choices=CADENCES, default=None,
