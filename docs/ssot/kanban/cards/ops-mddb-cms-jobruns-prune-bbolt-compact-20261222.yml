@@ -1,7 +1,7 @@
 id: ops-mddb-cms-jobruns-prune-bbolt-compact-20261222
 title: Prune >21d job-runs docs & offline-compact mddb-cms bbolt (~57 GB) on idc03
 column: doing
-updated: 2026-12-22 07:12
+updated: 2026-12-22 07:20
 priority: high
 spec_verified: '2026-12-22'
 action:
@@ -65,6 +65,13 @@ comms:
     = pre-ts residue + <21d). Timer-failure root cause found: NOT job-runs — host-logs on mddb-ops :11026 has 626,826
     expired docs (917k total, ~3wk backlog); export streams fine (456MB/<60s) but a single 500-doc delete-batch
     exceeds the 300s client timeout (only ~167 committed server-side'
+- at: 2026-12-22 07:20
+  from: devin
+  text: 'DONE. (1) Dry-run executed: job-runs expired=0 (>21d on ts @:11027, deleteWhere, 2s) — correct: meta.ts
+    began ~12-13, all ts docs <=9d; ~466k pre-ts docs are permanent residue per retention SSOT. Nothing to prune.
+    (2) The ~57GiB bbolt was ALREADY compacted last night by mddb-cms-job-runs-fts-reindex-purge-off-92c07f: 69.37GB->5.93GB,
+    boot 1m15s->774ms verified. (3) Timer failure root-caused: NOT job-runs — host-logs on mddb-ops :11026 has 626,826
+    expired docs (917k total, ~3wk backlog); export f'
 claim:
   since: 2026-12-22 07:00
   session: 20261222-065955-prune-21d-job-runs-docs-offlin
