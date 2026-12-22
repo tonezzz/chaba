@@ -1,0 +1,92 @@
+id: idc03-socket-units-tailscale-boot-race-spec-gap
+title: 'idc03-socket-units-tailscale-boot-race: spec-gap remainder (2 item(s))'
+column: backlog
+updated: 2026-12-22 10:12
+brief: 'Auto-carded by merge-sweep: dispatch 20261222-095207-fix-the-boot-order-race-for-id covered only part of
+  idc03-socket-units-tailscale-boot-race''s spec — these items were declared not-done/partial in its outcome doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of idc03-socket-units-tailscale-boot-race — spec_coverage gap declared by dispatch 20261222-095207-fix-the-boot-order-race-for-id
+  (outcome doc dispatch-outcome-20261222-095207-fix-the-boot-order-race-for-id.md).
+
+  Parent card: docs/ssot/kanban/cards/idc03-socket-units-tailscale-boot-race.yml — read its spec and comms for full
+  context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - Verify: restart tailscaled or reboot idc03 in maintenance window; all 5 sockets active without manual intervention;
+  liveliness-watchdog green
+
+  - Evidence: dispatch-outcome + docs/ssot/jobs/infrastructure/2026-12-22-fleet-reboot-rollout.yml
+
+
+  --- parent spec (context) ---
+
+  Fix the boot-order race for idc03 user socket-activation units that bind tailnet IPs (litellm-fwd.socket :4000,
+  ada-relay-fwd.socket :8912, upstream-fwd-11446/11447/11448.socket). Units are rendered from ssot.jobs.yml (do
+  not edit generated units directly — fix the job definitions or add a systemd drop-in/template change). Options:
+  (a) After=tailscaled.service + ExecStartPre retry-loop waiting for the tailnet IP to appear before bind; (b) move
+  binds to a .path/timer re-assert pattern like the tailscale-serve ExecStartPre precedent in docs/kb/host-reboot-verification.md;
+  (c) bind 0.0.0.0 with firewall scoped to tailnet. Verify: restart tailscaled or reboot idc03 in a maintenance
+  window and confirm all 5 sockets reach active without manual intervention; litellm-liveliness-watchdog stays green.
+  Evidence: dispatch-outcome + docs/ssot/jobs/infrastructure/2026-12-22-fleet-reboot-rollout.yml.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1797909130
+  task_class: verify_only
+  executor: claude
+  executor_source: queue
+comms:
+- at: 2026-12-22 10:12
+  from: chaba
+  text: auto-routed to executor=claude (task_class=verify_only)
+- at: 2026-12-22 10:12
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 10:12
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 10:12
+  from: chaba
+  text: 'spec-refs: 5 refs — 4 ok, 0 stale, 1 missing (declared-truth corpus) [MISSING] — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 10:12
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 10:12
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''fx_intervention'' (verdict/MONITOR owned by lab-fx-intervention-gold-politics)'
+- at: 2026-12-22 10:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares 4000,
+    8912, bind, boot, liveliness, race)'
+- at: 2026-12-22 10:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fix-models-sync-route-truth-idc02'' (backlog/idle shares 4000,
+    fwd, serve, socket)'
+- at: 2026-12-22 10:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (doing/running shares
+    bind, boot, order, race, reboot, serve)'
+- at: 2026-12-22 10:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''litellm-liveliness-alert'' (review/idle shares 4000, liveliness)'
+- at: 2026-12-22 10:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''os-update-scheduled-cadence-20261222'' (backlog/idle shares 20261222,
+    maintenance, reboot)'
+- at: 2026-12-22 10:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares edit, order)'
+- at: 2026-12-22 10:12
+  from: chaba
+  text: auto-carded from idc03-socket-units-tailscale-boot-race's spec_coverage gap — dispatch 20261222-095207-fix-the-boot-order-race-for-id
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261222-095207-fix-the-boot-order-race-for-id.md)
+    carry the context
+ref: OPS-2987
