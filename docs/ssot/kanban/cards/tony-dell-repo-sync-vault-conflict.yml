@@ -1,0 +1,72 @@
+id: tony-dell-repo-sync-vault-conflict
+title: tony-dell chaba-repo-sync failing every 15min — vault.yml merge conflict, exec checkout 500+ commits behind
+column: backlog
+updated: 2026-12-22 17:17
+tags:
+- tony-dell
+- git
+- infra
+- repo-sync
+spec: 'chaba-repo-sync.service on tony-dell (user unit, 15-min cadence, job:chaba-repo-sync rendered from ssot.jobs.yml)
+  fails EVERY run since ~15:00 2026-12-22: git-safe-pull rebase fails, then merge fallback fails — ''merge fallback
+  conflict outside generated paths: ansible/inventory/host_vars/idc03/vault.yml'' (journal 16:51 + 17:07 runs identical).
+  Result: ~/CascadeProjects/chaba exec checkout stuck ahead 3 / behind ~524 vs origin/master (oldest missing commit
+  ~15:00 today and growing). The ahead-3 are local ''secrets: vault-sync rotating vars'' auto-commits — the divergence
+  is structural and self-reinforcing. Impact: every tony-dell exec job runs stale code; also blocks post-restart-verify
+  from seeing new ssot.operations.yml checks.
+
+
+  Investigate: why vault.yml conflicts every pull — ansible-vault encrypted file re-encrypts differently on each
+  side so every pull is a whole-file conflict; local vault-sync commits vs upstream vault updates on the same file.
+  Check scripts/git-safe-pull.sh merge-fallback generated-paths logic — vault.yml may need to join generated/upstream-wins
+  paths, or vault-sync''s commit scope needs narrowing, or a .gitattributes merge driver. Resolve the CURRENT divergence
+  (inspect the 3 ahead commits + upstream vault.yml delta — vault content is sensitive, do NOT print secrets), get
+  chaba-repo-sync.service green, confirm the checkout converges and STAYS converged across 2+ timer fires. DONE
+  WHEN: chaba-repo-sync.service last run result=success on tony-dell, `git status -sb` in ~/CascadeProjects/chaba
+  shows not-behind, and the fix is codified (script/attrs/ssot) so this conflict class cannot recur.'
+action:
+  type: dispatch
+  repo: chaba
+ref: SYS-3047
+comms:
+- at: 2026-12-22 17:17
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'spec-refs: 3 refs — 3 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tony-dell-caddy-8080-vs-tailscale-serve-race'' (review/done shares
+    15min, block, conflict, win)'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (backlog/idle
+    shares 500, fallback, result)'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    git, secret, var, vault)'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares block, outside, result, stay)'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''docs-idc03-boardapi-failover-runbook'' (backlog/idle shares driver,
+    git, pull, safe)'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''idc03-socket-units-tailscale-boot-race'' (review/done shares recur,
+    result, user)'
+- at: 2026-12-22 17:17
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''board-api-priority-edit-door'' (backlog/idle shares stuck, today)'
