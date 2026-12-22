@@ -1,7 +1,7 @@
 id: ada-voice-ws-log-hygiene-hardening-20261222
 title: 'ada-voice: hash device_id in ws logs + subprotocol auth for ada-webchat-card'
 column: doing
-updated: 2026-12-22 22:46
+updated: 2026-12-22 22:54
 priority: medium
 tags:
 - ada-voice
@@ -151,6 +151,13 @@ comms:
   from: devin
   text: 'started on idc02 worktree: implementing device_id hash in log_redact + ws subprotocol auth (ada-key.*)
     for ada-webchat-card; OPS-3080 confirmed done so idc03 already runs redaction — this delta deploys post-merge'
+- at: 2026-12-22 22:54
+  from: devin
+  text: 'DONE (code) — branch dispatch/20261222-224307-finish-ws-credential-hygiene-i @ b2bba33 (code 8275bb8 +
+    docs). (1) log_redact hashes device_id=<v> → dev-<sha256[:12]>, deterministic, auth path untouched. (2) ada-key.*
+    WS subprotocol auth: auth.websocket_caller precedence header→subprotocol→query→cookie, /ws echoes ada-auth,
+    ada-webchat-card offers subprotocols keyless-URL with one-shot ?api_key= fallback + re-probe. pytest 2174 pass,
+    tool-lint clean, live uvicorn smoke verified: negotiated ada-au'
 claim:
   since: 2026-12-22 22:41
   session: 20261222-224307-finish-ws-credential-hygiene-i
