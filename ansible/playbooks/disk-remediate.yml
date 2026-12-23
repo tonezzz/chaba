@@ -217,7 +217,9 @@
           # times (omen devin-desktop: 14.4GiB raw vs 0.94GiB unique,
           # card omen-root-fs-28g-deleted-open-devin-files). Dedup on
           # device:node ($6:$9) so the metric reports real pinned space.
-          lsof +L1 -nP 2>/dev/null | awk 'NR>1 {k=$6":"$9; if(!(k in s)){s[k]=1;n++;b+=$7}} END {printf "%d %d", n+0, b+0}'
+          # memfd entries are RAM-backed (never hit disk) — skip them or
+          # gnome-terminal 'state table' memfds inflate the total ~6GiB.
+          lsof +L1 -nP 2>/dev/null | awk 'NR>1 && $0 !~ /memfd/ {k=$6":"$9; if(!(k in s)){s[k]=1;n++;b+=$7}} END {printf "%d %d", n+0, b+0}'
         else
           echo "-1 0"
         fi
