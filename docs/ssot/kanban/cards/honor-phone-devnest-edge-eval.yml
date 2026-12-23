@@ -29,25 +29,6 @@ spec: 'Tony 2026-12-18: evaluate everything possible for using his Honor phone a
   or existing identity, iPhone app relationship (is there an existing iPhone app or is it also to-be-built?).'
 ref: OPS-0061
 comms:
-- at: 2026-12-21 17:07
-  from: chaba
-  text: '[honor-x5d] phone-cmd `exec echo SSH:$(pgrep -x ssh | tr "\n" ","); curl -sS -o /dev/null -w HEALTH:%{http_code}
-    --max-time 6 http://127.0.0.1:`:
-
-    SSH:15985,
-
-    curl: (56) Recv failure: Connection reset by peer
-
-    HEALTH:000RC:56'
-- at: 2026-12-21 17:10
-  from: devin
-  text: 'phone-cmd: exec pk=$(cat ~/.ssh/id_ed25519.pub); ssh -oBatchMode=yes tony@100.72.146.39 "ssh -oBatchMode=yes
-    tony@100.123.163.11 ''grep -vF \"$pk\" ~/.ssh/authorized_keys > ~/.ssh/aktmp 2>/dev/null; cat ~/.ssh/aktmp >
-    ~/.ssh/authorized_keys; rm -f ~/.ssh/aktmp''"; kill $(pgrep -x ssh) 2>/dev/null; echo UNDO:$?; true'
-- at: 2026-12-21 17:10
-  from: devin
-  text: 'phone-cmd: exec echo SOCAT:$(command -v socat || echo no); ssh -oBatchMode=yes tony@100.72.146.39 ''echo
-    NC:$(command -v nc || command -v netcat || echo no)'' 2>&1; true'
 - at: 2026-12-21 17:12
   from: chaba
   text: "[honor-x5d] phone-cmd `exec pk=$(cat ~/.ssh/id_ed25519.pub); ssh -oBatchMode=yes tony@100.72.146.39 \"ssh
@@ -1345,6 +1326,24 @@ comms:
 
     {"dev": "honor-naa-lx2", "batt_pct": 100, "batt_status": "FULL", "batt_temp_c": 36.9, "wifi_ip": "192.168.2.79",
     "wifi_rssi": -44, "uptime": "up 5 hours, 17 minutes", "last_gps": null, "last_telemetry": "2026-12-23T07:27:24.504326+00:00"}'
+- at: 2026-12-23 14:28
+  from: chaba
+  text: '[honor-x5d] phone-cmd `revive — spec-gap verify (OPS-3121 remainder): Termux stack force-stopped via adb
+    at 09:56 for native revive test; watch`:
+
+    unknown command ''revive'' — allowlist: status location photo mic nmap restart wake exec'
+- at: 2026-12-23 14:28
+  from: chaba
+  text: '[honor-x5d] phone-cmd `revive — OPS-3121 verify round 2: v0.7.0+revive APK installed 10:02 (prior install
+    predated e7de017 merge), ChabaService`:
+
+    unknown command ''revive'' — allowlist: status location photo mic nmap restart wake exec'
+- at: 2026-12-23 14:28
+  from: chaba
+  text: '[honor-x5d] phone-cmd `revive — OPS-3121 verify round 3 (final): watchdog paused for clean native-path
+    test, SYSTEM_ALERT_WINDOW granted via ad`:
+
+    unknown command ''revive'' — allowlist: status location photo mic nmap restart wake exec'
 requests:
 - id: termux-stack-on-chaba-phone-is-down-post-a099da
   ask: 'Termux stack on chaba-phone is down post-reboot (FBE gate). Native agent v0.4.0 is alive and answering phone-cmd,
