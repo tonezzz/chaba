@@ -1,7 +1,7 @@
 id: opencode-lane-con01-consumer-proof
 title: con01 free_lane consumer proof — read-only host health report
-column: doing
-updated: 2026-12-23 07:07
+column: backlog
+updated: 2026-12-23 07:08
 brief: 'Queued free_lane card pinned to con01: once the con01 opencode lane reaches S3 this claims through the normal
   runner path and lands a verified ops-readonly artifact — the consumer proof and second serving host for opencode-lane-enable-opencode-lanes-1-on-16be2f.'
 priority: low
@@ -22,8 +22,8 @@ action:
   target_host: con01
   lane: free_lane
   llm_key_alias: chaba
-  status: running
-  queued_at: 1797943645
+  status: queued
+  queued_at: 1797984498
   executor: opencode
   task_class: report
   artifact: evals/opencode-lane/out/opencode-lane-con01-consumer-proof.json
@@ -63,8 +63,9 @@ action:
     qts: 1797943645
     parked: true
     at: 1797945445
-  runner: con01
   attempts: 1
+  result: 'start failed: stage-aware profile controller requires opencode on PATH'
+  last_failure: 'start failed: stage-aware profile controller requires opencode on PATH'
 comms:
 - at: 2026-12-22 19:47
   from: chaba
@@ -142,6 +143,10 @@ comms:
 - at: 2026-12-23 07:07
   from: con01
   text: claimed
+- at: 2026-12-23 07:08
+  from: con01
+  text: 'finished (failed): start failed: stage-aware profile controller requires opencode on PATH — auto-retry
+    queued (attempt 2/2) (column -> backlog)'
 ref: OPS-3061
 claim:
   since: 2026-12-23 07:07
