@@ -640,3 +640,51 @@ verification:
   on idc02/tony-dell/tony-macbook.'
 - 'Repo-source hashes: /tmp/src_hashes.py output embedded per-entry as evidence; hash-match map reports/local-bin-audit/hash-matches.json.'
 - No manifest or host state was modified — classification only.
+
+reaudit_delta_2026-12-23-18xx:
+  context: >-
+    Card re-spawned 18:06 after the 2h runner-tools-converge wave posted new
+    fingerprints on tony-macbook (fp=17337830664a0e80) and tony-dell
+    (fp=24b2f188bf8467dc). Second dispatch verified the delta against saved
+    pre-wave audit JSONs and fresh verbatim re-runs.
+  method: >-
+    Per-host current state: live runner-tooling-audit.json on con01 (18:07),
+    idc02 (18:09), tony-macbook + tony-dell (18:06 local pass); audit python
+    block re-run verbatim with a fresh --audit-context (10 tools / 66 deploys
+    / 5 external) on idc03, mn01, tony-omen; chaba-phone checked directly via
+    the dell->phone key (port 8022).
+  delta:
+    - '-9 findings, +0. Every removal is a resolution, none is a new name.'
+    - 'DRIFT-INFO playlive-chrome-launch.sh (tony-macbook) RESOLVED —
+      installed sha256 now == ansible/files/playlive source (8905aada1232),
+      verified byte-for-byte.'
+    - 'DRIFT-INFO dell-restic-offsite-copy.sh (tony-dell) RESOLVED —
+      installed == ansible/files/tony-dell source (577fe8c7fb08).'
+    - 'DRIFT-INFO job-run (tony-dell) RESOLVED — installed == repo
+      scripts/devin/job-run.sh (855960871ac7). All three converge_only
+      verdicts executed; no manifest change needed.'
+    - 'MISSING-INFO cards-dump + report-ledger-rs gone on con01/idc03/mn01/
+      tony-omen and card_schema.py gone on mn01 — leaf tools arrived via
+      normal tool sync since the 17:41 fresh runs (by-design no_action
+      verdict confirmed in practice).'
+  coverage: >-
+    0 unclassified findings across all 8 hosts (154 unique names vs 159 in
+    the first pass — the 5-name shrink is the resolved MISSING-INFO leaf
+    tools). 0 UNJUDGED tokens, 0 DRIFT, 0 MISSING-DEST actionable findings
+    anywhere. Every current finding carries a verdict from this document.
+  chaba_phone: >-
+    ~/.local/bin is EMPTY (0 entries) — zero UNCATALOGED/report findings.
+    Its catalog tools would surface only as actionable MISSING-DEST on the
+    runner-tool-drift-fleet card when a fleet audit reaches it, not here.
+  caveats:
+    - 'tony-dell fleet pass (chaba-phone:con01:idc02:idc03:mn01:macbook:omen)
+      apply FAILED 18:18:55 — no fleet-wide audit ran; per-host timers cover
+      the same ground on their own cadence. Next fleet attempt ~20:0x.'
+    - 'idc03/mn01/tony-omen have no local ansible converge (skip by design);
+      their ~/.local/bin can only change via repo-sync/tool sync or manual
+      installs — the 17:41->18:2x window showed no drift.'
+  verdict: >-
+    Classification queue is COMPLETE for the current fingerprint wave —
+    apply phase is unblocked (declare_leaf ~45 / catalog_only 5 /
+    package_managed ~45 per the tables above; remove_candidates and
+    converge_only-resolved need no further classification).
