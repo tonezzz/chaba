@@ -285,7 +285,7 @@ Endpoints (after prefix strip):
       carries id (+ status when the card is armed).
   POST /card-set {id, set:{lane?, executor?, model?, tags?, paid_approved?,
                            spec_verified?, priority?, auto_done_when?,
-                           autonomy?, ref?},
+                           autonomy?, ref?, ansible?},
                   from, reason}
       the routing-field door (card board-api-card-lane-executor-edit):
       corrects action.lane / action.executor / action.model / tags /
@@ -298,14 +298,18 @@ Endpoints (after prefix strip):
       effective executor, and an empty value clears the field. tags
       takes a list (replace, <=20, each <=40 chars) or {add:[], remove[]}.
       paid_approved is a bool stamp. spec_verified, priority,
-      auto_done_when, autonomy and ref are card-level fields (not
-      routing): admitted on ANY card — including manual backlog cards
+      auto_done_when, autonomy, ref and ansible are card-level fields
+      (not routing): admitted on ANY card — including manual backlog
+      cards
       with no dispatch action — and may be set while a dispatch runs;
       spec_verified must be YYYY-MM-DD, a real date, not in the future
       ('' clears); priority must be in PRIORITIES high|medium|low
       ('' clears); auto_done_when is a string/list of <=10 exprs
       (<=160 chars each); autonomy is t1|t2|t3; ref is CAT-NNNN or
       'next'/'auto' and must be unique across live + archived cards.
+      ansible is the OPS-3150 ansible-first disposition — a playbook
+      path or 'na: <reason>' ('' clears); the claim gate and
+      card-schema warning read it.
       An explicit lane set drops
       lane_source so it counts as author-set and wins over the
       queue-time classifier. Routing fields refuse while the card is
@@ -4552,6 +4556,12 @@ def do_create(body: dict, frm: str) -> dict:
         nsv = _spec_verified_value(body.get("spec_verified"))
         if nsv:
             card["spec_verified"] = nsv
+    if body.get("ansible") is not None:
+        # OPS-3150 ansible-first disposition at create time — same
+        # contract /card-set enforces (card_schema gate reads it)
+        nav = _ansible_value(body.get("ansible"))
+        if nav:
+            card["ansible"] = nav
     if col == "review" and not card.get("auto_done_when"):
         # close-out contract parity with do_move/do_finish — a review
         # card declaring neither auto_done_when nor review_kind trips
@@ -4905,6 +4915,27 @@ def _spec_verified_value(v) -> str | None:
     return s
 
 
+def _ansible_value(v) -> str | None:
+    """Normalize an `ansible:` disposition (OPS-3150): '' clears
+    (None), otherwise a bounded string — a playbook path or
+    `na: <reason>`. Shared by /card create and /card-set so both
+    doors enforce the same contract the ansible-first gate reads.
+    Shape is deliberately NOT enforced here — card_schema's
+    ansible_disposition_gap decides what counts (bare na/none
+    without a reason still trips the gate)."""
+    if v is None:
+        return None
+    if not isinstance(v, str):
+        raise ValueError("ansible must be a string "
+                         "(playbook path or 'na: <reason>')")
+    s = v.strip()
+    if not s:
+        return None
+    if len(s) > 300:
+        raise ValueError("ansible: <=300 chars")
+    return s
+
+
 def do_card_set(card: dict, body: dict, frm: str) -> str:
     """POST /card-set — the routing-field door (card
     board-api-card-lane-executor-edit): corrects action.lane,
@@ -4913,7 +4944,8 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
     runs under the request flock so it can't race a claim.
     Field-ownership rule: workflow fields (column, requests, comms)
     are NOT admitted here — producers must not use this door on
-    them. spec_verified, priority, auto_done_when, autonomy and ref are
+    them. spec_verified, priority, auto_done_when, autonomy, ref and
+    ansible are
     the exceptions: card-level metadata (not routing), so they are
     admitted on ANY card — including manual backlog cards with no
     dispatch action, which are exactly the ones the spec-freshness lint
@@ -4942,14 +4974,14 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
     # ops-priority-door-and-dedupe) — audited `by <from>` like every
     # other edit here.
     meta_keys = {"spec_verified", "priority", "auto_done_when",
-                 "autonomy", "ref"}
+                 "autonomy", "ref", "ansible"}
     bad = set(s) - meta_keys - {"lane", "executor", "model", "tags",
                                 "paid_approved"}
     if bad:
         raise ValueError(
             f"set only admits lane|executor|model|tags|paid_approved|"
-            f"spec_verified|priority|auto_done_when|autonomy|ref "
-            f"(got {sorted(bad)}) — "
+            f"spec_verified|priority|auto_done_when|autonomy|ref|"
+            f"ansible (got {sorted(bad)}) — "
             "workflow fields move via /action")
     # Routing fields live on dispatch actions only. A card with no
     # action block (or a non-dispatch one) must be armed via /card first
@@ -4974,6 +5006,8 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
                 + " — routing fields are frozen until the claim finishes")
     if "spec_verified" in s:
         _spec_verified_value(s["spec_verified"])  # validate early
+    if "ansible" in s:
+        _ansible_value(s["ansible"])  # validate early
     npri = None
     if "priority" in s:
         npri = str(s["priority"] or "").strip().lower()
@@ -5158,6 +5192,14 @@ def do_card_set(card: dict, body: dict, frm: str) -> str:
         else:
             card.pop("spec_verified", None)
             changed.append("spec_verified cleared")
+    if "ansible" in s:
+        nav = _ansible_value(s["ansible"])
+        if nav:
+            card["ansible"] = nav
+            changed.append(f"ansible={nav[:80]}")
+        else:
+            card.pop("ansible", None)
+            changed.append("ansible cleared")
     if "priority" in s:
         if npri:
             card["priority"] = npri

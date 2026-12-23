@@ -197,7 +197,7 @@ def main() -> int:
     cs = sub.add_parser(
         "card-set",
         help="edit routing fields (lane/executor/model/tags) or stamp "
-             "card-level fields (spec_verified/priority) on an "
+             "card-level fields (spec_verified/priority/ansible) on an "
              "existing card via POST /card-set")
     cs.add_argument("id")
     cs.add_argument("--lane", default=None,
@@ -225,6 +225,9 @@ def main() -> int:
                          "PRIORITIES ('clear' removes the field); "
                          "bumps/lowerings are audited in comms "
                          "(card-level field, works on any card)")
+    cs.add_argument("--ansible", default=None,
+                    help="ansible-first disposition (OPS-3150): a "
+                         "playbook path or 'na: <reason>'; '' clears it")
     cs.add_argument("--reason", required=True,
                     help="why the routing changed (audited in comms)")
     cs.add_argument("--from", dest="frm", default="devin")
@@ -317,11 +320,13 @@ def main() -> int:
             if args.priority is not None:
                 s["priority"] = ("" if args.priority == "clear"
                                  else args.priority)
+            if args.ansible is not None:
+                s["ansible"] = args.ansible
             if not s:
                 raise ValueError(
                     "nothing to set — pass --lane/--executor/--model/"
                     "--tags/--tag-add/--tag-remove/--spec-verified/"
-                    "--ref/--priority")
+                    "--ref/--priority/--ansible")
             out = call("POST", "/card-set",
                        {"id": args.id, "from": args.frm,
                         "set": s, "reason": args.reason}, ssh)
