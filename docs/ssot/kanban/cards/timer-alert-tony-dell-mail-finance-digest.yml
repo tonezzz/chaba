@@ -1,7 +1,7 @@
 id: timer-alert-tony-dell-mail-finance-digest
 title: Timer mail-finance-digest on tony-dell disabled
-column: backlog
-updated: 2026-12-19 20:02
+column: done
+updated: 2026-12-23 15:20
 priority: high
 tags:
 - timer-alert
@@ -26,8 +26,18 @@ comms:
   text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
     tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
     (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-23 15:20
+  from: devin
+  text: 'Stale alert: job relocated to idc03 (OPS-2274 dedup). Verified 2026-12-23: ssot.jobs.yml host=idc03; idc03
+    timer active + service Result=success; no tony_dell unit remains. Dell-side condition is intentional, not a
+    failure.'
+- at: 2026-12-23 15:20
+  from: devin
+  text: closed by devin
 spec: 'Goal: Ensure `mail-finance-digest.timer` on `tony-dell` is active if not deliberately disabled. Host: tony-dell.
   Repo: chaba. Constraints: Verify against CMS `timer-timeline` before taking action; if not deliberate, execute
   `systemctl --user enable --now mail-finance-digest.timer`. Done-condition: `systemctl --user is-active mail-finance-digest.timer`
   returns active or the state is confirmed deliberate per CMS audit census.'
 spec_verified: '2026-12-19'
+action:
+  status: done
