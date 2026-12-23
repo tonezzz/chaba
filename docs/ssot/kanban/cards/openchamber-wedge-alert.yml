@@ -1,7 +1,7 @@
 id: openchamber-wedge-alert
 title: openchamber wedge watchdog — :3000 health alert log
 column: review
-updated: 2026-12-23 09:10
+updated: 2026-12-23 09:12
 brief: 'Auto card from scripts/openchamber/wedge-watchdog.py (card openchamber-ada-ocb-wedged-silently-add-e659b5,
   ref ADA-2606: 2026-12-15 openchamber.service on idc02 stayed active(running) and listening on 127.0.0.1:3000 while
   HTTP hung indefinitely — the managed OpenCode child wedged; manual restart recovered). Each comment is one wedge
@@ -66,6 +66,11 @@ comms:
     of the 2026-12-15 incident (ADA-2606): process alive but HTTP hung — Restart=always never fires on a wedged-but-running
     unit. Auto-restart armed at 3 consecutive failures (gated: openchamber-update.service guard, 1200s cooldown,
     6/day cap). Verify: ssh idc02 ''systemctl --user statu'
+- at: 2026-12-23 09:12
+  from: chaba
+  text: '[2026-12-23 09:12] AUTO-RESTART — 3 consecutive /health failures (curl rc=28 curl: (28) Operation timed
+    out after 8002 milliseconds with 0 bytes received). Issued ''systemctl --user restart openchamber.service''
+    (restart ok; restart #1 today, cap 6). Polling /health for 60s…'
 spec_verified: '2026-12-19'
 action:
   status: done
