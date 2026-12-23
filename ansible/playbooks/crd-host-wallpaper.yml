@@ -57,6 +57,14 @@
         group: tony
         mode: "0755"
 
+    - name: Install host overlay script
+      ansible.builtin.copy:
+        src: "{{ playbook_dir }}/../files/crd/crd-host-overlay.py"
+        dest: /home/tony/.local/bin/crd-host-overlay.py
+        owner: tony
+        group: tony
+        mode: "0755"
+
     - name: Hook wallpaper apply into the CRD session file
       ansible.builtin.copy:
         dest: /home/tony/.chrome-remote-desktop-session
@@ -72,7 +80,6 @@
 
     - name: Live-apply to the running CRD session
       ansible.builtin.command: /home/tony/.local/bin/crd-apply-wallpaper.sh --once
-      become_user: tony
       register: apply_out
       failed_when: false
       changed_when: apply_out.rc == 0
