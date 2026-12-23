@@ -1,7 +1,7 @@
 id: fleet-tooling-catalog-v2-unify-runner-to-4bb113
 title: Fleet tooling catalog v2 — unify runner-tool pins + software-versions + uncataloged ~/.local/bin audit
 column: review
-updated: 2026-12-23 14:50
+updated: 2026-12-23 14:59
 priority: medium
 program: chaba-ci
 tags:
@@ -70,6 +70,8 @@ action:
   result: 'exit=0 re/devin-dispatch/tasks/20261223-141605-context-verified-2026-12-23-on/transcript.json | devin-task-20261223-141605-context-verified-2026-12-23-on.service:
     Consumed 1min 43.691s CPU time over 33min 17.487s wall clock time, 1.1G memory peak.'
   verified: false
+  sweep:
+    conflict_sig: 25dbce389d4d|scripts/devin/runner-tooling.manifest.json
 comms:
 - at: 2026-12-23 13:40
   from: chaba
@@ -204,7 +206,34 @@ comms:
 - at: 2026-12-23 14:50
   from: chaba
   text: 'worktree kept: unmerged commits — HEAD not in origin/master'
+- at: 2026-12-23 14:59
+  from: chaba
+  text: 'merge-sweep: dispatch/20261223-141605-context-verified-2026-12-23-on conflicts with origin/master: scripts/devin/runner-tooling.manifest.json
+    — merge aborted, card stays for human resolution'
+- at: 2026-12-23 14:59
+  from: chaba
+  text: 'raised request merge-conflict: merge-sweep can''t land dispatch/20261223-141605-context-verified-2026-12-23-on:
+    2 commit(s) conflict with origin/master '
 ref: OPS-3151
 claim:
   since: 2026-12-23 14:15
 review_kind: verify
+requests:
+- id: merge-conflict
+  ask: 'merge-sweep can''t land dispatch/20261223-141605-context-verified-2026-12-23-on: 2 commit(s) conflict with
+    origin/master in chaba — conflicted paths: scripts/devin/runner-tooling.manifest.json. Merge mn01:/home/tony/CascadeProjects/dispatch-wt-20261223-141605-context-verified-2026-12-23-on
+    by hand, or retry/abandon the card.'
+  status: open
+  at: 2026-12-23 14:59
+  from: chaba
+  options:
+  - id: resolve
+    action: queue
+    label: let devin resolve the conflict and land it ★
+  - id: drop
+    action: retry
+    label: drop this dispatch — re-dispatch fresh from current main
+  - id: hold
+    action: hold
+    label: hold the card
+  suggested: resolve — let devin resolve the conflict and land it ★
