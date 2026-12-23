@@ -1,0 +1,198 @@
+--- a/backend/speaker_id.py
++++ b/backend/speaker_id.py
+@@ -20,6 +20,7 @@
+ import math
+ import os
+ import re
++import signal
+ import threading
+ import time
+ from pathlib import Path
+@@ -290,14 +291,53 @@
+ 
+     _instance: "SpeakerIdentifier | None" = None
+     _lock = threading.Lock()
++    # SIGHUP -> reload() wiring (card speaker-profiles-live-write-race):
++    # installed once per process by get(), main thread only.
++    _sighup_installed = False
++    _sighup_previous: Any = None
+ 
+     @classmethod
+     def get(cls) -> "SpeakerIdentifier":
+         with cls._lock:
+             if cls._instance is None:
+                 cls._instance = cls()
++            # Retry on every get(): the first call may come from a worker
++            # thread (tool executor), where signal.signal is illegal — a
++            # later main-thread call still arms the reload path.
++            cls._install_sighup_reload()
+             return cls._instance
+ 
++    @classmethod
++    def _install_sighup_reload(cls) -> None:
++        """Arm SIGHUP -> reload() on the singleton. `kill -HUP <pid>` or
++        `systemctl --user kill -s HUP <unit>` refreshes enrolled profiles
++        after an out-of-band speaker_profiles.json edit — the file is the
++        SSOT, this process's dicts are a cache. No-op off the main thread
++        (signal handlers can't install elsewhere) and once installed."""
++        if cls._sighup_installed:
++            return
++        try:
++            if threading.current_thread() is not threading.main_thread():
++                return
++            cls._sighup_previous = signal.signal(
++                signal.SIGHUP, cls._handle_sighup)
++            cls._sighup_installed = True
++            logger.info("speaker profiles SIGHUP reload armed")
++        except (ValueError, OSError, RuntimeError) as exc:
++            logger.info("speaker SIGHUP reload not installed: %s", exc)
++
++    @classmethod
++    def _handle_sighup(cls, signum: int, frame: Any) -> None:
++        inst = cls._instance
++        if inst is not None:
++            try:
++                inst.reload()
++            except Exception:
++                logger.exception("speaker profiles reload failed")
++        prev = cls._sighup_previous
++        if prev not in (None, signal.SIG_DFL, signal.SIG_IGN):
++            prev(signum, frame)
++
+     def __init__(self) -> None:
+         self._model: Any = None
+         self._model_lock = threading.Lock()
+@@ -325,6 +365,10 @@
+                 str(self._profiles_path.parent / "speaker_samples"),
+             )
+         )
++        # (mtime_ns, size) of the file state currently in memory — lets
++        # reload() skip no-op work and _save_enrolled() spot out-of-band
++        # edits it is about to overwrite.
++        self._profiles_sig: tuple[int, int] | None = None
+         self._load_enrolled()
+ 
+     # -- model -----------------------------------------------------------
+@@ -452,13 +496,22 @@
+ 
+     # -- enrolled profiles ----------------------------------------------
+ 
+-    def _load_enrolled(self) -> None:
++    def _load_enrolled(self) -> bool:
++        """Parse the profiles file into fresh state and swap it in.
++
++        Returns False — keeping the current in-memory state untouched —
++        when the file is missing, unreadable, or not a JSON object. A
++        reload must never treat a torn/absent file as 'zero profiles'."""
+         try:
++            st = self._profiles_path.stat()
+             data = json.loads(self._profiles_path.read_text())
+         except (OSError, ValueError):
+-            return
++            return False
+         if not isinstance(data, dict):
+-            return
++            return False
++        prints_by_name: dict[str, list[np.ndarray]] = {}
++        enrolled: dict[str, np.ndarray] = {}
++        metadata: dict[str, dict[str, Any]] = {}
+         for name, entry in data.items():
+             if isinstance(entry, dict) and "embedding" in entry:
+                 prints: list[np.ndarray] = []
+@@ -468,8 +521,8 @@
+                 if not prints:
+                     raw = base64.b64decode(entry["embedding"])
+                     prints.append(np.frombuffer(raw, dtype=np.float32).copy())
+-                self._prints[name] = prints
+-                self._enrolled[name] = _centroid(prints)
++                prints_by_name[name] = prints
++                enrolled[name] = _centroid(prints)
+                 meta = {
+                     "ha_person": entry.get("ha_person"),
+                     "display_name": entry.get("display_name"),
+@@ -481,8 +534,42 @@
+                 if entry.get("aliases"):
+                     meta["aliases"] = [
+                         str(a) for a in entry["aliases"] if str(a).strip()]
+-                self._metadata[name] = meta
++                metadata[name] = meta
++        self._prints = prints_by_name
++        self._enrolled = enrolled
++        self._metadata = metadata
++        self._profiles_sig = (st.st_mtime_ns, st.st_size)
+         logger.info("loaded %d enrolled speaker profiles from %s", len(self._enrolled), self._profiles_path)
++        return True
++
++    def reload(self) -> dict[str, Any]:
++        """Re-read speaker_profiles.json and swap the live state — the
++        out-of-band-edit refresh behind SIGHUP and POST
++        /api/speakers/reload (card speaker-profiles-live-write-race).
++        Returns {'loaded': n, 'changed': bool}; an unreadable or invalid
++        file keeps the current in-memory state."""
++        before = len(self._enrolled)
++        sig_before = self._profiles_sig
++        try:
++            ok = self._load_enrolled()
++        except Exception:
++            logger.exception("speaker profiles reload failed — keeping %d in-memory profiles", before)
++            return {"loaded": before, "changed": False, "error": "reload failed"}
++        if not ok:
++            logger.warning(
++                "speaker profiles reload skipped — %s unreadable or invalid; keeping %d in-memory profiles",
++                self._profiles_path, before)
++            return {"loaded": before, "changed": False, "error": "unreadable"}
++        changed = self._profiles_sig != sig_before
++        if changed:
++            # Shadow voiceprints derive from the profile set — drop the
++            # cache so _init_shadow re-embeds on next identify.
++            self._shadow_prints = {}
++            self._shadow_tried = False
++            self._shadow = None
++        logger.info("speaker profiles reloaded: %d in-memory profiles (changed=%s)",
++                    len(self._enrolled), changed)
++        return {"loaded": len(self._enrolled), "changed": changed}
+ 
+     def _prune_stale_audio(self) -> None:
+         """Drop audio refs + unlink files older than AUDIO_TTL_DAYS."""
+@@ -504,6 +591,22 @@
+     def _save_enrolled(self) -> None:
+         self._profiles_path.parent.mkdir(parents=True, exist_ok=True)
+         self._prune_stale_audio()
++        # Drift warning (card speaker-profiles-live-write-race): the file
++        # changed on disk since this process last loaded/saved it — this
++        # write will overwrite that external edit. The journal line is the
++        # ops signal to reload (SIGHUP / POST /api/speakers/reload) after
++        # out-of-band mutations.
++        try:
++            st = self._profiles_path.stat()
++            if (self._profiles_sig is not None
++                    and (st.st_mtime_ns, st.st_size) != self._profiles_sig):
++                logger.warning(
++                    "speaker_profiles.json changed on disk since last "
++                    "load/save — in-memory profiles may be stale and this "
++                    "save overwrites the external edit; reload live "
++                    "services after out-of-band profile edits")
++        except OSError:
++            pass
+         data = {}
+         for name, emb in self._enrolled.items():
+             meta = self._metadata.get(name, {})
+@@ -526,7 +629,17 @@
+             if meta.get("aliases"):
+                 entry["aliases"] = list(meta["aliases"])
+             data[name] = entry
+-        self._profiles_path.write_text(json.dumps(data, indent=2))
++        # Atomic replace — several processes share this file (live
++        # services, one-off scripts); a torn write_text would hand
++        # reload()/other loaders invalid JSON mid-write.
++        tmp = self._profiles_path.with_name(self._profiles_path.name + ".tmp")
++        tmp.write_text(json.dumps(data, indent=2))
++        os.replace(tmp, self._profiles_path)
++        try:
++            st = self._profiles_path.stat()
++            self._profiles_sig = (st.st_mtime_ns, st.st_size)
++        except OSError:
++            pass
+ 
+     # -- public API ------------------------------------------------------
+ 

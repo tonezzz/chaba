@@ -1,7 +1,7 @@
 # ada-voice drop-ins
 
 Staged files for the **ada-voice repo** (`tonezzz/ada-voice`), produced by
-chaba dispatches. Thirty-one drops live here:
+chaba dispatches. Thirty-two drops live here:
 
 **Patch currency (audited 2026-11-13 vs ada-voice `main` @ `8223b56`,
 card `chaba-merge-gate-ada-drops-rot-audit`):** a staged `.patch` has
@@ -2438,3 +2438,76 @@ patched tree (scratch materialization of origin/main + patches):
 tests/test_scenarios.py tests/test_provider_events.py` 98/98,
 `scripts/tool-lint.py` clean. Patch staged from the chaba dispatch
 worktree — not yet applied upstream.
+
+## Drop 32 — speaker profiles live reload (SIGHUP + REST endpoint)
+
+**Status (2026-12-23): STAGED** — card
+`speaker-profiles-live-write-race`; job doc
+`docs/ssot/jobs/voice/2026-12-23-speaker-profiles-live-reload.yml`.
+
+### Why
+
+`speaker_profiles.json` is shared by every `SpeakerIdentifier` process
+on the host (ada-ha-*, ada-line-relay, one-off scripts). Profiles were
+deleted/merged by a second process while `ada-ha-tony` held its own
+in-memory copy — the next `_save_enrolled` (auto-learn fires per
+identified chunk) would have resurrected the deleted profiles and
+dropped the merge. `_load_enrolled` ran once at `__init__`; there was no
+refresh path.
+
+### What the drop does (option a — smallest correct surface)
+
+- **`backend/speaker_id.py`
+  (`backend/speaker_id.live-reload.patch`)** —
+  - `_load_enrolled()` now builds fresh state and swaps it in
+    atomically, returns `bool` (False on missing/unreadable/invalid
+    file — a torn write never wipes in-memory profiles), and records a
+    `(mtime_ns, size)` signature of what it loaded.
+  - New public `reload()` — the refresh behind SIGHUP and the REST
+    endpoint; returns `{loaded, changed[, error]}`, resets the shadow
+    voiceprint cache only when the file actually changed.
+  - `_save_enrolled()` warns in the journal when the file drifted on
+    disk since last load/save (the overwrite is still the documented
+    hazard — the warning is the ops signal), and writes via tmp +
+    `os.replace` so concurrent readers never see a torn file.
+  - `get()` arms a SIGHUP handler once per process (main thread only,
+    retried on later calls): `kill -HUP <pid>` /
+    `systemctl --user kill -s HUP <unit>` reloads the singleton. Any
+    pre-existing non-default handler is chained after the reload.
+- **`pwa_server.py` (`pwa_server.speaker-reload.patch`)** —
+  `POST /api/speakers/reload` (api-key gated like the other speaker
+  endpoints) → `identifier.reload()`; the remote trigger for hosts
+  where shell access is inconvenient.
+- **`tests/test_speaker_id.py`
+  (`tests/test_speaker_id.live-reload.patch`)** — `SpeakerReloadTest`:
+  out-of-band delete/rename pickup, unchanged-file no-op, garbage and
+  missing file keep state, save roundtrip + drift warning, SIGHUP
+  install/handle wiring.
+
+### Ops contract
+
+- Mutate profiles ONLY through a live service (speaker_profiles tool,
+  `/api/speakers/*`) whenever possible.
+- If `speaker_profiles.json` is edited out-of-band (script, hand edit,
+  second service), refresh every live SpeakerIdentifier process
+  afterwards: `systemctl --user kill -s HUP ada-ha-tony ada-line-relay
+  ...` or `curl -X POST http://127.0.0.1:<port>/api/speakers/reload`
+  (api key) on the pwa services. Until reload, `_save_enrolled` may
+  overwrite the external edit — the drift warning in the journal marks
+  exactly when that happened.
+
+### Install (ada-voice worktree)
+
+1. `cd <ada-voice> && git apply <chaba>/integrations/ada-voice/backend/speaker_id.live-reload.patch`
+2. `git apply <chaba>/integrations/ada-voice/pwa_server.speaker-reload.patch`
+3. `git apply <chaba>/integrations/ada-voice/tests/test_speaker_id.live-reload.patch`
+4. Gates: `python3 scripts/tool-lint.py`, `.venv/bin/python -m pytest tests/ -x -q`;
+   deploy via `deploy-ada.sh` (idc02 staging first).
+
+### Verified
+
+All three patches `patch -p1 --dry-run` clean vs ada-voice `main` @
+`375d17f` (files unchanged since `28275c8`); patched tree materialized
+in the chaba dispatch worktree: `python3 -m unittest
+tests.test_speaker_id` — 40/40 OK incl. 6 new `SpeakerReloadTest`
+cases. Not yet applied upstream.
