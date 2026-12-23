@@ -1,7 +1,7 @@
 id: chaba-phone-vad-gate
 title: 'chaba-phone: on-device VAD gate before voice streaming'
-column: backlog
-updated: 2026-12-23 11:59
+column: doing
+updated: 2026-12-23 12:56
 brief: Chaba App v0.4.0 streams mic over WS on PTT. Add on-device voice-activity detection so silence/noise never
   leaves the phone — biggest battery+battery-radio win for the native voice path. Pairs with wake-word work (OPS-3088).
 priority: medium
@@ -28,10 +28,13 @@ spec: 'FEATURE: in Chaba App (github.com/tonezzz/chaba-phone) VoiceSession path,
   VERIFY: hold PTT in quiet room -> near-zero upstream bytes; speak -> full duplex audio; TTS playing -> mic gated.'
 action:
   type: dispatch
-  status: queued
+  status: running
   queued_at: 1797996434
   lane: devin
   lane_source: fallback
+  runner: con01
+  repo: chaba
+  attempts: 1
 comms:
 - at: 2026-12-23 10:27
   from: chaba
@@ -104,4 +107,9 @@ comms:
 - at: 2026-12-23 11:59
   from: chaba
   text: 'tony-omen defers: fleet devin concurrency cap reached — another host''s session holds the slot'
+- at: 2026-12-23 12:56
+  from: con01
+  text: claimed
 ref: OPS-3129
+claim:
+  since: 2026-12-23 12:56
