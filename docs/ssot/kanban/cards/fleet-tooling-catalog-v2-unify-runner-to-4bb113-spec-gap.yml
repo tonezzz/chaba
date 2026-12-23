@@ -1,0 +1,142 @@
+id: fleet-tooling-catalog-v2-unify-runner-to-4bb113-spec-gap
+title: 'fleet-tooling-catalog-v2-unify-runner-to-4bb113: spec-gap remainder (1 item(s))'
+column: backlog
+updated: 2026-12-23 15:59
+brief: 'Auto-carded by merge-sweep: dispatch 20261223-152826-context-verified-2026-12-23-on covered only part of
+  fleet-tooling-catalog-v2-unify-runner-to-4bb113''s spec — these items were declared not-done/partial in its outcome
+  doc.'
+tags:
+- process
+- dispatch
+- spec-gap
+spec: 'REMAINDER of fleet-tooling-catalog-v2-unify-runner-to-4bb113 — spec_coverage gap declared by dispatch 20261223-152826-context-verified-2026-12-23-on
+  (outcome doc dispatch-outcome-20261223-152826-context-verified-2026-12-23-on.md).
+
+  Parent card: docs/ssot/kanban/cards/fleet-tooling-catalog-v2-unify-runner-to-4bb113.yml — read its spec and comms
+  for full context; deliver ONLY the uncovered items below (earlier phases already merged — do not redo them).
+
+  spec-gap-chain: gen=1 root=fleet-tooling-catalog-v2-unify-runner-to-4bb113 sig=0d41a970416d59da run=1
+
+
+  UNCOVERED SPEC ITEMS:
+
+  - DONE WHEN: manifest v2 single catalog; uncataloged audit on existing schedule; contract tests pass; one full
+  converge+audit cycle drift:false
+
+
+  --- parent spec (context) ---
+
+  CONTEXT (verified 2026-12-23 on tony-dell): the runner-tool layer already has a working control plane — scripts/devin/runner-tooling.manifest.json
+  pins sha256 for 7 dispatch tools; ansible/playbooks/deploy-runner-tools.yml converges them to ~/.local/bin (checksum-gated
+  + post-deploy hash assert); runner-tools-converge.timer (2h, per-host local scope + tony-dell fleet pass) heals
+  drift; sync-runner-tools.sh heals on every git-safe-pull tick; audit-runner-tools.yml + runner-drift-rearm.py
+  audit->card; verify-runner-tools-sync.yml (ansible-runner-tool-guard job) previews drift daily and already distinguishes
+  required-vs-leaf tools. Last converge 2026-12-23 12:13 rc=0 drift:false.
+
+
+  GAPS: (1) only 7 of ~114 ~/.local/bin entries on tony-dell are pinned — cast-*, chaba-*, deploy-*, backup scripts
+  etc. are deployed by other playbooks or by hand with no content pin and no drift audit; (2) three overlapping
+  catalogs: runner-tooling.manifest.json (sha pins), docs/ssot/infrastructure/ssot.software-versions.yml (5 versioned
+  tools: opencode_standalone, opencode_cli_npm, openchamber_web, devin_cli, devin_desktop), ssot.host-software.yml
+  (capability probes); (3) write paths are undeclared per tool (ansible copy | repo-sync hook | runner-agent _self_update
+  | manual); (4) ''in manifest'' != ''managed'' because leaf tools are deliberately unpinned.
+
+
+  WORK:
+
+  1. Generalize scripts/devin/runner-tooling.manifest.json into a fleet tooling catalog (rename or version-bump;
+  keep schemaVersion discipline). Proposed per-tool fields: {source, dest, sha256, hosts|scope, class: required|leaf|catalog-only,
+  delivery: ansible|repo-sync|self-update|manual, probe?, update_policy?}. Migrate the existing 7 entries unchanged
+  (same pins — do NOT recompute).
+
+  2. Add an UNCATALOGED-BINARY audit (report-only): probe lists ~/.local/bin per managed host, subtracts manifest
+  dests + known package-managed names (pip/npm/pipx/ansible/pipx globals), emits findings to runner-drift-rearm
+  or a report artifact for human classification (pin / declare leaf / remove). Must never auto-delete.
+
+  3. Reference (not duplicate) the 5 ssot.software-versions.yml tools in the catalog — single listing, keep their
+  probe/policy fields where they live; catalog holds the pointer.
+
+  4. Declare delivery: per tool and have audit-runner-tools.yml (or a sibling) verify installed bytes match the
+  declared path''s expectation; drift on a ''manual'' tool is report-only.
+
+  5. Update tests/board/test_runner_tooling_contract.py and any manifest consumers (sync-runner-tools.sh, runner-tools-converge.sh,
+  deploy/audit/verify playbooks, runner-fleet-health.py) for the v2 schema — backward-compatible read of v1 during
+  migration is fine.
+
+
+  CONSTRAINTS: ansible stays the actuator (no control-plane rewrite — assessed and rejected: drift is convergence/process,
+  not language). Do not change pin values. Leaf-tool semantics (update-only, never bootstrapped) must be preserved
+  — encode class explicitly. All probes stdlib bash/python3 (hosts have no yaml guarantee). Card mutations via board-api
+  only.
+
+
+  DONE WHEN: manifest v2 is the single catalog for managed ~/.local/bin tools; uncataloged-binary audit runs report-only
+  on the existing audit schedule; contract tests pass; one full converge+audit cycle shows drift:false.'
+action:
+  type: dispatch
+  repo: chaba
+  status: queued
+  queued_at: 1798016350
+  lane: devin
+  lane_source: fallback
+comms:
+- at: 2026-12-23 15:59
+  from: chaba
+  text: classified as devin (fallback conf 0.25)
+- at: 2026-12-23 15:59
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'schema: ansible-first: spec/brief/action cites live infra but `ansible:` is missing or not a valid disposition
+    — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card OPS-3150)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'WARNING: unclaimable by the declared runner fleet — spec/brief/action cites live infra but `ansible:` is
+    missing or not a valid disposition — set ansible: <playbook path> or `na: <reason>` (ansible-first triage; card
+    OPS-3150). Fix action.labels/host pins or teach a runner the capability (RUNNER_LABELS + ssot.kanban.yml runner_fleet)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''exec_change'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''fleet-tooling-catalog-v2-unify-runner-to-4bb113'' (review/done
+    shares 4bb113, bin, software, tooling, uncataloged, unify)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''tg-report-system-consolidation'' (backlog/idle shares etc, overlapping,
+    unify)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ansible-host-software-alert'' (backlog/idle shares capability,
+    software)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''web-srv-caddy-stale-bind-mount'' (backlog/idle shares copy, deployed,
+    etc, rename, web)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''conformance-idc03-base-sudoers-password-scrub'' (backlog/idle shares
+    copy, git, managed, sibling)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''declare-emergency-watchdog-user-units-in-a3363d'' (backlog/idle
+    shares declare, deployed, undeclared)'
+- at: 2026-12-23 15:59
+  from: chaba
+  text: auto-carded from fleet-tooling-catalog-v2-unify-runner-to-4bb113's spec_coverage gap — dispatch 20261223-152826-context-verified-2026-12-23-on
+    declared these items uncovered; the parent card's spec + outcome doc (dispatch-outcome-20261223-152826-context-verified-2026-12-23-on.md)
+    carry the context
+ref: OPS-3173
+awaiting_action: true
