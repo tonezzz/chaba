@@ -1,7 +1,7 @@
 id: embed-path-boot-persistence-ada-memory-s-e962c1
 title: embed-path boot persistence + Ada memory-search debuggability (post-reboot :11436 outage)
 column: doing
-updated: 2026-12-23 10:23
+updated: 2026-12-23 10:24
 priority: high
 tags:
 - mddb
@@ -152,6 +152,13 @@ comms:
     --check drift coverage of enablement), and embed-probe.py files ONE deduped board card after 2 consecutive vector-search
     failures (~30min) via /card. Added missing regression coverage: tests/ada/test_embed_probe_outage_card.py (threshold
     filing, alerted '
+- at: 2026-12-23 10:24
+  from: devin
+  text: 'Done (dispatch 20261223-102113). Verified: (1) embed-pool-converge.yml enables+starts embed-pool-shim under
+    embed_pool_apply (66f259ba, on master) — converge self-heals the disabled-unit failure mode and converge-check
+    --check now flags enablement drift; (2) embed-probe.py files one deduped board card after 2 consecutive vector-search
+    fails (~30min), latch resets on recovery — added the missing regression test tests/ada/test_embed_probe_outage_card.py
+    (2 green, commit 2d47e7fdd12); (3) per-plane'
 action:
   type: dispatch
   status: running
