@@ -1,7 +1,7 @@
 id: gold-thb-usd-lab-fresh-data-csvs-live-on-f89b27
 title: 'gold-thb-usd-lab: fresh data CSVs live only as uncommitted WIP on tony-dell — satellites analyze stale data'
 column: backlog
-updated: 2026-12-19 20:01
+updated: 2026-12-23 15:10
 priority: medium
 tags:
 - gold-thb-usd
@@ -30,4 +30,25 @@ comms:
   text: 'card stamped: spec_verified=2026-12-19 by devin: triage sweep: infra identifiers re-verified — hosts via
     tailscale status (idc01 retired, referenced only by its own retirement card), units via SSOT/stack declaration
     (declared-or-dead), HA entities via ssot.command-truth'
+- at: 2026-12-23 15:10
+  from: devin
+  text: 'Decision 2026-12-23 (Tony approved in chat): option (a) — lab job commits data/ on a cadence from the exec
+    checkout via CHABA_ROLE_COMMIT_OK=1 scoped to data/ paths only. Rationale: simplest, rides the existing single-writer/kanban-commit
+    convergence, no new infra. Constraint: scope the commit strictly to experiments/gold-thb-usd-causality/data/
+    (and any other declared lab data dirs) — never code/cards. Cadence: daily after lab job success is fine (data
+    is append-mostly). (b) shared store stays '
+- at: 2026-12-23 15:10
+  from: chaba
+  text: auto-routed to executor=claude (task_class=report_triage)
+- at: 2026-12-23 15:10
+  from: devin
+  text: queued for processing
 spec_verified: '2026-12-19'
+action:
+  type: dispatch
+  status: queued
+  queued_at: 1798013425
+  task_class: report_triage
+  executor: claude
+  executor_source: queue
+claim: {}
