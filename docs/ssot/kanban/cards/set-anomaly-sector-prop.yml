@@ -1,0 +1,94 @@
+id: set-anomaly-sector-prop
+title: 'SET anomaly 2026-12-23: sector-momfit-cluster — 3 momentum-fit (mom6>0) gainers in sector PROP across 2
+  runs since 2026-12-16'
+column: backlog
+updated: 2026-12-23 20:34
+brief: 'Auto-filed by the daily set-anomaly-scan job: a gainer/loser pattern REPEATED across runs (not single-day
+  noise). Evaluate whether it carries forward-return edge; close with verdict if already adjudicated.'
+priority: low
+program: chaba-ci
+tags:
+- trading-strategy-eval
+- set
+- anomaly-scan
+- hypothesis
+spec: 'Recurring SET anomaly detected by set-anomaly-scan on 2026-12-23.
+
+  - sector-momfit-cluster: 3 momentum-fit (mom6>0) gainers in sector PROP across 2 runs since 2026-12-16
+
+
+  Context (regime6m gate / dual-momentum): FLAT (SET mom6 -8.4%), dual-mom long=False
+
+
+  Today''s top gainers:
+
+  - THRE THAI REINSURANCE PUBLIC COMPANY LIMITED +28.6% sector=INSUR sec_rank=15/17 mom6=25.0 mom12=18.4 pheno=sector_laggard
+
+  - MJD MAJOR DEVELOPMENT PUBLIC COMPANY LIMITED +26.9% sector=PROP sec_rank=12/17 mom6=6.5 mom12=-8.3 pheno=sector_laggard
+
+  - TFI THAI FUTURE INCORPORATION PUBLIC COMPANY LIMITED +25.0% sector=PKG sec_rank=None/17 mom6=25.0 mom12=0.0
+  pheno=sector_laggard
+
+  - FNS FNS HOLDINGS PUBLIC COMPANY LIMITED +22.2% sector=FIN sec_rank=17/17 mom6=-40.0 mom12=-62.1 pheno=dead_cat
+
+  - SOLAR SOLARTRON PUBLIC COMPANY LIMITED +9.4% sector=CONS sec_rank=1/17 mom6=45.8 mom12=59.1 pheno=continuation
+
+  - VNG VANACHAI GROUP PUBLIC COMPANY LIMITED +6.4% sector=CONMAT sec_rank=11/17 mom6=-3.7 mom12=1.7 pheno=dead_cat
+
+  - BBL BANGKOK BANK PUBLIC COMPANY LIMITED +4.5% sector=BANK sec_rank=5/17 mom6=7.2 mom12=12.7 pheno=continuation
+
+  - BTS BTS GROUP HOLDINGS PUBLIC COMPANY LIMITED +3.6% sector=TRANS sec_rank=16/17 mom6=-19.2 mom12=-32.4 pheno=dead_cat
+
+  - RCL REGIONAL CONTAINER LINES PUBLIC COMPANY LIMITED +3.0% sector=TRANS sec_rank=16/17 mom6=29.5 mom12=51.1 pheno=sector_laggard
+
+  - AH AAPICO HITECH PUBLIC COMPANY LIMITED +2.9% sector=AUTO sec_rank=None/17 mom6=13.4 mom12=30.9 pheno=sector_laggard
+
+
+  Full data: docs/reports/set-anomaly-scan-2026-12-23.{json,md}; run history in the JSON ''anomalies'' block.
+
+
+  Suggested eval: extend the OPS-2601 event-study machinery (research/set_daily_gainer_eval.py loaders) to this
+  recurring pattern — does the clustered sector or dominant phenotype carry forward-return edge net of 0.15%/leg?
+  If the pattern already has a verdict (e.g. dead-cat reversion REJECTED 2026-12-18, card dead-cat-gainer-reversion-v2),
+  say so and close.'
+action:
+  type: dispatch
+  repo: chaba
+  executor: devin
+  lane: free_lane
+  status: queued
+  queued_at: 1798032860
+ref: OPS-3193
+comms:
+- at: 2026-12-23 20:34
+  from: chaba
+  text: 'auto-card from set-anomaly-scan (trigger: sector-prop)'
+- at: 2026-12-23 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chirp-non-price-domains-pm25-lab-and-sol-6f9f7f'' (backlog/idle
+    shares bangkok, solar)'
+- at: 2026-12-23 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-anomaly-sector-insur'' (backlog/queued shares adjudicated,
+    carry, cluster, evaluate, fit, gainer)'
+- at: 2026-12-23 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''set-anomaly-sector-trans'' (review/done shares adjudicated, carry,
+    cluster, evaluate, fit, gainer)'
+- at: 2026-12-23 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ada-grounding-gap-degraded-web-search-invented-gold-price'' (review/done
+    shares none)'
+- at: 2026-12-23 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ansible-runner-tools-drift'' (backlog/idle shares detected)'
+- at: 2026-12-23 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-lane-rate-limit-governance'' (backlog/queued shares limited)'
+- at: 2026-12-23 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''god-session-intraday-h0'' (review/done shares limited)'
+- at: 2026-12-23 20:34
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-market-sentiment-doc-is-rolling-1-d-c5888d'' (review/done
+    shares holding)'
