@@ -1061,6 +1061,46 @@ sessions:
   - 'Gemini Live 1008 policy-violation closes correlate with client-inactivity on chaba-phone/Termux; reconnects
     arrive resumed=False (context loss) — ADA-3057 tracks the server-side half'
 
+- date: '2026-12-23'
+  session: devin-github-devin-integration-closeout
+  focus: Devin GitHub integration finish + repo-root hygiene (OPS-3165)
+  source: continue (multi-session thread — assessment -> template -> blueprint -> ruleset -> autoapprover)
+  plan:
+  - Finish GitHub<->Devin loop verification, then process OPS-3165 in-session
+  done:
+  - 'Autoapprover verified live via API: 1 rule (originated_by=devin, pr_ready, every_push, shadow off) + 11
+    exclusions (scripts/ansible/.github/mcp-servers/stacks/systemd/tests/evals/**, *secret*, *.env*, line_diff>=400)'
+  - 'Ruleset master-pr-ci-gate updated: required_approving_review_count=1; repo allow_auto_merge=true, squash-only,
+    delete_branch_on_merge — Devin approval now gates eligible PRs'
+  - 'OPS-3165 -> PR #422: 1,399 aged dispatch-outcome-*.md git-mv to docs/dispatch-outcomes/<YYYY-MM>/ (7d cutoff,
+    2569-* clock-bug names bucketed by commit date), 4 strays removed; merge-sweep.archive_outcome_docs() added
+    (throwaway-worktree + HEAD:base push, filename-date age w/ commit fallback, MERGE_SWEEP_OUTCOME_ARCHIVE_DAYS=7);
+    112/112 test_merge_sweep pass incl. new e2e archive test'
+  follow_up:
+  - 'PR #422 awaiting Tony review (touches scripts/** -> Autoapprover exclusion, needs human) then merge;
+    merge-sweep auto-archives remaining ~450 root docs on next pass'
+  - 'PR #303 (YOLO retirement docs) refreshed with master merge — awaiting Tony approve+merge (ci-gate re-running)'
+  - 'DEV-2998 open: review-context behavioral verify, Autoapprover scope eval, Dependabot decision'
+  - 'chaba-phone VAD-gate dispatch code-complete on omen (dispatch/20261223-vad-gate @700c6db) — push blocked by
+    dispatch-guard, needs manual push+merge (same handoff pattern as prior phone dispatches)'
+  next_action: Tony reviews/merges #422 + #303; watch first auto-approved merge + merge-sweep archive pass
+  decisions:
+  - id: outcome-doc-archive-home
+    title: Archive dispatch-outcome docs, do not delete or move the write path
+    chosen_option: git mv aged docs to docs/dispatch-outcomes/<YYYY-MM>/ + merge-sweep janitor — preserves audit
+      trail, keeps session-scratch convention intact, consumers already have recursive fallback
+  - id: autoapprover-real-gate
+    title: Make Devin approval a required review, not advisory
+    chosen_option: required_approving_review_count=1 + allow_auto_merge — low-risk Devin PRs can self-close;
+      scripts/CI/secrets paths still need human via exclusions
+  kb_items:
+  - 'GitHub rulesets cannot require path-filtered checks directly — ci-gate.yml is an always-on workflow running
+    ssot-validate-all so it can be the required context'
+  - 'GitHub API has no endpoint for Devin review-context instructions — verify behaviorally on next review, or use
+    repository-file route (docs/REVIEW_CONTEXT.md + glob) if managed instructions unavailable'
+  - 'git log --name-only with ONE glob pathspec (dispatch-outcome-2569*) is ~50x faster than 298 separate pathspecs
+    on this repo — use glob pathspecs for bulk history lookups'
+
 related_files:
 - docs/ssot/ssot.focus.current.yml
 - docs/ssot/ssot.focus.yml
