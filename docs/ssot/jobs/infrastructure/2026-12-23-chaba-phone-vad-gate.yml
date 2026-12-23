@@ -1,0 +1,114 @@
+id: 2026-12-23-chaba-phone-vad-gate
+title: "chaba-phone — on-device VAD gate before voice streaming (dispatch)"
+card: chaba-phone-vad-gate
+ref: OPS-3129
+date: 2026-12-23
+dispatch: 20261223-125706-feature-in-chaba-app-github-co
+host: con01 (dispatch), tony-omen (chaba-phone clone + gradle build)
+status: code-complete — build+unit-verified; on-device verify pending (phone adb flaky)
+
+repo_state:
+  clone: tony-omen:~/chaba-phone-vad
+  base: origin/main 0f55d01 (wake-word Porcupine already merged — card's pair)
+  branch: dispatch/20261223-vad-gate
+  commit: 700c6db — feat(voice): on-device VAD gate (v0.9.0/vc11)
+  push: BLOCKED by dispatch-guard (git push not allowed from dispatch
+    sessions) — branch is local on omen; operator/Tony pushes + merges,
+    same handoff pattern as prior chaba-phone dispatch branches.
+
+vad_engine_decision: |
+  Evaluated the spec's three options for MT6768/P35:
+  - webrtcvad via com.github.gkonovalov.android-vad:webrtc — CHOSEN.
+    ~154KB AAR via JitPack, GMM model, ~0.003% core continuous per the
+    OPS-3088 on-device benchmark (~3900x realtime). Pinned 2.0.9 (Jan
+    2025): 2.0.10 pulls kotlin-stdlib 2.2.0 which Kotlin 2.0.21 plugin
+    rejects; webrtc sources are identical across the two tags.
+  - Silero VAD tflite/ONNX — rejected: ~1.5MB AAR + onnxruntime-android
+    native libs per ABI; overkill for a gate whose false-positive cost
+    is only bytes.
+  - Android SpeechRecognizer offline — rejected: it's a recognizer
+    (needs Google speech service, not truly offline everywhere), not a
+    frame-level gate; wrong tool.
+  - (bonus) hand-rolled RMS energy VAD like pwa/app.js — zero footprint
+    but noise-prone; webrtcvad at 154KB made it unnecessary.
+
+implementation: |
+  New app/src/main/java/dev/chaba/phone/agent/MicVad.kt — MicVadGate
+  state machine (pure Kotlin, JVM-testable) + WebRtcClassifier wrapping
+  VadWebRTC (16kHz, FRAME_SIZE_320=20ms frames, Mode.NORMAL,
+  speechDurationMs/silenceDurationMs=0 for raw per-frame output —
+  hangover owned by the gate).
+
+  VoiceSession.captureLoop now routes every captured chunk:
+    micOpen && !playbackActive() -> gate.process(data)
+    else                          -> gate.muted(data)
+  process(): IDLE runs classifier for trigger only (2 consecutive
+  speech frames opens); on trigger drains ~300ms pre-roll ring then
+  streams live chunks while ACTIVE; 800ms classifier non-speech
+  (pref vad_endpoint_ms) closes; next 600ms emits digital-silence tail
+  so any open server turn still sees silence and closes (PWA contract —
+  withholding frames mid-turn leaves Ada "holding").
+  muted(): TTS-echo guard — force-closes an active gate, drops pre-roll
+  (may hold speaker echo), emits only tail zeros; classifier is never
+  invoked on playback audio.
+  playbackActive() = assistantSpeaking || audioQueue non-empty ||
+  <1.2s since last playback write — covers generation + track drain +
+  echo decay, stricter than the old assistantSpeaking-only wake-feed
+  guard (which was also tightened to playbackActive()).
+
+  Gate-closed and idle chunks emit NOTHING upstream (previously
+  full-rate digital silence) — quiet-room PTT hold ≈ 0 upstream bytes.
+  Bypass: vad_enabled=false pref or engine init failure -> raw chunk
+  whenever micOpen (pre-VAD behavior; TTS mute still applies).
+
+  Metrics: listen/stream/muted/tail seconds + upstream KiB + trigger/
+  close counters; logged on every gate transition and every 30s
+  ("vad stats: ..."), compact "vad stream NN%" shown in the voice link
+  status line (ChabaHome poll).
+
+spec_coverage:
+  - item: "lightweight VAD while listening (PTT held or wake-word active)"
+    status: done
+    note: "webrtcvad 2.0.9 chosen + justified; runs whenever mic path open — incl. open mode (flagged on card)"
+  - item: "stream only on speech detection + ~300ms pre-roll"
+    status: done
+    note: "MicVadGate preroll ring 300ms (pref vad_preroll_ms), flushed on trigger"
+  - item: "endpointing ~800ms trailing silence, configurable"
+    status: done
+    note: "pref vad_endpoint_ms default 800; 600ms silence tail after close"
+  - item: "TTS-echo guard — mute mic path during playback"
+    status: done
+    note: "playbackActive() mute window; muted() never feeds classifier, drops pre-roll; wake feed tightened too"
+  - item: "metrics: vad-triggered vs raw seconds streamed"
+    status: done
+    note: "gate counters + 30s log + UI status line"
+  - item: "VERIFY quiet-room/ speech / TTS-gated on device"
+    status: partial
+    note: "build+8/8 unit tests green; APK staged on omen — phone adb was flaky, physical verify pending"
+
+verify_evidence:
+  unit_tests: "MicVadGateTest 8/8 green — silence never streams, pre-roll flush, 2-frame trigger, 800ms endpoint+tail, TTS force-close never feeds VAD, stale pre-roll purge, tail re-trigger, metrics"
+  build: "JAVA_HOME=jdk-17.0.21.1+2 ./gradlew assembleDebug — BUILD SUCCESSFUL, app-debug.apk 63.5MB (vc11/0.9.0)"
+  apk: "tony-omen:~/chaba-phone-vad/app/build/outputs/apk/debug/app-debug.apk"
+
+known_tradeoffs:
+  - "Voice barge-in during TTS is now impossible by design — mic is muted
+    for the whole playback window (spec-mandated 'mute mic path during
+    playback'). Flagged on card; relaxable later (e.g. PTT-hold override)."
+  - "Open input mode is now client-VAD gated too (was: continuous stream
+    to server VAD). webrtcvad false negatives would lose an utterance —
+    vad_enabled pref is the kill-switch; board request raised."
+  - "Idle upstream = zero frames (not even silence trickle). Safe per
+    backend analysis: turn-close is covered by live trailing audio +
+    600ms zero tail before the gate closes; no open turn can exist while
+    dark. pwa/app.js's 'withholding frames leaves turn open' warning
+    applies to muting mid-turn, which this design never does."
+
+followups:
+  - "Push dispatch/20261223-vad-gate (omen ~/chaba-phone-vad @700c6db) to
+    origin or dell remote; merge to main — Tony's call."
+  - "On-device verify once phone adb is reachable: quiet-room PTT ->
+    ~0 upstream bytes (logcat 'vad stats'), speak -> full duplex, TTS ->
+    muted window in logcat."
+  - "persona-icon-menu branch (vc10) still unmerged on dell remote —
+    vc11 keeps install ordering safe either way."
