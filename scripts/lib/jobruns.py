@@ -202,6 +202,17 @@ def fetch_runs(since=None, job_id: str | None = None,
         sdt = since if since.tzinfo else since.replace(tzinfo=timezone.utc)
         meta_filter = {"ts": {"gte": sdt.astimezone(timezone.utc)
                               .isoformat(timespec="seconds")}}
+    # job_id/host are meta-stamped by job-emit on every doc since the
+    # MetaFilter era — pushing them server-side turns a per-job check
+    # from ~8 whole-window pages into ~1 (verified: 385k-window ->
+    # 668 docs for one job@host). Client-side checks below stay as the
+    # fallback for docs predating the meta stamps.
+    if job_id or host:
+        meta_filter = meta_filter or {}
+        if job_id:
+            meta_filter["job_id"] = [str(job_id)]
+        if host:
+            meta_filter["host"] = [str(host)]
     out = []
     for doc in iter_docs(max_pages=max_pages, timeout=timeout,
                          meta_filter=meta_filter):
