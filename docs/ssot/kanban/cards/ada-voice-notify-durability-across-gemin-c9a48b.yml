@@ -1,7 +1,7 @@
 id: ada-voice-notify-durability-across-gemin-c9a48b
 title: 'ada-voice: notify durability across Gemini Live provider swaps + reconnect observability'
 column: doing
-updated: 2026-12-23 12:09
+updated: 2026-12-23 12:15
 priority: high
 tags:
 - ada-voice
@@ -161,6 +161,13 @@ comms:
     three INFO logs (resumption handle, context rotate, client-PCM silence>120s). 17 new tests in tests/test_notify_durability.py;
     tool-lint clean; full pytest re-running now. Deploy is blocked in-session per precedent — deploy-ada.sh ff-merges
     origin/main and this branch must l'
+- at: 2026-12-23 12:15
+  from: devin
+  text: 'DONE (impl): L1-L4 all landed on dispatch branch — eed36cfb code + bae8226a outcome doc. L1 _carry_pending_notifications
+    moves queued notes old->new provider on swap (order preserved, flush rescheduled); L2 _flush_soon/_drain_notifications
+    closed-guards + close() cancels tracked _flush_task; L3 sess.notify_parked (bounded 20 drop-oldest) drained
+    urgent-first post-reconnect AND on any successful notify; L4 three INFO logs (resumption handle change, context
+    rotate, client-PCM silence>120s — log on'
 note: 'Server-side half of gemini-live-1008-flaps-on-chaba-phone-te-53041b (ADA-3057). Design/analysis: chaba docs/ssot/jobs/ada/2026-12-23-gemini-live-1008-flaps-design.yml
   — journal-verified on idc03 2026-12-22.'
 ref: ADA-3138
