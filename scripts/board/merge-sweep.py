@@ -93,8 +93,13 @@ For each card in doing/review with action.type=dispatch:
      in review naming the remainder (and auto-cards '<cid>-spec-gap'
      once), and a multi-deliverable spec (PHASE n markers / section
      headers) with undeclared or missing coverage holds the same
-     way. kanban-act's gate_hold_reason applies the identical check
-     so the t2 auto-close can't bypass it.
+     way. Spec-gap follow-ups carry a chain-wide budget
+     (merge-sweep-spec-gap-chain-budget): ancestry is read from each
+     child's REMAINDER-of spec pointer + carried spec-gap-chain
+     marker, a run of SPEC_GAP_SAME_RUN identical uncovered-set
+     reports or SPEC_GAP_MAX_DEPTH generations exhausts auto-carding
+     behind a board request. kanban-act's gate_hold_reason applies
+     the identical check so the t2 auto-close can't bypass it.
   8. worktree GC (card dispatch-worktree-gc): after a successful
      merge+push — and whenever the fetched head proves already inside
      origin/<base> — the runner's session worktree+branch are removed
@@ -250,6 +255,22 @@ SWEEP_HOSTS = [h.strip() for h in os.environ.get(
 
 ZOMBIE_AGE_S = float(os.environ.get("ZOMBIE_AGE_H", "6")) * 3600
 ZOMBIE_IDLE_S = float(os.environ.get("ZOMBIE_IDLE_MIN", "60")) * 60
+
+# spec-gap chain budget (card merge-sweep-spec-gap-chain-budget — the
+# PR #394 review thread "Unbounded dispatches for unchanged spec gaps"):
+# every auto-carded '<cid>-spec-gap' child starts a FRESH dispatch
+# budget, so a follow-up that re-reports the same uncovered items
+# spawns the next generation forever (the ops-report-distill-*
+# spec-gap chains, the mddb-embed-throughput 4-gen 'Verify: 24h' loop).
+# SPEC_GAP_SAME_RUN bounds consecutive identical uncovered-set reports
+# chain-wide; SPEC_GAP_MAX_DEPTH bounds total generations as a
+# backstop for sig-alternating chains. Exhaustion holds the card in
+# review behind a board request — never a silent suppress.
+SPEC_GAP_SAME_RUN = int(os.environ.get(
+    "MERGE_SWEEP_SPEC_GAP_SAME_RUN", "3"))
+SPEC_GAP_MAX_DEPTH = int(os.environ.get(
+    "MERGE_SWEEP_SPEC_GAP_MAX_DEPTH", "8"))
+_SPEC_GAP_WALK_MAX = 32
 # devin-dispatch tids look like 20261026-173617-<slug>; runner-agent's
 # OpenCode lanes name them <card-id>-<epoch> (e.g.
 # devnest-fl-pilot-report-1793011692) — accept either or a held opencode
@@ -2392,6 +2413,229 @@ def _live_gap_dup(cid: str, sig: str,
     return ""
 
 
+# ------------------------------------------------- chain budget state
+# Ancestry is read from the card's own spec, never parsed out of the id:
+# every auto-carded child opens with 'REMAINDER of <parent-cid>' +
+# 'Parent card: docs/ssot/kanban/cards/<cid>.yml', both carrying the
+# FULL untruncated parent id — immune to the legacy '-spec-gap'
+# suffixes, the pre-#394 '-spe' truncation, and the '-spec-gap-<sha6>'
+# hash ids whose 44-char prefix makes position unrecoverable from the
+# id alone. A 'spec-gap-chain:' marker line carries gen/run forward so
+# the budget survives ancestors aging out of cards/ (cap archive).
+_SPEC_ID_RE = r"[a-z0-9][a-z0-9-]{0,63}"
+_SPEC_GAP_HEAD_RE = re.compile(r"^(.*?)--- parent spec", re.S)
+_SPEC_GAP_PARENT_RES = (
+    # line-anchored: the auto-card template opens the spec with this
+    # line; '- REMAINDER of' item text can't match
+    re.compile(rf"^REMAINDER of ({_SPEC_ID_RE})\b", re.M),
+    re.compile(rf"^Parent card:\s*docs/ssot/kanban/cards/"
+               rf"({_SPEC_ID_RE})\.yml", re.M),
+)
+_SPEC_GAP_MARKER_RE = re.compile(
+    r"^spec-gap-chain:\s*gen=(\d+)\s+root=(\S+)\s+sig=([0-9a-f]{8,64})"
+    r"\s+run=(\d+)", re.M)
+# id-suffix floor for depth when spec ancestry is unavailable: counts
+# '-spec-gap' / '-spec-gap-<sha6>' segments plus a truncated '-spe'-
+# style tail from the pre-#394 [:60] bug. A lower bound only — the
+# spec-walk and marker carry the authoritative count.
+_SPEC_GAP_ID_SEG_RE = re.compile(r"-spec-gap(?:-[0-9a-f]{6})?")
+_SPEC_GAP_ID_TAIL_RE = re.compile(r"-(?:spe|spec-g|spec-ga|spec)$")
+
+
+def _spec_gap_head(card: dict) -> str:
+    """The card's own spec header — everything before the embedded
+    '--- parent spec (context) ---' slice, so nested ancestor blocks
+    can't spoof parent/marker lines."""
+    spec = str(card.get("spec") or "")
+    m = _SPEC_GAP_HEAD_RE.search(spec)
+    # 800 chars covers the REMAINDER-of/Parent-card/marker header lines
+    # while staying clear of the UNCOVERED items, whose free text could
+    # otherwise spoof a 'kanban/cards/<id>.yml' parent link
+    return (m.group(1) if m else spec)[:800]
+
+
+def _spec_gap_parent_id(card: dict) -> str:
+    """Parent card id from the auto-card header — '' for roots and
+    hand-carded specs that lack the REMAINDER-of template."""
+    head = _spec_gap_head(card)
+    for rx in _SPEC_GAP_PARENT_RES:
+        m = rx.search(head)
+        if m:
+            return m.group(1)
+    return ""
+
+
+def _spec_gap_marker(card: dict) -> dict | None:
+    """The 'spec-gap-chain: gen=.. root=.. sig=.. run=..' line new
+    auto-cards carry — {"gen","root","sig","run"} or None."""
+    m = _SPEC_GAP_MARKER_RE.search(_spec_gap_head(card))
+    if not m:
+        return None
+    return {"gen": int(m.group(1)), "root": m.group(2),
+            "sig": m.group(3), "run": int(m.group(4))}
+
+
+def _is_spec_gap_member(card: dict) -> bool:
+    """Whether a card counts as a spec-gap generation: it carries a
+    parent link, an embedded uncovered-items block, or a spec-gap
+    id/tag."""
+    if _spec_gap_parent_id(card) or _embedded_gap_sig(card):
+        return True
+    cid = str(card.get("id") or "").lower()
+    if "spec-gap" in cid:
+        return True
+    tags = {str(t).lower() for t in (card.get("tags") or [])}
+    return "spec-gap" in tags
+
+
+def _spec_gap_id_depth(cid: str) -> int:
+    """Lower-bound generation count from the id's spec-gap segments —
+    used only when spec ancestry can't be walked."""
+    cid = cid.lower()
+    n = len(_SPEC_GAP_ID_SEG_RE.findall(cid))
+    if _SPEC_GAP_ID_TAIL_RE.search(cid):
+        n += 1
+    return n
+
+
+def _spec_gap_walk_state(card: dict, by_id: dict,
+                         sig: str) -> dict:
+    """Chain position from a live spec-walk: follow each card's
+    REMAINDER-of parent pointer through by_id (any column — terminal
+    ancestors still spent their dispatch). depth = spec-gap members
+    visible; run = trailing identical-sig reports ending at `sig`'s
+    report, where each member's embedded block is its parent's
+    reported set."""
+    nodes = [card]
+    seen = {str(card.get("id") or "")}
+    pid = _spec_gap_parent_id(card)
+    hops = 0
+    while pid and pid not in seen and hops < _SPEC_GAP_WALK_MAX:
+        parent = by_id.get(pid)
+        if not isinstance(parent, dict):
+            break    # ancestor left cards/ (cap archive) — partial walk
+        nodes.append(parent)
+        seen.add(pid)
+        pid = _spec_gap_parent_id(parent)
+        hops += 1
+    members = [n for n in reversed(nodes) if _is_spec_gap_member(n)]
+    seq = [_embedded_gap_sig(n) for n in members] + [sig]
+    run = 0
+    for s in reversed(seq):
+        if s and s == sig:
+            run += 1
+        else:
+            break
+    return {"depth": len(members), "run": run,
+            "root": str(nodes[-1].get("id") or "") if nodes else ""}
+
+
+def _spec_gap_chain_state(card: dict, by_id: dict | None,
+                          sig: str) -> dict:
+    """{depth, run, root} for the spec-gap budget — the most
+    conservative (largest) estimate across the three signals:
+
+      marker — the 'spec-gap-chain' line new children carry forward,
+               combined with this report's sig vs the card's target
+               (same target -> run+1, changed -> run resets to 1);
+      walk   — live by_id ancestry (exact while ancestors exist);
+      floor  — id-suffix depth + a minimal same-target run hint, for
+               legacy cards whose ancestry is out of reach.
+
+    Every estimator is a lower bound, so element-wise max stays a
+    lower bound — it can under-count a broken chain but never invent
+    progress."""
+    est = {"depth": 0, "run": 1, "root": str(card.get("id") or "")}
+    target = _embedded_gap_sig(card)
+    if target and target == sig:
+        est["run"] = 2    # parent reported this set, card re-reports it
+    mk = _spec_gap_marker(card)
+    if mk:
+        est["depth"] = max(est["depth"], mk["gen"])
+        mrun = mk["run"] + 1 if mk["sig"] == sig else 1
+        est["run"] = max(est["run"], mrun)
+        est["root"] = mk["root"] or est["root"]
+    if by_id:
+        w = _spec_gap_walk_state(card, by_id, sig)
+        est["depth"] = max(est["depth"], w["depth"])
+        est["run"] = max(est["run"], w["run"])
+        est["root"] = w["root"] or est["root"]
+    est["depth"] = max(est["depth"], _spec_gap_id_depth(
+        str(card.get("id") or "")))
+    return est
+
+
+def _spec_gap_budget_rid(card: dict) -> str:
+    n = sum(1 for r in card.get("requests") or []
+            if isinstance(r, dict)
+            and str(r.get("id") or "")
+            .startswith("spec-gap-budget"))
+    return "spec-gap-budget" if n == 0 else f"spec-gap-budget-{n + 1}"
+
+
+def _spec_gap_budget_ask(card: dict, info: dict,
+                         uncovered: list) -> str:
+    items = [str(u) for u in uncovered][:3]
+    why = (f"{info['run']} consecutive dispatches re-reported the same "
+           f"{len(uncovered)}-item uncovered set"
+           if info.get("run", 0) > SPEC_GAP_SAME_RUN else
+           f"chain reached {info['depth']} spec-gap generations "
+           f"(cap {SPEC_GAP_MAX_DEPTH})")
+    tail = (" Items: " + "; ".join(i[:80] for i in items) + "."
+            if items else "")
+    return (f"spec-gap chain budget exhausted on {card.get('id')}: "
+            f"{why}{tail} merge-sweep stopped auto-carding follow-ups "
+            "— the remainder stays on this card; pick a lane.")
+
+
+def _spec_gap_budget_hold(card: dict, info: dict,
+                          uncovered: list, dry: bool) -> None:
+    """Requirement-4 gate: an exhausted budget leaves the card held
+    (review via the spec-coverage hold) behind ONE open board request
+    with clickable options — re-raised only after a prior one was
+    answered, so each human-approved retry costs a fresh decision and
+    the automation never self-spends."""
+    for r in card.get("requests") or []:
+        if not isinstance(r, dict):
+            continue
+        rid = str(r.get("id") or "")
+        if (rid.startswith("spec-gap-budget")
+                and (r.get("status") or "open") == "open"):
+            return
+    rid = _spec_gap_budget_rid(card)
+    ask = _spec_gap_budget_ask(card, info, uncovered)
+    opts = [
+        {"id": "retry", "action": "retry",
+         "label": "one more dispatch on this remainder ★"},
+        {"id": "hold", "action": "hold",
+         "label": "hold — park the remainder in backlog"},
+        {"id": "close", "action": "close",
+         "label": "close — accept the uncovered remainder"},
+    ]
+    suggested = "retry — one more dispatch on this remainder ★"
+    if dry:
+        print(f"  [dry] request {card.get('id')}/{rid}: {ask[:120]}")
+        return
+    r = api_post("/request", {"id": card.get("id"), "from": "chaba",
+                              "ask": ask, "request_id": rid,
+                              "options": opts, "suggested": suggested})
+    if not r.get("error"):
+        return
+
+    def add(c):
+        reqs = c.setdefault("requests", [])
+        if any(isinstance(x, dict) and x.get("id") == rid
+               for x in reqs):
+            return False
+        reqs.append({"id": rid, "ask": ask, "status": "open",
+                     "options": opts, "suggested": suggested,
+                     "at": now(), "from": "chaba"})
+        c.setdefault("comms", []).append(
+            {"at": now(), "from": "chaba",
+             "text": f"raised request {rid}: {ask[:120]}"})
+    locked_edit(str(card.get("id") or ""), add)
+
+
 def _maybe_card_spec_gap(card: dict, gap: dict | None,
                          dry: bool,
                          by_id: dict | None = None) -> None:
@@ -2410,9 +2654,18 @@ def _maybe_card_spec_gap(card: dict, gap: dict | None,
     if sw.get("spec_cov_carded") or sw.get("spec_cov_uncardable"):
         return
     uncovered = [str(u) for u in (gap.get("uncovered") or [])][:12]
+    sig = _spec_gap_sig(uncovered)
+    # this exact uncovered set already burned its chain budget — the
+    # board request is the visible gate; re-raise only once a previous
+    # one was answered (each human retry is a fresh decision)
+    bk = f"spec_gap_budget_{sig[:8]}"
+    spent = sw.get(bk)
+    if isinstance(spent, dict) and spent.get("sig") == sig:
+        _spec_gap_budget_hold(card, spent, uncovered, dry)
+        return
     # a live spec-gap card already carrying the identical remainder is
     # the vehicle — stamp it instead of dispatching a duplicate
-    dup = _live_gap_dup(cid, _spec_gap_sig(uncovered), by_id)
+    dup = _live_gap_dup(cid, sig, by_id)
     if dup:
         def mark_dup(c):
             if terminal(c):
@@ -2438,14 +2691,35 @@ def _maybe_card_spec_gap(card: dict, gap: dict | None,
                   "uncardable (child id collides with the parent id); "
                   "card the remainder by hand", dry)
         return
+    # chain-wide budget: a repeated UNCHANGED gap stops spawning fresh
+    # dispatches; a changed uncovered set is new evidence and continues
+    # within the depth cap
+    state = _spec_gap_chain_state(card, by_id, sig)
+    exhausted = (state["run"] > SPEC_GAP_SAME_RUN
+                 or state["depth"] >= SPEC_GAP_MAX_DEPTH)
+    if exhausted:
+        info = {"sig": sig, "run": state["run"],
+                "depth": state["depth"], "at": now(),
+                "reason": ("same-sig" if state["run"] > SPEC_GAP_SAME_RUN
+                           else "depth")}
+        flag_once(card, bk,
+                  f"merge-sweep: spec-gap chain budget exhausted on "
+                  f"{cid} — {info['reason']}: run={state['run']} "
+                  f"depth={state['depth']} — remainder stays on this "
+                  "card behind request spec-gap-budget", dry, val=info)
+        _spec_gap_budget_hold(card, info, uncovered, dry)
+        return
     repo_name = dr.canon_repo(str(_act(card).get("repo") or "chaba"))
+    child_gen = state["depth"] + 1
     child_spec = (
         f"REMAINDER of {cid} — spec_coverage gap declared by dispatch "
         f"{gap.get('tid') or '?'} (outcome doc "
         f"{gap.get('doc') or '?'}).\n"
         f"Parent card: docs/ssot/kanban/cards/{cid}.yml — read its spec "
         "and comms for full context; deliver ONLY the uncovered items "
-        "below (earlier phases already merged — do not redo them).\n\n"
+        "below (earlier phases already merged — do not redo them).\n"
+        f"spec-gap-chain: gen={child_gen} root={state['root'] or cid} "
+        f"sig={sig} run={state['run']}\n\n"
         "UNCOVERED SPEC ITEMS:\n"
         + "".join(f"- {u}\n" for u in uncovered)
         + "\n--- parent spec (context) ---\n"
