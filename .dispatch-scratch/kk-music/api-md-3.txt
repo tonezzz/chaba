@@ -1,0 +1,201 @@
+```
+
+**With format enhancement (use_format=true)**:
+
+```bash
+curl -X POST http://localhost:8001/release_task \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "prompt": "pop rock",
+    "lyrics": "[Verse 1]\nWalking down the street...",
+    "use_format": true,
+    "thinking": true
+  }'
+```
+
+**Select specific model**:
+
+```bash
+curl -X POST http://localhost:8001/release_task \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "prompt": "electronic dance music",
+    "model": "acestep-v15-turbo",
+    "thinking": true
+  }'
+```
+
+**With custom timesteps**:
+
+```bash
+curl -X POST http://localhost:8001/release_task \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "prompt": "jazz piano trio",
+    "timesteps": "0.97,0.76,0.615,0.5,0.395,0.28,0.18,0.085,0",
+    "thinking": true
+  }'
+```
+
+**File Upload Method**:
+
+```bash
+curl -X POST http://localhost:8001/release_task \
+  -F "prompt=remix this song" \
+  -F "src_audio=@/path/to/local/song.mp3" \
+  -F "task_type=repaint" \
+  -F "repainting_start=10" \
+  -F "repainting_end=20" \
+  -F "chunk_mask_mode=explicit"
+```
+
+---
+
+## 5. Batch Query Task Results
+
+### 5.1 API Definition
+
+- **URL**: `/query_result`
+- **Method**: `POST`
+- **Content-Type**: `application/json` or `application/x-www-form-urlencoded`
+
+### 5.2 Request Parameters
+
+| Parameter Name | Type | Description |
+| :--- | :--- | :--- |
+| `task_id_list` | string (JSON array) or array | List of task IDs to query |
+
+### 5.3 Response Example
+
+```json
+{
+  "data": [
+    {
+      "task_id": "550e8400-e29b-41d4-a716-446655440000",
+      "status": 1,
+      "result": "[{\"file\": \"/v1/audio?path=...\", \"wave\": \"\", \"status\": 1, \"create_time\": 1700000000, \"env\": \"development\", \"prompt\": \"upbeat pop song\", \"lyrics\": \"Hello world\", \"metas\": {\"bpm\": 120, \"duration\": 30, \"genres\": \"\", \"keyscale\": \"C Major\", \"timesignature\": \"4\"}, \"generation_info\": \"...\", \"seed_value\": \"12345,67890\", \"lm_model\": \"acestep-5Hz-lm-0.6B\", \"dit_model\": \"acestep-v15-turbo\"}]"
+    }
+  ],
+  "code": 200,
+  "error": null,
+  "timestamp": 1700000000000,
+  "extra": null
+}
+```
+
+**Result Field Description** (result is a JSON string, after parsing contains):
+
+| Field | Type | Description |
+| :--- | :--- | :--- |
+| `file` | string | Audio file URL (use with `/v1/audio` endpoint) |
+| `wave` | string | Waveform data (usually empty) |
+| `status` | int | Status code (0=in progress, 1=success, 2=failed) |
+| `create_time` | int | Creation time (Unix timestamp) |
+| `env` | string | Environment identifier |
+| `prompt` | string | Prompt used |
+| `lyrics` | string | Lyrics used |
+| `metas` | object | Metadata (bpm, duration, genres, keyscale, timesignature) |
+| `generation_info` | string | Generation info summary |
+| `seed_value` | string | Seed values used (comma-separated) |
+| `lm_model` | string | LM model name used |
+| `dit_model` | string | DiT model name used |
+
+### 5.4 Usage Example
+
+```bash
+curl -X POST http://localhost:8001/query_result \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "task_id_list": ["550e8400-e29b-41d4-a716-446655440000"]
+  }'
+```
+
+---
+
+## 6. Format Input
+
+### 6.1 API Definition
+
+- **URL**: `/format_input`
+- **Method**: `POST`
+
+This endpoint uses LLM to enhance and format user-provided caption and lyrics.
+
+### 6.2 Request Parameters
+
+| Parameter Name | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `prompt` | string | `""` | Music description prompt |
+| `lyrics` | string | `""` | Lyrics content |
+| `temperature` | float | `0.85` | LM sampling temperature |
+| `param_obj` | string (JSON) | `"{}"` | JSON object containing metadata (duration, bpm, key, time_signature, language) |
+
+### 6.3 Response Example
+
+```json
+{
+  "data": {
+    "caption": "Enhanced music description",
+    "lyrics": "Formatted lyrics...",
+    "bpm": 120,
+    "key_scale": "C Major",
+    "time_signature": "4",
+    "duration": 180,
+    "vocal_language": "en"
+  },
+  "code": 200,
+  "error": null,
+  "timestamp": 1700000000000,
+  "extra": null
+}
+```
+
+### 6.4 Usage Example
+
+```bash
+curl -X POST http://localhost:8001/format_input \
+  -H 'Content-Type: application/json' \
+  -d '{
+    "prompt": "pop rock",
+    "lyrics": "Walking down the street",
+    "param_obj": "{\"duration\": 180, \"language\": \"en\"}"
+  }'
+```
+
+---
+
+## 7. Get Random Sample
+
+### 7.1 API Definition
+
+- **URL**: `/create_random_sample`
+- **Method**: `POST`
+
+This endpoint returns random sample parameters from pre-loaded example data for form filling.
+
+### 7.2 Request Parameters
+
+| Parameter Name | Type | Default | Description |
+| :--- | :--- | :--- | :--- |
+| `sample_type` | string | `"simple_mode"` | Sample type: `"simple_mode"` or `"custom_mode"` |
+
+### 7.3 Response Example
+
+```json
+{
+  "data": {
+    "caption": "Upbeat pop song with guitar accompaniment",
+    "lyrics": "[Verse 1]\nSunshine on my face...",
+    "bpm": 120,
+    "key_scale": "G Major",
+    "time_signature": "4",
+    "duration": 180,
+    "vocal_language": "en"
+  },
+  "code": 200,
+  "error": null,
+  "timestamp": 1700000000000,
+  "extra": null
+}
+```
+
