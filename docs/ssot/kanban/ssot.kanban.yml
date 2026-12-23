@@ -159,7 +159,10 @@ card_schema:
            recording why Ansible does not apply (local/repo work,
            board-api surfaces, read-only diagnosis). A bare
            na/none/- without a reason does not count — the recorded
-           triage is the point. card_schema.card_warnings warns at
+           triage is the point. Writable via board-api: /card
+           {ansible: ...} at create and /card-set {set:{ansible: ...}}
+           ('na: <reason>' or a playbook path; '' clears) — also
+           board-cli card-set --ansible. card_schema.card_warnings warns at
            the write door; KANBAN_ANSIBLE_GATE=strict holds the claim
            in kanban-dispatch and runner-agent (default warn during
            burn-in); board-invariants class A1 keeps queued violations
