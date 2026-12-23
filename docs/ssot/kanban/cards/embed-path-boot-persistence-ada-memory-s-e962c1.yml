@@ -1,7 +1,7 @@
 id: embed-path-boot-persistence-ada-memory-s-e962c1
 title: embed-path boot persistence + Ada memory-search debuggability (post-reboot :11436 outage)
 column: doing
-updated: 2026-12-23 10:21
+updated: 2026-12-23 10:23
 priority: high
 tags:
 - mddb
@@ -145,6 +145,13 @@ comms:
     creates the wants symlink but does NOT start the unit ; `systemctl --user is-active` inactive ≠ disabled: check
     `is-enabled` too — a "st; Units that stay live on the old host (kkmac-* on idc03) must not keep canonical ;
     ada_memory_search returned degraded:true mddb timeout — SAME '
+- at: 2026-12-23 10:23
+  from: devin
+  text: 'Verification pass (dispatch 20261223-102113): items 1+2 confirmed landed on master as 66f259ba54a — embed-pool-converge.yml
+    now runs systemd enabled=true state=started for embed-pool-shim.service under embed_pool_apply (also gives converge-check
+    --check drift coverage of enablement), and embed-probe.py files ONE deduped board card after 2 consecutive vector-search
+    failures (~30min) via /card. Added missing regression coverage: tests/ada/test_embed_probe_outage_card.py (threshold
+    filing, alerted '
 action:
   type: dispatch
   status: running
