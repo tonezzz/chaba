@@ -1,7 +1,7 @@
 id: job-runs-legacy-residue-purge
 title: job-runs legacy residue purge — export/parse/delete-batch/compact one-off
 column: doing
-updated: 2026-12-23 21:41
+updated: 2026-12-23 22:02
 priority: high
 spec: 'MEM-1855 follow-up (card job-runs-growth-policy-retention-30d-21d-6a2e6e comm 2026-12-23). The job-runs collection
   on mddb CMS plane (:11027) holds ~315k docs, ~ALL legacy residue: docs written before job-emit stamped meta.ts
@@ -176,6 +176,13 @@ comms:
     sha mismatch would refuse apply; patched script pins cutoff + drops run-time fields (scripts/ops/mddb-jobruns-residue-purge.py).
     Also verified /v1/stats documentCount is TTL-cached ~24h (MDDB_STATS_TTL=86400) — deletes verified via filtered
     X-Total-Count instead: ts-less now 96,4'
+- at: 2026-12-23 22:02
+  from: devin
+  text: 'attempt 2 outcome (idc02): script landed + committed (936be97e0af + outcome 79ba728e741) — scripts/ops/mddb-jobruns-residue-purge.py
+    with resume fix (pinned classify_cutoff + deterministic candidates.jsonl; attempt-1 re-classify would have tripped
+    the sha guard), 10 pytest cases, trail doc docs/ssot/jobs/mddb/2026-12-23-jobruns-legacy-residue-purge.yml,
+    retention SSOT updated. DRAIN IN FLIGHT on mn01 detached: --apply resumed batch 20/208, ~49 done, filtered ts-less
+    total 96,418->87,483 and fall'
 ref: OPS-3190
 claim:
   since: 2026-12-23 21:24
