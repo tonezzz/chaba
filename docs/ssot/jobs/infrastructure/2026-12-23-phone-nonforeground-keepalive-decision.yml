@@ -1,0 +1,114 @@
+id: 2026-12-23-phone-nonforeground-keepalive-decision
+title: "chaba-phone — non-foreground keepalive decision: Termux:Widget thaw wins; app-launch-manual is complementary, not the fix"
+card: chaba-phone-find-a-non-foreground-keepal-8426bb
+ref: OPS-2867
+parent_cards: phone-watchdog-v33-live-verify-deploy (NEGATIVE), phone-widget-thaw-experiment (OPS-2919), phone-watchdog-v39-widget-deploy (OPS-2930), honor-app-launch-exemption-not-reaching-2322db (OPS-2897)
+date: 2026-12-23
+dispatch: 20261223-085829-live-verification-2026-12-20-c
+status: decided — done-when (a) satisfied in production; (b) disproven as freezer fix; (c) not needed
+
+question: |
+  Card asked for a keepalive that thaws com.termux (uid_10218 cgroup,
+  hosts sshd :8022 + all node services) WITHOUT foregrounding
+  TermuxActivity, after v3.3's `am unfreeze --sticky` was proven dead
+  on MagicOS 9 / Android 15. Four paths were enumerated: (1) Tony's
+  App-launch > Manage manually UI setting, (2) exported com.termux
+  components as poke targets, (3) alternative topologies off the
+  com.termux cgroup, (4) accept the v3.2 focus-steal trade-off.
+
+verdict_per_path: |
+  1. TONY-ONLY UI — INVESTIGATED, NOT THE FIX. 'Manage manually' (all 3
+     toggles, Tony-confirmed twice) DOES persist: it lands in the
+     appstart/HSM store -> powergenie mNeverOptimizeApps and is
+     consulted by isFrzWhitelistByUser in the Honor hibernation state
+     machine (2026-12-21-honor-app-launch-exemption-store.yml). BUT the
+     hoped-for CachedFreezerManager.mExemptPkgList is a dead end: its
+     only writer is Honor/cloud-curated pg_config_list.xml and it feeds
+     the GOOGLE CachedAppOptimizer — disabled on this device
+     (use_freezer=false, cached_apps_freezer=disabled). The freezer that
+     actually engages is Honor's HnFreezerController via powergenie
+     hibernation -> IPgedBinder.doFreezer, and whether the user setting
+     fully suppresses UID-cgroup freezes was never proven — it does not
+     matter, because path 2 produced a better answer.
+
+  2. EXPORTED COMPONENTS — EXHAUSTED, THEN SOLVED BY AN ADD-ON.
+     Every non-UI com.termux component is permission-walled for adb
+     shell (uid 2000): RunCommandService + both ContentProviders
+     require com.termux.permission.RUN_COMMAND; no exported static
+     receivers; com.termux.api is a separate pid-cgroup and cannot thaw
+     the main process where sshd lives; direct cgroup.freeze write is
+     system-owned. The only in-package poke that worked was
+     TermuxFileReceiverActivity — thaws in ~1-6s but routes through
+     TermuxActivity and holds foreground >=20s (= v3.2's focus steal).
+     WINNER: Termux:Widget (F-Droid, signature-verified against the
+     installed com.termux cert, shared uid 10218). Its
+     TermuxLaunchShortcutActivity is exported, noHistory,
+     singleInstance, Theme.NoDisplay — starts, runs the
+     ~/.shortcuts/tasks/watchdog-thaw script, self-finishes. Verified
+     live OPS-2919: 34/34 pokes thawed cgroup.freeze with zero node
+     impact; v3.9 natural-lock verify 48/48 clean samples, keyguard
+     preserved (mDreamingLockscreen=true throughout).
+
+  3. ALTERNATIVE TOPOLOGIES — PARTIALLY EXPLORED, SUPERSEDED.
+     com.termux.api cannot thaw the main cgroup (separate pid). A
+     second sshd under a different package+uid was never built — the
+     native chaba-phone app (v0.4.0, separate uid, own FGS, heartbeat
+     to board-api) is the living version of this idea and is tracked
+     under honor-phone-native-app / chaba-app-v0-2-battery-exemption-
+     honor-a-a9b500 (its heartbeat is spec'd to gate watchdog pokes).
+     Not needed for the keepalive question while widget thaw holds.
+
+  4. ACCEPT v3.2 FOCUS-STEAL — NOT NEEDED. Widget thaw is strictly
+     better: invisible, no keyguard/launcher disruption, ~1s wake
+     latency after KEYCODE_WAKEUP.
+
+deployed_state_verified_2026-12-23: |
+  idc03 phone-watchdog.service runs v3.10 (daemon start 08:59:12 +07,
+  routine_thaw=widget-helper, inuse_gate=on, probe/test off, guard
+  mode). Routine poke = `sh /data/local/tmp/chaba-termux-widget-thaw`
+  via adb shell; helper reads the chmod-600 token env at
+  /data/local/tmp/.config/secrets/phone-watchdog-widget.env (never
+  inline — raw adbd logcat would expose it), executes the widget
+  shortcut, and stamp-verifies execution under
+  /sdcard/Android/media/com.termux before suppressing fallback. On any
+  helper failure the v3.8 FileReceiver poke + guarded launcher reset
+  fires automatically; sustained ssh failure still escalates to
+  TermuxActivity. Helper confirmed still present on-device post-reboot
+  (/data/local/tmp is persistent).
+
+residual_gaps: |
+  - adb :5555 does NOT survive reboot (no persist.adb.tcp.port set;
+    verified empty on-device 2026-12-23). After the ~22:55 reboot the
+    watchdog ran ~10h with ep=none — the widget thaw could not fire at
+    all. Recovery this morning was physical: first unlock delivered
+    BOOT_COMPLETED -> Termux boot chain -> sshd :8022 (up 08:59:41,
+    phoneapp consumer proof ok 08:59:54). If the phone locks+freezes
+    before adb is restored, remote thaw is impossible — follow-up gap
+    carded (see comms).
+  - Locked-window soak: phone-watchdog-v39-locked-window-remainder
+    (backlog) still owes the 10-minute naturally-locked sample run once
+    adb :5555 is back.
+  - Phone uptime 10h at check, load ~16, five start-all.sh supervisors
+    visible — same benign pgrep-dedup multi-parent pattern diagnosed
+    2026-12-22; no action.
+
+commands_used: |
+  ssh idc03: tail ~/.local/state/phone-watchdog.log; systemctl
+  --user is-active phone-watchdog.{service,timer}; tailscale ping
+  100.92.65.6; /dev/tcp port probes 5555/8022/8000/22; curl
+  http://100.92.65.6:8000/status.json; grep deployed
+  scripts/host/idc03/phone-watchdog.sh (chaba-kanban-sync checkout).
+  ssh idc03 -> ssh -i ~/.ssh/id_ed25519_phone -p 8022 tony@100.92.65.6:
+  uptime, getprop persist.adb.tcp.port/service.adb.tcp.port/
+  sys.boot_completed, ls widget helper + env file.
+
+verification: |
+  Done-when mapping: (a) SATISFIED — verified non-UI thaw path
+  (Termux:Widget NoDisplay shortcut) exists and is wired as
+  routine_thaw in production v3.10 with automatic fallback. (b)
+  DISPROVEN as the freeze fix — setting persists and reaches
+  mNeverOptimizeApps but the freezer it was meant to exempt
+  (mExemptPkgList -> Google CachedAppOptimizer) is disabled; kept ON
+  as complementary never-optimize signal. (c) NOT REQUIRED — a
+  strictly-better-than-v3.2 path is deployed, so the focus-steal
+  trade-off was never accepted.
