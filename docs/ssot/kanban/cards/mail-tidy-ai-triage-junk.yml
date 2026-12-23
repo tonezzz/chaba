@@ -1,0 +1,68 @@
+id: mail-tidy-ai-triage-junk
+title: 'Mail tidy: self-digest filing + AI triage + junk hygiene'
+column: backlog
+updated: 2026-12-23 14:33
+brief: 'Keep both inboxes self-cleaning: (1) file our own digest emails to Archive/Digests immediately, (2) AI-assisted
+  classification/summaries via existing digest engine + Gemini/local LLM, (3) weekly junk sweep both mailboxes with
+  false-positive digest + auto-purge.'
+priority: medium
+tags:
+- mail
+- ai-triage
+spec: 'Context 2026-12-23: Hotmail inbox rules live (github->GitHub folder etc, ~15-30min Exchange lag, working).
+  Gmail inbox 57 msgs. Digest engine (OPS-2746) now sends Tier-C rollups + fleet-health + netdata day digests TO
+  THE INBOX — self-cluttering. Gmail spam 249 (auto-expire 30d), Hotmail junk 25.
+
+
+  Phase 1 — self-digest filing: extend gmail-mail-archive.py + hotmail-mail-archive.py with a fast lane for mail
+  from own address matching digest subjects (Tier-C mail|Fleet health|Netdata alerts|digest rollup) -> Archive/Digests
+  (create label/folder), fuse 0d. Verify dry-run then deploy.
+
+
+  Phase 2 — AI triage (gemini-api-dev skill, existing LLM infra): weekly ''what you missed'' prose summary of Newsletters/research
+  tier; classify tier-B borderline senders (unknown.email SMS gateway, personal correspondents) with confidence
+  -> propose tier moves for Tony approval, never auto-move tier A/B financial/personal. Keep deterministic templates
+  for tier C.
+
+
+  Phase 3 — junk hygiene weekly job mail-junk-sweep.py: both mailboxes, list junk/spam sender histogram -> email
+  digest to self (what''s in junk, flag likely false positives e.g. instagram mail), auto-delete Hotmail junk >30d
+  (Gmail expires spam itself). Off-switch/flock/quota patterns per ssot.jobs.yml; wire timers via ansible.
+
+
+  Constraints: never auto-touch bank/security/personal mail; sample-first for any new bulk classification; secrets
+  stay in ~/.config/secrets; stdlib-only style consistent with scripts/ops/.'
+ref: OPS-3164
+comms:
+- at: 2026-12-23 14:33
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 14:33
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''no_confidence'' (verdict/NULL owned by lab-corporate-political-events)'
+- at: 2026-12-23 14:33
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''health_event'' (verdict/NULL)'
+- at: 2026-12-23 14:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''hotmail-old-mail-triage'' (backlog/idle shares approval, engine,
+    hotmail, mailbox, sample, tier)'
+- at: 2026-12-23 14:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''digest-engine-multi-source'' (review/done shares email, engine,
+    netdata, rollup, tier)'
+- at: 2026-12-23 14:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''ssot-prose-smell-ci-red'' (backlog/idle shares flag, move, prose)'
+- at: 2026-12-23 14:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''chaba-phone-agent-survives-app-update'' (review/done shares itself,
+    self)'
+- at: 2026-12-23 14:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''devin-sandbox-partial-containment-acp-review-blocked'' (backlog/queued
+    shares quota, stay)'
+- at: 2026-12-23 14:33
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''github-devin-loop-phase-2-review-context-0b9a67'' (backlog/idle
+    shares context, github)'
