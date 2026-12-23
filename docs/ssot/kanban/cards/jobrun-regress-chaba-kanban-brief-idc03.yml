@@ -1,7 +1,7 @@
 id: jobrun-regress-chaba-kanban-brief-idc03
 title: Job-run regression — chaba-kanban-brief on idc03
 column: review
-updated: 2026-12-23 06:29
+updated: 2026-12-23 15:24
 brief: 'Automated distill over the job-run metadata plane (MDDB job-runs collection, scripts/ops/job-run-distill.py)
   flagged a duration or consecutive-failure regression for this declared ssot.jobs.yml job. Evidence commands: `python3
   scripts/ops/job-runs.py list --job <id> --host <h> --since 7d` and `... last <id> --host <h>`. The card auto-closes
@@ -35,3 +35,10 @@ comms:
 
     - rc-streak: 27 consecutive failing runs (latest rc=None, result=timeout, ts=2026-12-23T06:18:58+07:00)'
   req: jrd-jobrun-regress-chaba-kanban-brief-idc03-e0
+- at: 2026-12-23 15:24
+  from: devin
+  text: 'ROOT CAUSE: not LLM — the job spends its whole 5m cap re-fetching jobruns from MDDB: ledger is now ~385k
+    docs, each fetch truncates at max_pages=8x1000 (~45s), loops ~5x until the unit kills it. Options: (a) tighten
+    the fetch window the script queries, (b) raise JOBRUNS_MAX_PAGES, (c) archive/rotate old job-runs docs out of
+    the live collection (384k docs is the deeper smell — every pager + MCP list pays that cost). Related: litellm
+    :4000 also DOWN on idc03 (connection refused) — separate failure'
