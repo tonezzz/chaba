@@ -1,0 +1,76 @@
+id: rust-report-ledger-pilot
+title: 'Pilot: ship report-ledger-rs to replace Python nightly job'
+column: backlog
+updated: 2026-12-23 12:12
+brief: First production deployment of the hotspot-gated Rust policy (OPS-3139). Port exists and is parity-verified
+  at ~/rust-eval/report-ledger-rs on tony-dell.
+priority: medium
+tags:
+- rust,pilot
+spec: 'SCOPE: make the Rust report-ledger a drop-in for scripts/report-ledger.py in report-ledger-nightly (idc03).
+
+
+  DONE already (verified 2026-12-23): offline scan path byte-identical — 346/346 rows match on request_id/status/artifact_link/artifact_match.
+  Perf: 22s->2.3s on idc03, 61s->0.7s on tony-dell.
+
+
+  REMAINING WORK:
+
+  1. Port the network tail: scan_cms_pages (MDDB /v1/search pagination) + scan_wp_reports (board-api /report wp-list)
+  + yaml.safe_dump output — ~150 lines, needs reqwest or ureq + serde for JSON. Alternative: Rust emits request
+  rows JSON, thin Python shim does network scans + finalize + yaml out (faster to ship, keeps Python for I/O glue
+  — arguably the right hybrid per the policy).
+
+  2. Decide binary distribution: cargo build --release on each job host vs committed prebuilt binary vs cargo install
+  in ansible. Job hosts are non-GPU x86_64; musl static build recommended for portability.
+
+  3. Parity gate before swap: run both against live MDDB+API, diff generated report-ledger.yml.
+
+  4. Rollback: keep python script; systemd unit env flag or path swap.
+
+
+  FOLLOW-ON CANDIDATES (same pattern, ports exist for 2 of 3): board-invariants (needs --alert write path ported
+  — currently read-only), ref-dup-audit (done, trivial), kanban-stats (13.8s py, not yet ported).'
+ref: KNB-3144
+comms:
+- at: 2026-12-23 12:12
+  from: tony
+  text: card captured via board-api
+- at: 2026-12-23 12:12
+  from: chaba
+  text: 'schema: spec/brief references live infra identifiers but spec_verified is missing — re-verify the references
+    and stamp spec_verified: YYYY-MM-DD via POST /card-set {set:{spec_verified}}'
+- at: 2026-12-23 12:12
+  from: chaba
+  text: 'spec-refs: 2 refs — 2 ok, 0 stale, 0 missing (declared-truth corpus) — judge, then stamp spec_verified
+    via /card-set'
+- at: 2026-12-23 12:12
+  from: chaba
+  text: 'possible duplicate/overlap: event class ''rights_issue'' (verdict/MONITOR owned by lab-corporate-political-events,
+    lab-cataloged-events-batch)'
+- at: 2026-12-23 12:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''dr80-us-stock-screen'' (backlog/idle shares build, flag, thin)'
+- at: 2026-12-23 12:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-app-output-keyword-selfmatch'' (backlog/idle shares
+    match, output, ship)'
+- at: 2026-12-23 12:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''log-shipper-unit-description-keyword-selfmatch'' (review/done shares
+    match, ship)'
+- at: 2026-12-23 12:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''mddb-embed-throughput-idc03'' (review/done shares gpu, stat)'
+- at: 2026-12-23 12:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-pilot-20261220-probe'' (backlog/idle shares artifact,
+    trivial)'
+- at: 2026-12-23 12:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''opencode-pilot-20261220-probe2'' (review/done shares artifact,
+    trivial)'
+- at: 2026-12-23 12:12
+  from: chaba
+  text: 'possible duplicate/overlap: live card ''phone-watchdog-ansible-deploy-automation'' (backlog/idle shares
+    deployment, production)'
